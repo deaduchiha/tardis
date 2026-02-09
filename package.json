@@ -13,7 +13,8 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:push": "drizzle-kit push",
-    "db:studio": "drizzle-kit studio"
+    "db:studio": "drizzle-kit studio",
+    "db:seed": "bun src/server/seed.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.1.0",
@@ -24,7 +25,7 @@
     "@orpc/server": "^1.13.4",
     "@remixicon/react": "^4.9.0",
     "@tailwindcss/vite": "^4.1.18",
-    "better-auth": "^1.4.18",
+    "@tanstack/react-query": "^5.90.20",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "drizzle-orm": "^0.45.1",
@@ -33,6 +34,7 @@
     "radix-ui": "^1.4.3",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
+    "react-hook-form": "^7.71.1",
     "react-router": "^7.13.0",
     "shadcn": "^3.8.4",
     "sonner": "^2.0.7",
@@ -43,7 +45,6 @@
   },
   "devDependencies": {
     "@antfu/eslint-config": "^7.3.0",
-    "@better-auth/cli": "^1.4.18",
     "@eslint-react/eslint-plugin": "^2.12.2",
     "@types/node": "^25.2.2",
     "@types/react": "^18.2.64",

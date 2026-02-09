@@ -4,7 +4,7 @@ import { onError, ORPCError } from '@orpc/server'
 import { RPCHandler } from '@orpc/server/fetch'
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
-import { auth } from './auth'
+import { authRoutes } from './auth'
 import { appRouter } from './routers'
 
 const app = new Hono()
@@ -14,7 +14,7 @@ app.use('*', cors({
   credentials: true,
 }))
 
-app.on(['POST', 'GET'], '/api/auth/*', c => auth.handler(c.req.raw))
+app.route('/', authRoutes)
 
 const BODY_PARSER_METHODS = new Set(['arrayBuffer', 'blob', 'formData', 'json', 'text'] as const)
 type BodyParserMethod = (typeof BODY_PARSER_METHODS extends Set<infer T> ? T : never)

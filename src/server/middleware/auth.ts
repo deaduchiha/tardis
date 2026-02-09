@@ -1,13 +1,11 @@
 import { ORPCError, os } from '@orpc/server'
-import { auth } from '../auth'
+import { getSession } from '../auth'
 
 const base = os.$context<{ headers: Headers }>()
 
 export const authMiddleware = base
   .middleware(async ({ context, next }) => {
-    const session = await auth.api.getSession({
-      headers: context.headers,
-    })
+    const session = await getSession(context.headers)
 
     if (!session) {
       throw new ORPCError('UNAUTHORIZED')

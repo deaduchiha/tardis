@@ -2,6 +2,7 @@ import type { RemixiconComponentType } from '@remixicon/react'
 import {
   RiHome9Line,
   RiSettings2Fill,
+  RiUser3Fill,
 } from '@remixicon/react'
 
 interface DashboardPage {
@@ -26,6 +27,11 @@ export const DASHBOARD_SECTIONS: DashboardSection[] = [
         path: '/dashboard',
         Icon: RiHome9Line,
         label: 'خانه',
+      },
+      {
+        path: '/dashboard/customers',
+        Icon: RiUser3Fill,
+        label: 'مشتریان',
       },
       {
         path: '/dashboard/settings',

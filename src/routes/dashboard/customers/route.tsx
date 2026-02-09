@@ -1,5 +1,7 @@
+import Customers from '@/components/dashboard/customers/customers'
+
 function CustomersPage() {
-  return <div>route</div>
+  return <Customers />
 }
 
 export default CustomersPage

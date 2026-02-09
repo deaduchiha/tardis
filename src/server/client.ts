@@ -1,5 +1,6 @@
 import type { RouterClient } from '@orpc/server'
 import type { AppRouter, RouterInputs, RouterOutputs } from './routers'
+import process from 'node:process'
 import { createORPCClient } from '@orpc/client'
 import { RPCLink } from '@orpc/client/fetch'
 

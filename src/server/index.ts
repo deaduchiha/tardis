@@ -1,3 +1,4 @@
+import process from 'node:process'
 import { serve } from '@hono/node-server'
 import { onError, ORPCError } from '@orpc/server'
 import { RPCHandler } from '@orpc/server/fetch'

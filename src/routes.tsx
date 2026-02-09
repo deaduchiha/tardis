@@ -2,6 +2,7 @@ import { createHashRouter } from 'react-router'
 import { authMiddleware } from './middlewares/auth-middleware'
 import DashboardLayout from './routes/dashboard/layout'
 import DashboardPage from './routes/dashboard/route'
+import Settings from './routes/dashboard/settings/route'
 import LoginPage from './routes/route'
 
 export const router = createHashRouter([
@@ -19,6 +20,10 @@ export const router = createHashRouter([
       {
         index: true,
         Component: DashboardPage,
+      },
+      {
+        path: '/dashboard/settings',
+        Component: Settings,
       },
     ],
   },

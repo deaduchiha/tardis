@@ -1,7 +1,7 @@
 import type { LoaderFunctionArgs } from 'react-router'
 
 import { useEffect, useState } from 'react'
-import { Outlet } from 'react-router'
+import { Link, Outlet } from 'react-router'
 import { toast } from 'sonner'
 import { AppSidebar } from '@/components/dashboard/app-sidebar'
 import {
@@ -54,6 +54,7 @@ function DashboardLayout() {
               orientation="vertical"
               className="data-[orientation=vertical]:h-full"
             />
+            <h1 className="text-sm">داشبورد مدیریتی فروشگاه استوک استور</h1>
           </header>
 
           <main className="p-4">

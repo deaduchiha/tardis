@@ -5,5 +5,6 @@ export default antfu({
   rules: {
     'no-console': 'off',
     'react/no-implicit-key': 'off',
+    'react-refresh/only-export-components': 'off',
   },
 })

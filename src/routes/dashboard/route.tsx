@@ -11,6 +11,7 @@ function DashboardPage() {
         </div>
         <div className="rounded-lg border p-4">
           <h2 className="mb-2 font-semibold">اطلاعات کاربر</h2>
+
         </div>
         <Link to="/">
           <Button variant="link">بازگشت به صفحه ورود</Button>

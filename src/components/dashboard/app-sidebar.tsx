@@ -1,5 +1,5 @@
-import { RiGamepadLine, RiLogoutBoxLine } from '@remixicon/react'
-import { Link, useNavigate } from 'react-router'
+import { RiGamepadLine } from '@remixicon/react'
+import { Link } from 'react-router'
 import {
   Sidebar,
   SidebarContent,
@@ -13,12 +13,10 @@ import {
   SidebarMenuItem,
 } from '@/components/ui/sidebar'
 import { DASHBOARD_SECTIONS } from '@/constants/dashboard-pages'
-import { removeAuthToken } from '@/lib/auth'
-import { Button } from '../ui/button'
+import { ModeToggle } from '../mode-toggle'
+import Logout from './logout'
 
 export function AppSidebar() {
-  const navigate = useNavigate()
-
   return (
     <Sidebar side="right">
       <SidebarHeader>
@@ -46,18 +44,12 @@ export function AppSidebar() {
           </SidebarGroup>
         ))}
       </SidebarContent>
-      <SidebarFooter>
-        <Button
-          variant="destructive"
-          onClick={async () => {
-            removeAuthToken()
-            navigate('/login')
-          }}
-          className="text-xs"
-        >
-          <RiLogoutBoxLine />
-          <span>خروج از حساب کاربری</span>
-        </Button>
+      <SidebarFooter className="flex flex-row">
+
+        <div className="flex-1">
+          <Logout />
+        </div>
+        <ModeToggle />
       </SidebarFooter>
     </Sidebar>
   )

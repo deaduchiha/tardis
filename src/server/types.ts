@@ -1,16 +1,16 @@
 import type { InferRouterInputs, InferRouterOutputs } from '@orpc/server'
-import type { auth } from './auth'
+import type { AuthSession, SessionUser } from './auth'
 import type { AppRouter } from './routers'
 
 /**
- * Auth session type (user + session from better-auth)
+ * Auth session type (user + session)
  */
-export type Session = typeof auth.$Infer.Session
+export type Session = AuthSession
 
 /**
- * User type from better-auth
+ * User type from auth session
  */
-export type User = Session['user']
+export type User = SessionUser
 
 /**
  * oRPC procedure input types

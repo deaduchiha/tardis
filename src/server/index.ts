@@ -1,23 +1,29 @@
 import process from 'node:process'
-import { serve } from '@hono/node-server'
 import { onError, ORPCError } from '@orpc/server'
 import { RPCHandler } from '@orpc/server/fetch'
-import { Hono } from 'hono'
-import { cors } from 'hono/cors'
-import { authRoutes } from './auth'
 import { appRouter } from './routers'
 
-const app = new Hono()
+const CORS_ORIGINS = ['http://localhost:5173', 'http://localhost:3000']
 
-app.use('*', cors({
-  origin: ['http://localhost:5173', 'http://localhost:3000'],
-  credentials: true,
-}))
+function corsHeaders(origin: string | null): HeadersInit {
+  const allowOrigin = origin && CORS_ORIGINS.includes(origin) ? origin : CORS_ORIGINS[0]
+  return {
+    'Access-Control-Allow-Origin': allowOrigin,
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    'Access-Control-Allow-Credentials': 'true',
+  }
+}
 
-app.route('/', authRoutes)
-
-const BODY_PARSER_METHODS = new Set(['arrayBuffer', 'blob', 'formData', 'json', 'text'] as const)
-type BodyParserMethod = (typeof BODY_PARSER_METHODS extends Set<infer T> ? T : never)
+function jsonResponse(body: unknown, init?: ResponseInit): Response {
+  return new Response(JSON.stringify(body), {
+    ...init,
+    headers: {
+      'Content-Type': 'application/json',
+      ...init?.headers,
+    },
+  })
+}
 
 const rpcHandler = new RPCHandler(appRouter, {
   interceptors: [
@@ -32,33 +38,46 @@ const rpcHandler = new RPCHandler(appRouter, {
   ],
 })
 
-app.use('/rpc/*', async (c, next) => {
-  const request = new Proxy(c.req.raw, {
-    get(target, prop) {
-      if (BODY_PARSER_METHODS.has(prop as BodyParserMethod)) {
-        return () => c.req[prop as BodyParserMethod]()
-      }
-      return Reflect.get(target, prop, target)
-    },
-  })
+async function handleRequest(request: Request): Promise<Response> {
+  const origin = request.headers.get('origin')
+  const headers = corsHeaders(origin)
 
-  const { matched, response } = await rpcHandler.handle(request, {
-    prefix: '/rpc',
-    context: { headers: request.headers },
-  })
-
-  if (matched) {
-    return c.newResponse(response.body, response)
+  if (request.method === 'OPTIONS') {
+    return new Response(null, { status: 204, headers })
   }
-  await next()
-})
 
-app.get('/', c => c.json({ message: 'Stock Store API', version: '1.0.0' }))
+  const url = new URL(request.url)
+
+  if (url.pathname.startsWith('/rpc')) {
+    const { matched, response } = await rpcHandler.handle(request, {
+      prefix: '/rpc',
+      context: { headers: request.headers },
+    })
+
+    if (matched) {
+      return new Response(response.body, {
+        status: response.status,
+        headers: { ...Object.fromEntries(response.headers), ...headers },
+      })
+    }
+  }
+
+  if (url.pathname === '/') {
+    return jsonResponse(
+      { message: 'Stock Store API', version: '1.0.0' },
+      { headers },
+    )
+  }
+
+  return jsonResponse({ error: 'Not found' }, { status: 404, headers })
+}
 
 const port = Number(process.env.PORT) || 3000
 
-serve({ fetch: app.fetch, port }, (info) => {
-  console.log(`Server running at http://localhost:${info.port}`)
-  console.log(`  - Auth: http://localhost:${info.port}/api/auth/*`)
-  console.log(`  - RPC:  http://localhost:${info.port}/rpc/*`)
+const server = Bun.serve({
+  port,
+  fetch: handleRequest,
 })
+
+console.log(`Server running at http://localhost:${server.port}`)
+console.log(`  - RPC:  http://localhost:${server.port}/rpc/*`)

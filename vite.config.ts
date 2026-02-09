@@ -8,7 +8,6 @@ import electron from 'vite-plugin-electron/simple'
 export default defineConfig({
   server: {
     proxy: {
-      '/api': 'http://localhost:3000',
       '/rpc': 'http://localhost:3000',
     },
   },

@@ -1,18 +1,20 @@
 import { createHashRouter } from 'react-router'
-import DashboardLayout, { dashboardLayoutLoader } from './routes/dashboard/layout'
+import { authMiddleware } from './middlewares/auth-middleware'
+import DashboardLayout from './routes/dashboard/layout'
 import DashboardPage from './routes/dashboard/route'
-import LoginPage, { loginLoader } from './routes/route'
+import LoginPage from './routes/route'
 
 export const router = createHashRouter([
   {
     path: '/',
     Component: LoginPage,
-    // loader: loginLoader,
+    loader: LoginPage.loader,
   },
   {
     path: '/dashboard',
     Component: DashboardLayout,
-    loader: dashboardLayoutLoader,
+    middleware: [authMiddleware],
+    loader: DashboardLayout.loader,
     children: [
       {
         index: true,

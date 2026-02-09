@@ -9,7 +9,7 @@ import require$$0, { join } from "path";
 import { relations, getTableColumns, and, eq, like, or, asc, desc, sql, gte, lte, ne } from "drizzle-orm";
 import * as cheerio from "cheerio";
 import jwt from "jsonwebtoken";
-import process$1 from "node:process";
+import "node:process";
 import { migrate } from "drizzle-orm/libsql/migrator";
 import { drizzle } from "drizzle-orm/libsql/node";
 import { customType, sqliteTable, integer, text, uniqueIndex } from "drizzle-orm/sqlite-core";
@@ -514,7 +514,7 @@ function getDbPaths() {
 let db;
 function getMigrationsPath() {
   {
-    return join$1(process$1.resourcesPath, "migrations");
+    return join$1(import.meta.dirname, "../../src/server/db/migrations");
   }
 }
 async function initializeDb() {

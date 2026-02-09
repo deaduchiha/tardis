@@ -1,10 +1,11 @@
 import { defineConfig } from 'drizzle-kit'
+import { getDbPaths } from './src/server/utils/platform-dir'
 
 export default defineConfig({
-  schema: './src/server/schema.ts',
-  out: './src/server/drizzle',
   dialect: 'sqlite',
   dbCredentials: {
-    url: process.env.DATABASE_URL ?? 'file:./local.db',
+    url: `file:${getDbPaths()}`,
   },
+  schema: './src/server/db/schema.ts',
+  out: './src/server/db/migrations',
 })

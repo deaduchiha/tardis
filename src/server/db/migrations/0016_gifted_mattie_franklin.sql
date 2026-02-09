@@ -1,0 +1,1 @@
+ALTER TABLE `currencies` RENAME COLUMN "symb" TO "symbol";

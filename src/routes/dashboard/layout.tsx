@@ -1,49 +1,50 @@
 import type { LoaderFunctionArgs } from 'react-router'
-import { createContext, useContext, useEffect } from 'react'
-import { Outlet, redirect, useLoaderData } from 'react-router'
+
+import { useEffect, useState } from 'react'
+import { Outlet } from 'react-router'
+import { toast } from 'sonner'
 import { AppSidebar } from '@/components/dashboard/app-sidebar'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { Separator } from '@/components/ui/separator'
 import {
   SidebarInset,
   SidebarProvider,
   SidebarTrigger,
 } from '@/components/ui/sidebar'
-import { getSession } from '@/lib/auth-client'
-
-export type DashboardSession = Exclude<
-  Awaited<ReturnType<typeof dashboardLayoutLoader>>,
-  Response
->
-
-const DashboardSessionContext = createContext<DashboardSession | null>(null)
-
-export function useDashboardSession() {
-  const ctx = useContext(DashboardSessionContext)
-  if (!ctx) {
-    throw new Error('useDashboardSession must be used within DashboardLayout')
-  }
-  return ctx
-}
+import { userContext } from '@/middlewares/auth-middleware'
+import { api } from '@/server/api/client'
 
 function DashboardLayout() {
-  const sessionData = useLoaderData() as DashboardSession
+  const [showCurrenciesUpdatePrompt, setShowCurrenciesUpdatePrompt] = useState(false)
 
   useEffect(() => {
-    const handlePageShow = (event: PageTransitionEvent) => {
-      if (event.persisted) {
-        getSession().then(({ data }) => {
-          if (!data) {
-            window.location.replace('/#/')
-          }
-        })
-      }
-    }
-    window.addEventListener('pageshow', handlePageShow)
-    return () => window.removeEventListener('pageshow', handlePageShow)
+    if (typeof window === 'undefined')
+      return
+
+    // Only ask once per app session
+    if (sessionStorage.getItem('askedCurrenciesUpdate') === 'true')
+      return
+
+    // Only when we appear to be online
+    if (!navigator.onLine)
+      return
+
+    sessionStorage.setItem('askedCurrenciesUpdate', 'true')
+    // eslint-disable-next-line react-hooks-extra/no-direct-set-state-in-use-effect
+    setShowCurrenciesUpdatePrompt(true)
   }, [])
 
   return (
-    <DashboardSessionContext.Provider value={sessionData}>
+    <>
       <SidebarProvider>
         <AppSidebar />
         <SidebarInset>
@@ -58,19 +59,49 @@ function DashboardLayout() {
           <main className="p-4">
             <Outlet />
           </main>
+
+          <AlertDialog open={showCurrenciesUpdatePrompt} onOpenChange={setShowCurrenciesUpdatePrompt}>
+            <AlertDialogContent size="sm" dir="rtl">
+              <AlertDialogHeader>
+                <AlertDialogTitle>به‌روزرسانی قیمت ارزها</AlertDialogTitle>
+                <AlertDialogDescription>
+                  سیستم به اینترنت متصل است. آیا می‌خواهید قیمت ارزها (دلار، یورو، درهم و تومان) را به‌صورت خودکار از tgju به‌روزرسانی کنید؟
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogAction
+                  onClick={async () => {
+                    try {
+                      toast.loading('در حال به‌روزرسانی قیمت ارزها...', { id: 'currencies-update' })
+                      await api.currencies.updateCurrenciesFromTGJU({})
+                      toast.success('قیمت ارزها با موفقیت به‌روزرسانی شد', { id: 'currencies-update' })
+                      setShowCurrenciesUpdatePrompt(false)
+                    }
+                    catch (_error) {
+                      toast.error('خطا در دریافت قیمت ارزها')
+                    }
+                  }}
+                // disabled={isPending}
+                >
+                  بله، به‌روزرسانی کن
+                </AlertDialogAction>
+                <AlertDialogCancel
+                  // disabled={isPending}
+                >
+                  بعداً
+                </AlertDialogCancel>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         </SidebarInset>
       </SidebarProvider>
-    </DashboardSessionContext.Provider>
+    </>
   )
 }
 
-export async function dashboardLayoutLoader(_args: LoaderFunctionArgs) {
-  const { data: session } = await getSession()
-  if (!session) {
-    return redirect('/')
-  }
-
-  return { session, user: session.user }
+DashboardLayout.loader = ({ context }: LoaderFunctionArgs) => {
+  const user = context.get(userContext)
+  return { user }
 }
 
 export default DashboardLayout

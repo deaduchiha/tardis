@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query'
 import { Controller, useForm } from 'react-hook-form'
-import { redirect, useNavigate } from 'react-router'
+import { useNavigate } from 'react-router'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -11,46 +11,41 @@ import {
 } from '@/components/ui/card'
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import * as authClient from '@/lib/auth-client'
+import { removeAuthToken, setAuthToken } from '@/lib/auth'
 import { cn } from '@/lib/utils'
-
-export async function loginLoader() {
-  const { data } = await authClient.getSession()
-  if (data)
-    return redirect('/dashboard')
-  return null
-}
+import { apiClient } from '@/server/api/client'
 
 function LoginPage() {
   const navigate = useNavigate()
   const form = useForm({
     defaultValues: {
-      username: '',
-      password: '',
+      username: 'admin',
+      password: 'admin123',
     },
   })
 
-  const { mutate: login, isPending } = useMutation({
-    mutationFn: async (values: { username: string, password: string }) => {
-      const result = await authClient.login(values.username, values.password)
-      return result
+  const { mutate, isPending } = useMutation(apiClient.user.login.mutationOptions({
+    meta: {
+      form,
     },
-    onSuccess() {
+    onSuccess(data) {
+      setAuthToken(data.token)
       navigate('/dashboard')
     },
     onError(e) {
-      const message = e instanceof Error ? e.message : 'ورود ناموفق بود'
-      if (message.includes('Invalid') || message.includes('invalid')) {
-        form.setError('root', { message: 'نام کاربری یا رمز عبور صحیح نیست' })
-      }
-      else {
-        form.setError('root', { message })
+      if (e.message === 'Invalid username or password') {
+        form.setError('root', {
+          message: 'نام کاربری یا رمز عبور صحیح نیست',
+        })
       }
     },
-  })
+  }))
 
   const onSubmit = form.handleSubmit((values) => {
-    login({ username: values.username, password: values.password })
+    mutate({
+      username: values.username,
+      password: values.password,
+    })
   })
 
   return (
@@ -132,3 +127,7 @@ function LoginPage() {
 }
 
 export default LoginPage
+
+LoginPage.loader = () => {
+  removeAuthToken()
+}

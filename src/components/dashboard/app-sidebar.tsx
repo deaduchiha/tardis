@@ -1,5 +1,5 @@
 import { RiGamepadLine, RiLogoutBoxLine } from '@remixicon/react'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import {
   Sidebar,
   SidebarContent,
@@ -13,10 +13,12 @@ import {
   SidebarMenuItem,
 } from '@/components/ui/sidebar'
 import { DASHBOARD_SECTIONS } from '@/constants/dashboard-pages'
-import { deleteSession } from '@/lib/auth-client'
+import { removeAuthToken } from '@/lib/auth'
 import { Button } from '../ui/button'
 
 export function AppSidebar() {
+  const navigate = useNavigate()
+
   return (
     <Sidebar side="right">
       <SidebarHeader>
@@ -48,8 +50,8 @@ export function AppSidebar() {
         <Button
           variant="destructive"
           onClick={async () => {
-            await deleteSession()
-            window.location.replace('/#/')
+            removeAuthToken()
+            navigate('/login')
           }}
           className="text-xs"
         >

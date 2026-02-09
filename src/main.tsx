@@ -28,11 +28,6 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
   </StrictMode>,
 )
 
-// Use contextBridge
-window.ipcRenderer.on('main-process-message', (_event, message) => {
-  console.log(message)
-})
-
 window.addEventListener('keydown', (e) => {
   if ((e.metaKey || e.ctrlKey) && e.key === '[') {
     const isLoginPage = !window.location.hash || window.location.hash === '#/' || window.location.hash === '#'

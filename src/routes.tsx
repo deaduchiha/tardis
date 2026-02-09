@@ -7,13 +7,12 @@ export const router = createHashRouter([
   {
     path: '/',
     Component: LoginPage,
-    loader: loginLoader,
+    // loader: loginLoader,
   },
   {
     path: '/dashboard',
     Component: DashboardLayout,
     loader: dashboardLayoutLoader,
-    shouldRevalidate: () => true,
     children: [
       {
         index: true,

@@ -1,10 +1,6 @@
 import { os } from '@orpc/server'
 import { z } from 'zod'
-
-export const ping = os.input(z.void()).handler(async () => ({
-  message: 'pong',
-  timestamp: Date.now(),
-}))
+import { authedProcedure } from '../middleware'
 
 export const greet = os
   .input(
@@ -21,9 +17,14 @@ export const greet = os
     message: `Hello, ${input.name}!`,
   }))
 
-export const appRouter = {
-  ping,
-  greet,
-}
+export const me = authedProcedure
+  .input(z.void())
+  .handler(async ({ context }) => ({
+    user: context.user,
+    session: context.session,
+  }))
 
-export type AppRouter = typeof appRouter
+export const exampleRouter = {
+  greet,
+  me,
+}

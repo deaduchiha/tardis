@@ -1,10 +1,10 @@
 import { serve } from '@hono/node-server'
-import { onError } from '@orpc/server'
+import { onError, ORPCError } from '@orpc/server'
 import { RPCHandler } from '@orpc/server/fetch'
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
 import { auth } from './auth'
-import { appRouter } from './router'
+import { appRouter } from './routers'
 
 const app = new Hono()
 
@@ -21,7 +21,12 @@ type BodyParserMethod = (typeof BODY_PARSER_METHODS extends Set<infer T> ? T : n
 const rpcHandler = new RPCHandler(appRouter, {
   interceptors: [
     onError((error) => {
-      console.error('[oRPC]', error)
+      if (error instanceof ORPCError) {
+        console.error('[oRPC]', error.code, error.message)
+      }
+      else {
+        console.error('[oRPC]', error)
+      }
     }),
   ],
 })
@@ -38,7 +43,7 @@ app.use('/rpc/*', async (c, next) => {
 
   const { matched, response } = await rpcHandler.handle(request, {
     prefix: '/rpc',
-    context: {},
+    context: { headers: request.headers },
   })
 
   if (matched) {

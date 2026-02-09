@@ -26,7 +26,7 @@ export function getDbPaths() {
 }
 
 export function getTempDir() {
-  const tempPath = join(getAppPaths().temp, 'partow-temp')
+  const tempPath = join(getAppPaths().temp, 'stock-store-temp')
   createDirIfNotExists(tempPath)
   return tempPath
 }

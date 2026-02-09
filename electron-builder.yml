@@ -1,5 +1,5 @@
-appId: com.nikzad-softwares.partow
-productName: partow
+appId: com.nikzad-softwares.stock-store
+productName: stock-store
 directories:
   buildResources: build
 files:
@@ -15,7 +15,7 @@ extraResources:
 asarUnpack:
   - resources/**
 win:
-  executableName: partow
+  executableName: stock-store
   target:
     - target: nsis
       arch:

@@ -46,7 +46,7 @@ jobs:
       - name: Upload mac artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: partow-macos
+          name: stock-store-macos
           path: |
             dist/*.dmg
 
@@ -90,5 +90,5 @@ jobs:
       - name: Upload windows artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: partow-win
+          name: stock-store-win
           path: dist/*setup*.exe

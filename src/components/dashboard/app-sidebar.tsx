@@ -66,11 +66,11 @@ export function AppSidebar() {
 function SidebarHeaderContent() {
   return (
     <div className="flex items-center gap-2 px-2 py-1.5">
-      <div className="flex items-center justify-center size-6 bg-primary text-primary-foreground">
-        <RiGamepadLine className="size-3.5" />
+      <div className="flex items-center justify-center size-6 bg-muted text-primary">
+        <RiGamepadLine />
       </div>
       <div className="flex flex-col gap-0.5">
-        <h1 className="text-sm font-semibold leading-none">گالری عینک پرتو</h1>
+        <h1 className="text-sm font-semibold leading-none">استوک استور</h1>
         <p className="text-[10px] text-muted-foreground leading-none">سیستم مدیریت</p>
       </div>
     </div>

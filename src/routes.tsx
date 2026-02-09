@@ -6,7 +6,7 @@ import LoginPage from './routes/route'
 
 export const router = createHashRouter([
   {
-    path: '/',
+    path: '/login',
     Component: LoginPage,
     loader: LoginPage.loader,
   },

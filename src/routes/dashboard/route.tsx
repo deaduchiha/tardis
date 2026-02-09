@@ -11,11 +11,6 @@ function DashboardPage() {
         </div>
         <div className="rounded-lg border p-4">
           <h2 className="mb-2 font-semibold">اطلاعات کاربر</h2>
-          {/* <p className="text-muted-foreground">
-            {user?.name}
-            {' — '}
-            {user?.email}
-          </p> */}
         </div>
         <Link to="/">
           <Button variant="link">بازگشت به صفحه ورود</Button>

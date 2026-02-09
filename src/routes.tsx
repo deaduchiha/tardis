@@ -1,12 +1,13 @@
 import { createHashRouter } from 'react-router'
 import DashboardLayout, { dashboardLayoutLoader } from './routes/dashboard/layout'
 import DashboardPage from './routes/dashboard/route'
-import LoginPage from './routes/route'
+import LoginPage, { loginLoader } from './routes/route'
 
 export const router = createHashRouter([
   {
     path: '/',
     Component: LoginPage,
+    loader: loginLoader,
   },
   {
     path: '/dashboard',

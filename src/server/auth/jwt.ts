@@ -1,4 +1,6 @@
+import { Buffer } from 'node:buffer'
 import crypto from 'node:crypto'
+import process from 'node:process'
 
 const ALGORITHM = 'HS256'
 const TOKEN_EXPIRY = 60 * 60 * 24 * 30 // 30 days
@@ -75,12 +77,17 @@ export function verifyToken(token: string): JWTPayload | null {
 }
 
 export function getTokenFromHeaders(headers: Headers): string | null {
+  const auth = headers.get('authorization')
+  if (auth?.startsWith('Bearer ')) {
+    return auth.slice(7)
+  }
+
   const cookie = headers.get('cookie')
   if (!cookie)
     return null
 
   const match = cookie.match(new RegExp(`${SESSION_COOKIE}=([^;]+)`))
-  return match ? decodeURIComponent(match[1]) : null
+  return match ? decodeURIComponent(match[1].trim()) : null
 }
 
 export { SESSION_COOKIE, TOKEN_EXPIRY }

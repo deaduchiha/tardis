@@ -1,3 +1,4 @@
+import process from 'node:process'
 import { eq } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
@@ -10,7 +11,7 @@ import {
   TOKEN_EXPIRY,
   verifyToken,
 } from './jwt'
-import { hashPassword, verifyPassword } from './password'
+import { verifyPassword } from './password'
 
 export const authRoutes = new Hono()
 
@@ -65,6 +66,7 @@ authRoutes.post('/api/auth/login', async (c) => {
         email: foundUser.email,
         username: foundUser.username,
       },
+      token,
     })
   }
   catch (err) {

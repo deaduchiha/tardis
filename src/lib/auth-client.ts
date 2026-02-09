@@ -1,7 +1,24 @@
+const STORAGE_KEY = 'session_token'
+
 function getBaseUrl() {
   const url = (import.meta as { env?: { VITE_API_URL?: string } }).env?.VITE_API_URL
   if (url) return url
   return typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000'
+}
+
+function getStoredToken(): string | null {
+  if (typeof window === 'undefined') return null
+  return localStorage.getItem(STORAGE_KEY)
+}
+
+function setStoredToken(token: string): void {
+  if (typeof window === 'undefined') return
+  localStorage.setItem(STORAGE_KEY, token)
+}
+
+function clearStoredToken(): void {
+  if (typeof window === 'undefined') return
+  localStorage.removeItem(STORAGE_KEY)
 }
 
 export interface SessionUser {
@@ -17,9 +34,13 @@ export interface Session {
 }
 
 export async function getSession(): Promise<{ data: Session | null }> {
+  const token = getStoredToken()
+  const headers: Record<string, string> = { 'Cache-Control': 'no-store' }
+  if (token) headers.Authorization = `Bearer ${token}`
+
   const res = await fetch(`${getBaseUrl()}/api/auth/session`, {
     credentials: 'include',
-    headers: { 'Cache-Control': 'no-store' },
+    headers,
   })
   const json = await res.json()
   return { data: json.data }
@@ -39,10 +60,12 @@ export async function login(username: string, password: string): Promise<{ user:
   }
 
   const json = await res.json()
+  if (json.token) setStoredToken(json.token)
   return { user: json.user }
 }
 
 export async function deleteSession(): Promise<void> {
+  clearStoredToken()
   await fetch(`${getBaseUrl()}/api/auth/logout`, {
     method: 'POST',
     credentials: 'include',

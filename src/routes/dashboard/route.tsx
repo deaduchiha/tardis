@@ -14,7 +14,7 @@ function DashboardPage() {
 
   return (
     <div className="flex min-h-svh flex-col p-6">
-      <div className="mx-auto w-full max-w-2xl space-y-6">
+      <div className="space-y-6">
         <div className="flex items-center justify-between">
           <h1 className="text-2xl font-bold">داشبورد</h1>
           <Button variant="outline" onClick={handleSignOut}>

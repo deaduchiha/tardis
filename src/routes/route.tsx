@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query'
 import { Controller, useForm } from 'react-hook-form'
-import { useNavigate } from 'react-router'
+import { redirect, useNavigate } from 'react-router'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -13,6 +13,13 @@ import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field
 import { Input } from '@/components/ui/input'
 import * as authClient from '@/lib/auth-client'
 import { cn } from '@/lib/utils'
+
+export async function loginLoader() {
+  const { data } = await authClient.getSession()
+  if (data)
+    return redirect('/dashboard')
+  return null
+}
 
 function LoginPage() {
   const navigate = useNavigate()

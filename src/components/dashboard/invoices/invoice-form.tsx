@@ -420,7 +420,7 @@ function InvoiceForm({ invoice, onSuccess }: InvoiceFormProps) {
               </Field>
             </div>
 
-            <Field>
+            <Field className="border mt-4 p-2">
               <FieldLabel>خلاصه مبالغ فاکتور</FieldLabel>
               <FieldContent>
                 <div className="flex flex-wrap gap-4 text-[11px] md:text-xs">

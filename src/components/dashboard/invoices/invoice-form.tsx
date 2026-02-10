@@ -217,6 +217,12 @@ function InvoiceForm({ invoice, onSuccess }: InvoiceFormProps) {
     return Math.max(0, itemsTotal - d)
   }, [itemsTotal, discount])
 
+  const remainingAmount = useMemo(() => {
+    const total = invoiceTotal || 0
+    const paid = paidAmount || 0
+    return Math.max(0, total - paid)
+  }, [invoiceTotal, paidAmount])
+
   const mutation = useMutation(
     apiClient.invoices.createOrUpdateInvoice.mutationOptions({
       onSuccess() {
@@ -415,23 +421,30 @@ function InvoiceForm({ invoice, onSuccess }: InvoiceFormProps) {
             </div>
 
             <Field>
-              <FieldLabel>جمع مبالغ آیتم‌ها</FieldLabel>
+              <FieldLabel>خلاصه مبالغ فاکتور</FieldLabel>
               <FieldContent>
-                <div className="text-xs">
-                  {new Intl.NumberFormat('fa-IR').format(itemsTotal)}
-                  {' '}
-                  تومان
-                </div>
-              </FieldContent>
-            </Field>
-
-            <Field>
-              <FieldLabel>مبلغ نهایی فاکتور (پس از تخفیف)</FieldLabel>
-              <FieldContent>
-                <div className="text-sm font-semibold">
-                  {new Intl.NumberFormat('fa-IR').format(invoiceTotal)}
-                  {' '}
-                  تومان
+                <div className="flex flex-wrap gap-4 text-[11px] md:text-xs">
+                  <span>
+                    جمع آیتم‌ها:
+                    {' '}
+                    <strong>{new Intl.NumberFormat('fa-IR').format(itemsTotal)}</strong>
+                    {' '}
+                    تومان
+                  </span>
+                  <span>
+                    مبلغ نهایی (بعد از تخفیف):
+                    {' '}
+                    <strong>{new Intl.NumberFormat('fa-IR').format(invoiceTotal)}</strong>
+                    {' '}
+                    تومان
+                  </span>
+                  <span>
+                    مانده پرداخت:
+                    {' '}
+                    <strong>{new Intl.NumberFormat('fa-IR').format(remainingAmount)}</strong>
+                    {' '}
+                    تومان
+                  </span>
                 </div>
               </FieldContent>
             </Field>

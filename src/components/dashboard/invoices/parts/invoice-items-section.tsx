@@ -1,5 +1,4 @@
 import type { InvoiceFormValues } from './types'
-import type { ApiClientOutputs } from '@/server/api/client'
 import { useFieldArray, useFormContext } from 'react-hook-form'
 import { FieldArrayTable } from '@/components/field-array-table'
 import { FieldError } from '@/components/ui/field'
@@ -10,11 +9,7 @@ import {
   useServiceColumns,
 } from './item-columns'
 
-interface InvoiceItemsSectionProps {
-  products: ApiClientOutputs['products']['getProducts']['data']
-}
-
-export function InvoiceItemsSection({ products }: InvoiceItemsSectionProps) {
+export function InvoiceItemsSection() {
   const { control, watch, formState: { errors } } = useFormContext<InvoiceFormValues>()
   const type = watch('type')
 
@@ -25,8 +20,8 @@ export function InvoiceItemsSection({ products }: InvoiceItemsSectionProps) {
 
   const serviceColumns = useServiceColumns()
   const repairColumns = useRepairColumns()
-  const sellColumns = useSellColumns(products)
-  const buyColumns = useBuyColumns(products)
+  const sellColumns = useSellColumns()
+  const buyColumns = useBuyColumns()
 
   return (
     <div className="w-full space-y-4 border p-3">

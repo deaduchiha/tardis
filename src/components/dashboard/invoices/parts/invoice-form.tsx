@@ -28,16 +28,6 @@ export function InvoiceForm({ invoice, onSuccess }: InvoiceFormProps) {
         },
   )
 
-  const { data: productsData } = useQuery(
-    apiClient.products.getProducts.queryOptions({
-      input: {
-        page: 1,
-        pageSize: 200,
-        sort: { field: 'id', direction: 'desc' },
-      },
-    }),
-  )
-
   const { data: banksData } = useQuery(
     apiClient.banks.getBanks.queryOptions({
       input: {
@@ -48,7 +38,6 @@ export function InvoiceForm({ invoice, onSuccess }: InvoiceFormProps) {
     }),
   )
 
-  const products = productsData?.data ?? []
   const banksList = banksData?.data ?? []
 
   const form = useForm<InvoiceFormValues>({
@@ -148,7 +137,7 @@ export function InvoiceForm({ invoice, onSuccess }: InvoiceFormProps) {
         </FieldGroup>
 
         <FieldGroup className="w-full space-y-4">
-          <InvoiceItemsSection products={products} />
+          <InvoiceItemsSection />
         </FieldGroup>
       </form>
     </FormProvider>

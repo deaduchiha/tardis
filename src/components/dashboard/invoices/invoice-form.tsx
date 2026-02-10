@@ -496,7 +496,8 @@ function InvoiceHeaderFields({ customers, banks, isSubmitting, isEdit }: Invoice
                         captionLayout="dropdown"
                         selected={selectedDate}
                         onSelect={(date) => {
-                          if (!date) return
+                          if (!date)
+                            return
                           field.onChange(toLocalDateString(date))
                           document.getElementById('invoice-form-createdDate')?.click()
                         }}
@@ -910,7 +911,7 @@ function InvoiceItemsSection({ products }: InvoiceItemsSectionProps) {
   ]
 
   return (
-    <div className="w-full space-y-4 rounded-md border p-3">
+    <div className="w-full space-y-4 border p-3">
       {type === 'service' && (
         <FieldArrayTable
           title="آیتم‌های سرویس"

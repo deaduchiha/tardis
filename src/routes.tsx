@@ -4,6 +4,8 @@ import CustomersPage from './routes/dashboard/customers/route'
 import DashboardLayout from './routes/dashboard/layout'
 import DashboardPage from './routes/dashboard/route'
 import Settings from './routes/dashboard/settings/route'
+import ProductsPage from './routes/dashboard/products/route'
+import BanksPage from './routes/dashboard/banks/route'
 import LoginPage from './routes/route'
 
 export const router = createHashRouter([
@@ -25,6 +27,14 @@ export const router = createHashRouter([
       {
         path: '/dashboard/customers',
         Component: CustomersPage,
+      },
+      {
+        path: '/dashboard/products',
+        Component: ProductsPage,
+      },
+      {
+        path: '/dashboard/banks',
+        Component: BanksPage,
       },
       {
         path: '/dashboard/settings',

@@ -1,0 +1,426 @@
+import { ORPCError } from '@orpc/server'
+import { and, eq, inArray } from 'drizzle-orm'
+import z from 'zod'
+import { authMiddleware } from '@/server/api/middleware'
+import { db } from '@/server/db'
+import { listQueryInputSchema, runListQuery } from '@/server/db/list-query'
+import { banks, invoiceItems, invoices, products } from '@/server/db/schema'
+
+const getInvoices = authMiddleware
+  .input(listQueryInputSchema(invoices))
+  .handler(async ({ input }) => {
+    const { items, pagination } = await runListQuery({
+      table: invoices,
+      input,
+      searchColumns: ['description'],
+      defaultSort: { field: 'id', direction: 'desc' },
+    })
+
+    return {
+      success: true,
+      data: items,
+      pagination,
+    }
+  })
+
+const getInvoice = authMiddleware
+  .input(z.object({
+    id: z.coerce.number().int().min(1),
+  }))
+  .handler(async ({ input }) => {
+    const invoice = await db
+      .select()
+      .from(invoices)
+      .where(eq(invoices.id, input.id))
+      .get()
+
+    if (!invoice) {
+      throw new ORPCError('NOT_FOUND', {
+        message: 'Invoice not found',
+      })
+    }
+
+    const items = await db
+      .select()
+      .from(invoiceItems)
+      .where(eq(invoiceItems.invoiceId, invoice.id))
+
+    return {
+      success: true,
+      invoice,
+      items,
+    }
+  })
+
+const serviceItemSchema = z.object({
+  name: z.string().trim().min(1),
+  price: z.coerce.number().int().min(0),
+})
+
+const repairItemSchema = z.object({
+  name: z.string().trim().min(1),
+  description: z.string().trim().min(1),
+  price: z.coerce.number().int().min(0),
+})
+
+const sellItemSchema = z.object({
+  productId: z.coerce.number().int().min(1),
+  qty: z.coerce.number().int().min(1),
+  price: z.coerce.number().int().min(0),
+})
+
+const buyItemSchema = z.object({
+  productId: z.coerce.number().int().min(1),
+  qty: z.coerce.number().int().min(1),
+  price: z.coerce.number().int().min(0),
+})
+
+const createOrUpdateInvoiceInput = z.object({
+  id: z.coerce.number().int().min(1).optional(),
+  deliveryDate: z.coerce.date().optional(),
+  createdDate: z.coerce.date().optional(),
+  discount: z.coerce.number().int().min(0).default(0),
+  paidAmount: z.coerce.number().int().min(0).default(0),
+  description: z.string().trim().optional(),
+  type: z.enum(['sell', 'service', 'repair', 'buy']),
+  customerId: z.coerce.number().int().min(1).optional(),
+  bankId: z.coerce.number().int().min(1).optional(),
+  status: z.enum(['draft', 'paid', 'canceled']).optional(),
+  serviceItems: z.array(serviceItemSchema).optional(),
+  repairItems: z.array(repairItemSchema).optional(),
+  sellItems: z.array(sellItemSchema).optional(),
+  buyItems: z.array(buyItemSchema).optional(),
+})
+
+const createOrUpdateInvoice = authMiddleware
+  .input(createOrUpdateInvoiceInput)
+  .handler(async ({ input }) => {
+    return db.transaction(async (tx) => {
+      const isUpdate = !!input.id
+
+      if (!input.bankId) {
+        throw new ORPCError('BAD_REQUEST', { message: 'Bank is required' })
+      }
+
+      // Validate bank exists
+      const bank = await tx
+        .select()
+        .from(banks)
+        .where(eq(banks.id, input.bankId))
+        .get()
+
+      if (!bank) {
+        throw new ORPCError('BAD_REQUEST', { message: 'Selected bank not found' })
+      }
+
+      // Prepare items based on type
+      const serviceItems = input.serviceItems ?? []
+      const repairItems = input.repairItems ?? []
+      const sellItems = input.sellItems ?? []
+      const buyItems = input.buyItems ?? []
+
+      // Basic type → items validation
+      if (input.type === 'service' && !serviceItems.length)
+        throw new ORPCError('BAD_REQUEST', { message: 'Service invoice must have at least one service item' })
+      if (input.type === 'repair' && !repairItems.length)
+        throw new ORPCError('BAD_REQUEST', { message: 'Repair invoice must have at least one repair item' })
+      if (input.type === 'sell' && !sellItems.length)
+        throw new ORPCError('BAD_REQUEST', { message: 'Sell invoice must have at least one sell item' })
+      if (input.type === 'buy' && !buyItems.length)
+        throw new ORPCError('BAD_REQUEST', { message: 'Buy invoice must have at least one buy item' })
+
+      // Enforce stock rules for sell
+      if (input.type === 'sell') {
+        const productIds = Array.from(new Set(sellItems.map(i => i.productId)))
+        const existingProducts = await tx
+          .select()
+          .from(products)
+          .where(inArray(products.id, productIds))
+
+        const productMap = new Map(existingProducts.map(p => [p.id, p]))
+
+        for (const item of sellItems) {
+          const product = productMap.get(item.productId)
+          if (!product) {
+            throw new ORPCError('BAD_REQUEST', {
+              message: `Product with id ${item.productId} not found`,
+            })
+          }
+
+          if (item.qty > product.qty) {
+            throw new ORPCError('BAD_REQUEST', {
+              message: `Not enough stock for product "${product.name}". Available: ${product.qty}, requested: ${item.qty}`,
+            })
+          }
+        }
+      }
+
+      // Calculate totals
+      const serviceTotal = serviceItems.reduce((sum, item) => sum + item.price, 0)
+      const repairTotal = repairItems.reduce((sum, item) => sum + item.price, 0)
+      const sellTotal = sellItems.reduce((sum, item) => sum + item.price * item.qty, 0)
+      const buyTotal = buyItems.reduce((sum, item) => sum + item.price * item.qty, 0)
+
+      const itemsTotal = serviceTotal + repairTotal + sellTotal + buyTotal
+      const discount = input.discount ?? 0
+      const totalPrice = Math.max(0, itemsTotal - discount)
+
+      const now = new Date()
+      const createdDate = input.createdDate ?? now
+
+      let invoiceId: number
+
+      if (isUpdate) {
+        const [existing] = await tx
+          .update(invoices)
+          .set({
+            deliveryDate: input.deliveryDate ?? null,
+            discount,
+            paidAmount: input.paidAmount ?? 0,
+            description: input.description,
+            type: input.type,
+            status: input.status ?? 'draft',
+            customerId: input.customerId,
+            bankId: input.bankId,
+            totalPrice,
+          })
+          .where(eq(invoices.id, input.id!))
+          .returning()
+
+        if (!existing) {
+          throw new ORPCError('NOT_FOUND', { message: 'Invoice not found' })
+        }
+
+        invoiceId = existing.id
+
+        // Replace items for update
+        await tx
+          .delete(invoiceItems)
+          .where(eq(invoiceItems.invoiceId, invoiceId))
+      }
+      else {
+        const [created] = await tx
+          .insert(invoices)
+          .values({
+            deliveryDate: input.deliveryDate ?? null,
+            createdDate,
+            discount,
+            paidAmount: input.paidAmount ?? 0,
+            description: input.description,
+            type: input.type,
+            status: input.status ?? 'draft',
+            customerId: input.customerId,
+            bankId: input.bankId,
+            totalPrice,
+          })
+          .returning()
+
+        if (!created) {
+          throw new ORPCError('INTERNAL_SERVER_ERROR', { message: 'Failed to create invoice' })
+        }
+
+        invoiceId = created.id
+      }
+
+      // Insert items
+      const itemsToInsert: Parameters<typeof tx.insert<typeof invoiceItems>>[0]['values'] = []
+
+      for (const item of serviceItems) {
+        itemsToInsert.push({
+          invoiceId,
+          kind: 'service',
+          name: item.name,
+          description: null,
+          productId: null,
+          productName: null,
+          qty: 1,
+          price: item.price,
+          totalPrice: item.price,
+        } as any)
+      }
+
+      for (const item of repairItems) {
+        itemsToInsert.push({
+          invoiceId,
+          kind: 'repair',
+          name: item.name,
+          description: item.description,
+          productId: null,
+          productName: null,
+          qty: 1,
+          price: item.price,
+          totalPrice: item.price,
+        } as any)
+      }
+
+      if (sellItems.length) {
+        const productIds = Array.from(new Set(sellItems.map(i => i.productId)))
+        const existingProducts = await tx
+          .select()
+          .from(products)
+          .where(inArray(products.id, productIds))
+
+        const productMap = new Map(existingProducts.map(p => [p.id, p]))
+
+        for (const item of sellItems) {
+          const product = productMap.get(item.productId)!
+          itemsToInsert.push({
+            invoiceId,
+            kind: 'sell',
+            name: null,
+            description: null,
+            productId: product.id,
+            productName: product.name,
+            qty: item.qty,
+            price: item.price,
+            totalPrice: item.price * item.qty,
+          } as any)
+        }
+      }
+
+      if (buyItems.length) {
+        const productIds = Array.from(new Set(buyItems.map(i => i.productId)))
+        const existingProducts = await tx
+          .select()
+          .from(products)
+          .where(inArray(products.id, productIds))
+
+        const productMap = new Map(existingProducts.map(p => [p.id, p]))
+
+        for (const item of buyItems) {
+          const product = productMap.get(item.productId)
+          if (!product) {
+            throw new ORPCError('BAD_REQUEST', {
+              message: `Product with id ${item.productId} not found`,
+            })
+          }
+
+          itemsToInsert.push({
+            invoiceId,
+            kind: 'buy',
+            name: null,
+            description: null,
+            productId: product.id,
+            productName: product.name,
+            qty: item.qty,
+            price: item.price,
+            totalPrice: item.price * item.qty,
+          } as any)
+        }
+      }
+
+      if (itemsToInsert.length) {
+        await tx.insert(invoiceItems).values(itemsToInsert as any)
+      }
+
+      // Update product stock based on sell / buy
+      if (sellItems.length || buyItems.length) {
+        const stockChanges = new Map<number, number>()
+
+        for (const item of sellItems) {
+          stockChanges.set(item.productId, (stockChanges.get(item.productId) ?? 0) - item.qty)
+        }
+
+        for (const item of buyItems) {
+          stockChanges.set(item.productId, (stockChanges.get(item.productId) ?? 0) + item.qty)
+        }
+
+        const productIds = Array.from(stockChanges.keys())
+        const existingProducts = await tx
+          .select()
+          .from(products)
+          .where(inArray(products.id, productIds))
+
+        const productMap = new Map(existingProducts.map(p => [p.id, p]))
+
+        for (const productId of productIds) {
+          const product = productMap.get(productId)
+          if (!product) {
+            throw new ORPCError('BAD_REQUEST', {
+              message: `Product with id ${productId} not found`,
+            })
+          }
+
+          const delta = stockChanges.get(productId) ?? 0
+          const newQty = product.qty + delta
+
+          if (newQty < 0) {
+            throw new ORPCError('BAD_REQUEST', {
+              message: `Resulting stock for product "${product.name}" would be negative`,
+            })
+          }
+
+          await tx
+            .update(products)
+            .set({ qty: newQty })
+            .where(eq(products.id, productId))
+        }
+      }
+
+      // Update bank balance based on paidAmount and type
+      const paidAmount = input.paidAmount ?? 0
+      if (paidAmount > 0) {
+        const sign = input.type === 'sell' ? 1 : input.type === 'buy' ? -1 : 0
+
+        if (sign !== 0) {
+          const [updatedBank] = await tx
+            .update(banks)
+            .set({
+              balance: bank.balance + sign * paidAmount,
+            })
+            .where(and(eq(banks.id, bank.id)))
+            .returning()
+
+          if (!updatedBank) {
+            throw new ORPCError('INTERNAL_SERVER_ERROR', { message: 'Failed to update bank balance' })
+          }
+        }
+      }
+
+      const updatedInvoice = await tx
+        .select()
+        .from(invoices)
+        .where(eq(invoices.id, invoiceId))
+        .get()
+
+      const items = await tx
+        .select()
+        .from(invoiceItems)
+        .where(eq(invoiceItems.invoiceId, invoiceId))
+
+      return {
+        success: true,
+        invoice: updatedInvoice,
+        items,
+      }
+    })
+  })
+
+const cancelInvoice = authMiddleware
+  .input(z.object({
+    id: z.coerce.number().int().min(1),
+  }))
+  .handler(async ({ input }) => {
+    const [invoice] = await db
+      .update(invoices)
+      .set({ status: 'canceled' })
+      .where(eq(invoices.id, input.id))
+      .returning()
+
+    if (!invoice) {
+      throw new ORPCError('NOT_FOUND', { message: 'Invoice not found' })
+    }
+
+    return {
+      success: true,
+      invoice,
+    }
+  })
+
+export default {
+  getInvoices,
+  getInvoice,
+  createOrUpdateInvoice,
+  cancelInvoice,
+}
+

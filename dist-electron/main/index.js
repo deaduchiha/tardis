@@ -6,7 +6,7 @@ import { RequestHeadersPlugin } from "@orpc/server/plugins";
 import { app, ipcMain, BrowserWindow, shell } from "electron";
 import z from "zod";
 import require$$0, { join } from "path";
-import { relations, getTableColumns, and, eq, like, or, asc, desc, sql, gte, lte, ne } from "drizzle-orm";
+import { relations, getTableColumns, and, eq, like, or, asc, desc, sql, gte, lte, ne, inArray } from "drizzle-orm";
 import * as cheerio from "cheerio";
 import jwt from "jsonwebtoken";
 import "node:process";
@@ -130,11 +130,87 @@ const currencies$1 = sqliteTable("currencies", {
   symbol: text().notNull(),
   isMainCurrency: integer({ mode: "boolean" }).default(false)
 });
+const products$1 = sqliteTable("products", {
+  id: integer().primaryKey({ autoIncrement: true }),
+  name: text().notNull(),
+  // category: secondHand | new | accessory
+  category: text().notNull(),
+  qty: integer().notNull().default(0),
+  price: integer().notNull(),
+  createdAt: integer({ mode: "timestamp" }).notNull().$default(() => /* @__PURE__ */ new Date()),
+  updatedAt: integer({ mode: "timestamp" }).notNull().$onUpdate(() => /* @__PURE__ */ new Date())
+});
+const banks$1 = sqliteTable("banks", {
+  id: integer().primaryKey({ autoIncrement: true }),
+  name: text().notNull().unique(),
+  balance: integer().notNull().default(0),
+  createdAt: integer({ mode: "timestamp" }).notNull().$default(() => /* @__PURE__ */ new Date()),
+  updatedAt: integer({ mode: "timestamp" }).notNull().$onUpdate(() => /* @__PURE__ */ new Date())
+});
+const invoices$1 = sqliteTable("invoices", {
+  id: integer().primaryKey({ autoIncrement: true }),
+  deliveryDate: integer({ mode: "timestamp" }),
+  createdDate: integer({ mode: "timestamp" }).notNull().$default(() => /* @__PURE__ */ new Date()),
+  totalPrice: integer().notNull().default(0),
+  discount: integer().notNull().default(0),
+  paidAmount: integer().notNull().default(0),
+  description: text(),
+  // type: sell | service | repair | buy
+  type: text().notNull(),
+  status: text().notNull().default("draft"),
+  // draft | paid | canceled
+  customerId: integer().references(() => customers$1.id),
+  bankId: integer().references(() => banks$1.id),
+  createdAt: integer({ mode: "timestamp" }).notNull().$default(() => /* @__PURE__ */ new Date()),
+  updatedAt: integer({ mode: "timestamp" }).notNull().$onUpdate(() => /* @__PURE__ */ new Date())
+});
+const invoiceItems = sqliteTable("invoice_items", {
+  id: integer().primaryKey({ autoIncrement: true }),
+  invoiceId: integer().notNull().references(() => invoices$1.id),
+  // kind: service | repair | sell | buy
+  kind: text().notNull(),
+  // For service/repair items
+  name: text(),
+  description: text(),
+  // For sell/buy items
+  productId: integer().references(() => products$1.id),
+  productName: text(),
+  qty: integer().notNull().default(1),
+  price: integer().notNull().default(0),
+  totalPrice: integer().notNull().default(0)
+});
 const usersRelations = relations(users, () => ({}));
+const invoicesRelations = relations(invoices$1, ({ one, many }) => ({
+  customer: one(customers$1, {
+    fields: [invoices$1.customerId],
+    references: [customers$1.id]
+  }),
+  bank: one(banks$1, {
+    fields: [invoices$1.bankId],
+    references: [banks$1.id]
+  }),
+  items: many(invoiceItems)
+}));
+const invoiceItemsRelations = relations(invoiceItems, ({ one }) => ({
+  invoice: one(invoices$1, {
+    fields: [invoiceItems.invoiceId],
+    references: [invoices$1.id]
+  }),
+  product: one(products$1, {
+    fields: [invoiceItems.productId],
+    references: [products$1.id]
+  })
+}));
 const schema = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
   __proto__: null,
+  banks: banks$1,
   currencies: currencies$1,
   customers: customers$1,
+  invoiceItems,
+  invoiceItemsRelations,
+  invoices: invoices$1,
+  invoicesRelations,
+  products: products$1,
   users,
   usersRelations
 }, Symbol.toStringTag, { value: "Module" }));
@@ -661,10 +737,470 @@ const user = {
   login,
   me
 };
+const getProducts = authMiddleware.input(listQueryInputSchema(products$1)).handler(async ({ input }) => {
+  const { items, pagination } = await runListQuery({
+    table: products$1,
+    input,
+    searchColumns: ["name"],
+    defaultSort: { field: "id", direction: "desc" }
+  });
+  return {
+    success: true,
+    data: items,
+    pagination
+  };
+});
+const getProduct = authMiddleware.input(z.object({
+  id: z.coerce.number().int().min(1)
+})).handler(async ({ input }) => {
+  const product = await db.select().from(products$1).where(eq(products$1.id, input.id)).get();
+  if (!product) {
+    throw new ORPCError("NOT_FOUND", {
+      message: "Product not found"
+    });
+  }
+  return {
+    success: true,
+    product
+  };
+});
+const createOrUpdateProduct = authMiddleware.input(z.object({
+  id: z.coerce.number().int().min(1).optional(),
+  name: z.string().trim().min(1),
+  category: z.enum(["secondHand", "new", "accessory"]),
+  qty: z.coerce.number().int().min(0).default(0),
+  price: z.coerce.number().int().min(0)
+})).handler(async ({ input }) => {
+  if (input.id) {
+    const [product2] = await db.update(products$1).set({
+      name: input.name,
+      category: input.category,
+      qty: input.qty,
+      price: input.price
+    }).where(eq(products$1.id, input.id)).returning();
+    if (!product2) {
+      throw new ORPCError("NOT_FOUND", {
+        message: "Product not found"
+      });
+    }
+    return {
+      success: true,
+      product: product2
+    };
+  }
+  const [product] = await db.insert(products$1).values({
+    name: input.name,
+    category: input.category,
+    qty: input.qty,
+    price: input.price
+  }).returning();
+  if (!product) {
+    throw new ORPCError("INTERNAL_SERVER_ERROR", {
+      message: "Failed to create product"
+    });
+  }
+  return {
+    success: true,
+    product
+  };
+});
+const deleteProduct = authMiddleware.input(z.object({
+  id: z.coerce.number().int().min(1)
+})).handler(async ({ input }) => {
+  const [product] = await db.delete(products$1).where(eq(products$1.id, input.id)).returning();
+  if (!product) {
+    throw new ORPCError("NOT_FOUND", {
+      message: "Product not found"
+    });
+  }
+  return {
+    success: true,
+    product
+  };
+});
+const products = {
+  getProducts,
+  getProduct,
+  createOrUpdateProduct,
+  deleteProduct
+};
+const getBanks = authMiddleware.input(listQueryInputSchema(banks$1)).handler(async ({ input }) => {
+  const { items, pagination } = await runListQuery({
+    table: banks$1,
+    input,
+    searchColumns: ["name"],
+    defaultSort: { field: "id", direction: "desc" }
+  });
+  return {
+    success: true,
+    data: items,
+    pagination
+  };
+});
+const getBank = authMiddleware.input(z.object({
+  id: z.coerce.number().int().min(1)
+})).handler(async ({ input }) => {
+  const bank = await db.select().from(banks$1).where(eq(banks$1.id, input.id)).get();
+  if (!bank) {
+    throw new ORPCError("NOT_FOUND", {
+      message: "Bank not found"
+    });
+  }
+  return {
+    success: true,
+    bank
+  };
+});
+const createOrUpdateBank = authMiddleware.input(z.object({
+  id: z.coerce.number().int().min(1).optional(),
+  name: z.string().trim().min(1),
+  balance: z.coerce.number().int().min(0).default(0)
+})).handler(async ({ input }) => {
+  if (input.id) {
+    const [bank2] = await db.update(banks$1).set({
+      name: input.name,
+      balance: input.balance
+    }).where(eq(banks$1.id, input.id)).returning();
+    if (!bank2) {
+      throw new ORPCError("NOT_FOUND", {
+        message: "Bank not found"
+      });
+    }
+    return {
+      success: true,
+      bank: bank2
+    };
+  }
+  const [bank] = await db.insert(banks$1).values({
+    name: input.name,
+    balance: input.balance
+  }).returning();
+  if (!bank) {
+    throw new ORPCError("INTERNAL_SERVER_ERROR", {
+      message: "Failed to create bank"
+    });
+  }
+  return {
+    success: true,
+    bank
+  };
+});
+const deleteBank = authMiddleware.input(z.object({
+  id: z.coerce.number().int().min(1)
+})).handler(async ({ input }) => {
+  const [bank] = await db.delete(banks$1).where(eq(banks$1.id, input.id)).returning();
+  if (!bank) {
+    throw new ORPCError("NOT_FOUND", {
+      message: "Bank not found"
+    });
+  }
+  return {
+    success: true,
+    bank
+  };
+});
+const banks = {
+  getBanks,
+  getBank,
+  createOrUpdateBank,
+  deleteBank
+};
+const getInvoices = authMiddleware.input(listQueryInputSchema(invoices$1)).handler(async ({ input }) => {
+  const { items, pagination } = await runListQuery({
+    table: invoices$1,
+    input,
+    searchColumns: ["description"],
+    defaultSort: { field: "id", direction: "desc" }
+  });
+  return {
+    success: true,
+    data: items,
+    pagination
+  };
+});
+const getInvoice = authMiddleware.input(z.object({
+  id: z.coerce.number().int().min(1)
+})).handler(async ({ input }) => {
+  const invoice = await db.select().from(invoices$1).where(eq(invoices$1.id, input.id)).get();
+  if (!invoice) {
+    throw new ORPCError("NOT_FOUND", {
+      message: "Invoice not found"
+    });
+  }
+  const items = await db.select().from(invoiceItems).where(eq(invoiceItems.invoiceId, invoice.id));
+  return {
+    success: true,
+    invoice,
+    items
+  };
+});
+const serviceItemSchema = z.object({
+  name: z.string().trim().min(1),
+  price: z.coerce.number().int().min(0)
+});
+const repairItemSchema = z.object({
+  name: z.string().trim().min(1),
+  description: z.string().trim().min(1),
+  price: z.coerce.number().int().min(0)
+});
+const sellItemSchema = z.object({
+  productId: z.coerce.number().int().min(1),
+  qty: z.coerce.number().int().min(1),
+  price: z.coerce.number().int().min(0)
+});
+const buyItemSchema = z.object({
+  productId: z.coerce.number().int().min(1),
+  qty: z.coerce.number().int().min(1),
+  price: z.coerce.number().int().min(0)
+});
+const createOrUpdateInvoiceInput = z.object({
+  id: z.coerce.number().int().min(1).optional(),
+  deliveryDate: z.coerce.date().optional(),
+  createdDate: z.coerce.date().optional(),
+  discount: z.coerce.number().int().min(0).default(0),
+  paidAmount: z.coerce.number().int().min(0).default(0),
+  description: z.string().trim().optional(),
+  type: z.enum(["sell", "service", "repair", "buy"]),
+  customerId: z.coerce.number().int().min(1).optional(),
+  bankId: z.coerce.number().int().min(1).optional(),
+  status: z.enum(["draft", "paid", "canceled"]).optional(),
+  serviceItems: z.array(serviceItemSchema).optional(),
+  repairItems: z.array(repairItemSchema).optional(),
+  sellItems: z.array(sellItemSchema).optional(),
+  buyItems: z.array(buyItemSchema).optional()
+});
+const createOrUpdateInvoice = authMiddleware.input(createOrUpdateInvoiceInput).handler(async ({ input }) => {
+  return db.transaction(async (tx) => {
+    const isUpdate = !!input.id;
+    if (!input.bankId) {
+      throw new ORPCError("BAD_REQUEST", { message: "Bank is required" });
+    }
+    const bank = await tx.select().from(banks$1).where(eq(banks$1.id, input.bankId)).get();
+    if (!bank) {
+      throw new ORPCError("BAD_REQUEST", { message: "Selected bank not found" });
+    }
+    const serviceItems = input.serviceItems ?? [];
+    const repairItems = input.repairItems ?? [];
+    const sellItems = input.sellItems ?? [];
+    const buyItems = input.buyItems ?? [];
+    if (input.type === "service" && !serviceItems.length)
+      throw new ORPCError("BAD_REQUEST", { message: "Service invoice must have at least one service item" });
+    if (input.type === "repair" && !repairItems.length)
+      throw new ORPCError("BAD_REQUEST", { message: "Repair invoice must have at least one repair item" });
+    if (input.type === "sell" && !sellItems.length)
+      throw new ORPCError("BAD_REQUEST", { message: "Sell invoice must have at least one sell item" });
+    if (input.type === "buy" && !buyItems.length)
+      throw new ORPCError("BAD_REQUEST", { message: "Buy invoice must have at least one buy item" });
+    if (input.type === "sell") {
+      const productIds = Array.from(new Set(sellItems.map((i) => i.productId)));
+      const existingProducts = await tx.select().from(products$1).where(inArray(products$1.id, productIds));
+      const productMap = new Map(existingProducts.map((p) => [p.id, p]));
+      for (const item of sellItems) {
+        const product = productMap.get(item.productId);
+        if (!product) {
+          throw new ORPCError("BAD_REQUEST", {
+            message: `Product with id ${item.productId} not found`
+          });
+        }
+        if (item.qty > product.qty) {
+          throw new ORPCError("BAD_REQUEST", {
+            message: `Not enough stock for product "${product.name}". Available: ${product.qty}, requested: ${item.qty}`
+          });
+        }
+      }
+    }
+    const serviceTotal = serviceItems.reduce((sum, item) => sum + item.price, 0);
+    const repairTotal = repairItems.reduce((sum, item) => sum + item.price, 0);
+    const sellTotal = sellItems.reduce((sum, item) => sum + item.price * item.qty, 0);
+    const buyTotal = buyItems.reduce((sum, item) => sum + item.price * item.qty, 0);
+    const itemsTotal = serviceTotal + repairTotal + sellTotal + buyTotal;
+    const discount = input.discount ?? 0;
+    const totalPrice = Math.max(0, itemsTotal - discount);
+    const now = /* @__PURE__ */ new Date();
+    const createdDate = input.createdDate ?? now;
+    let invoiceId;
+    if (isUpdate) {
+      const [existing] = await tx.update(invoices$1).set({
+        deliveryDate: input.deliveryDate ?? null,
+        discount,
+        paidAmount: input.paidAmount ?? 0,
+        description: input.description,
+        type: input.type,
+        status: input.status ?? "draft",
+        customerId: input.customerId,
+        bankId: input.bankId,
+        totalPrice
+      }).where(eq(invoices$1.id, input.id)).returning();
+      if (!existing) {
+        throw new ORPCError("NOT_FOUND", { message: "Invoice not found" });
+      }
+      invoiceId = existing.id;
+      await tx.delete(invoiceItems).where(eq(invoiceItems.invoiceId, invoiceId));
+    } else {
+      const [created] = await tx.insert(invoices$1).values({
+        deliveryDate: input.deliveryDate ?? null,
+        createdDate,
+        discount,
+        paidAmount: input.paidAmount ?? 0,
+        description: input.description,
+        type: input.type,
+        status: input.status ?? "draft",
+        customerId: input.customerId,
+        bankId: input.bankId,
+        totalPrice
+      }).returning();
+      if (!created) {
+        throw new ORPCError("INTERNAL_SERVER_ERROR", { message: "Failed to create invoice" });
+      }
+      invoiceId = created.id;
+    }
+    const itemsToInsert = [];
+    for (const item of serviceItems) {
+      itemsToInsert.push({
+        invoiceId,
+        kind: "service",
+        name: item.name,
+        description: null,
+        productId: null,
+        productName: null,
+        qty: 1,
+        price: item.price,
+        totalPrice: item.price
+      });
+    }
+    for (const item of repairItems) {
+      itemsToInsert.push({
+        invoiceId,
+        kind: "repair",
+        name: item.name,
+        description: item.description,
+        productId: null,
+        productName: null,
+        qty: 1,
+        price: item.price,
+        totalPrice: item.price
+      });
+    }
+    if (sellItems.length) {
+      const productIds = Array.from(new Set(sellItems.map((i) => i.productId)));
+      const existingProducts = await tx.select().from(products$1).where(inArray(products$1.id, productIds));
+      const productMap = new Map(existingProducts.map((p) => [p.id, p]));
+      for (const item of sellItems) {
+        const product = productMap.get(item.productId);
+        itemsToInsert.push({
+          invoiceId,
+          kind: "sell",
+          name: null,
+          description: null,
+          productId: product.id,
+          productName: product.name,
+          qty: item.qty,
+          price: item.price,
+          totalPrice: item.price * item.qty
+        });
+      }
+    }
+    if (buyItems.length) {
+      const productIds = Array.from(new Set(buyItems.map((i) => i.productId)));
+      const existingProducts = await tx.select().from(products$1).where(inArray(products$1.id, productIds));
+      const productMap = new Map(existingProducts.map((p) => [p.id, p]));
+      for (const item of buyItems) {
+        const product = productMap.get(item.productId);
+        if (!product) {
+          throw new ORPCError("BAD_REQUEST", {
+            message: `Product with id ${item.productId} not found`
+          });
+        }
+        itemsToInsert.push({
+          invoiceId,
+          kind: "buy",
+          name: null,
+          description: null,
+          productId: product.id,
+          productName: product.name,
+          qty: item.qty,
+          price: item.price,
+          totalPrice: item.price * item.qty
+        });
+      }
+    }
+    if (itemsToInsert.length) {
+      await tx.insert(invoiceItems).values(itemsToInsert);
+    }
+    if (sellItems.length || buyItems.length) {
+      const stockChanges = /* @__PURE__ */ new Map();
+      for (const item of sellItems) {
+        stockChanges.set(item.productId, (stockChanges.get(item.productId) ?? 0) - item.qty);
+      }
+      for (const item of buyItems) {
+        stockChanges.set(item.productId, (stockChanges.get(item.productId) ?? 0) + item.qty);
+      }
+      const productIds = Array.from(stockChanges.keys());
+      const existingProducts = await tx.select().from(products$1).where(inArray(products$1.id, productIds));
+      const productMap = new Map(existingProducts.map((p) => [p.id, p]));
+      for (const productId of productIds) {
+        const product = productMap.get(productId);
+        if (!product) {
+          throw new ORPCError("BAD_REQUEST", {
+            message: `Product with id ${productId} not found`
+          });
+        }
+        const delta = stockChanges.get(productId) ?? 0;
+        const newQty = product.qty + delta;
+        if (newQty < 0) {
+          throw new ORPCError("BAD_REQUEST", {
+            message: `Resulting stock for product "${product.name}" would be negative`
+          });
+        }
+        await tx.update(products$1).set({ qty: newQty }).where(eq(products$1.id, productId));
+      }
+    }
+    const paidAmount = input.paidAmount ?? 0;
+    if (paidAmount > 0) {
+      const sign = input.type === "sell" ? 1 : input.type === "buy" ? -1 : 0;
+      if (sign !== 0) {
+        const [updatedBank] = await tx.update(banks$1).set({
+          balance: bank.balance + sign * paidAmount
+        }).where(and(eq(banks$1.id, bank.id))).returning();
+        if (!updatedBank) {
+          throw new ORPCError("INTERNAL_SERVER_ERROR", { message: "Failed to update bank balance" });
+        }
+      }
+    }
+    const updatedInvoice = await tx.select().from(invoices$1).where(eq(invoices$1.id, invoiceId)).get();
+    const items = await tx.select().from(invoiceItems).where(eq(invoiceItems.invoiceId, invoiceId));
+    return {
+      success: true,
+      invoice: updatedInvoice,
+      items
+    };
+  });
+});
+const cancelInvoice = authMiddleware.input(z.object({
+  id: z.coerce.number().int().min(1)
+})).handler(async ({ input }) => {
+  const [invoice] = await db.update(invoices$1).set({ status: "canceled" }).where(eq(invoices$1.id, input.id)).returning();
+  if (!invoice) {
+    throw new ORPCError("NOT_FOUND", { message: "Invoice not found" });
+  }
+  return {
+    success: true,
+    invoice
+  };
+});
+const invoices = {
+  getInvoices,
+  getInvoice,
+  createOrUpdateInvoice,
+  cancelInvoice
+};
 const router = {
   user,
   customers,
-  currencies
+  currencies,
+  products,
+  banks,
+  invoices
 };
 const handler = new RPCHandler(router, {
   plugins: [

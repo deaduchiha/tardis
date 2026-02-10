@@ -35,9 +35,88 @@ export const currencies = sqliteTable('currencies', {
   isMainCurrency: integer({ mode: 'boolean' }).default(false),
 })
 
+export const products = sqliteTable('products', {
+  id: integer().primaryKey({ autoIncrement: true }),
+  name: text().notNull(),
+  // category: secondHand | new | accessory
+  category: text().notNull(),
+  qty: integer().notNull().default(0),
+  price: integer().notNull(),
+  createdAt: integer({ mode: 'timestamp' }).notNull().$default(() => new Date()),
+  updatedAt: integer({ mode: 'timestamp' }).notNull().$onUpdate(() => new Date()),
+})
+
+export const banks = sqliteTable('banks', {
+  id: integer().primaryKey({ autoIncrement: true }),
+  name: text().notNull().unique(),
+  balance: integer().notNull().default(0),
+  createdAt: integer({ mode: 'timestamp' }).notNull().$default(() => new Date()),
+  updatedAt: integer({ mode: 'timestamp' }).notNull().$onUpdate(() => new Date()),
+})
+
+export const invoices = sqliteTable('invoices', {
+  id: integer().primaryKey({ autoIncrement: true }),
+  deliveryDate: integer({ mode: 'timestamp' }),
+  createdDate: integer({ mode: 'timestamp' }).notNull().$default(() => new Date()),
+  totalPrice: integer().notNull().default(0),
+  discount: integer().notNull().default(0),
+  paidAmount: integer().notNull().default(0),
+  description: text(),
+  // type: sell | service | repair | buy
+  type: text().notNull(),
+  status: text().notNull().default('draft'), // draft | paid | canceled
+  customerId: integer().references(() => customers.id),
+  bankId: integer().references(() => banks.id),
+  createdAt: integer({ mode: 'timestamp' }).notNull().$default(() => new Date()),
+  updatedAt: integer({ mode: 'timestamp' }).notNull().$onUpdate(() => new Date()),
+})
+
+export const invoiceItems = sqliteTable('invoice_items', {
+  id: integer().primaryKey({ autoIncrement: true }),
+  invoiceId: integer().notNull().references(() => invoices.id),
+  // kind: service | repair | sell | buy
+  kind: text().notNull(),
+  // For service/repair items
+  name: text(),
+  description: text(),
+  // For sell/buy items
+  productId: integer().references(() => products.id),
+  productName: text(),
+  qty: integer().notNull().default(1),
+  price: integer().notNull().default(0),
+  totalPrice: integer().notNull().default(0),
+})
+
 // Relations definitions
 export const usersRelations = relations(users, () => ({}))
+
+export const invoicesRelations = relations(invoices, ({ one, many }) => ({
+  customer: one(customers, {
+    fields: [invoices.customerId],
+    references: [customers.id],
+  }),
+  bank: one(banks, {
+    fields: [invoices.bankId],
+    references: [banks.id],
+  }),
+  items: many(invoiceItems),
+}))
+
+export const invoiceItemsRelations = relations(invoiceItems, ({ one }) => ({
+  invoice: one(invoices, {
+    fields: [invoiceItems.invoiceId],
+    references: [invoices.id],
+  }),
+  product: one(products, {
+    fields: [invoiceItems.productId],
+    references: [products.id],
+  }),
+}))
 
 export type User = typeof users.$inferSelect
 export type Customer = typeof customers.$inferSelect
 export type Currency = typeof currencies.$inferSelect
+export type Product = typeof products.$inferSelect
+export type Bank = typeof banks.$inferSelect
+export type Invoice = typeof invoices.$inferSelect
+export type InvoiceItem = typeof invoiceItems.$inferSelect

@@ -1,0 +1,286 @@
+import type { InvoiceFormValues, InvoiceType } from './types'
+import type { ApiClientOutputs } from '@/server/api/client'
+import { RiArrowDownSLine } from '@remixicon/react'
+import { useMemo } from 'react'
+import { Controller, useFormContext, useWatch } from 'react-hook-form'
+import { Button } from '@/components/ui/button'
+import { Calendar } from '@/components/ui/calendar'
+import {
+  Field,
+  FieldContent,
+  FieldError,
+  FieldLabel,
+} from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { Textarea } from '@/components/ui/textarea'
+import { parseLocalDate, toLocalDateString } from '@/lib/utils'
+import { CustomerPicker } from './customer-picker'
+import { sanitizeNumber } from './types'
+
+interface InvoiceHeaderFieldsProps {
+  banks: ApiClientOutputs['banks']['getBanks']['data']
+  isSubmitting: boolean
+  isEdit: boolean
+}
+
+export function InvoiceHeaderFields({ banks, isSubmitting, isEdit }: InvoiceHeaderFieldsProps) {
+  const { control } = useFormContext<InvoiceFormValues>()
+  const values = useWatch({ control }) as InvoiceFormValues
+
+  const {
+    serviceItems = [],
+    repairItems = [],
+    sellItems = [],
+    buyItems = [],
+    discount,
+    paidAmount,
+  } = values
+
+  const itemsTotal = useMemo(() => {
+    const sTotal = serviceItems.reduce(
+      (sum, i) => sum + (sanitizeNumber(i.price) ?? 0),
+      0,
+    )
+    const rTotal = repairItems.reduce(
+      (sum, i) => sum + (sanitizeNumber(i.price) ?? 0),
+      0,
+    )
+    const seTotal = sellItems.reduce(
+      (sum, i) => sum + (sanitizeNumber(i.price) ?? 0) * (sanitizeNumber(i.qty) ?? 0),
+      0,
+    )
+    const bTotal = buyItems.reduce(
+      (sum, i) => sum + (sanitizeNumber(i.price) ?? 0) * (sanitizeNumber(i.qty) ?? 0),
+      0,
+    )
+    return sTotal + rTotal + seTotal + bTotal
+  }, [serviceItems, repairItems, sellItems, buyItems])
+
+  const discountValue = sanitizeNumber(discount) ?? 0
+  const invoiceTotal = Math.max(0, itemsTotal - discountValue)
+  const paidValue = sanitizeNumber(paidAmount) ?? 0
+  const remaining = Math.max(0, invoiceTotal - paidValue)
+
+  return (
+    <>
+      <div className="border p-4">
+        <div className="grid gap-4 md:grid-cols-2">
+          <Controller
+            name="type"
+            control={control}
+            render={({ field }) => (
+              <Field>
+                <FieldLabel>نوع فاکتور</FieldLabel>
+                <FieldContent>
+                  <Select
+                    value={field.value}
+                    onValueChange={v => field.onChange(v as InvoiceType)}
+                  >
+                    <SelectTrigger className="w-full text-right">
+                      <SelectValue placeholder="انتخاب نوع فاکتور" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="sell">فروش</SelectItem>
+                      <SelectItem value="service">سرویس</SelectItem>
+                      <SelectItem value="repair">تعمیر</SelectItem>
+                      <SelectItem value="buy">خرید</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </FieldContent>
+              </Field>
+            )}
+          />
+
+          <Controller
+            name="bankId"
+            control={control}
+            rules={{ required: 'انتخاب حساب بانکی الزامی است' }}
+            render={({ field, fieldState }) => (
+              <Field data-invalid={fieldState.invalid}>
+                <FieldLabel>حساب بانکی</FieldLabel>
+                <FieldContent>
+                  <Select
+                    value={field.value != null ? String(field.value) : ''}
+                    onValueChange={(v) => {
+                      field.onChange(v ? Number(v) : null)
+                    }}
+                  >
+                    <SelectTrigger
+                      className="w-full text-right"
+                      aria-invalid={fieldState.invalid}
+                      aria-describedby={fieldState.error ? 'bankId-error' : undefined}
+                    >
+                      <SelectValue placeholder="انتخاب حساب بانکی" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {banks.map(b => (
+                        <SelectItem key={b.id} value={String(b.id)}>
+                          {b.name}
+                          {' '}
+                          (
+                          {new Intl.NumberFormat('fa-IR').format(b.balance)}
+                          )
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FieldError errors={fieldState.error ? [fieldState.error] : undefined} id="bankId-error" />
+                </FieldContent>
+              </Field>
+            )}
+          />
+
+          <CustomerPicker />
+
+          <Controller
+            name="createdDate"
+            control={control}
+            render={({ field, fieldState }) => {
+              const selectedDate = field.value ? parseLocalDate(field.value) : undefined
+              return (
+                <Field className="w-full" data-invalid={fieldState.invalid}>
+                  <FieldLabel htmlFor="invoice-form-createdDate">تاریخ ایجاد</FieldLabel>
+                  <Popover modal={false}>
+                    <PopoverTrigger asChild type="button">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        id="invoice-form-createdDate"
+                        className="w-full justify-between font-normal"
+                        aria-invalid={fieldState.invalid}
+                      >
+                        {selectedDate
+                          ? selectedDate.toLocaleDateString('fa-IR')
+                          : 'تاریخ ایجاد را انتخاب کنید'}
+                        <RiArrowDownSLine className="size-4 text-muted-foreground" />
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent align="start" className="w-auto overflow-hidden p-0">
+                      <Calendar
+                        mode="single"
+                        captionLayout="dropdown"
+                        selected={selectedDate}
+                        onSelect={(date) => {
+                          if (!date)
+                            return
+                          field.onChange(toLocalDateString(date))
+                          document.getElementById('invoice-form-createdDate')?.click()
+                        }}
+                      />
+                    </PopoverContent>
+                  </Popover>
+                  {fieldState.invalid && <FieldError errors={[fieldState.error!]} />}
+                </Field>
+              )
+            }}
+          />
+        </div>
+
+        <Field className="mt-2">
+          <FieldLabel>توضیحات</FieldLabel>
+          <FieldContent>
+            <Controller
+              name="description"
+              control={control}
+              render={({ field }) => (
+                <Textarea
+                  {...field}
+                  placeholder="توضیحات کلی فاکتور (اختیاری)"
+                  className="text-right"
+                  rows={3}
+                />
+              )}
+            />
+          </FieldContent>
+        </Field>
+
+        <div className="mt-4 grid grid-cols-2 gap-4">
+          <Controller
+            name="discount"
+            control={control}
+            render={({ field }) => (
+              <Field>
+                <FieldLabel>تخفیف</FieldLabel>
+                <FieldContent>
+                  <Input
+                    type="number"
+                    inputMode="numeric"
+                    value={field.value ?? ''}
+                    onChange={e => field.onChange(e.target.value === '' ? null : Number(e.target.value))}
+                    className="text-right"
+                  />
+                </FieldContent>
+              </Field>
+            )}
+          />
+
+          <Controller
+            name="paidAmount"
+            control={control}
+            render={({ field }) => (
+              <Field>
+                <FieldLabel>مبلغ پرداخت‌شده</FieldLabel>
+                <FieldContent>
+                  <Input
+                    type="number"
+                    inputMode="numeric"
+                    value={field.value ?? ''}
+                    onChange={e => field.onChange(e.target.value === '' ? null : Number(e.target.value))}
+                    className="text-right"
+                  />
+                </FieldContent>
+              </Field>
+            )}
+          />
+        </div>
+
+        <Field className="mt-4 border p-2">
+          <FieldLabel>خلاصه مبالغ فاکتور</FieldLabel>
+          <FieldContent>
+            <div className="flex flex-wrap gap-4 text-[11px] md:text-xs">
+              <span>
+                جمع آیتم‌ها:
+                {' '}
+                <strong>{new Intl.NumberFormat('fa-IR').format(itemsTotal)}</strong>
+                {' '}
+                تومان
+              </span>
+              <span>
+                مبلغ نهایی (بعد از تخفیف):
+                {' '}
+                <strong>{new Intl.NumberFormat('fa-IR').format(invoiceTotal)}</strong>
+                {' '}
+                تومان
+              </span>
+              <span>
+                مانده پرداخت:
+                {' '}
+                <strong>{new Intl.NumberFormat('fa-IR').format(remaining)}</strong>
+                {' '}
+                تومان
+              </span>
+            </div>
+          </FieldContent>
+        </Field>
+      </div>
+
+      <Field orientation="horizontal" className="mt-4 gap-2">
+        <Button type="submit" disabled={isSubmitting}>
+          {isEdit ? 'ثبت تغییرات' : 'ثبت فاکتور'}
+        </Button>
+      </Field>
+    </>
+  )
+}

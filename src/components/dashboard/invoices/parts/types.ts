@@ -1,0 +1,113 @@
+import type { ApiClientInputs, ApiClientOutputs } from '@/server/api/client'
+import { formatDateForInput } from '@/lib/utils'
+
+export type InvoiceListItem = ApiClientOutputs['invoices']['getInvoices']['data'][number]
+export type InvoiceDetail = ApiClientOutputs['invoices']['getInvoice']
+export type CreateOrUpdateInvoiceInput = ApiClientInputs['invoices']['createOrUpdateInvoice']
+
+export type InvoiceType = CreateOrUpdateInvoiceInput['type']
+
+export interface ServiceItemValue {
+  name: string
+  price: number | null
+}
+
+export interface RepairItemValue {
+  name: string
+  description: string
+  price: number | null
+}
+
+export interface TradeItemValue {
+  productId: number | null
+  qty: number | null
+  price: number | null
+}
+
+export interface InvoiceFormValues {
+  type: InvoiceType
+  customerId: number | null
+  bankId: number | null
+  createdDate: string
+  discount: number | null
+  paidAmount: number | null
+  description: string
+  serviceItems: ServiceItemValue[]
+  repairItems: RepairItemValue[]
+  sellItems: TradeItemValue[]
+  buyItems: TradeItemValue[]
+}
+
+export function mapDetailToValues(
+  invoice: InvoiceListItem | undefined,
+  detail: InvoiceDetail | undefined,
+): InvoiceFormValues {
+  const baseType = (invoice?.type as InvoiceType) ?? 'sell'
+
+  const base: InvoiceFormValues = {
+    type: baseType,
+    customerId: invoice?.customerId ?? null,
+    bankId: invoice?.bankId ?? null,
+    createdDate: formatDateForInput(invoice?.createdDate ?? new Date()),
+    discount: invoice?.discount ?? 0,
+    paidAmount: invoice?.paidAmount ?? 0,
+    description: invoice?.description ?? '',
+    serviceItems: [],
+    repairItems: [],
+    sellItems: baseType === 'sell' ? [{ productId: null, qty: 1, price: null }] : [],
+    buyItems: [],
+  }
+
+  if (!detail)
+    return base
+
+  const serviceItems: ServiceItemValue[] = []
+  const repairItems: RepairItemValue[] = []
+  const sellItems: TradeItemValue[] = []
+  const buyItems: TradeItemValue[] = []
+
+  for (const item of detail.items) {
+    if (item.kind === 'service') {
+      serviceItems.push({
+        name: item.name ?? '',
+        price: item.price ?? 0,
+      })
+    }
+    else if (item.kind === 'repair') {
+      repairItems.push({
+        name: item.name ?? '',
+        description: item.description ?? '',
+        price: item.price ?? 0,
+      })
+    }
+    else if (item.kind === 'sell') {
+      sellItems.push({
+        productId: item.productId ?? null,
+        qty: item.qty ?? 1,
+        price: item.price ?? 0,
+      })
+    }
+    else if (item.kind === 'buy') {
+      buyItems.push({
+        productId: item.productId ?? null,
+        qty: item.qty ?? 1,
+        price: item.price ?? 0,
+      })
+    }
+  }
+
+  return {
+    ...base,
+    serviceItems,
+    repairItems,
+    sellItems: sellItems.length ? sellItems : base.sellItems,
+    buyItems,
+  }
+}
+
+export function sanitizeNumber(value: number | null | undefined): number | undefined {
+  if (value == null)
+    return undefined
+  const n = Number(value)
+  return Number.isNaN(n) ? undefined : n
+}

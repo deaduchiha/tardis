@@ -334,6 +334,8 @@ function Invoices() {
     getCoreRowModel: getCoreRowModel(),
     onRowSelectionChange: setRowSelection,
     manualPagination: true,
+    pageCount: invoicesData?.pagination?.totalPages ?? -1,
+    rowCount: invoicesData?.pagination?.total ?? 0,
     state: {
       rowSelection,
       pagination,

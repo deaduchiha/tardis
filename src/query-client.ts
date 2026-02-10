@@ -36,6 +36,7 @@ export const queryClient = new QueryClient({
 })
 
 declare module '@tanstack/react-query' {
+  // eslint-disable-next-line unused-imports/no-unused-vars
   interface Register {
     mutationMeta: {
       form?: UseFormReturn<any>

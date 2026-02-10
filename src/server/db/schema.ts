@@ -71,6 +71,11 @@ export const invoices = sqliteTable('invoices', {
   updatedAt: integer({ mode: 'timestamp' }).notNull().$onUpdate(() => new Date()),
 })
 
+/** One-off seed job flags (e.g. contacts_vcf_imported). Used to run imports only once. */
+export const seedFlags = sqliteTable('_seed_flags', {
+  flag: text().primaryKey(),
+})
+
 export const invoiceItems = sqliteTable('invoice_items', {
   id: integer().primaryKey({ autoIncrement: true }),
   invoiceId: integer().notNull().references(() => invoices.id),

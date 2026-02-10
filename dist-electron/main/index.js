@@ -1,4 +1,4 @@
-import { join as join$1 } from "node:path";
+import path, { join as join$1 } from "node:path";
 import { electronApp, optimizer, is } from "@electron-toolkit/utils";
 import { os, ORPCError, onError, ValidationError } from "@orpc/server";
 import { RPCHandler } from "@orpc/server/message-port";
@@ -6,10 +6,10 @@ import { RequestHeadersPlugin } from "@orpc/server/plugins";
 import { app, ipcMain, BrowserWindow, shell } from "electron";
 import z from "zod";
 import require$$0, { join } from "path";
-import { relations, getTableColumns, and, eq, like, or, asc, desc, sql, gte, lte, ne, inArray } from "drizzle-orm";
+import { relations, eq, getTableColumns, and, like, or, asc, desc, sql, gte, lte, ne, inArray } from "drizzle-orm";
 import * as cheerio from "cheerio";
 import jwt from "jsonwebtoken";
-import "node:process";
+import process$1 from "node:process";
 import { migrate } from "drizzle-orm/libsql/migrator";
 import { drizzle } from "drizzle-orm/libsql/node";
 import { customType, sqliteTable, integer, text } from "drizzle-orm/sqlite-core";
@@ -164,6 +164,9 @@ const invoices$1 = sqliteTable("invoices", {
   createdAt: integer({ mode: "timestamp" }).notNull().$default(() => /* @__PURE__ */ new Date()),
   updatedAt: integer({ mode: "timestamp" }).notNull().$onUpdate(() => /* @__PURE__ */ new Date())
 });
+const seedFlags = sqliteTable("_seed_flags", {
+  flag: text().primaryKey()
+});
 const invoiceItems = sqliteTable("invoice_items", {
   id: integer().primaryKey({ autoIncrement: true }),
   invoiceId: integer().notNull().references(() => invoices$1.id),
@@ -211,6 +214,7 @@ const schema = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProper
   invoices: invoices$1,
   invoicesRelations,
   products: products$1,
+  seedFlags,
   users,
   usersRelations
 }, Symbol.toStringTag, { value: "Module" }));
@@ -222,42 +226,42 @@ var hasRequiredEnvPaths;
 function requireEnvPaths() {
   if (hasRequiredEnvPaths) return envPaths$1.exports;
   hasRequiredEnvPaths = 1;
-  const path = require$$0;
+  const path2 = require$$0;
   const os2 = require$$1;
   const homedir = os2.homedir();
   const tmpdir = os2.tmpdir();
   const { env } = process;
   const macos = (name) => {
-    const library = path.join(homedir, "Library");
+    const library = path2.join(homedir, "Library");
     return {
-      data: path.join(library, "Application Support", name),
-      config: path.join(library, "Preferences", name),
-      cache: path.join(library, "Caches", name),
-      log: path.join(library, "Logs", name),
-      temp: path.join(tmpdir, name)
+      data: path2.join(library, "Application Support", name),
+      config: path2.join(library, "Preferences", name),
+      cache: path2.join(library, "Caches", name),
+      log: path2.join(library, "Logs", name),
+      temp: path2.join(tmpdir, name)
     };
   };
   const windows = (name) => {
-    const appData = env.APPDATA || path.join(homedir, "AppData", "Roaming");
-    const localAppData = env.LOCALAPPDATA || path.join(homedir, "AppData", "Local");
+    const appData = env.APPDATA || path2.join(homedir, "AppData", "Roaming");
+    const localAppData = env.LOCALAPPDATA || path2.join(homedir, "AppData", "Local");
     return {
       // Data/config/cache/log are invented by me as Windows isn't opinionated about this
-      data: path.join(localAppData, name, "Data"),
-      config: path.join(appData, name, "Config"),
-      cache: path.join(localAppData, name, "Cache"),
-      log: path.join(localAppData, name, "Log"),
-      temp: path.join(tmpdir, name)
+      data: path2.join(localAppData, name, "Data"),
+      config: path2.join(appData, name, "Config"),
+      cache: path2.join(localAppData, name, "Cache"),
+      log: path2.join(localAppData, name, "Log"),
+      temp: path2.join(tmpdir, name)
     };
   };
   const linux = (name) => {
-    const username = path.basename(homedir);
+    const username = path2.basename(homedir);
     return {
-      data: path.join(env.XDG_DATA_HOME || path.join(homedir, ".local", "share"), name),
-      config: path.join(env.XDG_CONFIG_HOME || path.join(homedir, ".config"), name),
-      cache: path.join(env.XDG_CACHE_HOME || path.join(homedir, ".cache"), name),
+      data: path2.join(env.XDG_DATA_HOME || path2.join(homedir, ".local", "share"), name),
+      config: path2.join(env.XDG_CONFIG_HOME || path2.join(homedir, ".config"), name),
+      cache: path2.join(env.XDG_CACHE_HOME || path2.join(homedir, ".cache"), name),
       // https://wiki.debian.org/XDGBaseDirectorySpecification#state
-      log: path.join(env.XDG_STATE_HOME || path.join(homedir, ".local", "state"), name),
-      temp: path.join(tmpdir, username, name)
+      log: path2.join(env.XDG_STATE_HOME || path2.join(homedir, ".local", "state"), name),
+      temp: path2.join(tmpdir, username, name)
     };
   };
   const envPaths2 = (name, options) => {
@@ -286,17 +290,105 @@ function getAppPaths() {
   const appName = process.env.VITE_APP_NAME || "Stock Store";
   return envPaths(appName, { suffix: "" });
 }
-function createDirIfNotExists(path) {
-  if (!fs.existsSync(path)) {
-    fs.mkdirSync(path, { recursive: true });
+function createDirIfNotExists(path2) {
+  if (!fs.existsSync(path2)) {
+    fs.mkdirSync(path2, { recursive: true });
   }
 }
 function getDbPaths() {
   const appName = process.env.VITE_APP_NAME || "Stock Store";
   createDirIfNotExists(getAppPaths().data);
-  const path = join$1(getAppPaths().data, `${appName}.db`);
-  console.log("Database path:", path);
-  return path;
+  const path2 = join$1(getAppPaths().data, `${appName}.db`);
+  console.log("Database path:", path2);
+  return path2;
+}
+const CONTACTS_IMPORT_FLAG = "contacts_vcf_imported";
+function normalizeIranMobile(raw) {
+  const digits = raw.replace(/\D/g, "");
+  if (digits.length === 10 && digits.startsWith("9"))
+    return `0${digits}`;
+  if (digits.length === 11 && digits.startsWith("09"))
+    return digits;
+  if (digits.length === 12 && digits.startsWith("98")) {
+    const rest = digits.slice(2);
+    if (rest.startsWith("9") && rest.length === 10)
+      return `0${rest}`;
+  }
+  if (digits.length === 11 && digits.startsWith("98")) {
+    const rest = digits.slice(2);
+    if (rest.startsWith("9"))
+      return `0${rest}`;
+  }
+  return null;
+}
+function parseVcf(content) {
+  const blocks = content.split(/\r?\nBEGIN:VCARD\r?\n/i).filter(Boolean);
+  const results = [];
+  for (const block of blocks) {
+    const lines = block.split(/\r?\n/);
+    let name = "";
+    let phone = "";
+    for (const line of lines) {
+      if (line.startsWith("FN:")) {
+        name = line.slice(3).trim();
+      } else if (/^(?:item\d+\.)?TEL[^:]*:/i.test(line)) {
+        const value = line.replace(/^[^:]+:/, "").trim();
+        if (value && !phone)
+          phone = value;
+      } else if (line.startsWith("TEL;") || line.startsWith("TEL:")) {
+        const value = line.replace(/^[^:]+:/, "").trim();
+        if (value && !phone)
+          phone = value;
+      }
+    }
+    if (name && phone)
+      results.push({ name, phone });
+  }
+  return results;
+}
+function getDefaultContactsVcfPath() {
+  const dbPath = getDbPaths();
+  const nextToDb = path.join(path.dirname(dbPath), "contacts.vcf");
+  if (fs.existsSync(nextToDb))
+    return nextToDb;
+  return path.join(process$1.cwd(), "contacts.vcf");
+}
+async function runContactsImport(db2, vcfPath) {
+  const existing = await db2.select().from(seedFlags).where(eq(seedFlags.flag, CONTACTS_IMPORT_FLAG)).get();
+  if (existing)
+    return { ran: false, inserted: 0 };
+  const filePath = getDefaultContactsVcfPath();
+  if (!fs.existsSync(filePath))
+    return { ran: false, inserted: 0 };
+  const content = fs.readFileSync(filePath, "utf-8");
+  const entries = parseVcf(content);
+  const toInsert = [];
+  const seenPhones = /* @__PURE__ */ new Set();
+  for (const { name, phone } of entries) {
+    const normalized = normalizeIranMobile(phone);
+    if (!normalized || seenPhones.has(normalized))
+      continue;
+    seenPhones.add(normalized);
+    toInsert.push({
+      name: name.trim() || "بدون نام",
+      phone: normalized,
+      isPartner: name.toLowerCase().includes("hamkar")
+    });
+  }
+  let inserted = 0;
+  for (const row of toInsert) {
+    try {
+      await db2.insert(customers$1).values({
+        name: row.name,
+        phone: row.phone,
+        isPartner: row.isPartner
+      }).onConflictDoNothing({ target: customers$1.phone }).run();
+      inserted += 1;
+    } catch {
+    }
+  }
+  await db2.insert(seedFlags).values({ flag: CONTACTS_IMPORT_FLAG }).run();
+  return { ran: true, inserted };
 }
 let db;
 function getMigrationsPath() {
@@ -324,6 +416,9 @@ async function initializeDb() {
     birthDate: /* @__PURE__ */ new Date("1990-01-01"),
     gender: "male"
   }).onConflictDoNothing().run();
+  await runContactsImport(db).catch((err) => {
+    console.error("Contacts import failed:", err);
+  });
 }
 const JWT_SECRET = "i59Ly7s97wZo1ZhsE8NrNnVea9Yk/lMing6erVMAwTI=";
 const JWT_EXPIRES_IN = "30d";

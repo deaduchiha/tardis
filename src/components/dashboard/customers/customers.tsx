@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogTrigger } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import {
   Table,
   TableBody,
@@ -23,7 +24,6 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { apiClient } from '@/server/api/client'
 import CustomerForm from './customer-form'
 
@@ -178,6 +178,8 @@ function Customers() {
     getCoreRowModel: getCoreRowModel(),
     onRowSelectionChange: setRowSelection,
     manualPagination: true,
+    pageCount: customersData?.pagination?.totalPages ?? -1,
+    rowCount: customersData?.pagination?.total ?? 0,
     state: {
       rowSelection,
       pagination,
@@ -313,6 +315,7 @@ export default Customers
 
 declare module '@tanstack/react-table' {
   export interface TableMeta<TData extends RowData> {
-    setEditCustomer?: (customer: TData) => void
+
+    setEditCustomer?: (_customer: TData) => void
   }
 }

@@ -24,7 +24,7 @@ interface TProps<T> {
   limits?: number[]
 }
 
-function TablePagination<T,>({ table, id, limits }: TProps<T>) {
+function TablePagination<T>({ table, id, limits }: TProps<T>) {
   const defaultLimits = [5, 10, 25, 50]
 
   return (
@@ -66,13 +66,15 @@ function TablePagination<T,>({ table, id, limits }: TProps<T>) {
           aria-live="polite"
         >
           <span className="text-foreground">
-            {table.getState().pagination.pageIndex
-              * table.getState().pagination.pageSize
-              + 1}
-            -
-            {table.getState().pagination.pageIndex
-              * table.getState().pagination.pageSize
-              + table.getState().pagination.pageSize}
+            {(() => {
+              const total = table.getRowCount()
+              const { pageIndex, pageSize } = table.getState().pagination
+              if (total === 0)
+                return '0-0'
+              const start = pageIndex * pageSize + 1
+              const end = Math.min(pageIndex * pageSize + pageSize, total)
+              return `${start}-${end}`
+            })()}
           </span>
           {' '}
           از

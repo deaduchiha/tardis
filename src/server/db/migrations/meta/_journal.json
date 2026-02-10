@@ -15,6 +15,13 @@
       "when": 1770738266890,
       "tag": "0001_blue_darkstar",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1770740000000,
+      "tag": "0002_seed_flags",
+      "breakpoints": true
     }
   ]
 }

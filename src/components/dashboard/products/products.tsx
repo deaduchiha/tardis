@@ -167,6 +167,8 @@ function Products() {
     getCoreRowModel: getCoreRowModel(),
     onRowSelectionChange: setRowSelection,
     manualPagination: true,
+    pageCount: productsData?.pagination?.totalPages ?? -1,
+    rowCount: productsData?.pagination?.total ?? 0,
     state: {
       rowSelection,
       pagination,

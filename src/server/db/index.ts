@@ -7,6 +7,7 @@ import { drizzle } from 'drizzle-orm/libsql/node'
 import { users } from '@/server/db/schema'
 import { getDbPaths } from '@/server/utils/platform-dir'
 import * as schema from './schema'
+import { runContactsImport } from './seed-contacts'
 
 // eslint-disable-next-line import/no-mutable-exports
 export let db: LibSQLDatabase<typeof schema> & {
@@ -43,4 +44,8 @@ export async function initializeDb() {
     birthDate: new Date('1990-01-01'),
     gender: 'male',
   }).onConflictDoNothing().run()
+
+  await runContactsImport(db).catch((err) => {
+    console.error('Contacts import failed:', err)
+  })
 }

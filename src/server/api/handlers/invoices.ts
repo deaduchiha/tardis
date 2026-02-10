@@ -1,3 +1,4 @@
+/* eslint-disable prefer-const */
 import { ORPCError } from '@orpc/server'
 import { and, eq, inArray } from 'drizzle-orm'
 import z from 'zod'
@@ -119,6 +120,24 @@ const createOrUpdateInvoice = authMiddleware
       const sellItems = input.sellItems ?? []
       const buyItems = input.buyItems ?? []
 
+      // When editing, load original sell/buy items so we only apply stock delta (reverse original + apply new)
+      let originalSellMap = new Map<number, number>()
+      let originalBuyMap = new Map<number, number>()
+      if (isUpdate && input.id) {
+        const existingItems = await tx
+          .select()
+          .from(invoiceItems)
+          .where(eq(invoiceItems.invoiceId, input.id))
+        for (const row of existingItems) {
+          if (row.kind === 'sell' && row.productId != null) {
+            originalSellMap.set(row.productId, (originalSellMap.get(row.productId) ?? 0) + (row.qty ?? 0))
+          }
+          else if (row.kind === 'buy' && row.productId != null) {
+            originalBuyMap.set(row.productId, (originalBuyMap.get(row.productId) ?? 0) + (row.qty ?? 0))
+          }
+        }
+      }
+
       // Basic type → items validation
       if (input.type === 'service' && !serviceItems.length)
         throw new ORPCError('BAD_REQUEST', { message: 'Service invoice must have at least one service item' })
@@ -223,7 +242,7 @@ const createOrUpdateInvoice = authMiddleware
       }
 
       // Insert items
-      const itemsToInsert: Parameters<typeof tx.insert<typeof invoiceItems>>[0]['values'] = []
+      const itemsToInsert: (typeof invoiceItems.$inferInsert)[] = []
 
       for (const item of serviceItems) {
         itemsToInsert.push({
@@ -313,16 +332,35 @@ const createOrUpdateInvoice = authMiddleware
         await tx.insert(invoiceItems).values(itemsToInsert as any)
       }
 
-      // Update product stock based on sell / buy
-      if (sellItems.length || buyItems.length) {
+      // Update product stock based on sell / buy (on create: apply new; on update: reverse original then apply new = delta only)
+      if (sellItems.length || buyItems.length || originalSellMap.size > 0 || originalBuyMap.size > 0) {
         const stockChanges = new Map<number, number>()
 
-        for (const item of sellItems) {
-          stockChanges.set(item.productId, (stockChanges.get(item.productId) ?? 0) - item.qty)
+        if (isUpdate) {
+          // Reverse original sell (add back to stock)
+          for (const [productId, qty] of originalSellMap) {
+            stockChanges.set(productId, (stockChanges.get(productId) ?? 0) + qty)
+          }
+          // Apply new sell (subtract from stock)
+          for (const item of sellItems) {
+            stockChanges.set(item.productId, (stockChanges.get(item.productId) ?? 0) - item.qty)
+          }
+          // Reverse original buy (subtract from stock)
+          for (const [productId, qty] of originalBuyMap) {
+            stockChanges.set(productId, (stockChanges.get(productId) ?? 0) - qty)
+          }
+          // Apply new buy (add to stock)
+          for (const item of buyItems) {
+            stockChanges.set(item.productId, (stockChanges.get(item.productId) ?? 0) + item.qty)
+          }
         }
-
-        for (const item of buyItems) {
-          stockChanges.set(item.productId, (stockChanges.get(item.productId) ?? 0) + item.qty)
+        else {
+          for (const item of sellItems) {
+            stockChanges.set(item.productId, (stockChanges.get(item.productId) ?? 0) - item.qty)
+          }
+          for (const item of buyItems) {
+            stockChanges.set(item.productId, (stockChanges.get(item.productId) ?? 0) + item.qty)
+          }
         }
 
         const productIds = Array.from(stockChanges.keys())
@@ -423,4 +461,3 @@ export default {
   createOrUpdateInvoice,
   cancelInvoice,
 }
-

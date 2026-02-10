@@ -983,6 +983,18 @@ const createOrUpdateInvoice = authMiddleware.input(createOrUpdateInvoiceInput).h
     const repairItems = input.repairItems ?? [];
     const sellItems = input.sellItems ?? [];
     const buyItems = input.buyItems ?? [];
+    let originalSellMap = /* @__PURE__ */ new Map();
+    let originalBuyMap = /* @__PURE__ */ new Map();
+    if (isUpdate && input.id) {
+      const existingItems = await tx.select().from(invoiceItems).where(eq(invoiceItems.invoiceId, input.id));
+      for (const row of existingItems) {
+        if (row.kind === "sell" && row.productId != null) {
+          originalSellMap.set(row.productId, (originalSellMap.get(row.productId) ?? 0) + (row.qty ?? 0));
+        } else if (row.kind === "buy" && row.productId != null) {
+          originalBuyMap.set(row.productId, (originalBuyMap.get(row.productId) ?? 0) + (row.qty ?? 0));
+        }
+      }
+    }
     if (input.type === "service" && !serviceItems.length)
       throw new ORPCError("BAD_REQUEST", { message: "Service invoice must have at least one service item" });
     if (input.type === "repair" && !repairItems.length)
@@ -1127,13 +1139,28 @@ const createOrUpdateInvoice = authMiddleware.input(createOrUpdateInvoiceInput).h
     if (itemsToInsert.length) {
       await tx.insert(invoiceItems).values(itemsToInsert);
     }
-    if (sellItems.length || buyItems.length) {
+    if (sellItems.length || buyItems.length || originalSellMap.size > 0 || originalBuyMap.size > 0) {
       const stockChanges = /* @__PURE__ */ new Map();
-      for (const item of sellItems) {
-        stockChanges.set(item.productId, (stockChanges.get(item.productId) ?? 0) - item.qty);
-      }
-      for (const item of buyItems) {
-        stockChanges.set(item.productId, (stockChanges.get(item.productId) ?? 0) + item.qty);
+      if (isUpdate) {
+        for (const [productId, qty] of originalSellMap) {
+          stockChanges.set(productId, (stockChanges.get(productId) ?? 0) + qty);
+        }
+        for (const item of sellItems) {
+          stockChanges.set(item.productId, (stockChanges.get(item.productId) ?? 0) - item.qty);
+        }
+        for (const [productId, qty] of originalBuyMap) {
+          stockChanges.set(productId, (stockChanges.get(productId) ?? 0) - qty);
+        }
+        for (const item of buyItems) {
+          stockChanges.set(item.productId, (stockChanges.get(item.productId) ?? 0) + item.qty);
+        }
+      } else {
+        for (const item of sellItems) {
+          stockChanges.set(item.productId, (stockChanges.get(item.productId) ?? 0) - item.qty);
+        }
+        for (const item of buyItems) {
+          stockChanges.set(item.productId, (stockChanges.get(item.productId) ?? 0) + item.qty);
+        }
       }
       const productIds = Array.from(stockChanges.keys());
       const existingProducts = await tx.select().from(products$1).where(inArray(products$1.id, productIds));

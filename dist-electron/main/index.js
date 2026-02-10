@@ -1301,14 +1301,53 @@ const createOrUpdateInvoice = authMiddleware.input(createOrUpdateInvoiceInput).h
 const cancelInvoice = authMiddleware.input(z.object({
   id: z.coerce.number().int().min(1)
 })).handler(async ({ input }) => {
-  const [invoice] = await db.update(invoices$1).set({ status: "canceled" }).where(eq(invoices$1.id, input.id)).returning();
-  if (!invoice) {
-    throw new ORPCError("NOT_FOUND", { message: "Invoice not found" });
-  }
-  return {
-    success: true,
-    invoice
-  };
+  return db.transaction(async (tx) => {
+    const invoice = await tx.select().from(invoices$1).where(eq(invoices$1.id, input.id)).get();
+    if (!invoice) {
+      throw new ORPCError("NOT_FOUND", { message: "Invoice not found" });
+    }
+    const items = await tx.select().from(invoiceItems).where(eq(invoiceItems.invoiceId, input.id));
+    const stockChanges = /* @__PURE__ */ new Map();
+    for (const item of items) {
+      if (item.kind === "sell" && item.productId != null && item.qty != null) {
+        stockChanges.set(item.productId, (stockChanges.get(item.productId) ?? 0) + item.qty);
+      } else if (item.kind === "buy" && item.productId != null && item.qty != null) {
+        stockChanges.set(item.productId, (stockChanges.get(item.productId) ?? 0) - item.qty);
+      }
+    }
+    if (stockChanges.size > 0) {
+      const productIds = Array.from(stockChanges.keys());
+      const existingProducts = await tx.select().from(products$1).where(inArray(products$1.id, productIds));
+      const productMap = new Map(existingProducts.map((p) => [p.id, p]));
+      for (const productId of productIds) {
+        const product = productMap.get(productId);
+        if (!product) continue;
+        const delta = stockChanges.get(productId) ?? 0;
+        const newQty = product.qty + delta;
+        if (newQty < 0) {
+          throw new ORPCError("BAD_REQUEST", {
+            message: `Cannot cancel: product "${product.name}" stock would become negative (current: ${product.qty}, would subtract: ${-delta})`
+          });
+        }
+        await tx.update(products$1).set({ qty: newQty }).where(eq(products$1.id, productId));
+      }
+    }
+    const paidAmount = invoice.paidAmount ?? 0;
+    if (paidAmount > 0 && invoice.bankId != null) {
+      const bank = await tx.select().from(banks$1).where(eq(banks$1.id, invoice.bankId)).get();
+      if (bank) {
+        const sign = invoice.type === "sell" ? -1 : invoice.type === "buy" ? 1 : 0;
+        if (sign !== 0) {
+          await tx.update(banks$1).set({ balance: bank.balance + sign * paidAmount }).where(eq(banks$1.id, bank.id));
+        }
+      }
+    }
+    const [updated] = await tx.update(invoices$1).set({ status: "canceled" }).where(eq(invoices$1.id, input.id)).returning();
+    return {
+      success: true,
+      invoice: updated
+    };
+  });
 });
 const invoices = {
   getInvoices,

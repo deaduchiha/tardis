@@ -3,7 +3,7 @@ import type { FieldArrayTableColumn } from '@/components/field-array-table'
 import type { ApiClientInputs, ApiClientOutputs } from '@/server/api/client'
 import { RiArrowDownSLine } from '@remixicon/react'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Controller,
   FormProvider,
@@ -170,17 +170,7 @@ function InvoiceForm({ invoice, onSuccess }: InvoiceFormProps) {
         },
   )
 
-  // Load customers/products/banks for selects
-  const { data: customersData } = useQuery(
-    apiClient.customers.getCustomers.queryOptions({
-      input: {
-        page: 1,
-        pageSize: 200,
-        sort: { field: 'id', direction: 'desc' },
-      },
-    }),
-  )
-
+  // Load products/banks for selects (customers loaded via CustomerPicker search)
   const { data: productsData } = useQuery(
     apiClient.products.getProducts.queryOptions({
       input: {
@@ -201,7 +191,6 @@ function InvoiceForm({ invoice, onSuccess }: InvoiceFormProps) {
     }),
   )
 
-  const customers = customersData?.data ?? []
   const products = productsData?.data ?? []
   const banksList = banksData?.data ?? []
 
@@ -296,7 +285,6 @@ function InvoiceForm({ invoice, onSuccess }: InvoiceFormProps) {
       <form onSubmit={onSubmit} className="mt-4 flex gap-4">
         <FieldGroup className="w-full max-w-sm space-y-4">
           <InvoiceHeaderFields
-            customers={customers}
             banks={banksList}
             isSubmitting={mutation.isPending}
             isEdit={!!invoice}
@@ -311,14 +299,147 @@ function InvoiceForm({ invoice, onSuccess }: InvoiceFormProps) {
   )
 }
 
+type Customer = ApiClientOutputs['customers']['getCustomers']['data'][number]
+
+interface CustomerPickerProps {
+  value: number | null
+  onChange: (_customerId: number | null) => void
+  invalid: boolean
+  errorId: string | undefined
+  error: { message?: string } | undefined
+}
+
+function CustomerPicker({ value, onChange, invalid, errorId, error }: CustomerPickerProps) {
+  const [open, setOpen] = useState(false)
+  const [searchTerm, setSearchTerm] = useState('')
+  const [debouncedSearch, setDebouncedSearch] = useState('')
+  const searchInputRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(searchTerm.trim()), 300)
+    return () => clearTimeout(t)
+  }, [searchTerm])
+
+  useEffect(() => {
+    if (!open)
+      return
+    const id = requestAnimationFrame(() => searchInputRef.current?.focus())
+    return () => cancelAnimationFrame(id)
+  }, [open])
+
+  const { data: selectedCustomerData } = useQuery({
+    ...apiClient.customers.getCustomer.queryOptions({ input: { id: value! } }),
+    enabled: value != null && value > 0,
+  })
+
+  const { data: searchData, isFetching: searchLoading } = useQuery({
+    ...apiClient.customers.getCustomers.queryOptions({
+      input: {
+        page: 1,
+        pageSize: 20,
+        sort: { field: 'id', direction: 'desc' },
+        ...(debouncedSearch ? { search: debouncedSearch } : {}),
+      },
+    }),
+    enabled: open,
+  })
+
+  const searchResults = searchData?.data ?? []
+  const displayName = selectedCustomerData?.customer
+    ? `${selectedCustomerData.customer.name}${selectedCustomerData.customer.phone ? ` - ${selectedCustomerData.customer.phone}` : ''}`
+    : null
+  const triggerLabel = value == null
+    ? 'انتخاب مشتری'
+    : (displayName ?? 'در حال بارگذاری...')
+
+  return (
+    <Field className="col-span-2" data-invalid={invalid}>
+      <FieldLabel>مشتری</FieldLabel>
+      <FieldContent>
+        <Popover
+          open={open}
+          onOpenChange={(next) => {
+            setOpen(next)
+            if (!next)
+              return
+            setSearchTerm('')
+          }}
+        >
+          <PopoverTrigger asChild>
+            <Button
+              type="button"
+              variant="outline"
+              role="combobox"
+              aria-expanded={open}
+              aria-invalid={invalid}
+              aria-describedby={errorId}
+              className="w-full justify-between text-right font-normal"
+            >
+              <span className="truncate">
+                {triggerLabel}
+              </span>
+              <RiArrowDownSLine className="size-4 shrink-0 opacity-50" />
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent className="w-(--radix-popover-trigger-width) p-0" align="start">
+            <div className="border-b p-2">
+              <Input
+                ref={searchInputRef}
+                type="search"
+                placeholder="جستجو با نام یا تلفن..."
+                value={searchTerm}
+                onChange={e => setSearchTerm(e.target.value)}
+                className="h-8 text-right"
+                autoComplete="off"
+              />
+            </div>
+            <div className="max-h-64 overflow-auto p-1">
+              <button
+                type="button"
+                className="flex w-full cursor-pointer items-center rounded-sm px-2 py-2 text-right text-xs hover:bg-muted"
+                onClick={() => {
+                  onChange(null)
+                  setOpen(false)
+                }}
+              >
+                بدون مشتری
+              </button>
+              {searchLoading && searchResults.length === 0 && (
+                <p className="py-2 text-center text-muted-foreground text-[11px]">در حال بارگذاری...</p>
+              )}
+              {!searchLoading && searchResults.length === 0 && debouncedSearch && (
+                <p className="py-2 text-center text-muted-foreground text-[11px]">نتیجه‌ای یافت نشد</p>
+              )}
+              {searchResults.map((c: Customer) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  className="flex w-full cursor-pointer items-center rounded-sm px-2 py-2 text-right text-xs hover:bg-muted"
+                  onClick={() => {
+                    onChange(c.id)
+                    setOpen(false)
+                  }}
+                >
+                  {c.name}
+                  {c.phone ? ` - ${c.phone}` : ''}
+                </button>
+              ))}
+            </div>
+          </PopoverContent>
+        </Popover>
+        <FieldError errors={error ? [error] : undefined} id={errorId} />
+      </FieldContent>
+    </Field>
+  )
+}
+
 interface InvoiceHeaderFieldsProps {
-  customers: ApiClientOutputs['customers']['getCustomers']['data']
   banks: ApiClientOutputs['banks']['getBanks']['data']
   isSubmitting: boolean
   isEdit: boolean
 }
 
-function InvoiceHeaderFields({ customers, banks, isSubmitting, isEdit }: InvoiceHeaderFieldsProps) {
+function InvoiceHeaderFields({ banks, isSubmitting, isEdit }: InvoiceHeaderFieldsProps) {
   const { control } = useFormContext<InvoiceFormValues>()
 
   const values = useWatch({ control }) as InvoiceFormValues
@@ -431,39 +552,13 @@ function InvoiceHeaderFields({ customers, banks, isSubmitting, isEdit }: Invoice
             control={control}
             rules={{ required: 'انتخاب مشتری الزامی است' }}
             render={({ field, fieldState }) => (
-              <Field className="col-span-2" data-invalid={fieldState.invalid}>
-                <FieldLabel>مشتری</FieldLabel>
-                <FieldContent>
-                  <Select
-                    value={field.value != null ? String(field.value) : 'none'}
-                    onValueChange={(v) => {
-                      if (v === 'none') {
-                        field.onChange(null)
-                        return
-                      }
-                      field.onChange(Number(v) || null)
-                    }}
-                  >
-                    <SelectTrigger
-                      className="w-full text-right"
-                      aria-invalid={fieldState.invalid}
-                      aria-describedby={fieldState.error ? 'customerId-error' : undefined}
-                    >
-                      <SelectValue placeholder="انتخاب مشتری" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="none">بدون مشتری</SelectItem>
-                      {customers.map(c => (
-                        <SelectItem key={c.id} value={String(c.id)}>
-                          {c.name}
-                          {c.phone ? ` - ${c.phone}` : ''}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <FieldError errors={fieldState.error ? [fieldState.error] : undefined} id="customerId-error" />
-                </FieldContent>
-              </Field>
+              <CustomerPicker
+                value={field.value}
+                onChange={field.onChange}
+                invalid={fieldState.invalid}
+                errorId={fieldState.error ? 'customerId-error' : undefined}
+                error={fieldState.error}
+              />
             )}
           />
 
@@ -965,7 +1060,7 @@ function InvoiceItemsSection({ products }: InvoiceItemsSectionProps) {
             name={`${namePrefix}.${index}.productId` as Path<InvoiceFormValues>}
             control={control}
             rules={{
-              validate: (v) => (v != null && v !== '') ? true : 'انتخاب محصول الزامی است',
+              validate: v => (v != null && v !== '') ? true : 'انتخاب محصول الزامی است',
             }}
             render={({ field: f, fieldState }) => (
               <div className="space-y-1">
@@ -1055,7 +1150,7 @@ function InvoiceItemsSection({ products }: InvoiceItemsSectionProps) {
             name={`${namePrefix}.${index}.price` as Path<InvoiceFormValues>}
             control={control}
             rules={{
-              validate: (v) => (v != null && v !== '') ? true : 'قیمت واحد را وارد کنید',
+              validate: v => (v != null && v !== '') ? true : 'قیمت واحد را وارد کنید',
             }}
             render={({ field: f, fieldState }) => (
               <div className="space-y-1">

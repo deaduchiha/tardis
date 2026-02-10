@@ -557,7 +557,8 @@ const createOrUpdateCustomer = authMiddleware.input(z.object({
   gender: z.string().nullable().refine((value) => ["male", "female"].includes(value || "male")).optional(),
   phone: z.string().trim().min(1).nullable().optional(),
   birthDate: z.coerce.date().optional(),
-  address: z.string().trim().min(1).nullable().optional()
+  address: z.string().trim().min(1).nullable().optional(),
+  isPartner: z.boolean().optional()
 })).handler(async ({ input }) => {
   if (input.phone) {
     const existing = await db.select({ id: customers$1.id }).from(customers$1).where(
@@ -575,7 +576,8 @@ const createOrUpdateCustomer = authMiddleware.input(z.object({
       gender: input.gender,
       phone: input.phone,
       birthDate: input.birthDate,
-      address: input.address
+      address: input.address,
+      isPartner: input.isPartner ?? false
     }).where(eq(customers$1.id, input.id)).returning();
     if (!customer2) {
       throw new ORPCError("NOT_FOUND", {
@@ -592,7 +594,8 @@ const createOrUpdateCustomer = authMiddleware.input(z.object({
     gender: input.gender,
     phone: input.phone,
     birthDate: input.birthDate,
-    address: input.address
+    address: input.address,
+    isPartner: input.isPartner ?? false
   }).returning();
   if (!customer) {
     throw new ORPCError("INTERNAL_SERVER_ERROR", {

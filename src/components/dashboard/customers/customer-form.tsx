@@ -40,6 +40,7 @@ interface CustomerFormInput {
   phone: string
   birthDate: string
   address: string
+  isPartner: boolean
 }
 
 const genderOptions = [
@@ -63,6 +64,7 @@ function CustomerForm({ customer, onSuccess }: CustomerFormProps) {
       phone: customer?.phone ?? '',
       birthDate: formatDateForInput(customer?.birthDate),
       address: customer?.address ?? '',
+      isPartner: customer?.isPartner ?? false,
     },
   })
 
@@ -87,6 +89,7 @@ function CustomerForm({ customer, onSuccess }: CustomerFormProps) {
       phone: values.phone.trim() || undefined,
       birthDate: values.birthDate ? new Date(values.birthDate) : undefined,
       address: values.address.trim() || undefined,
+      isPartner: values.isPartner,
     })
   })
 
@@ -215,6 +218,41 @@ function CustomerForm({ customer, onSuccess }: CustomerFormProps) {
           </div>
 
           <Controller
+            name="isPartner"
+            control={form.control}
+            render={({ field, fieldState }) => (
+              <Field className="w-fit" data-invalid={fieldState.invalid}>
+                <FieldLabel htmlFor="customer-form-isPartner">نوع مشتری</FieldLabel>
+                <FieldContent>
+                  <Select
+                    value={field.value ? 'partner' : 'normal'}
+                    onValueChange={(v) => {
+                      field.onChange(v === 'partner')
+                    }}
+                  >
+                    <SelectTrigger
+                      id="customer-form-isPartner"
+                      aria-invalid={fieldState.invalid}
+                      className="text-right"
+                    >
+                      <SelectValue placeholder="نوع مشتری" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="normal">
+                        مشتری عادی
+                      </SelectItem>
+                      <SelectItem value="partner">
+                        مشتری همکار
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <FieldError errors={fieldState.error ? [fieldState.error] : undefined} />
+                </FieldContent>
+              </Field>
+            )}
+          />
+
+          <Controller
             name="phone"
             control={form.control}
             render={({ field, fieldState }) => (
@@ -271,6 +309,7 @@ function CustomerForm({ customer, onSuccess }: CustomerFormProps) {
                 phone: customer?.phone ?? '',
                 birthDate: formatDateForInput(customer?.birthDate),
                 address: customer?.address ?? '',
+                isPartner: customer?.isPartner ?? false,
               })}
           >
             بازنشانی

@@ -23,6 +23,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { apiClient } from '@/server/api/client'
 import CustomerForm from './customer-form'
 
@@ -139,8 +140,19 @@ function Customers() {
     pageSize: 25,
   })
   const [searchTerm, setSearchTerm] = useState('')
+  const [partnerFilter, setPartnerFilter] = useState<'all' | 'partner'>('all')
 
   const columns = useMemo(() => getColumns(), [])
+
+  const filters = useMemo(() => {
+    if (partnerFilter === 'partner') {
+      // Filter only partner customers (isPartner = 1)
+      return {
+        isPartner: { eq: 1 },
+      } as const
+    }
+    return undefined
+  }, [partnerFilter])
 
   const { data: customersData, refetch } = useQuery(
     apiClient.customers.getCustomers.queryOptions({
@@ -149,6 +161,7 @@ function Customers() {
         pageSize: pagination.pageSize,
         sort: { field: 'id', direction: 'desc' },
         search: searchTerm.trim() || undefined,
+        filters,
       },
     }),
   )
@@ -220,6 +233,25 @@ function Customers() {
               className="max-w-xs text-right"
               aria-label="جستجو مشتریان"
             />
+            <Select
+              value={partnerFilter}
+              onValueChange={(value) => {
+                setPartnerFilter(value as 'all' | 'partner')
+                setPagination(prev => ({ ...prev, pageIndex: 0 }))
+              }}
+            >
+              <SelectTrigger className="w-40 text-right">
+                <SelectValue placeholder="فیلتر مشتریان" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">
+                  همه مشتریان
+                </SelectItem>
+                <SelectItem value="partner">
+                  فقط مشتریان همکار
+                </SelectItem>
+              </SelectContent>
+            </Select>
           </div>
 
           <Table className="border" dir="rtl">

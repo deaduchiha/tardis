@@ -27,6 +27,8 @@ export interface FieldArrayTableProps {
   fields: readonly { id: string }[]
   onAppend: () => void
   onRemoveLast: () => void
+  /** When provided, marks rows with validation errors (e.g. from formState.errors) for styling and aria-invalid */
+  getRowInvalid?: (_index: number) => boolean
   emptyMessage?: string
   addRowLabel?: string
   removeRowLabel?: string
@@ -40,6 +42,7 @@ export function FieldArrayTable({
   fields,
   onAppend,
   onRemoveLast,
+  getRowInvalid,
   emptyMessage = 'ردیفی وجود ندارد',
   addRowLabel = 'افزودن ردیف',
   removeRowLabel = 'حذف آخرین ردیف',
@@ -76,19 +79,26 @@ export function FieldArrayTable({
                 </TableRow>
               )
             : (
-                fields.map((field, index) => (
-                  <TableRow key={field.id}>
-                    {columns.map(col => (
-                      <TableCell key={col.header} className="p-2">
-                        {col.render({
-                          index,
-                          namePrefix,
-                          field: field as { id: string } & Record<string, unknown>,
-                        })}
-                      </TableCell>
-                    ))}
-                  </TableRow>
-                ))
+                fields.map((field, index) => {
+                  const rowInvalid = getRowInvalid?.(index) ?? false
+                  return (
+                    <TableRow
+                      key={field.id}
+                      data-invalid={rowInvalid || undefined}
+                      className={rowInvalid ? 'bg-destructive/5' : undefined}
+                    >
+                      {columns.map(col => (
+                        <TableCell key={col.header} className="p-2">
+                          {col.render({
+                            index,
+                            namePrefix,
+                            field: field as { id: string } & Record<string, unknown>,
+                          })}
+                        </TableCell>
+                      ))}
+                    </TableRow>
+                  )
+                })
               )}
         </TableBody>
       </Table>

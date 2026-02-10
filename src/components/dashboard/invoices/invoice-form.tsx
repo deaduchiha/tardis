@@ -1,6 +1,7 @@
 import type { Path } from 'react-hook-form'
 import type { FieldArrayTableColumn } from '@/components/field-array-table'
 import type { ApiClientInputs, ApiClientOutputs } from '@/server/api/client'
+import { RiArrowDownSLine } from '@remixicon/react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useEffect, useMemo } from 'react'
 import {
@@ -14,6 +15,7 @@ import {
 import { toast } from 'sonner'
 import { FieldArrayTable } from '@/components/field-array-table'
 import { Button } from '@/components/ui/button'
+import { Calendar } from '@/components/ui/calendar'
 import {
   Field,
   FieldContent,
@@ -23,6 +25,11 @@ import {
 } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover'
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -30,6 +37,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
+import { formatDateForInput, parseLocalDate, toLocalDateString } from '@/lib/utils'
 import { apiClient } from '@/server/api/client'
 
 type InvoiceListItem = ApiClientOutputs['invoices']['getInvoices']['data'][number]
@@ -64,6 +72,7 @@ interface InvoiceFormValues {
   type: InvoiceType
   customerId: number | null
   bankId: number | null
+  createdDate: string
   discount: number | null
   paidAmount: number | null
   description: string
@@ -83,6 +92,7 @@ function mapDetailToValues(
     type: baseType,
     customerId: invoice?.customerId ?? null,
     bankId: invoice?.bankId ?? null,
+    createdDate: formatDateForInput(invoice?.createdDate ?? new Date()),
     discount: invoice?.discount ?? 0,
     paidAmount: invoice?.paidAmount ?? 0,
     description: invoice?.description ?? '',
@@ -232,6 +242,11 @@ function InvoiceForm({ invoice, onSuccess }: InvoiceFormProps) {
       type: values.type,
       customerId: values.customerId ?? undefined,
       bankId: values.bankId ?? undefined,
+      createdDate: (() => {
+        const ymd = values.createdDate || toLocalDateString(new Date())
+        const d = parseLocalDate(ymd)
+        return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12, 0, 0)
+      })(),
       discount: sanitizeNumber(values.discount) ?? 0,
       paidAmount: sanitizeNumber(values.paidAmount) ?? 0,
       description: values.description.trim() || undefined,
@@ -452,6 +467,47 @@ function InvoiceHeaderFields({ customers, banks, isSubmitting, isEdit }: Invoice
             )}
           />
 
+          <Controller
+            name="createdDate"
+            control={control}
+            render={({ field, fieldState }) => {
+              const selectedDate = field.value ? parseLocalDate(field.value) : undefined
+              return (
+                <Field className="w-full" data-invalid={fieldState.invalid}>
+                  <FieldLabel htmlFor="invoice-form-createdDate">تاریخ ایجاد</FieldLabel>
+                  <Popover modal={false}>
+                    <PopoverTrigger asChild type="button">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        id="invoice-form-createdDate"
+                        className="w-full justify-between font-normal"
+                        aria-invalid={fieldState.invalid}
+                      >
+                        {selectedDate
+                          ? selectedDate.toLocaleDateString('fa-IR')
+                          : 'تاریخ ایجاد را انتخاب کنید'}
+                        <RiArrowDownSLine className="size-4 text-muted-foreground" />
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent align="start" className="w-auto overflow-hidden p-0">
+                      <Calendar
+                        mode="single"
+                        captionLayout="dropdown"
+                        selected={selectedDate}
+                        onSelect={(date) => {
+                          if (!date) return
+                          field.onChange(toLocalDateString(date))
+                          document.getElementById('invoice-form-createdDate')?.click()
+                        }}
+                      />
+                    </PopoverContent>
+                  </Popover>
+                  {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                </Field>
+              )
+            }}
+          />
         </div>
 
         <Field className="mt-2">

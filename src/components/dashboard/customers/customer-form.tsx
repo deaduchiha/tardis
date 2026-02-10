@@ -24,6 +24,7 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { formatDateForInput, parseLocalDate, toLocalDateString } from '@/lib/utils'
 import { apiClient } from '@/server/api/client'
 
 export type ICustomer = ApiClientOutputs['customers']['getCustomers']['data'][number]
@@ -47,13 +48,6 @@ const genderOptions = [
   { value: 'male', label: 'مرد' },
   { value: 'female', label: 'زن' },
 ] as const
-
-function formatDateForInput(date: Date | number | null | undefined): string {
-  if (date == null)
-    return ''
-  const d = typeof date === 'number' ? new Date(date) : date
-  return d.toISOString().slice(0, 10)
-}
 
 function CustomerForm({ customer, onSuccess }: CustomerFormProps) {
   const form = useForm<CustomerFormInput>({
@@ -87,7 +81,7 @@ function CustomerForm({ customer, onSuccess }: CustomerFormProps) {
       name: values.name.trim(),
       gender: values.gender || undefined,
       phone: values.phone.trim() || undefined,
-      birthDate: values.birthDate ? new Date(values.birthDate) : undefined,
+      birthDate: values.birthDate ? (() => { const d = parseLocalDate(values.birthDate); return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12, 0, 0); })() : undefined,
       address: values.address.trim() || undefined,
       isPartner: values.isPartner,
     })
@@ -162,9 +156,7 @@ function CustomerForm({ customer, onSuccess }: CustomerFormProps) {
               name="birthDate"
               control={form.control}
               render={({ field, fieldState }) => {
-                const selectedDate = field.value
-                  ? new Date(field.value)
-                  : undefined
+                const selectedDate = field.value ? parseLocalDate(field.value) : undefined
 
                 return (
                   <Field className="w-full" data-invalid={fieldState.invalid}>
@@ -199,9 +191,8 @@ function CustomerForm({ customer, onSuccess }: CustomerFormProps) {
                           captionLayout="dropdown"
                           selected={selectedDate}
                           onSelect={(date) => {
-                            if (!date)
-                              return
-                            field.onChange(date.toISOString())
+                            if (!date) return
+                            field.onChange(toLocalDateString(date))
                             document.getElementById('customer-form-birthDate')?.click()
                           }}
                         />

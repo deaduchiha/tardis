@@ -32,6 +32,13 @@ Each invoice should support:
 
 - **Actions**
   - **Cancel invoice**: برای هر فاکتور یک دکمه "لغو فاکتور" اضافه شود (status = `canceled`).
+  - **Mark as paid & delivered**:
+    - یک دکمه "تسویه و تحویل" برای هر فاکتور (غیر لغو شده) وجود داشته باشد.
+    - با کلیک روی این دکمه:
+      - `deliveryDate` با تاریخ/زمان فعلی به‌روز شود.
+      - مبلغ نهایی فاکتور محاسبه و اعمال شود:
+        - `totalPrice` = مجموع `items.totalPrice` (یا `qty * price` برای هر آیتم) منهای `discount`.
+        - اگر فاکتور به‌صورت یک‌جا تسویه می‌شود، `paidAmount` = `totalPrice` (و وضعیت فاکتور در سیستم به حالت «تسویه‌شده»/`paid` تغییر کند).
 
 ---
 

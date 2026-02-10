@@ -1,3 +1,5 @@
+import type { Path } from 'react-hook-form'
+import type { FieldArrayTableColumn } from '@/components/field-array-table'
 import type { ApiClientInputs, ApiClientOutputs } from '@/server/api/client'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useEffect, useMemo } from 'react'
@@ -10,6 +12,7 @@ import {
   useWatch,
 } from 'react-hook-form'
 import { toast } from 'sonner'
+import { FieldArrayTable } from '@/components/field-array-table'
 import { Button } from '@/components/ui/button'
 import {
   Field,
@@ -341,7 +344,7 @@ function InvoiceHeaderFields({ customers, banks, isSubmitting, isEdit }: Invoice
 
   return (
     <>
-      <div>
+      <div className="border p-4">
         <div className="grid gap-4 md:grid-cols-2">
           <Controller
             name="type"
@@ -370,45 +373,11 @@ function InvoiceHeaderFields({ customers, banks, isSubmitting, isEdit }: Invoice
           />
 
           <Controller
-            name="customerId"
-            control={control}
-            render={({ field }) => (
-              <Field>
-                <FieldLabel>مشتری</FieldLabel>
-                <FieldContent>
-                  <Select
-                    value={field.value != null ? String(field.value) : 'none'}
-                    onValueChange={(v) => {
-                      if (v === 'none') {
-                        field.onChange(null)
-                        return
-                      }
-                      field.onChange(Number(v) || null)
-                    }}
-                  >
-                    <SelectTrigger className="w-full text-right">
-                      <SelectValue placeholder="انتخاب مشتری" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="none">بدون مشتری</SelectItem>
-                      {customers.map(c => (
-                        <SelectItem key={c.id} value={String(c.id)}>
-                          {c.name}
-                          {c.phone ? ` - ${c.phone}` : ''}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </FieldContent>
-              </Field>
-            )}
-          />
-
-          <Controller
             name="bankId"
             control={control}
-            render={({ field }) => (
-              <Field>
+            rules={{ required: 'انتخاب حساب بانکی الزامی است' }}
+            render={({ field, fieldState }) => (
+              <Field data-invalid={fieldState.invalid}>
                 <FieldLabel>حساب بانکی</FieldLabel>
                 <FieldContent>
                   <Select
@@ -417,7 +386,11 @@ function InvoiceHeaderFields({ customers, banks, isSubmitting, isEdit }: Invoice
                       field.onChange(v ? Number(v) : null)
                     }}
                   >
-                    <SelectTrigger className="w-full text-right">
+                    <SelectTrigger
+                      className="w-full text-right"
+                      aria-invalid={fieldState.invalid}
+                      aria-describedby={fieldState.error ? 'bankId-error' : undefined}
+                    >
                       <SelectValue placeholder="انتخاب حساب بانکی" />
                     </SelectTrigger>
                     <SelectContent>
@@ -432,10 +405,53 @@ function InvoiceHeaderFields({ customers, banks, isSubmitting, isEdit }: Invoice
                       ))}
                     </SelectContent>
                   </Select>
+                  <FieldError errors={fieldState.error ? [fieldState.error] : undefined} id="bankId-error" />
                 </FieldContent>
               </Field>
             )}
           />
+
+          <Controller
+            name="customerId"
+            control={control}
+            rules={{ required: 'انتخاب مشتری الزامی است' }}
+            render={({ field, fieldState }) => (
+              <Field className="col-span-2" data-invalid={fieldState.invalid}>
+                <FieldLabel>مشتری</FieldLabel>
+                <FieldContent>
+                  <Select
+                    value={field.value != null ? String(field.value) : 'none'}
+                    onValueChange={(v) => {
+                      if (v === 'none') {
+                        field.onChange(null)
+                        return
+                      }
+                      field.onChange(Number(v) || null)
+                    }}
+                  >
+                    <SelectTrigger
+                      className="w-full text-right"
+                      aria-invalid={fieldState.invalid}
+                      aria-describedby={fieldState.error ? 'customerId-error' : undefined}
+                    >
+                      <SelectValue placeholder="انتخاب مشتری" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">بدون مشتری</SelectItem>
+                      {customers.map(c => (
+                        <SelectItem key={c.id} value={String(c.id)}>
+                          {c.name}
+                          {c.phone ? ` - ${c.phone}` : ''}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FieldError errors={fieldState.error ? [fieldState.error] : undefined} id="customerId-error" />
+                </FieldContent>
+              </Field>
+            )}
+          />
+
         </div>
 
         <Field className="mt-2">
@@ -540,7 +556,7 @@ interface InvoiceItemsSectionProps {
 }
 
 function InvoiceItemsSection({ products }: InvoiceItemsSectionProps) {
-  const { control, watch } = useFormContext<InvoiceFormValues>()
+  const { control, watch, getValues, trigger } = useFormContext<InvoiceFormValues>()
   const type = watch('type')
 
   const serviceArray = useFieldArray({ control, name: 'serviceItems' })
@@ -548,377 +564,343 @@ function InvoiceItemsSection({ products }: InvoiceItemsSectionProps) {
   const sellArray = useFieldArray({ control, name: 'sellItems' })
   const buyArray = useFieldArray({ control, name: 'buyItems' })
 
+  const serviceColumns: FieldArrayTableColumn[] = [
+    {
+      header: 'نام سرویس',
+      render: ({ index, namePrefix }) => (
+        <Controller
+          name={`${namePrefix}.${index}.name` as Path<InvoiceFormValues>}
+          control={control}
+          render={({ field: f }) => (
+            <Input
+              ref={f.ref}
+              name={f.name}
+              onBlur={f.onBlur}
+              onChange={f.onChange}
+              value={typeof f.value === 'string' ? f.value : ''}
+              placeholder="نام سرویس"
+              className="text-right w-full"
+            />
+          )}
+        />
+      ),
+    },
+    {
+      header: 'قیمت (تومان)',
+      render: ({ index, namePrefix }) => (
+        <Controller
+          name={`${namePrefix}.${index}.price` as Path<InvoiceFormValues>}
+          control={control}
+          render={({ field: f }) => (
+            <Input
+              type="number"
+              inputMode="numeric"
+              placeholder="قیمت"
+              value={f.value == null ? '' : (typeof f.value === 'number' ? f.value : Number(f.value))}
+              onChange={e => f.onChange(e.target.value === '' ? null : Number(e.target.value))}
+              className="text-right w-full"
+            />
+          )}
+        />
+      ),
+    },
+  ]
+
+  const repairColumns: FieldArrayTableColumn[] = [
+    {
+      header: 'نام تعمیر',
+      render: ({ index, namePrefix }) => (
+        <Controller
+          name={`${namePrefix}.${index}.name` as Path<InvoiceFormValues>}
+          control={control}
+          render={({ field: f }) => (
+            <Input
+              ref={f.ref}
+              name={f.name}
+              onBlur={f.onBlur}
+              onChange={f.onChange}
+              value={typeof f.value === 'string' ? f.value : ''}
+              placeholder="نام تعمیر"
+              className="text-right w-full"
+            />
+          )}
+        />
+      ),
+    },
+    {
+      header: 'توضیحات',
+      render: ({ index, namePrefix }) => (
+        <Controller
+          name={`${namePrefix}.${index}.description` as Path<InvoiceFormValues>}
+          control={control}
+          render={({ field: f }) => (
+            <Input
+              ref={f.ref}
+              name={f.name}
+              onBlur={f.onBlur}
+              onChange={f.onChange}
+              value={typeof f.value === 'string' ? f.value : ''}
+              placeholder="توضیحات"
+              className="text-right w-full"
+            />
+          )}
+        />
+      ),
+    },
+    {
+      header: 'قیمت (تومان)',
+      render: ({ index, namePrefix }) => (
+        <Controller
+          name={`${namePrefix}.${index}.price` as Path<InvoiceFormValues>}
+          control={control}
+          render={({ field: f }) => (
+            <Input
+              type="number"
+              inputMode="numeric"
+              placeholder="قیمت"
+              value={f.value == null ? '' : (typeof f.value === 'number' ? f.value : Number(f.value))}
+              onChange={e => f.onChange(e.target.value === '' ? null : Number(e.target.value))}
+              className="text-right w-full"
+            />
+          )}
+        />
+      ),
+    },
+  ]
+
+  const sellColumns: FieldArrayTableColumn[] = [
+    {
+      header: 'محصول',
+      render: ({ index, namePrefix }) => (
+        <Controller
+          name={`${namePrefix}.${index}.productId` as Path<InvoiceFormValues>}
+          control={control}
+          render={({ field: f }) => (
+            <Select
+              value={f.value != null ? String(f.value) : ''}
+              onValueChange={(v) => {
+                f.onChange(v ? Number(v) : null)
+                trigger(`${namePrefix}.${index}.qty` as Path<InvoiceFormValues>)
+              }}
+            >
+              <SelectTrigger className="text-right w-full">
+                <SelectValue placeholder="انتخاب محصول" />
+              </SelectTrigger>
+              <SelectContent>
+                {products.map(prod => (
+                  <SelectItem key={prod.id} value={String(prod.id)}>
+                    {prod.name}
+                    {' '}
+                    (موجودی:
+                    {prod.qty}
+                    )
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+        />
+      ),
+    },
+    {
+      header: 'تعداد',
+      render: ({ index, namePrefix }) => {
+        const qtyFieldName = `${namePrefix}.${index}.qty` as Path<InvoiceFormValues>
+        return (
+          <Controller
+            name={qtyFieldName}
+            control={control}
+            rules={{
+              validate: (value) => {
+                const productId = getValues(`${namePrefix}.${index}.productId` as Path<InvoiceFormValues>)
+                const product = products.find(p => p.id === productId)
+                if (!product)
+                  return true
+                const maxQty = product.qty ?? 0
+                const qty = value == null ? 0 : Number(value)
+                if (qty <= 0)
+                  return true
+                if (qty > maxQty)
+                  return `حداکثر موجودی ${maxQty} است`
+                return true
+              },
+            }}
+            render={({ field: f, fieldState }) => (
+              <div className="space-y-1">
+                <Input
+                  type="number"
+                  inputMode="numeric"
+                  placeholder="تعداد"
+                  value={f.value == null ? '' : (typeof f.value === 'number' ? f.value : Number(f.value))}
+                  onChange={e => f.onChange(e.target.value === '' ? null : Number(e.target.value))}
+                  onBlur={f.onBlur}
+                  className="text-right w-full"
+                  aria-invalid={fieldState.invalid}
+                  aria-describedby={fieldState.error ? `sell-qty-error-${index}` : undefined}
+                />
+                {fieldState.error?.message && (
+                  <p id={`sell-qty-error-${index}`} className="text-destructive text-[11px]" role="alert">
+                    {fieldState.error.message}
+                  </p>
+                )}
+              </div>
+            )}
+          />
+        )
+      },
+    },
+    {
+      header: 'قیمت واحد (تومان)',
+      render: ({ index, namePrefix, field }) => {
+        const currentProduct = products.find(p => p.id === (field as { productId?: number }).productId)
+        return (
+          <div className="flex items-center gap-1">
+            <Controller
+              name={`${namePrefix}.${index}.price` as Path<InvoiceFormValues>}
+              control={control}
+              render={({ field: f }) => (
+                <Input
+                  type="number"
+                  inputMode="numeric"
+                  placeholder="قیمت واحد"
+                  value={f.value == null ? '' : (typeof f.value === 'number' ? f.value : Number(f.value))}
+                  onChange={e => f.onChange(e.target.value === '' ? null : Number(e.target.value))}
+                  className="text-right w-full"
+                />
+              )}
+            />
+            {currentProduct != null && (
+              <span className="text-[11px] text-muted-foreground whitespace-nowrap">
+                حداکثر:
+                {' '}
+                {currentProduct.qty}
+              </span>
+            )}
+          </div>
+        )
+      },
+    },
+  ]
+
+  const buyColumns: FieldArrayTableColumn[] = [
+    {
+      header: 'محصول',
+      render: ({ index, namePrefix }) => (
+        <Controller
+          name={`${namePrefix}.${index}.productId` as Path<InvoiceFormValues>}
+          control={control}
+          render={({ field: f }) => (
+            <Select
+              value={f.value != null ? String(f.value) : ''}
+              onValueChange={v => f.onChange(v ? Number(v) : null)}
+            >
+              <SelectTrigger className="text-right w-full">
+                <SelectValue placeholder="انتخاب محصول" />
+              </SelectTrigger>
+              <SelectContent>
+                {products.map(prod => (
+                  <SelectItem key={prod.id} value={String(prod.id)}>
+                    {prod.name}
+                    {' '}
+                    (موجودی:
+                    {prod.qty}
+                    )
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+        />
+      ),
+    },
+    {
+      header: 'تعداد',
+      render: ({ index, namePrefix }) => (
+        <Controller
+          name={`${namePrefix}.${index}.qty` as Path<InvoiceFormValues>}
+          control={control}
+          render={({ field: f }) => (
+            <Input
+              type="number"
+              inputMode="numeric"
+              placeholder="تعداد"
+              value={f.value == null ? '' : (typeof f.value === 'number' ? f.value : Number(f.value))}
+              onChange={e => f.onChange(e.target.value === '' ? null : Number(e.target.value))}
+              className="text-right w-full"
+            />
+          )}
+        />
+      ),
+    },
+    {
+      header: 'قیمت واحد (تومان)',
+      render: ({ index, namePrefix }) => (
+        <Controller
+          name={`${namePrefix}.${index}.price` as Path<InvoiceFormValues>}
+          control={control}
+          render={({ field: f }) => (
+            <Input
+              type="number"
+              inputMode="numeric"
+              placeholder="قیمت واحد"
+              value={f.value == null ? '' : (typeof f.value === 'number' ? f.value : Number(f.value))}
+              onChange={e => f.onChange(e.target.value === '' ? null : Number(e.target.value))}
+              className="text-right w-full"
+            />
+          )}
+        />
+      ),
+    },
+  ]
+
   return (
     <div className="w-full space-y-4 rounded-md border p-3">
       {type === 'service' && (
-        <>
-          <div className="space-y-1">
-            <p className="text-xs font-semibold">آیتم‌های سرویس</p>
-            <p className="text-[11px] text-muted-foreground">
-              برای هر سرویس نام و مبلغ آن را وارد کنید.
-            </p>
-          </div>
-
-          <div className="mb-1 grid grid-cols-2 gap-2 text-[11px] text-muted-foreground">
-            <span className="text-right">نام سرویس</span>
-            <span className="text-right">قیمت (تومان)</span>
-          </div>
-
-          {serviceArray.fields.map((field, index) => (
-            <div key={field.id} className="grid grid-cols-2 gap-2">
-              <Controller
-                name={`serviceItems.${index}.name`}
-                control={control}
-                render={({ field: f }) => (
-                  <Input
-                    {...f}
-                    placeholder="نام سرویس"
-                    className="text-right"
-                  />
-                )}
-              />
-              <Controller
-                name={`serviceItems.${index}.price`}
-                control={control}
-                render={({ field: f }) => (
-                  <Input
-                    type="number"
-                    inputMode="numeric"
-                    placeholder="قیمت"
-                    value={f.value ?? ''}
-                    onChange={e => f.onChange(e.target.value === '' ? null : Number(e.target.value))}
-                    className="text-right"
-                  />
-                )}
-              />
-            </div>
-          ))}
-
-          <div className="flex justify-between gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => serviceArray.append({ name: '', price: null })}
-            >
-              افزودن ردیف
-            </Button>
-            {serviceArray.fields.length > 1 && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => serviceArray.remove(serviceArray.fields.length - 1)}
-              >
-                حذف آخرین ردیف
-              </Button>
-            )}
-          </div>
-        </>
+        <FieldArrayTable
+          title="آیتم‌های سرویس"
+          description="برای هر سرویس نام و مبلغ آن را وارد کنید."
+          namePrefix="serviceItems"
+          columns={serviceColumns}
+          fields={serviceArray.fields}
+          onAppend={() => serviceArray.append({ name: '', price: null })}
+          onRemoveLast={() => serviceArray.remove(serviceArray.fields.length - 1)}
+        />
       )}
 
       {type === 'repair' && (
-        <>
-          <div className="space-y-1">
-            <p className="text-xs font-semibold">آیتم‌های تعمیر</p>
-            <p className="text-[11px] text-muted-foreground">
-              نوع تعمیر، توضیح کوتاه و مبلغ را مشخص کنید.
-            </p>
-          </div>
-
-          <div className="mb-1 grid grid-cols-3 gap-2 text-[11px] text-muted-foreground">
-            <span className="text-right">نام تعمیر</span>
-            <span className="text-right">توضیحات</span>
-            <span className="text-right">قیمت (تومان)</span>
-          </div>
-
-          {repairArray.fields.map((field, index) => (
-            <div key={field.id} className="grid grid-cols-3 gap-2">
-              <Controller
-                name={`repairItems.${index}.name`}
-                control={control}
-                render={({ field: f }) => (
-                  <Input
-                    {...f}
-                    placeholder="نام تعمیر"
-                    className="text-right"
-                  />
-                )}
-              />
-              <Controller
-                name={`repairItems.${index}.description`}
-                control={control}
-                render={({ field: f }) => (
-                  <Input
-                    {...f}
-                    placeholder="توضیحات"
-                    className="text-right"
-                  />
-                )}
-              />
-              <Controller
-                name={`repairItems.${index}.price`}
-                control={control}
-                render={({ field: f }) => (
-                  <Input
-                    type="number"
-                    inputMode="numeric"
-                    placeholder="قیمت"
-                    value={f.value ?? ''}
-                    onChange={e => f.onChange(e.target.value === '' ? null : Number(e.target.value))}
-                    className="text-right"
-                  />
-                )}
-              />
-            </div>
-          ))}
-
-          <div className="flex justify-between gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => repairArray.append({ name: '', description: '', price: null })}
-            >
-              افزودن ردیف
-            </Button>
-            {repairArray.fields.length > 1 && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => repairArray.remove(repairArray.fields.length - 1)}
-              >
-                حذف آخرین ردیف
-              </Button>
-            )}
-          </div>
-        </>
+        <FieldArrayTable
+          title="آیتم‌های تعمیر"
+          description="نوع تعمیر، توضیح کوتاه و مبلغ را مشخص کنید."
+          namePrefix="repairItems"
+          columns={repairColumns}
+          fields={repairArray.fields}
+          onAppend={() => repairArray.append({ name: '', description: '', price: null })}
+          onRemoveLast={() => repairArray.remove(repairArray.fields.length - 1)}
+        />
       )}
 
       {type === 'sell' && (
-        <>
-          <div className="space-y-1">
-            <p className="text-xs font-semibold">آیتم‌های فروش</p>
-            <p className="text-[11px] text-muted-foreground">
-              محصول را انتخاب کنید، تعداد و قیمت واحد را وارد کنید. تعداد نباید بیشتر از موجودی باشد.
-            </p>
-          </div>
-
-          <div className="mb-1 grid grid-cols-3 gap-2 text-[11px] text-muted-foreground">
-            <span className="text-right">محصول</span>
-            <span className="text-right">تعداد</span>
-            <span className="text-right">قیمت واحد (تومان)</span>
-          </div>
-
-          {sellArray.fields.map((field, index) => {
-            const currentProduct = products.find(p => p.id === (field as any).productId)
-
-            return (
-              <div key={field.id} className="grid grid-cols-3 gap-2 items-center">
-                <Controller
-                  name={`sellItems.${index}.productId`}
-                  control={control}
-                  render={({ field: f }) => (
-                    <Select
-                      value={f.value != null ? String(f.value) : ''}
-                      onValueChange={(v) => {
-                        f.onChange(v ? Number(v) : null)
-                      }}
-                    >
-                      <SelectTrigger className="text-right">
-                        <SelectValue placeholder="انتخاب محصول" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {products.map(prod => (
-                          <SelectItem key={prod.id} value={String(prod.id)}>
-                            {prod.name}
-                            {' '}
-                            (
-                            موجودی:
-                            {' '}
-                            {prod.qty}
-                            )
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  )}
-                />
-
-                <Controller
-                  name={`sellItems.${index}.qty`}
-                  control={control}
-                  render={({ field: f }) => (
-                    <Input
-                      type="number"
-                      inputMode="numeric"
-                      placeholder="تعداد"
-                      value={f.value ?? ''}
-                      onChange={(e) => {
-                        f.onChange(e.target.value === '' ? null : Number(e.target.value))
-                      }}
-                      className="text-right"
-                    />
-                  )}
-                />
-
-                <div className="flex items-center gap-1">
-                  <Controller
-                    name={`sellItems.${index}.price`}
-                    control={control}
-                    render={({ field: f }) => (
-                      <Input
-                        type="number"
-                        inputMode="numeric"
-                        placeholder="قیمت واحد"
-                        value={f.value ?? ''}
-                        onChange={(e) => {
-                          f.onChange(e.target.value === '' ? null : Number(e.target.value))
-                        }}
-                        className="text-right"
-                      />
-                    )}
-                  />
-                  {currentProduct && (
-                    <span className="text-[11px] text-muted-foreground">
-                      حداکثر:
-                      {' '}
-                      {currentProduct.qty}
-                    </span>
-                  )}
-                </div>
-              </div>
-            )
-          })}
-
-          <div className="flex justify-between gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => sellArray.append({ productId: null, qty: 1, price: null })}
-            >
-              افزودن ردیف
-            </Button>
-            {sellArray.fields.length > 1 && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => sellArray.remove(sellArray.fields.length - 1)}
-              >
-                حذف آخرین ردیف
-              </Button>
-            )}
-          </div>
-        </>
+        <FieldArrayTable
+          title="آیتم‌های فروش"
+          description="محصول را انتخاب کنید، تعداد و قیمت واحد را وارد کنید. تعداد نباید بیشتر از موجودی باشد."
+          namePrefix="sellItems"
+          columns={sellColumns}
+          fields={sellArray.fields}
+          onAppend={() => sellArray.append({ productId: null, qty: 1, price: null })}
+          onRemoveLast={() => sellArray.remove(sellArray.fields.length - 1)}
+        />
       )}
 
       {type === 'buy' && (
-        <>
-          <div className="space-y-1">
-            <p className="text-xs font-semibold">آیتم‌های خرید</p>
-            <p className="text-[11px] text-muted-foreground">
-              محصول خریداری‌شده، تعداد و قیمت واحد را وارد کنید تا موجودی افزایش یابد.
-            </p>
-          </div>
-
-          <div className="mb-1 grid grid-cols-3 gap-2 text-[11px] text-muted-foreground">
-            <span className="text-right">محصول</span>
-            <span className="text-right">تعداد</span>
-            <span className="text-right">قیمت واحد (تومان)</span>
-          </div>
-
-          {buyArray.fields.map((field, index) => (
-            <div key={field.id} className="grid grid-cols-3 gap-2 items-center">
-              <Controller
-                name={`buyItems.${index}.productId`}
-                control={control}
-                render={({ field: f }) => (
-                  <Select
-                    value={f.value != null ? String(f.value) : ''}
-                    onValueChange={(v) => {
-                      f.onChange(v ? Number(v) : null)
-                    }}
-                  >
-                    <SelectTrigger className="text-right">
-                      <SelectValue placeholder="انتخاب محصول" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {products.map(prod => (
-                        <SelectItem key={prod.id} value={String(prod.id)}>
-                          {prod.name}
-                          {' '}
-                          (
-                          موجودی:
-                          {' '}
-                          {prod.qty}
-                          )
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                )}
-              />
-
-              <Controller
-                name={`buyItems.${index}.qty`}
-                control={control}
-                render={({ field: f }) => (
-                  <Input
-                    type="number"
-                    inputMode="numeric"
-                    placeholder="تعداد"
-                    value={f.value ?? ''}
-                    onChange={(e) => {
-                      f.onChange(e.target.value === '' ? null : Number(e.target.value))
-                    }}
-                    className="text-right"
-                  />
-                )}
-              />
-
-              <Controller
-                name={`buyItems.${index}.price`}
-                control={control}
-                render={({ field: f }) => (
-                  <Input
-                    type="number"
-                    inputMode="numeric"
-                    placeholder="قیمت واحد"
-                    value={f.value ?? ''}
-                    onChange={(e) => {
-                      f.onChange(e.target.value === '' ? null : Number(e.target.value))
-                    }}
-                    className="text-right"
-                  />
-                )}
-              />
-            </div>
-          ))}
-
-          <div className="flex justify-between gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => buyArray.append({ productId: null, qty: 1, price: null })}
-            >
-              افزودن ردیف
-            </Button>
-            {buyArray.fields.length > 1 && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => buyArray.remove(buyArray.fields.length - 1)}
-              >
-                حذف آخرین ردیف
-              </Button>
-            )}
-          </div>
-        </>
+        <FieldArrayTable
+          title="آیتم‌های خرید"
+          description="محصول خریداری‌شده، تعداد و قیمت واحد را وارد کنید تا موجودی افزایش یابد."
+          namePrefix="buyItems"
+          columns={buyColumns}
+          fields={buyArray.fields}
+          onAppend={() => buyArray.append({ productId: null, qty: 1, price: null })}
+          onRemoveLast={() => buyArray.remove(buyArray.fields.length - 1)}
+        />
       )}
 
       <FieldError />

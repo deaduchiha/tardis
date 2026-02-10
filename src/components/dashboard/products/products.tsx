@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogTrigger } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import {
   Table,
   TableBody,
@@ -23,7 +24,6 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { apiClient } from '@/server/api/client'
 import ProductForm from './product-form'
 
@@ -136,7 +136,8 @@ function Products() {
   const columns = useMemo(() => getColumns(), [])
 
   const filters = useMemo(() => {
-    if (categoryFilter === 'all') return undefined
+    if (categoryFilter === 'all')
+      return undefined
     return {
       category: { eq: categoryFilter },
     } as const
@@ -174,7 +175,7 @@ function Products() {
     meta: { setEditProduct },
   })
 
-  // Aggregate quantities by category for quick overview
+  // Count products (number of products) per category for quick overview
   const totalsByCategory = useMemo(() => {
     const totals = {
       secondHand: 0,
@@ -183,7 +184,7 @@ function Products() {
     }
     for (const p of productsData?.data ?? []) {
       if (p.category in totals) {
-        totals[p.category as keyof typeof totals] += p.qty ?? 0
+        totals[p.category as keyof typeof totals] += 1
       }
     }
     return totals
@@ -332,7 +333,7 @@ export default Products
 
 declare module '@tanstack/react-table' {
   export interface TableMeta<TData extends RowData> {
+    // eslint-disable-next-line unused-imports/no-unused-vars
     setEditProduct?: (product: TData) => void
   }
 }
-

@@ -7,12 +7,21 @@ import {
   getCoreRowModel,
   useReactTable,
 } from '@tanstack/react-table'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { Controller, useForm } from 'react-hook-form'
 import { toast } from 'sonner'
 import DeleteDialog from '@/components/delete-dialog'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogTrigger } from '@/components/ui/dialog'
+import {
+  Field,
+  FieldContent,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
 import {
   Table,
   TableBody,
@@ -21,15 +30,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { Input } from '@/components/ui/input'
 import { apiClient } from '@/server/api/client'
-import {
-  Field,
-  FieldContent,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-} from '@/components/ui/field'
 
 type IBank = ApiClientOutputs['banks']['getBanks']['data'][number]
 
@@ -60,6 +61,8 @@ function getColumns(): ColumnDef<IBank>[] {
             {balance != null
               ? new Intl.NumberFormat('fa-IR').format(balance)
               : '-'}
+            {' '}
+            <span className="text-xs text-muted-foreground">تومان</span>
           </div>
         )
       },
@@ -130,6 +133,24 @@ function Banks() {
     }),
   )
 
+  const form = useForm<BankFormInput>({
+    defaultValues: {
+      id: undefined,
+      name: '',
+      balance: 0,
+    },
+  })
+
+  useEffect(() => {
+    if (dialogOpen) {
+      form.reset({
+        id: editBank?.id,
+        name: editBank?.name ?? '',
+        balance: editBank?.balance ?? 0,
+      })
+    }
+  }, [dialogOpen, editBank, form])
+
   const { mutate: saveBank, isPending } = useMutation(
     apiClient.banks.createOrUpdateBank.mutationOptions({
       onSuccess() {
@@ -158,22 +179,17 @@ function Banks() {
     },
   })
 
-  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    const formData = new FormData(event.currentTarget)
-    const values: BankFormInput = {
-      id: editBank?.id,
-      name: String(formData.get('name') ?? '').trim(),
-      balance: Number(formData.get('balance') ?? 0) || 0,
-    }
-
-    if (!values.name) {
-      toast.error('نام حساب الزامی است')
+  const onSubmit = form.handleSubmit((values) => {
+    if (!values.name.trim()) {
+      form.setError('name', { message: 'نام حساب الزامی است' })
       return
     }
-
-    saveBank(values)
-  }
+    saveBank({
+      id: values.id,
+      name: values.name.trim(),
+      balance: Number(values.balance) || 0,
+    })
+  })
 
   return (
     <Dialog
@@ -203,35 +219,56 @@ function Banks() {
 
         <CardContent className="space-y-4">
           <DialogContent className="sm:max-w-md">
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onSubmit={onSubmit} className="space-y-4">
               <FieldGroup>
-                <Field>
-                  <FieldLabel htmlFor="bank-form-name">نام حساب</FieldLabel>
-                  <FieldContent>
-                    <Input
-                      id="bank-form-name"
-                      name="name"
-                      defaultValue={editBank?.name ?? ''}
-                      className="text-right"
-                    />
-                    <FieldError />
-                  </FieldContent>
-                </Field>
+                <Controller
+                  name="name"
+                  control={form.control}
+                  rules={{ required: 'نام حساب الزامی است' }}
+                  render={({ field, fieldState }) => (
+                    <Field data-invalid={fieldState.invalid}>
+                      <FieldLabel htmlFor="bank-form-name">نام حساب</FieldLabel>
+                      <FieldContent>
+                        <Input
+                          id="bank-form-name"
+                          {...field}
+                          className="text-right"
+                          aria-invalid={fieldState.invalid}
+                        />
+                        <FieldError errors={fieldState.error ? [fieldState.error] : undefined} />
+                      </FieldContent>
+                    </Field>
+                  )}
+                />
 
-                <Field>
-                  <FieldLabel htmlFor="bank-form-balance">مانده اولیه</FieldLabel>
-                  <FieldContent>
-                    <Input
-                      id="bank-form-balance"
-                      name="balance"
-                      type="number"
-                      inputMode="numeric"
-                      defaultValue={editBank?.balance ?? 0}
-                      className="text-right"
-                    />
-                    <FieldError />
-                  </FieldContent>
-                </Field>
+                <Controller
+                  name="balance"
+                  control={form.control}
+                  render={({ field, fieldState }) => (
+                    <Field data-invalid={fieldState.invalid}>
+                      <FieldLabel htmlFor="bank-form-balance">مانده اولیه</FieldLabel>
+                      <FieldContent>
+                        <Input
+                          id="bank-form-balance"
+                          type="number"
+                          inputMode="numeric"
+                          value={field.value}
+                          onChange={e => field.onChange(e.target.value === '' ? 0 : Number(e.target.value))}
+                          className="text-right"
+                          aria-invalid={fieldState.invalid}
+                        />
+                        {!!field.value && (
+                          <p className="text-xs text-muted-foreground mt-1">
+                            {field.value.toLocaleString('fa')}
+                            {' '}
+                            تومان
+                          </p>
+                        )}
+                        <FieldError errors={fieldState.error ? [fieldState.error] : undefined} />
+                      </FieldContent>
+                    </Field>
+                  )}
+                />
               </FieldGroup>
 
               <Field orientation="horizontal" className="justify-end gap-2">
@@ -300,7 +337,7 @@ export default Banks
 
 declare module '@tanstack/react-table' {
   export interface TableMeta<TData extends RowData> {
+    // eslint-disable-next-line unused-imports/no-unused-vars
     setEditBank?: (bank: TData) => void
   }
 }
-

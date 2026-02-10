@@ -24,21 +24,19 @@ function InvoiceFormPage() {
   const invoice = data?.invoice
 
   return (
-    <Card className="w-full text-right">
-      <CardHeader>
-        <CardTitle>
-          {invoice ? `ویرایش فاکتور #${invoice.id}` : 'افزودن فاکتور جدید'}
-        </CardTitle>
-      </CardHeader>
-      <CardContent>
-        <InvoiceForm
-          invoice={invoice}
-          onSuccess={() => {
-            navigate('/dashboard/invoices')
-          }}
-        />
-      </CardContent>
-    </Card>
+    <>
+      <h1>
+        {invoice ? `ویرایش فاکتور #${invoice.id}` : 'افزودن فاکتور جدید'}
+      </h1>
+
+      <InvoiceForm
+        invoice={invoice}
+        onSuccess={() => {
+          navigate('/dashboard/invoices')
+        }}
+      />
+
+    </>
   )
 }
 

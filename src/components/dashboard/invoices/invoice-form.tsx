@@ -18,6 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { Textarea } from '@/components/ui/textarea'
 import { apiClient } from '@/server/api/client'
 
 type InvoiceListItem = ApiClientOutputs['invoices']['getInvoices']['data'][number]
@@ -291,149 +292,160 @@ function InvoiceForm({ invoice, onSuccess }: InvoiceFormProps) {
 
   return (
     <>
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <FieldGroup>
-          <Field>
-            <FieldLabel>نوع فاکتور</FieldLabel>
-            <FieldContent>
-              <Select
-                value={type}
-                onValueChange={v => setType(v as InvoiceType)}
-              >
-                <SelectTrigger className="text-right">
-                  <SelectValue placeholder="انتخاب نوع فاکتور" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="sell">فروش</SelectItem>
-                  <SelectItem value="service">سرویس</SelectItem>
-                  <SelectItem value="repair">تعمیر</SelectItem>
-                  <SelectItem value="buy">خرید</SelectItem>
-                </SelectContent>
-              </Select>
-            </FieldContent>
-          </Field>
+      <form onSubmit={handleSubmit} className="space-y-4 flex gap-4 mt-4">
+        <FieldGroup className="w-1/3">
+          <div>
+            <div className="grid gap-4 md:grid-cols-2">
+              <Field>
+                <FieldLabel>نوع فاکتور</FieldLabel>
+                <FieldContent>
+                  <Select
+                    value={type}
+                    onValueChange={v => setType(v as InvoiceType)}
+                  >
+                    <SelectTrigger className="text-right w-full">
+                      <SelectValue placeholder="انتخاب نوع فاکتور" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="sell">فروش</SelectItem>
+                      <SelectItem value="service">سرویس</SelectItem>
+                      <SelectItem value="repair">تعمیر</SelectItem>
+                      <SelectItem value="buy">خرید</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </FieldContent>
+              </Field>
 
-          <Field>
-            <FieldLabel>مشتری</FieldLabel>
-            <FieldContent>
-              <Select
-                value={customerId ? String(customerId) : 'none'}
-                onValueChange={(v) => {
-                  if (v === 'none') {
-                    setCustomerId(undefined)
-                    return
-                  }
-                  setCustomerId(Number(v) || undefined)
-                }}
-              >
-                <SelectTrigger className="text-right">
-                  <SelectValue placeholder="انتخاب مشتری" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">بدون مشتری</SelectItem>
-                  {customers.map(c => (
-                    <SelectItem key={c.id} value={String(c.id)}>
-                      {c.name}
-                      {c.phone ? ` - ${c.phone}` : ''}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </FieldContent>
-          </Field>
+              <Field>
+                <FieldLabel>مشتری</FieldLabel>
+                <FieldContent>
+                  <Select
+                    value={customerId ? String(customerId) : 'none'}
+                    onValueChange={(v) => {
+                      if (v === 'none') {
+                        setCustomerId(undefined)
+                        return
+                      }
+                      setCustomerId(Number(v) || undefined)
+                    }}
+                  >
+                    <SelectTrigger className="text-right w-full">
+                      <SelectValue placeholder="انتخاب مشتری" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">بدون مشتری</SelectItem>
+                      {customers.map(c => (
+                        <SelectItem key={c.id} value={String(c.id)}>
+                          {c.name}
+                          {c.phone ? ` - ${c.phone}` : ''}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </FieldContent>
+              </Field>
 
-          <Field>
-            <FieldLabel>حساب بانکی</FieldLabel>
-            <FieldContent>
-              <Select
-                value={bankId ? String(bankId) : ''}
-                onValueChange={(v) => {
-                  setBankId(v ? Number(v) : undefined)
-                }}
-              >
-                <SelectTrigger className="text-right">
-                  <SelectValue placeholder="انتخاب حساب بانکی" />
-                </SelectTrigger>
-                <SelectContent>
-                  {banksList.map(b => (
-                    <SelectItem key={b.id} value={String(b.id)}>
-                      {b.name}
-                      {' '}
-                      (
-                      {new Intl.NumberFormat('fa-IR').format(b.balance)}
-                      )
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </FieldContent>
-          </Field>
+              <Field>
+                <FieldLabel>حساب بانکی</FieldLabel>
+                <FieldContent>
+                  <Select
+                    value={bankId ? String(bankId) : ''}
+                    onValueChange={(v) => {
+                      setBankId(v ? Number(v) : undefined)
+                    }}
+                  >
+                    <SelectTrigger className="text-right w-full">
+                      <SelectValue placeholder="انتخاب حساب بانکی" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {banksList.map(b => (
+                        <SelectItem key={b.id} value={String(b.id)}>
+                          {b.name}
+                          {' '}
+                          (
+                          {new Intl.NumberFormat('fa-IR').format(b.balance)}
+                          )
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </FieldContent>
+              </Field>
+            </div>
 
-          <Field>
-            <FieldLabel>توضیحات</FieldLabel>
-            <FieldContent>
-              <Input
-                value={description}
-                onChange={e => setDescription(e.target.value)}
-                placeholder="توضیحات فاکتور"
-                className="text-right"
-              />
-            </FieldContent>
-          </Field>
-
-          <div className="grid grid-cols-2 gap-4">
-            <Field>
-              <FieldLabel>تخفیف</FieldLabel>
+            <Field className="mt-2">
+              <FieldLabel>توضیحات</FieldLabel>
               <FieldContent>
-                <Input
-                  type="number"
-                  inputMode="numeric"
-                  value={discount}
-                  onChange={e => setDiscount(Number(e.target.value) || 0)}
+                <Textarea
+                  value={description}
+                  onChange={e => setDescription(e.target.value)}
+                  placeholder="توضیحات کلی فاکتور (اختیاری)"
                   className="text-right"
+                  rows={3}
                 />
               </FieldContent>
             </Field>
 
+            <div className="grid grid-cols-2 gap-4 mt-4">
+              <Field>
+                <FieldLabel>تخفیف</FieldLabel>
+                <FieldContent>
+                  <Input
+                    type="number"
+                    inputMode="numeric"
+                    value={discount}
+                    onChange={e => setDiscount(Number(e.target.value) || 0)}
+                    className="text-right"
+                  />
+                </FieldContent>
+              </Field>
+
+              <Field>
+                <FieldLabel>مبلغ پرداخت‌شده</FieldLabel>
+                <FieldContent>
+                  <Input
+                    type="number"
+                    inputMode="numeric"
+                    value={paidAmount}
+                    onChange={e => setPaidAmount(Number(e.target.value) || 0)}
+                    className="text-right"
+                  />
+                </FieldContent>
+              </Field>
+            </div>
+
             <Field>
-              <FieldLabel>مبلغ پرداخت‌شده</FieldLabel>
+              <FieldLabel>جمع مبالغ آیتم‌ها</FieldLabel>
               <FieldContent>
-                <Input
-                  type="number"
-                  inputMode="numeric"
-                  value={paidAmount}
-                  onChange={e => setPaidAmount(Number(e.target.value) || 0)}
-                  className="text-right"
-                />
+                <div className="text-xs">
+                  {new Intl.NumberFormat('fa-IR').format(itemsTotal)}
+                  {' '}
+                  تومان
+                </div>
+              </FieldContent>
+            </Field>
+
+            <Field>
+              <FieldLabel>مبلغ نهایی فاکتور (پس از تخفیف)</FieldLabel>
+              <FieldContent>
+                <div className="text-sm font-semibold">
+                  {new Intl.NumberFormat('fa-IR').format(invoiceTotal)}
+                  {' '}
+                  تومان
+                </div>
               </FieldContent>
             </Field>
           </div>
 
-          <Field>
-            <FieldLabel>جمع مبالغ آیتم‌ها</FieldLabel>
-            <FieldContent>
-              <div className="text-xs">
-                {new Intl.NumberFormat('fa-IR').format(itemsTotal)}
-                {' '}
-                تومان
-              </div>
-            </FieldContent>
-          </Field>
-
-          <Field>
-            <FieldLabel>مبلغ نهایی فاکتور (پس از تخفیف)</FieldLabel>
-            <FieldContent>
-              <div className="text-sm font-semibold">
-                {new Intl.NumberFormat('fa-IR').format(invoiceTotal)}
-                {' '}
-                تومان
-              </div>
-            </FieldContent>
+          <Field orientation="horizontal" className="gap-2">
+            <Button type="submit" disabled={mutation.isPending}>
+              {invoice ? 'ثبت تغییرات' : 'ثبت فاکتور'}
+            </Button>
           </Field>
         </FieldGroup>
 
         {/* Items by type */}
-        <div className="space-y-4 rounded-md border p-3">
+        <div className="space-y-4 rounded-md border p-3 w-full">
           {type === 'service' && (
             <>
               <div className="space-y-1">
@@ -761,12 +773,6 @@ function InvoiceForm({ invoice, onSuccess }: InvoiceFormProps) {
             </>
           )}
         </div>
-
-        <Field orientation="horizontal" className="justify-end gap-2">
-          <Button type="submit" disabled={mutation.isPending}>
-            {invoice ? 'ثبت تغییرات' : 'ثبت فاکتور'}
-          </Button>
-        </Field>
 
         <FieldError />
       </form>

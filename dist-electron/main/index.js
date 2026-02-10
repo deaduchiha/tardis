@@ -12,7 +12,7 @@ import jwt from "jsonwebtoken";
 import "node:process";
 import { migrate } from "drizzle-orm/libsql/migrator";
 import { drizzle } from "drizzle-orm/libsql/node";
-import { customType, sqliteTable, integer, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { customType, sqliteTable, integer, text } from "drizzle-orm/sqlite-core";
 import { randomBytes, scryptSync } from "node:crypto";
 import fs from "node:fs";
 import require$$1 from "os";
@@ -110,44 +110,6 @@ const users = sqliteTable("users", {
   createdAt: integer({ mode: "timestamp" }).notNull().$default(() => /* @__PURE__ */ new Date()),
   updatedAt: integer({ mode: "timestamp" }).notNull().$onUpdate(() => /* @__PURE__ */ new Date())
 });
-const brands = sqliteTable("brands", {
-  id: integer().primaryKey(),
-  name: text().notNull().unique(),
-  createdAt: integer({ mode: "timestamp" }).notNull().$default(() => /* @__PURE__ */ new Date()),
-  updatedAt: integer({ mode: "timestamp" }).notNull().$onUpdate(() => /* @__PURE__ */ new Date())
-});
-const companies = sqliteTable("companies", {
-  id: integer().primaryKey(),
-  name: text().notNull().unique(),
-  phone: text(),
-  address: text(),
-  createdAt: integer({ mode: "timestamp" }).notNull().$default(() => /* @__PURE__ */ new Date()),
-  updatedAt: integer({ mode: "timestamp" }).notNull().$onUpdate(() => /* @__PURE__ */ new Date())
-});
-const doctors = sqliteTable("doctors", {
-  id: integer().primaryKey(),
-  name: text().notNull().unique(),
-  createdAt: integer({ mode: "timestamp" }).notNull().$default(() => /* @__PURE__ */ new Date()),
-  updatedAt: integer({ mode: "timestamp" }).notNull().$onUpdate(() => /* @__PURE__ */ new Date())
-});
-const banks = sqliteTable("banks", {
-  id: integer().primaryKey(),
-  name: text().notNull().unique(),
-  createdAt: integer({ mode: "timestamp" }).notNull().$default(() => /* @__PURE__ */ new Date()),
-  updatedAt: integer({ mode: "timestamp" }).notNull().$onUpdate(() => /* @__PURE__ */ new Date())
-});
-const lenses = sqliteTable("lenses", {
-  id: integer().primaryKey(),
-  name: text().notNull(),
-  type: text({ enum: ["NORMAL", "TWO_CENTERS", "GRADUAL"] }).notNull(),
-  groupName: text().notNull(),
-  price: integer(),
-  refractiveIndex: integer(),
-  coating: text(),
-  color: text(),
-  createdAt: integer({ mode: "timestamp" }).notNull().$default(() => /* @__PURE__ */ new Date()),
-  updatedAt: integer({ mode: "timestamp" }).notNull().$onUpdate(() => /* @__PURE__ */ new Date())
-});
 const customers$1 = sqliteTable("customers", {
   id: integer().primaryKey(),
   name: text().notNull(),
@@ -157,6 +119,7 @@ const customers$1 = sqliteTable("customers", {
   // only phone is unique
   birthDate: integer({ mode: "timestamp" }),
   address: text(),
+  isPartner: integer({ mode: "boolean" }).default(false),
   createdAt: integer({ mode: "timestamp" }).notNull().$default(() => /* @__PURE__ */ new Date()),
   updatedAt: integer({ mode: "timestamp" }).notNull().$onUpdate(() => /* @__PURE__ */ new Date())
 });
@@ -167,263 +130,11 @@ const currencies$1 = sqliteTable("currencies", {
   symbol: text().notNull(),
   isMainCurrency: integer({ mode: "boolean" }).default(false)
 });
-const frames = sqliteTable("frames", {
-  id: integer().primaryKey(),
-  brandId: integer().references(() => brands.id, { onDelete: "restrict" }),
-  companyId: integer().references(() => companies.id, { onDelete: "restrict" }),
-  group: text({ enum: ["SUNNY", "MEDICAL"] }).notNull(),
-  gender: text({ enum: ["MALE", "FEMALE", "KIDS", "SPORT"] }).notNull(),
-  type: text({ enum: ["CAOUTCHOUC", "METAL", "METAL_CAOUTCHOUC", "RIMLESS", "GRIEF"] }).notNull(),
-  modelCode: text().notNull(),
-  colorCode: text().notNull(),
-  size: integer().notNull(),
-  price: integer().notNull(),
-  currencyId: integer().references(() => currencies$1.id, { onDelete: "restrict" }).notNull(),
-  createdAt: integer({ mode: "timestamp" }).notNull().$default(() => /* @__PURE__ */ new Date()),
-  updatedAt: integer({ mode: "timestamp" }).notNull().$onUpdate(() => /* @__PURE__ */ new Date())
-}, (table) => [
-  // TODO: is it necessary to have a unique index on all these fields?
-  uniqueIndex("frames_unique_together").on(
-    table.brandId,
-    table.group,
-    table.gender,
-    table.type,
-    table.companyId,
-    table.modelCode,
-    table.colorCode,
-    table.size
-  )
-]);
-const eyeNumbers = sqliteTable("eye_numbers", {
-  id: integer().primaryKey(),
-  sphRight: integer().notNull().default(0),
-  clyRight: integer().notNull().default(0),
-  axeRight: integer().notNull().default(0),
-  prismRight: integer().notNull().default(0),
-  sphLeft: integer().notNull().default(0),
-  clyLeft: integer().notNull().default(0),
-  axeLeft: integer().notNull().default(0),
-  prismLeft: integer().notNull().default(0),
-  pd: integer().notNull().default(0)
-});
-const medicalGlasses = sqliteTable("medical_glasses", {
-  id: integer().primaryKey(),
-  distanceLensId: integer().references(() => lenses.id, { onDelete: "restrict" }),
-  readingLensId: integer().references(() => lenses.id, { onDelete: "restrict" }),
-  distanceFrameId: integer().references(() => frames.id, { onDelete: "restrict" }),
-  readingFrameId: integer().references(() => frames.id, { onDelete: "restrict" }),
-  distanceEyeNumberId: integer().references(() => eyeNumbers.id, { onDelete: "restrict" }),
-  readingEyeNumberId: integer().references(() => eyeNumbers.id, { onDelete: "restrict" }),
-  readingLensPrice: integer().notNull().default(0),
-  distanceLensPrice: integer().notNull().default(0),
-  readingFramePrice: integer().notNull().default(0),
-  distanceFramePrice: integer().notNull().default(0),
-  doctorId: integer().references(() => doctors.id, { onDelete: "restrict" })
-});
-const bills = sqliteTable("bills", {
-  id: integer().primaryKey(),
-  ticketNumber: integer().notNull(),
-  // شاره قبض دستی وارد میشه
-  type: text({ enum: ["SUNNY", "MEDICAL", "REPAIR"] }).notNull(),
-  customerId: integer().notNull().references(() => customers$1.id, { onDelete: "restrict" }),
-  note: text(),
-  // only if type is MEDICAL
-  medicalGlassId: integer().references(() => medicalGlasses.id, { onDelete: "restrict" }),
-  billLensType: text({ enum: ["NORMAL", "TWO_CENTERS", "GRADUAL"] }),
-  // repair only fields
-  repairItems: text({ mode: "json" }).$type(),
-  repairSend: text({ enum: ["COMPANY", "TEHRAN", "SARI"] }),
-  // costs
-  totalCost: integer().notNull().default(0),
-  off: integer().notNull().default(0),
-  depositCost: integer().notNull().default(0),
-  remainingCost: integer().notNull().default(0),
-  // pos device
-  depositBankId: integer().references(() => banks.id, { onDelete: "restrict" }),
-  totalBankId: integer().references(() => banks.id, { onDelete: "restrict" }),
-  hasGuarantee: integer({ mode: "boolean" }).notNull().default(false),
-  orderDate: integer({ mode: "timestamp" }).notNull(),
-  deliveryDate: integer({ mode: "timestamp" }),
-  description: text().notNull(),
-  createdAt: integer({ mode: "timestamp" }).notNull().$default(() => /* @__PURE__ */ new Date()),
-  updatedAt: integer({ mode: "timestamp" }).notNull().$onUpdate(() => /* @__PURE__ */ new Date())
-});
-const billSunGlasses = sqliteTable("bill_sun_glasses", {
-  id: integer().primaryKey(),
-  billId: integer().notNull().references(() => bills.id, { onDelete: "cascade" }),
-  frameId: integer().notNull().references(() => frames.id, { onDelete: "cascade" })
-});
-const insuranceForms = sqliteTable("insurance_forms", {
-  id: integer().primaryKey(),
-  billId: integer().references(() => bills.id, { onDelete: "cascade" }),
-  name: text().notNull(),
-  frameCost: integer().notNull().default(0),
-  lensCost: integer().notNull().default(0),
-  totalCost: integer().notNull().default(0),
-  date: integer({ mode: "timestamp" }),
-  createdAt: integer({ mode: "timestamp" }).notNull().$default(() => /* @__PURE__ */ new Date()),
-  updatedAt: integer({ mode: "timestamp" }).notNull().$onUpdate(() => /* @__PURE__ */ new Date())
-});
-const checks = sqliteTable("checks", {
-  id: integer().primaryKey(),
-  name: text().notNull(),
-  billId: integer().notNull().references(() => bills.id, { onDelete: "cascade" }),
-  amount: integer().notNull().default(0),
-  isPass: integer({ mode: "boolean" }).notNull().default(false),
-  bankName: text().notNull(),
-  checkDesc: text(),
-  date: integer({ mode: "timestamp" }).notNull(),
-  createdAt: integer({ mode: "timestamp" }).notNull().$default(() => /* @__PURE__ */ new Date()),
-  updatedAt: integer({ mode: "timestamp" }).notNull().$onUpdate(() => /* @__PURE__ */ new Date())
-});
 const usersRelations = relations(users, () => ({}));
-const brandsRelations = relations(brands, ({ many }) => ({
-  frames: many(frames)
-}));
-const companiesRelations = relations(companies, ({ many }) => ({
-  frames: many(frames)
-}));
-const doctorsRelations = relations(doctors, ({ many }) => ({
-  medicalGlasses: many(medicalGlasses)
-}));
-const banksRelations = relations(banks, ({ many }) => ({
-  depositBills: many(bills, { relationName: "depositBank" }),
-  totalBills: many(bills, { relationName: "totalBank" })
-}));
-const lensesRelations = relations(lenses, ({ many }) => ({
-  medicalGlassesDistance: many(medicalGlasses, { relationName: "distanceLens" }),
-  medicalGlassesReading: many(medicalGlasses, { relationName: "readingLens" })
-}));
-const customersRelations = relations(customers$1, ({ many }) => ({
-  bills: many(bills)
-}));
-const framesRelations = relations(frames, ({ one, many }) => ({
-  brand: one(brands, {
-    fields: [frames.brandId],
-    references: [brands.id]
-  }),
-  company: one(companies, {
-    fields: [frames.companyId],
-    references: [companies.id]
-  }),
-  currency: one(currencies$1, {
-    fields: [frames.currencyId],
-    references: [currencies$1.id]
-  }),
-  billSunGlasses: many(billSunGlasses),
-  medicalGlassesDistance: many(medicalGlasses, { relationName: "distanceFrame" }),
-  medicalGlassesReading: many(medicalGlasses, { relationName: "readingFrame" })
-}));
-const currenciesRelations = relations(currencies$1, ({ many }) => ({
-  frames: many(frames)
-}));
-const eyeNumbersRelations = relations(eyeNumbers, ({ many }) => ({
-  medicalGlassesDistance: many(medicalGlasses, { relationName: "distanceEyeNumber" }),
-  medicalGlassesReading: many(medicalGlasses, { relationName: "readingEyeNumber" })
-}));
-const medicalGlassesRelations = relations(medicalGlasses, ({ one }) => ({
-  distanceLens: one(lenses, {
-    fields: [medicalGlasses.distanceLensId],
-    references: [lenses.id]
-  }),
-  readingLens: one(lenses, {
-    fields: [medicalGlasses.readingLensId],
-    references: [lenses.id]
-  }),
-  distanceFrame: one(frames, {
-    fields: [medicalGlasses.distanceFrameId],
-    references: [frames.id]
-  }),
-  readingFrame: one(frames, {
-    fields: [medicalGlasses.readingFrameId],
-    references: [frames.id]
-  }),
-  distanceEyeNumber: one(eyeNumbers, {
-    fields: [medicalGlasses.distanceEyeNumberId],
-    references: [eyeNumbers.id]
-  }),
-  readingEyeNumber: one(eyeNumbers, {
-    fields: [medicalGlasses.readingEyeNumberId],
-    references: [eyeNumbers.id]
-  }),
-  doctor: one(doctors, {
-    fields: [medicalGlasses.doctorId],
-    references: [doctors.id]
-  })
-}));
-const billsRelations = relations(bills, ({ one, many }) => ({
-  customer: one(customers$1, {
-    fields: [bills.customerId],
-    references: [customers$1.id]
-  }),
-  medicalGlass: one(medicalGlasses, {
-    fields: [bills.medicalGlassId],
-    references: [medicalGlasses.id]
-  }),
-  depositBank: one(banks, {
-    fields: [bills.depositBankId],
-    references: [banks.id]
-  }),
-  totalBank: one(banks, {
-    fields: [bills.totalBankId],
-    references: [banks.id]
-  }),
-  billSunGlasses: many(billSunGlasses),
-  insuranceForms: many(insuranceForms),
-  checks: many(checks)
-}));
-const billSunGlassesRelations = relations(billSunGlasses, ({ one }) => ({
-  bill: one(bills, {
-    fields: [billSunGlasses.billId],
-    references: [bills.id]
-  }),
-  frame: one(frames, {
-    fields: [billSunGlasses.frameId],
-    references: [frames.id]
-  })
-}));
-const insuranceFormsRelations = relations(insuranceForms, ({ one }) => ({
-  bill: one(bills, {
-    fields: [insuranceForms.billId],
-    references: [bills.id]
-  })
-}));
-const checksRelations = relations(checks, ({ one }) => ({
-  bill: one(bills, {
-    fields: [checks.billId],
-    references: [bills.id]
-  })
-}));
 const schema = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
   __proto__: null,
-  banks,
-  banksRelations,
-  billSunGlasses,
-  billSunGlassesRelations,
-  bills,
-  billsRelations,
-  brands,
-  brandsRelations,
-  checks,
-  checksRelations,
-  companies,
-  companiesRelations,
   currencies: currencies$1,
-  currenciesRelations,
   customers: customers$1,
-  customersRelations,
-  doctors,
-  doctorsRelations,
-  eyeNumbers,
-  eyeNumbersRelations,
-  frames,
-  framesRelations,
-  insuranceForms,
-  insuranceFormsRelations,
-  lenses,
-  lensesRelations,
-  medicalGlasses,
-  medicalGlassesRelations,
   users,
   usersRelations
 }, Symbol.toStringTag, { value: "Module" }));

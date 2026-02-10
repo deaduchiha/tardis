@@ -1279,7 +1279,7 @@ const createOrUpdateInvoice = authMiddleware.input(createOrUpdateInvoiceInput).h
     }
     const paidAmount = input.paidAmount ?? 0;
     if (paidAmount > 0) {
-      const sign = input.type === "sell" ? 1 : input.type === "buy" ? -1 : 0;
+      const sign = input.type === "sell" || input.type === "service" || input.type === "repair" ? 1 : input.type === "buy" ? -1 : 0;
       if (sign !== 0) {
         const [updatedBank] = await tx.update(banks$1).set({
           balance: bank.balance + sign * paidAmount
@@ -1336,7 +1336,7 @@ const cancelInvoice = authMiddleware.input(z.object({
     if (paidAmount > 0 && invoice.bankId != null) {
       const bank = await tx.select().from(banks$1).where(eq(banks$1.id, invoice.bankId)).get();
       if (bank) {
-        const sign = invoice.type === "sell" ? -1 : invoice.type === "buy" ? 1 : 0;
+        const sign = invoice.type === "sell" || invoice.type === "service" || invoice.type === "repair" ? -1 : invoice.type === "buy" ? 1 : 0;
         if (sign !== 0) {
           await tx.update(banks$1).set({ balance: bank.balance + sign * paidAmount }).where(eq(banks$1.id, bank.id));
         }

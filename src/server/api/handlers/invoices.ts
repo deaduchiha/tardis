@@ -395,10 +395,10 @@ const createOrUpdateInvoice = authMiddleware
         }
       }
 
-      // Update bank balance based on paidAmount and type
+      // Update bank balance based on paidAmount and type (sell/service/repair = income, buy = expense)
       const paidAmount = input.paidAmount ?? 0
       if (paidAmount > 0) {
-        const sign = input.type === 'sell' ? 1 : input.type === 'buy' ? -1 : 0
+        const sign = input.type === 'sell' || input.type === 'service' || input.type === 'repair' ? 1 : input.type === 'buy' ? -1 : 0
 
         if (sign !== 0) {
           const [updatedBank] = await tx
@@ -491,7 +491,7 @@ const cancelInvoice = authMiddleware
         }
       }
 
-      // Reverse bank balance if invoice had paid amount (refund)
+      // Reverse bank balance when canceling: subtract paid amount for sell/service/repair, add back for buy
       const paidAmount = invoice.paidAmount ?? 0
       if (paidAmount > 0 && invoice.bankId != null) {
         const bank = await tx
@@ -500,7 +500,7 @@ const cancelInvoice = authMiddleware
           .where(eq(banks.id, invoice.bankId))
           .get()
         if (bank) {
-          const sign = invoice.type === 'sell' ? -1 : invoice.type === 'buy' ? 1 : 0
+          const sign = invoice.type === 'sell' || invoice.type === 'service' || invoice.type === 'repair' ? -1 : invoice.type === 'buy' ? 1 : 0
           if (sign !== 0) {
             await tx
               .update(banks)

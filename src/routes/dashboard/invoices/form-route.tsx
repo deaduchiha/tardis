@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate, useParams } from 'react-router'
-
 import InvoiceForm from '@/components/dashboard/invoices/invoice-form'
 import { apiClient } from '@/server/api/client'
 

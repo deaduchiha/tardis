@@ -1,6 +1,7 @@
 import type { RemixiconComponentType } from '@remixicon/react'
 import {
   RiBankLine,
+  RiBillLine,
   RiBox3Line,
   RiHome9Line,
   RiSettings2Fill,
@@ -34,6 +35,11 @@ export const DASHBOARD_SECTIONS: DashboardSection[] = [
         path: '/dashboard/customers',
         Icon: RiUser3Fill,
         label: 'مشتریان',
+      },
+      {
+        path: '/dashboard/invoices',
+        Icon: RiBillLine,
+        label: 'فاکتورها',
       },
       {
         path: '/dashboard/products',

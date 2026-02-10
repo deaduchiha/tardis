@@ -1,11 +1,13 @@
 import { createHashRouter } from 'react-router'
 import { authMiddleware } from './middlewares/auth-middleware'
+import BanksPage from './routes/dashboard/banks/route'
 import CustomersPage from './routes/dashboard/customers/route'
+import InvoiceFormPage from './routes/dashboard/invoices/form-route'
+import InvoicesPage from './routes/dashboard/invoices/route'
 import DashboardLayout from './routes/dashboard/layout'
+import ProductsPage from './routes/dashboard/products/route'
 import DashboardPage from './routes/dashboard/route'
 import Settings from './routes/dashboard/settings/route'
-import ProductsPage from './routes/dashboard/products/route'
-import BanksPage from './routes/dashboard/banks/route'
 import LoginPage from './routes/route'
 
 export const router = createHashRouter([
@@ -27,6 +29,18 @@ export const router = createHashRouter([
       {
         path: '/dashboard/customers',
         Component: CustomersPage,
+      },
+      {
+        path: '/dashboard/invoices',
+        Component: InvoicesPage,
+      },
+      {
+        path: '/dashboard/invoices/new',
+        Component: InvoiceFormPage,
+      },
+      {
+        path: '/dashboard/invoices/:invoiceId',
+        Component: InvoiceFormPage,
       },
       {
         path: '/dashboard/products',

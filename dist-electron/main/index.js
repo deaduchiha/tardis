@@ -1113,12 +1113,15 @@ const createOrUpdateInvoiceInput = z.object({
 const createOrUpdateInvoice = authMiddleware.input(createOrUpdateInvoiceInput).handler(async ({ input }) => {
   return db.transaction(async (tx) => {
     const isUpdate = !!input.id;
+    let originalInvoice = null;
+    if (isUpdate && input.id) {
+      originalInvoice = await tx.select().from(invoices$1).where(eq(invoices$1.id, input.id)).get() ?? null;
+      if (!originalInvoice) {
+        throw new ORPCError("NOT_FOUND", { message: "Invoice not found" });
+      }
+    }
     if (!input.bankId) {
       throw new ORPCError("BAD_REQUEST", { message: "Bank is required" });
-    }
-    const bank = await tx.select().from(banks$1).where(eq(banks$1.id, input.bankId)).get();
-    if (!bank) {
-      throw new ORPCError("BAD_REQUEST", { message: "Selected bank not found" });
     }
     const serviceItems = input.serviceItems ?? [];
     const repairItems = input.repairItems ?? [];
@@ -1323,19 +1326,56 @@ const createOrUpdateInvoice = authMiddleware.input(createOrUpdateInvoiceInput).h
         await tx.update(products$1).set({ qty: newQty }).where(eq(products$1.id, productId));
       }
     }
-    const paidAmount = input.paidAmount ?? 0;
-    if (paidAmount > 0) {
-      const sign = input.type === "sell" || input.type === "service" || input.type === "repair" ? 1 : input.type === "buy" ? -1 : 0;
-      if (sign !== 0) {
-        const [updatedBank] = await tx.update(banks$1).set({
-          balance: bank.balance + sign * paidAmount
-        }).where(and(eq(banks$1.id, bank.id))).returning();
-        if (!updatedBank) {
-          throw new ORPCError("INTERNAL_SERVER_ERROR", { message: "Failed to update bank balance" });
-        }
+    const bankBalanceChanges = /* @__PURE__ */ new Map();
+    const computeSignedAmount = (type, paid) => {
+      if (paid <= 0)
+        return 0;
+      if (type === "sell" || type === "service" || type === "repair")
+        return paid;
+      if (type === "buy")
+        return -paid;
+      return 0;
+    };
+    if (originalInvoice && originalInvoice.bankId != null) {
+      const previousSigned = computeSignedAmount(
+        originalInvoice.type,
+        originalInvoice.paidAmount ?? 0
+      );
+      if (previousSigned !== 0) {
+        bankBalanceChanges.set(
+          originalInvoice.bankId,
+          (bankBalanceChanges.get(originalInvoice.bankId) ?? 0) - previousSigned
+        );
       }
     }
     const updatedInvoice = await tx.select().from(invoices$1).where(eq(invoices$1.id, invoiceId)).get();
+    if (updatedInvoice && updatedInvoice.bankId != null) {
+      const newSigned = computeSignedAmount(
+        updatedInvoice.type,
+        updatedInvoice.paidAmount ?? 0
+      );
+      if (newSigned !== 0) {
+        bankBalanceChanges.set(
+          updatedInvoice.bankId,
+          (bankBalanceChanges.get(updatedInvoice.bankId) ?? 0) + newSigned
+        );
+      }
+    }
+    if (bankBalanceChanges.size > 0) {
+      const bankIds = Array.from(bankBalanceChanges.keys());
+      const existingBanks = await tx.select().from(banks$1).where(inArray(banks$1.id, bankIds));
+      const bankMap = new Map(existingBanks.map((b) => [b.id, b]));
+      for (const bankId of bankIds) {
+        const bank = bankMap.get(bankId);
+        if (!bank) {
+          throw new ORPCError("BAD_REQUEST", { message: `Bank with id ${bankId} not found` });
+        }
+        const delta = bankBalanceChanges.get(bankId) ?? 0;
+        if (delta === 0)
+          continue;
+        await tx.update(banks$1).set({ balance: bank.balance + delta }).where(eq(banks$1.id, bankId));
+      }
+    }
     const items = await tx.select().from(invoiceItems).where(eq(invoiceItems.invoiceId, invoiceId));
     return {
       success: true,
@@ -1367,7 +1407,8 @@ const cancelInvoice = authMiddleware.input(z.object({
       const productMap = new Map(existingProducts.map((p) => [p.id, p]));
       for (const productId of productIds) {
         const product = productMap.get(productId);
-        if (!product) continue;
+        if (!product)
+          continue;
         const delta = stockChanges.get(productId) ?? 0;
         const newQty = product.qty + delta;
         if (newQty < 0) {

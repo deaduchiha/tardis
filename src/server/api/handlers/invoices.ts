@@ -1,6 +1,6 @@
 /* eslint-disable prefer-const */
 import { ORPCError } from '@orpc/server'
-import { and, eq, inArray } from 'drizzle-orm'
+import { eq, inArray } from 'drizzle-orm'
 import z from 'zod'
 import { authMiddleware } from '@/server/api/middleware'
 import { db } from '@/server/db'
@@ -99,19 +99,22 @@ const createOrUpdateInvoice = authMiddleware
     return db.transaction(async (tx) => {
       const isUpdate = !!input.id
 
-      if (!input.bankId) {
-        throw new ORPCError('BAD_REQUEST', { message: 'Bank is required' })
+      // Load original invoice when updating so we can correctly adjust bank balance deltas
+      let originalInvoice: (typeof invoices.$inferSelect) | null = null
+      if (isUpdate && input.id) {
+        originalInvoice = (await tx
+          .select()
+          .from(invoices)
+          .where(eq(invoices.id, input.id))
+          .get()) ?? null
+
+        if (!originalInvoice) {
+          throw new ORPCError('NOT_FOUND', { message: 'Invoice not found' })
+        }
       }
 
-      // Validate bank exists
-      const bank = await tx
-        .select()
-        .from(banks)
-        .where(eq(banks.id, input.bankId))
-        .get()
-
-      if (!bank) {
-        throw new ORPCError('BAD_REQUEST', { message: 'Selected bank not found' })
+      if (!input.bankId) {
+        throw new ORPCError('BAD_REQUEST', { message: 'Bank is required' })
       }
 
       // Prepare items based on type
@@ -395,23 +398,32 @@ const createOrUpdateInvoice = authMiddleware
         }
       }
 
-      // Update bank balance based on paidAmount and type (sell/service/repair = income, buy = expense)
-      const paidAmount = input.paidAmount ?? 0
-      if (paidAmount > 0) {
-        const sign = input.type === 'sell' || input.type === 'service' || input.type === 'repair' ? 1 : input.type === 'buy' ? -1 : 0
+      // Update bank balance based on paidAmount and type.
+      // For updates, we reverse the original invoice effect and then apply the new effect,
+      // so balances stay correct when editing invoices (amount, type, or bank).
+      const bankBalanceChanges = new Map<number, number>()
 
-        if (sign !== 0) {
-          const [updatedBank] = await tx
-            .update(banks)
-            .set({
-              balance: bank.balance + sign * paidAmount,
-            })
-            .where(and(eq(banks.id, bank.id)))
-            .returning()
+      const computeSignedAmount = (type: string, paid: number) => {
+        if (paid <= 0)
+          return 0
+        if (type === 'sell' || type === 'service' || type === 'repair')
+          return paid
+        if (type === 'buy')
+          return -paid
+        return 0
+      }
 
-          if (!updatedBank) {
-            throw new ORPCError('INTERNAL_SERVER_ERROR', { message: 'Failed to update bank balance' })
-          }
+      // Reverse previous invoice effect when updating
+      if (originalInvoice && originalInvoice.bankId != null) {
+        const previousSigned = computeSignedAmount(
+          originalInvoice.type,
+          originalInvoice.paidAmount ?? 0,
+        )
+        if (previousSigned !== 0) {
+          bankBalanceChanges.set(
+            originalInvoice.bankId,
+            (bankBalanceChanges.get(originalInvoice.bankId) ?? 0) - previousSigned,
+          )
         }
       }
 
@@ -420,6 +432,46 @@ const createOrUpdateInvoice = authMiddleware
         .from(invoices)
         .where(eq(invoices.id, invoiceId))
         .get()
+
+      // Apply new invoice effect (for both create and update), using the persisted values.
+      if (updatedInvoice && updatedInvoice.bankId != null) {
+        const newSigned = computeSignedAmount(
+          updatedInvoice.type,
+          updatedInvoice.paidAmount ?? 0,
+        )
+        if (newSigned !== 0) {
+          bankBalanceChanges.set(
+            updatedInvoice.bankId,
+            (bankBalanceChanges.get(updatedInvoice.bankId) ?? 0) + newSigned,
+          )
+        }
+      }
+
+      if (bankBalanceChanges.size > 0) {
+        const bankIds = Array.from(bankBalanceChanges.keys())
+        const existingBanks = await tx
+          .select()
+          .from(banks)
+          .where(inArray(banks.id, bankIds))
+
+        const bankMap = new Map(existingBanks.map(b => [b.id, b]))
+
+        for (const bankId of bankIds) {
+          const bank = bankMap.get(bankId)
+          if (!bank) {
+            throw new ORPCError('BAD_REQUEST', { message: `Bank with id ${bankId} not found` })
+          }
+
+          const delta = bankBalanceChanges.get(bankId) ?? 0
+          if (delta === 0)
+            continue
+
+          await tx
+            .update(banks)
+            .set({ balance: bank.balance + delta })
+            .where(eq(banks.id, bankId))
+        }
+      }
 
       const items = await tx
         .select()
@@ -476,7 +528,8 @@ const cancelInvoice = authMiddleware
 
         for (const productId of productIds) {
           const product = productMap.get(productId)
-          if (!product) continue
+          if (!product)
+            continue
           const delta = stockChanges.get(productId) ?? 0
           const newQty = product.qty + delta
           if (newQty < 0) {

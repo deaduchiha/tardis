@@ -94,24 +94,34 @@ export default function Analytics() {
   const byType = summaryData?.byType ?? []
   const byDay = summaryData?.byDay ?? []
 
+  const customerRows = (customersData?.data ?? []) as CustomerAnalyticsRow[]
+  const meaningfulCustomers = customerRows.filter(
+    c => (c.invoiceCount ?? 0) > 0 && (c.totalAmount ?? 0) > 0,
+  )
+  const partnerCustomers = meaningfulCustomers.filter(c => c.isPartner).slice(0, 15)
+  const regularCustomers = meaningfulCustomers.filter(c => !c.isPartner).slice(0, 15)
+
   const formatRial = (v: number) => new Intl.NumberFormat('fa-IR').format(v)
 
   return (
-    <div className="flex min-h-svh flex-col p-6 space-y-4">
-      <div className="flex items-center justify-between gap-2">
-        <div>
-          <h1 className="text-lg font-semibold">داشبورد تحلیل فروش</h1>
+    <div className="flex min-h-svh flex-col gap-6 bg-background p-6">
+      <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+        <div className="space-y-1">
+          <h1 className="text-xl font-semibold tracking-tight">داشبورد تحلیل فروش</h1>
           <p className="text-xs text-muted-foreground">
-            خلاصه عملکرد فاکتورها بر اساس بازه زمانی و نوع فاکتور.
+            نمای کلی عملکرد فروش، مشتریان، محصولات و بانک‌ها در بازه انتخابی.
           </p>
         </div>
       </div>
 
-      <Card size="sm">
+      <Card
+        size="sm"
+        className="shadow-sm bg-linear-to-b from-background to-muted/40"
+      >
         <CardHeader className="flex flex-row items-center justify-between gap-4">
           <CardTitle>فیلترها</CardTitle>
         </CardHeader>
-        <CardContent className="flex flex-wrap gap-3 items-end">
+        <CardContent className="flex flex-wrap items-end gap-3">
           <div className="flex flex-col gap-1 text-xs">
             <span>از تاریخ</span>
             <Popover modal={false}>
@@ -192,24 +202,26 @@ export default function Analytics() {
               </SelectContent>
             </Select>
           </div>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() => {
-              const { from, to } = getDefaultDateRange()
-              setFromDate(from)
-              setToDate(to)
-              setTypeFilter('all')
-            }}
-          >
-            ریست فیلترها
-          </Button>
+          <div className="ms-auto flex items-end">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                const { from, to } = getDefaultDateRange()
+                setFromDate(from)
+                setToDate(to)
+                setTypeFilter('all')
+              }}
+            >
+              ریست فیلترها
+            </Button>
+          </div>
         </CardContent>
       </Card>
 
       <div className="grid gap-3 md:grid-cols-4">
-        <Card size="sm">
+        <Card size="sm" className="shadow-sm">
           <CardHeader>
             <CardTitle>مجموع مبلغ فاکتورها</CardTitle>
           </CardHeader>
@@ -219,7 +231,7 @@ export default function Analytics() {
             <span className="text-[10px] text-muted-foreground">تومان</span>
           </CardContent>
         </Card>
-        <Card size="sm">
+        <Card size="sm" className="shadow-sm">
           <CardHeader>
             <CardTitle>مجموع تخفیف</CardTitle>
           </CardHeader>
@@ -229,7 +241,7 @@ export default function Analytics() {
             <span className="text-[10px] text-muted-foreground">تومان</span>
           </CardContent>
         </Card>
-        <Card size="sm">
+        <Card size="sm" className="shadow-sm">
           <CardHeader>
             <CardTitle>مجموع دریافت‌شده</CardTitle>
           </CardHeader>
@@ -239,7 +251,7 @@ export default function Analytics() {
             <span className="text-[10px] text-muted-foreground">تومان</span>
           </CardContent>
         </Card>
-        <Card size="sm">
+        <Card size="sm" className="shadow-sm">
           <CardHeader>
             <CardTitle>مجموع مانده پرداخت</CardTitle>
           </CardHeader>
@@ -251,38 +263,8 @@ export default function Analytics() {
         </Card>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>مبلغ فاکتورها بر اساس نوع</CardTitle>
-          </CardHeader>
-          <CardContent className="h-64">
-            {summaryLoading
-              ? (
-                  <p className="text-xs text-muted-foreground">در حال بارگذاری...</p>
-                )
-              : byType.length === 0
-                ? (
-                    <p className="text-xs text-muted-foreground">داده‌ای برای این بازه وجود ندارد.</p>
-                  )
-                : (
-                    <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={byType}>
-                        <CartesianGrid strokeDasharray="3 3" />
-                        <XAxis dataKey="type" />
-                        <YAxis tickFormatter={v => formatRial(v as number)} />
-                        <Tooltip
-                          formatter={value => `${formatRial(value as number)} تومان`}
-                          labelFormatter={label => `نوع: ${label as string}`}
-                        />
-                        <Bar dataKey="total" fill="#0f766e" />
-                      </BarChart>
-                    </ResponsiveContainer>
-                  )}
-          </CardContent>
-        </Card>
-
-        <Card>
+      <div className="space-y-4">
+        <Card className="shadow-sm">
           <CardHeader>
             <CardTitle>روند مبلغ فاکتورها در زمان</CardTitle>
           </CardHeader>
@@ -311,63 +293,150 @@ export default function Analytics() {
                   )}
           </CardContent>
         </Card>
+
+        <Card className="shadow-sm">
+          <CardHeader>
+            <CardTitle>مبلغ فاکتورها بر اساس نوع</CardTitle>
+          </CardHeader>
+          <CardContent className="h-64">
+            {summaryLoading
+              ? (
+                  <p className="text-xs text-muted-foreground">در حال بارگذاری...</p>
+                )
+              : byType.length === 0
+                ? (
+                    <p className="text-xs text-muted-foreground">داده‌ای برای این بازه وجود ندارد.</p>
+                  )
+                : (
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart data={byType}>
+                        <CartesianGrid strokeDasharray="3 3" />
+                        <XAxis dataKey="type" />
+                        <YAxis tickFormatter={v => formatRial(v as number)} />
+                        <Tooltip
+                          formatter={value => `${formatRial(value as number)} تومان`}
+                          labelFormatter={label => `نوع: ${label as string}`}
+                        />
+                        <Bar dataKey="total" fill="#0f766e" />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  )}
+          </CardContent>
+        </Card>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
-        <Card>
+        <Card className="shadow-sm">
           <CardHeader>
-            <CardTitle>مشتریان برتر (بر اساس مبلغ)</CardTitle>
+            <CardTitle>مشتریان همکار برتر (۱۵ نفر)</CardTitle>
           </CardHeader>
           <CardContent>
             {customersLoading
               ? (
                   <p className="text-xs text-muted-foreground">در حال بارگذاری...</p>
                 )
-              : (customersData?.data?.length ?? 0) === 0
-                  ? (
-                      <p className="text-xs text-muted-foreground">داده‌ای برای این بازه وجود ندارد.</p>
-                    )
-                  : (
-                      <Table className="border" dir="rtl">
-                        <TableHeader>
-                          <TableRow>
-                            <TableHead className="text-right text-[11px]">مشتری</TableHead>
-                            <TableHead className="text-right text-[11px]">شماره تماس</TableHead>
-                            <TableHead className="text-right text-[11px]">تعداد فاکتور</TableHead>
-                            <TableHead className="text-right text-[11px]">مبلغ کل</TableHead>
-                            <TableHead className="text-right text-[11px]">آخرین خرید</TableHead>
+              : partnerCustomers.length === 0
+                ? (
+                    <p className="text-xs text-muted-foreground">مشتری همکار در این بازه وجود ندارد.</p>
+                  )
+                : (
+                    <Table className="border" dir="rtl">
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead className="text-right text-[11px]">مشتری</TableHead>
+                          <TableHead className="text-right text-[11px]">شماره تماس</TableHead>
+                          <TableHead className="text-right text-[11px]">تعداد فاکتور</TableHead>
+                          <TableHead className="text-right text-[11px]">مبلغ کل</TableHead>
+                          <TableHead className="text-right text-[11px]">آخرین خرید</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {partnerCustomers.map(row => (
+                          <TableRow key={row.id}>
+                            <TableCell className="text-right text-xs">
+                              <Link
+                                to={`/dashboard/customers/${row.id}`}
+                                className="font-semibold text-primary hover:underline"
+                              >
+                                {row.name}
+                              </Link>
+                            </TableCell>
+                            <TableCell className="text-right text-xs">
+                              {row.phone ?? '-'}
+                            </TableCell>
+                            <TableCell className="text-right text-xs">
+                              {row.invoiceCount}
+                            </TableCell>
+                            <TableCell className="text-right text-xs">
+                              {formatRial(row.totalAmount)}
+                            </TableCell>
+                            <TableCell className="text-right text-xs">
+                              {row.lastInvoiceDate
+                                ? new Date(row.lastInvoiceDate).toLocaleDateString('fa-IR')
+                                : '-'}
+                            </TableCell>
                           </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                          {(customersData?.data ?? []).map((row: CustomerAnalyticsRow) => (
-                            <TableRow key={row.id}>
-                              <TableCell className="text-right text-xs">
-                                <Link
-                                  to={`/dashboard/customers/${row.id}`}
-                                  className="font-semibold text-primary hover:underline"
-                                >
-                                  {row.name}
-                                </Link>
-                              </TableCell>
-                              <TableCell className="text-right text-xs">
-                                {row.phone ?? '-'}
-                              </TableCell>
-                              <TableCell className="text-right text-xs">
-                                {row.invoiceCount}
-                              </TableCell>
-                              <TableCell className="text-right text-xs">
-                                {formatRial(row.totalAmount)}
-                              </TableCell>
-                              <TableCell className="text-right text-xs">
-                                {row.lastInvoiceDate
-                                  ? new Date(row.lastInvoiceDate).toLocaleDateString('fa-IR')
-                                  : '-'}
-                              </TableCell>
-                            </TableRow>
-                          ))}
-                        </TableBody>
-                      </Table>
-                    )}
+                        ))}
+                      </TableBody>
+                    </Table>
+                  )}
+          </CardContent>
+        </Card>
+
+        <Card className="shadow-sm">
+          <CardHeader>
+            <CardTitle>مشتریان عادی برتر (۱۵ نفر)</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {customersLoading
+              ? (
+                  <p className="text-xs text-muted-foreground">در حال بارگذاری...</p>
+                )
+              : regularCustomers.length === 0
+                ? (
+                    <p className="text-xs text-muted-foreground">مشتری عادی در این بازه وجود ندارد.</p>
+                  )
+                : (
+                    <Table className="border" dir="rtl">
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead className="text-right text-[11px]">مشتری</TableHead>
+                          <TableHead className="text-right text-[11px]">شماره تماس</TableHead>
+                          <TableHead className="text-right text-[11px]">تعداد فاکتور</TableHead>
+                          <TableHead className="text-right text-[11px]">مبلغ کل</TableHead>
+                          <TableHead className="text-right text-[11px]">آخرین خرید</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {regularCustomers.map(row => (
+                          <TableRow key={row.id}>
+                            <TableCell className="text-right text-xs">
+                              <Link
+                                to={`/dashboard/customers/${row.id}`}
+                                className="font-semibold text-primary hover:underline"
+                              >
+                                {row.name}
+                              </Link>
+                            </TableCell>
+                            <TableCell className="text-right text-xs">
+                              {row.phone ?? '-'}
+                            </TableCell>
+                            <TableCell className="text-right text-xs">
+                              {row.invoiceCount}
+                            </TableCell>
+                            <TableCell className="text-right text-xs">
+                              {formatRial(row.totalAmount)}
+                            </TableCell>
+                            <TableCell className="text-right text-xs">
+                              {row.lastInvoiceDate
+                                ? new Date(row.lastInvoiceDate).toLocaleDateString('fa-IR')
+                                : '-'}
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  )}
           </CardContent>
         </Card>
 
@@ -422,7 +491,7 @@ export default function Analytics() {
         </Card>
       </div>
 
-      <Card>
+      <Card className="shadow-sm">
         <CardHeader>
           <CardTitle>وضعیت بانک‌ها / نقدینگی</CardTitle>
         </CardHeader>

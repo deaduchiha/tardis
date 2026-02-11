@@ -123,6 +123,7 @@ const getCustomerAnalytics = authMiddleware
         id: customers.id,
         name: customers.name,
         phone: customers.phone,
+        isPartner: customers.isPartner,
         invoiceCount,
         totalAmount,
         lastInvoiceDate,

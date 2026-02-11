@@ -522,6 +522,7 @@ const getCustomerAnalytics = authMiddleware.input(
     id: customers$1.id,
     name: customers$1.name,
     phone: customers$1.phone,
+    isPartner: customers$1.isPartner,
     invoiceCount,
     totalAmount,
     lastInvoiceDate

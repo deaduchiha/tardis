@@ -1,9 +1,10 @@
+import analytics from './handlers/analytics'
+import banks from './handlers/banks'
 import currencies from './handlers/currencies'
 import customers from './handlers/customers'
-import user from './handlers/user'
-import products from './handlers/products'
-import banks from './handlers/banks'
 import invoices from './handlers/invoices'
+import products from './handlers/products'
+import user from './handlers/user'
 
 export const router = {
   user,
@@ -12,5 +13,6 @@ export const router = {
   products,
   banks,
   invoices,
+  analytics,
 }
 export type Router = typeof router

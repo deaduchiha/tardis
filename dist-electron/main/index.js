@@ -6,8 +6,7 @@ import { RequestHeadersPlugin } from "@orpc/server/plugins";
 import { app, ipcMain, BrowserWindow, shell } from "electron";
 import z from "zod";
 import require$$0, { join } from "path";
-import { relations, eq, getTableColumns, and, like, or, asc, desc, sql, gte, lte, ne, inArray } from "drizzle-orm";
-import * as cheerio from "cheerio";
+import { relations, eq, getTableColumns, and, sql, desc, gte, lte, like, or, asc, ne, inArray } from "drizzle-orm";
 import jwt from "jsonwebtoken";
 import process$1 from "node:process";
 import { migrate } from "drizzle-orm/libsql/migrator";
@@ -16,68 +15,12 @@ import { customType, sqliteTable, integer, text } from "drizzle-orm/sqlite-core"
 import { randomBytes, scryptSync } from "node:crypto";
 import fs from "node:fs";
 import require$$1 from "os";
+import * as cheerio from "cheerio";
 import __cjs_mod__ from "node:module";
 const __filename = import.meta.filename;
 const __dirname = import.meta.dirname;
 const require2 = __cjs_mod__.createRequire(import.meta.url);
 const icon = join(import.meta.dirname, "./chunks/electron-vite-B3lHkTgr.svg");
-const allowedCurrencies = {
-  USD: {
-    name: "دلار",
-    symbol: "$"
-  },
-  EUR: {
-    name: "یورو",
-    symbol: "€"
-  },
-  AED: {
-    name: "درهم امارات",
-    symbol: "AED"
-  },
-  IRT: {
-    name: "تومان",
-    symbol: "تومان"
-  }
-};
-async function getLatestPricesFromTJGU() {
-  const URL = "https://www.tgju.org/currency";
-  const data = await fetch(URL).then((r) => r.text());
-  const $ = cheerio.load(data);
-  const extractPrice = (marketSlug) => {
-    const row = $(`tr[data-market-nameslug="${marketSlug}"]`);
-    const priceText = row.find("td.nf").first().text().trim();
-    if (!priceText) {
-      throw new TypeError(`Price not found for market ${marketSlug}`);
-    }
-    const numeric = Number(priceText.replace(/,/g, ""));
-    if (!Number.isFinite(numeric)) {
-      throw new TypeError(`Invalid price value for market ${marketSlug}: "${priceText}"`);
-    }
-    return rialToToman(numeric);
-  };
-  const USD = extractPrice("price_dollar_rl");
-  const EUR = extractPrice("price_eur");
-  const AED = extractPrice("price_aed");
-  const IRT = 1;
-  console.log({
-    USD,
-    EUR,
-    AED,
-    IRT
-  });
-  return {
-    USD,
-    EUR,
-    AED,
-    IRT
-  };
-}
-function rialToToman(rial) {
-  if (!Number.isFinite(rial)) {
-    throw new TypeError("Invalid Rial amount");
-  }
-  return rial / 10;
-}
 const passwordText = customType({
   dataType() {
     return "text";
@@ -485,6 +428,168 @@ const authMiddleware = server.$context().use(async ({ context, next }) => {
     }
   });
 });
+const analyticsFilterInput = z.object({
+  fromDate: z.coerce.number().optional(),
+  toDate: z.coerce.number().optional(),
+  type: z.enum(["sell", "service", "repair", "buy"]).optional(),
+  status: z.enum(["draft", "paid", "canceled"]).optional(),
+  customerId: z.coerce.number().int().optional(),
+  bankId: z.coerce.number().int().optional()
+});
+function buildInvoiceConditions(input) {
+  const conds = [];
+  if (input.fromDate != null)
+    conds.push(gte(invoices$1.createdDate, new Date(input.fromDate)));
+  if (input.toDate != null)
+    conds.push(lte(invoices$1.createdDate, new Date(input.toDate)));
+  if (input.type)
+    conds.push(eq(invoices$1.type, input.type));
+  if (input.status)
+    conds.push(eq(invoices$1.status, input.status));
+  if (input.customerId != null)
+    conds.push(eq(invoices$1.customerId, input.customerId));
+  if (input.bankId != null)
+    conds.push(eq(invoices$1.bankId, input.bankId));
+  return conds;
+}
+const getSummary = authMiddleware.input(analyticsFilterInput).handler(async ({ input }) => {
+  const conds = buildInvoiceConditions(input);
+  const where = conds.length ? and(...conds) : void 0;
+  const list = await db.select().from(invoices$1).where(where);
+  let totalAmount = 0;
+  let totalDiscount = 0;
+  let totalPaid = 0;
+  let totalOutstanding = 0;
+  const byType = {};
+  const byDay = {};
+  for (const inv of list) {
+    const total = inv.totalPrice ?? 0;
+    const discount = inv.discount ?? 0;
+    const paid = inv.paidAmount ?? 0;
+    const outstanding = total - paid;
+    totalAmount += total;
+    totalDiscount += discount;
+    totalPaid += paid;
+    totalOutstanding += outstanding;
+    const tKey = inv.type;
+    if (!byType[tKey]) {
+      byType[tKey] = {
+        type: tKey,
+        total: 0
+      };
+    }
+    byType[tKey].total += total;
+    const created = inv.createdDate;
+    if (created) {
+      const d = new Date(created);
+      const dayKey = d.toISOString().slice(0, 10);
+      if (!byDay[dayKey]) {
+        byDay[dayKey] = {
+          date: dayKey,
+          total: 0,
+          count: 0
+        };
+      }
+      byDay[dayKey].total += total;
+      byDay[dayKey].count += 1;
+    }
+  }
+  return {
+    success: true,
+    summary: {
+      totalAmount,
+      totalDiscount,
+      totalPaid,
+      totalOutstanding
+    },
+    byType: Object.values(byType),
+    byDay: Object.values(byDay).sort((a, b) => a.date.localeCompare(b.date))
+  };
+});
+const getCustomerAnalytics = authMiddleware.input(
+  analyticsFilterInput.extend({
+    limit: z.coerce.number().int().min(1).max(200).optional()
+  })
+).handler(async ({ input }) => {
+  const limit = input.limit ?? 50;
+  const conds = buildInvoiceConditions(input);
+  const baseCond = eq(invoices$1.customerId, customers$1.id);
+  const allConds = conds.length ? and(baseCond, ...conds) : baseCond;
+  const invoiceCount = sql`count(${invoices$1.id})`.as("invoiceCount");
+  const totalAmount = sql`coalesce(sum(${invoices$1.totalPrice}), 0)`.as("totalAmount");
+  const lastInvoiceDate = sql`max(${invoices$1.createdDate})`.as("lastInvoiceDate");
+  const rows = await db.select({
+    id: customers$1.id,
+    name: customers$1.name,
+    phone: customers$1.phone,
+    invoiceCount,
+    totalAmount,
+    lastInvoiceDate
+  }).from(customers$1).leftJoin(invoices$1, allConds).groupBy(customers$1.id).orderBy(desc(totalAmount)).limit(limit);
+  return {
+    success: true,
+    data: rows
+  };
+});
+const getProductAnalytics = authMiddleware.input(
+  analyticsFilterInput.extend({
+    limit: z.coerce.number().int().min(1).max(200).optional()
+  })
+).handler(async ({ input }) => {
+  const limit = input.limit ?? 50;
+  const itemBaseCond = and(
+    eq(invoiceItems.productId, products$1.id),
+    eq(invoiceItems.kind, "sell")
+  );
+  const invoiceConds = buildInvoiceConditions(input);
+  const invoiceWhere = invoiceConds.length ? and(...invoiceConds) : void 0;
+  const soldQty = sql`coalesce(sum(${invoiceItems.qty}), 0)`.as("soldQty");
+  const soldAmount = sql`coalesce(sum(${invoiceItems.totalPrice}), 0)`.as("soldAmount");
+  const rows = await db.select({
+    id: products$1.id,
+    name: products$1.name,
+    category: products$1.category,
+    currentQty: products$1.qty,
+    soldQty,
+    soldAmount
+  }).from(products$1).leftJoin(invoiceItems, itemBaseCond).leftJoin(
+    invoices$1,
+    and(eq(invoices$1.id, invoiceItems.invoiceId), invoiceWhere ?? sql`1=1`)
+  ).groupBy(products$1.id).orderBy(desc(soldAmount)).limit(limit);
+  return {
+    success: true,
+    data: rows
+  };
+});
+const getBankAnalytics = authMiddleware.input(
+  analyticsFilterInput.extend({
+    limit: z.coerce.number().int().min(1).max(200).optional()
+  })
+).handler(async ({ input }) => {
+  const limit = input.limit ?? 50;
+  const conds = buildInvoiceConditions(input);
+  const baseCond = eq(invoices$1.bankId, banks$1.id);
+  const allConds = conds.length ? and(baseCond, ...conds) : baseCond;
+  const invoiceCount = sql`count(${invoices$1.id})`.as("invoiceCount");
+  const totalIn = sql`coalesce(sum(${invoices$1.paidAmount}), 0)`.as("totalIn");
+  const rows = await db.select({
+    id: banks$1.id,
+    name: banks$1.name,
+    balance: banks$1.balance,
+    invoiceCount,
+    totalIn
+  }).from(banks$1).leftJoin(invoices$1, allConds).groupBy(banks$1.id).orderBy(desc(totalIn)).limit(limit);
+  return {
+    success: true,
+    data: rows
+  };
+});
+const analytics = {
+  getSummary,
+  getCustomerAnalytics,
+  getProductAnalytics,
+  getBankAnalytics
+};
 const filterValueSchema = z.union([
   z.string(),
   z.number(),
@@ -578,6 +683,144 @@ async function runListQuery(params) {
       totalPages
     }
   };
+}
+const getBanks = authMiddleware.input(listQueryInputSchema(banks$1)).handler(async ({ input }) => {
+  const { items, pagination } = await runListQuery({
+    table: banks$1,
+    input,
+    searchColumns: ["name"],
+    defaultSort: { field: "id", direction: "desc" }
+  });
+  return {
+    success: true,
+    data: items,
+    pagination
+  };
+});
+const getBank = authMiddleware.input(z.object({
+  id: z.coerce.number().int().min(1)
+})).handler(async ({ input }) => {
+  const bank = await db.select().from(banks$1).where(eq(banks$1.id, input.id)).get();
+  if (!bank) {
+    throw new ORPCError("NOT_FOUND", {
+      message: "Bank not found"
+    });
+  }
+  return {
+    success: true,
+    bank
+  };
+});
+const createOrUpdateBank = authMiddleware.input(z.object({
+  id: z.coerce.number().int().min(1).optional(),
+  name: z.string().trim().min(1),
+  balance: z.coerce.number().int().min(0).default(0)
+})).handler(async ({ input }) => {
+  if (input.id) {
+    const [bank2] = await db.update(banks$1).set({
+      name: input.name,
+      balance: input.balance
+    }).where(eq(banks$1.id, input.id)).returning();
+    if (!bank2) {
+      throw new ORPCError("NOT_FOUND", {
+        message: "Bank not found"
+      });
+    }
+    return {
+      success: true,
+      bank: bank2
+    };
+  }
+  const [bank] = await db.insert(banks$1).values({
+    name: input.name,
+    balance: input.balance
+  }).returning();
+  if (!bank) {
+    throw new ORPCError("INTERNAL_SERVER_ERROR", {
+      message: "Failed to create bank"
+    });
+  }
+  return {
+    success: true,
+    bank
+  };
+});
+const deleteBank = authMiddleware.input(z.object({
+  id: z.coerce.number().int().min(1)
+})).handler(async ({ input }) => {
+  const [bank] = await db.delete(banks$1).where(eq(banks$1.id, input.id)).returning();
+  if (!bank) {
+    throw new ORPCError("NOT_FOUND", {
+      message: "Bank not found"
+    });
+  }
+  return {
+    success: true,
+    bank
+  };
+});
+const banks = {
+  getBanks,
+  getBank,
+  createOrUpdateBank,
+  deleteBank
+};
+const allowedCurrencies = {
+  USD: {
+    name: "دلار",
+    symbol: "$"
+  },
+  EUR: {
+    name: "یورو",
+    symbol: "€"
+  },
+  AED: {
+    name: "درهم امارات",
+    symbol: "AED"
+  },
+  IRT: {
+    name: "تومان",
+    symbol: "تومان"
+  }
+};
+async function getLatestPricesFromTJGU() {
+  const URL = "https://www.tgju.org/currency";
+  const data = await fetch(URL).then((r) => r.text());
+  const $ = cheerio.load(data);
+  const extractPrice = (marketSlug) => {
+    const row = $(`tr[data-market-nameslug="${marketSlug}"]`);
+    const priceText = row.find("td.nf").first().text().trim();
+    if (!priceText) {
+      throw new TypeError(`Price not found for market ${marketSlug}`);
+    }
+    const numeric = Number(priceText.replace(/,/g, ""));
+    if (!Number.isFinite(numeric)) {
+      throw new TypeError(`Invalid price value for market ${marketSlug}: "${priceText}"`);
+    }
+    return rialToToman(numeric);
+  };
+  const USD = extractPrice("price_dollar_rl");
+  const EUR = extractPrice("price_eur");
+  const AED = extractPrice("price_aed");
+  const IRT = 1;
+  console.log({
+    USD,
+    EUR,
+    AED,
+    IRT
+  });
+  return {
+    USD,
+    EUR,
+    AED,
+    IRT
+  };
+}
+function rialToToman(rial) {
+  if (!Number.isFinite(rial)) {
+    throw new TypeError("Invalid Rial amount");
+  }
+  return rial / 10;
 }
 const getMainCurrency = authMiddleware.handler(async () => {
   const mainCurrency = await db.select().from(currencies$1).where(eq(currencies$1.isMainCurrency, true)).get();
@@ -797,208 +1040,6 @@ const customers = {
   getCustomer,
   createOrUpdateCustomer,
   deleteCustomer
-};
-const login = server.input(z.object({
-  username: z.string().min(1),
-  password: z.string().min(8)
-})).handler(async ({ input }) => {
-  const user2 = await db.select().from(users).where(eq(users.username, input.username)).get();
-  if (!user2 || !user2.password) {
-    throw new ORPCError("BAD_REQUEST", {
-      message: "Invalid phone number or password"
-    });
-  }
-  const isPasswordValid = verifyPassword(input.password, user2.password);
-  if (!isPasswordValid) {
-    throw new ORPCError("BAD_REQUEST", {
-      message: "Invalid username or password"
-    });
-  }
-  const token = await createSession(user2);
-  const { password: _, ...userData } = user2;
-  return {
-    success: true,
-    token,
-    user: userData
-  };
-});
-const me = authMiddleware.handler(async ({ context }) => {
-  return {
-    success: true,
-    user: context.user
-  };
-});
-const user = {
-  login,
-  me
-};
-const getProducts = authMiddleware.input(listQueryInputSchema(products$1)).handler(async ({ input }) => {
-  const { items, pagination } = await runListQuery({
-    table: products$1,
-    input,
-    searchColumns: ["name"],
-    defaultSort: { field: "id", direction: "desc" }
-  });
-  return {
-    success: true,
-    data: items,
-    pagination
-  };
-});
-const getProduct = authMiddleware.input(z.object({
-  id: z.coerce.number().int().min(1)
-})).handler(async ({ input }) => {
-  const product = await db.select().from(products$1).where(eq(products$1.id, input.id)).get();
-  if (!product) {
-    throw new ORPCError("NOT_FOUND", {
-      message: "Product not found"
-    });
-  }
-  return {
-    success: true,
-    product
-  };
-});
-const createOrUpdateProduct = authMiddleware.input(z.object({
-  id: z.coerce.number().int().min(1).optional(),
-  name: z.string().trim().min(1),
-  category: z.enum(["secondHand", "new", "accessory"]),
-  qty: z.coerce.number().int().min(0).default(0),
-  price: z.coerce.number().int().min(0)
-})).handler(async ({ input }) => {
-  if (input.id) {
-    const [product2] = await db.update(products$1).set({
-      name: input.name,
-      category: input.category,
-      qty: input.qty,
-      price: input.price
-    }).where(eq(products$1.id, input.id)).returning();
-    if (!product2) {
-      throw new ORPCError("NOT_FOUND", {
-        message: "Product not found"
-      });
-    }
-    return {
-      success: true,
-      product: product2
-    };
-  }
-  const [product] = await db.insert(products$1).values({
-    name: input.name,
-    category: input.category,
-    qty: input.qty,
-    price: input.price
-  }).returning();
-  if (!product) {
-    throw new ORPCError("INTERNAL_SERVER_ERROR", {
-      message: "Failed to create product"
-    });
-  }
-  return {
-    success: true,
-    product
-  };
-});
-const deleteProduct = authMiddleware.input(z.object({
-  id: z.coerce.number().int().min(1)
-})).handler(async ({ input }) => {
-  const [product] = await db.delete(products$1).where(eq(products$1.id, input.id)).returning();
-  if (!product) {
-    throw new ORPCError("NOT_FOUND", {
-      message: "Product not found"
-    });
-  }
-  return {
-    success: true,
-    product
-  };
-});
-const products = {
-  getProducts,
-  getProduct,
-  createOrUpdateProduct,
-  deleteProduct
-};
-const getBanks = authMiddleware.input(listQueryInputSchema(banks$1)).handler(async ({ input }) => {
-  const { items, pagination } = await runListQuery({
-    table: banks$1,
-    input,
-    searchColumns: ["name"],
-    defaultSort: { field: "id", direction: "desc" }
-  });
-  return {
-    success: true,
-    data: items,
-    pagination
-  };
-});
-const getBank = authMiddleware.input(z.object({
-  id: z.coerce.number().int().min(1)
-})).handler(async ({ input }) => {
-  const bank = await db.select().from(banks$1).where(eq(banks$1.id, input.id)).get();
-  if (!bank) {
-    throw new ORPCError("NOT_FOUND", {
-      message: "Bank not found"
-    });
-  }
-  return {
-    success: true,
-    bank
-  };
-});
-const createOrUpdateBank = authMiddleware.input(z.object({
-  id: z.coerce.number().int().min(1).optional(),
-  name: z.string().trim().min(1),
-  balance: z.coerce.number().int().min(0).default(0)
-})).handler(async ({ input }) => {
-  if (input.id) {
-    const [bank2] = await db.update(banks$1).set({
-      name: input.name,
-      balance: input.balance
-    }).where(eq(banks$1.id, input.id)).returning();
-    if (!bank2) {
-      throw new ORPCError("NOT_FOUND", {
-        message: "Bank not found"
-      });
-    }
-    return {
-      success: true,
-      bank: bank2
-    };
-  }
-  const [bank] = await db.insert(banks$1).values({
-    name: input.name,
-    balance: input.balance
-  }).returning();
-  if (!bank) {
-    throw new ORPCError("INTERNAL_SERVER_ERROR", {
-      message: "Failed to create bank"
-    });
-  }
-  return {
-    success: true,
-    bank
-  };
-});
-const deleteBank = authMiddleware.input(z.object({
-  id: z.coerce.number().int().min(1)
-})).handler(async ({ input }) => {
-  const [bank] = await db.delete(banks$1).where(eq(banks$1.id, input.id)).returning();
-  if (!bank) {
-    throw new ORPCError("NOT_FOUND", {
-      message: "Bank not found"
-    });
-  }
-  return {
-    success: true,
-    bank
-  };
-});
-const banks = {
-  getBanks,
-  getBank,
-  createOrUpdateBank,
-  deleteBank
 };
 const getInvoices = authMiddleware.input(listQueryInputSchema(invoices$1)).handler(async ({ input }) => {
   const { items, pagination } = await runListQuery({
@@ -1355,13 +1396,135 @@ const invoices = {
   createOrUpdateInvoice,
   cancelInvoice
 };
+const getProducts = authMiddleware.input(listQueryInputSchema(products$1)).handler(async ({ input }) => {
+  const { items, pagination } = await runListQuery({
+    table: products$1,
+    input,
+    searchColumns: ["name"],
+    defaultSort: { field: "id", direction: "desc" }
+  });
+  return {
+    success: true,
+    data: items,
+    pagination
+  };
+});
+const getProduct = authMiddleware.input(z.object({
+  id: z.coerce.number().int().min(1)
+})).handler(async ({ input }) => {
+  const product = await db.select().from(products$1).where(eq(products$1.id, input.id)).get();
+  if (!product) {
+    throw new ORPCError("NOT_FOUND", {
+      message: "Product not found"
+    });
+  }
+  return {
+    success: true,
+    product
+  };
+});
+const createOrUpdateProduct = authMiddleware.input(z.object({
+  id: z.coerce.number().int().min(1).optional(),
+  name: z.string().trim().min(1),
+  category: z.enum(["secondHand", "new", "accessory"]),
+  qty: z.coerce.number().int().min(0).default(0),
+  price: z.coerce.number().int().min(0)
+})).handler(async ({ input }) => {
+  if (input.id) {
+    const [product2] = await db.update(products$1).set({
+      name: input.name,
+      category: input.category,
+      qty: input.qty,
+      price: input.price
+    }).where(eq(products$1.id, input.id)).returning();
+    if (!product2) {
+      throw new ORPCError("NOT_FOUND", {
+        message: "Product not found"
+      });
+    }
+    return {
+      success: true,
+      product: product2
+    };
+  }
+  const [product] = await db.insert(products$1).values({
+    name: input.name,
+    category: input.category,
+    qty: input.qty,
+    price: input.price
+  }).returning();
+  if (!product) {
+    throw new ORPCError("INTERNAL_SERVER_ERROR", {
+      message: "Failed to create product"
+    });
+  }
+  return {
+    success: true,
+    product
+  };
+});
+const deleteProduct = authMiddleware.input(z.object({
+  id: z.coerce.number().int().min(1)
+})).handler(async ({ input }) => {
+  const [product] = await db.delete(products$1).where(eq(products$1.id, input.id)).returning();
+  if (!product) {
+    throw new ORPCError("NOT_FOUND", {
+      message: "Product not found"
+    });
+  }
+  return {
+    success: true,
+    product
+  };
+});
+const products = {
+  getProducts,
+  getProduct,
+  createOrUpdateProduct,
+  deleteProduct
+};
+const login = server.input(z.object({
+  username: z.string().min(1),
+  password: z.string().min(8)
+})).handler(async ({ input }) => {
+  const user2 = await db.select().from(users).where(eq(users.username, input.username)).get();
+  if (!user2 || !user2.password) {
+    throw new ORPCError("BAD_REQUEST", {
+      message: "Invalid phone number or password"
+    });
+  }
+  const isPasswordValid = verifyPassword(input.password, user2.password);
+  if (!isPasswordValid) {
+    throw new ORPCError("BAD_REQUEST", {
+      message: "Invalid username or password"
+    });
+  }
+  const token = await createSession(user2);
+  const { password: _, ...userData } = user2;
+  return {
+    success: true,
+    token,
+    user: userData
+  };
+});
+const me = authMiddleware.handler(async ({ context }) => {
+  return {
+    success: true,
+    user: context.user
+  };
+});
+const user = {
+  login,
+  me
+};
 const router = {
   user,
   customers,
   currencies,
   products,
   banks,
-  invoices
+  invoices,
+  analytics
 };
 const handler = new RPCHandler(router, {
   plugins: [

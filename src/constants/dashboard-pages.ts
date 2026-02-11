@@ -4,6 +4,7 @@ import {
   RiBillLine,
   RiBox3Line,
   RiHome9Line,
+  RiLineChartLine,
   RiSettings2Fill,
   RiUser3Fill,
 } from '@remixicon/react'
@@ -45,6 +46,11 @@ export const DASHBOARD_SECTIONS: DashboardSection[] = [
         path: '/dashboard/products',
         Icon: RiBox3Line,
         label: 'محصولات',
+      },
+      {
+        path: '/dashboard/analytics',
+        Icon: RiLineChartLine,
+        label: 'تحلیل‌ها',
       },
       {
         path: '/dashboard/banks',

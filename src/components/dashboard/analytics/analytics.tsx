@@ -43,6 +43,9 @@ export default function Analytics() {
   const [fromDate, setFromDate] = useState(() => getDefaultDateRange().from)
   const [toDate, setToDate] = useState(() => getDefaultDateRange().to)
   const [typeFilter, setTypeFilter] = useState<'all' | 'sell' | 'service' | 'repair' | 'buy'>('all')
+  const [customerFilter, setCustomerFilter] = useState<number | 'all'>('all')
+  const [bankFilter, setBankFilter] = useState<number | 'all'>('all')
+  const [productCategoryFilter, setProductCategoryFilter] = useState<'all' | 'secondHand' | 'new' | 'accessory'>('all')
 
   const fromDateValue = fromDate ? new Date(`${fromDate}T00:00:00`) : undefined
   const toDateValue = toDate ? new Date(`${toDate}T23:59:59`) : undefined
@@ -53,6 +56,8 @@ export default function Analytics() {
         fromDate: fromDateValue,
         toDate: toDateValue,
         type: typeFilter === 'all' ? undefined : typeFilter,
+        customerId: customerFilter === 'all' ? undefined : customerFilter,
+        bankId: bankFilter === 'all' ? undefined : bankFilter,
       },
     }),
   )
@@ -62,6 +67,8 @@ export default function Analytics() {
       input: {
         fromDate: fromDateValue,
         toDate: toDateValue,
+        customerId: customerFilter === 'all' ? undefined : customerFilter,
+        bankId: bankFilter === 'all' ? undefined : bankFilter,
         limit: 20,
       },
     }),
@@ -72,6 +79,8 @@ export default function Analytics() {
       input: {
         fromDate: fromDateValue,
         toDate: toDateValue,
+        customerId: customerFilter === 'all' ? undefined : customerFilter,
+        bankId: bankFilter === 'all' ? undefined : bankFilter,
         limit: 20,
       },
     }),
@@ -82,7 +91,28 @@ export default function Analytics() {
       input: {
         fromDate: fromDateValue,
         toDate: toDateValue,
+        customerId: customerFilter === 'all' ? undefined : customerFilter,
         limit: 20,
+      },
+    }),
+  )
+
+  const { data: filterCustomersData } = useQuery(
+    apiClient.customers.getCustomers.queryOptions({
+      input: {
+        page: 1,
+        pageSize: 200,
+        sort: { field: 'id', direction: 'desc' },
+      },
+    }),
+  )
+
+  const { data: filterBanksData } = useQuery(
+    apiClient.banks.getBanks.queryOptions({
+      input: {
+        page: 1,
+        pageSize: 100,
+        sort: { field: 'id', direction: 'desc' },
       },
     }),
   )
@@ -104,6 +134,7 @@ export default function Analytics() {
   const productRows = (productsData?.data ?? []) as ProductAnalyticsRow[]
   const topProducts = productRows
     .filter(p => (p.soldQty ?? 0) > 0 || (p.soldAmount ?? 0) > 0)
+    .filter(p => productCategoryFilter === 'all' || p.category === productCategoryFilter)
     .slice(0, 15)
 
   function getProductCategoryLabel(category: string | null | undefined) {
@@ -126,15 +157,18 @@ export default function Analytics() {
 
     if (value instanceof Date) {
       d = value
-    } else if (typeof value === 'number') {
+    }
+    else if (typeof value === 'number') {
       // Heuristic: if it's in seconds, convert to ms
       const n = value > 0 && value < 1e12 ? value * 1000 : value
       d = new Date(n)
-    } else if (typeof value === 'string') {
+    }
+    else if (typeof value === 'string') {
       const asNumber = Number(value)
       if (!Number.isNaN(asNumber) && asNumber > 0 && asNumber < 1e12) {
         d = new Date(asNumber * 1000)
-      } else {
+      }
+      else {
         d = new Date(value)
       }
     }
@@ -246,6 +280,72 @@ export default function Analytics() {
               </SelectContent>
             </Select>
           </div>
+          <div className="flex flex-col gap-1 text-xs">
+            <span>مشتری</span>
+            <Select
+              value={customerFilter === 'all' ? 'all' : String(customerFilter)}
+              onValueChange={(v) => {
+                if (v === 'all')
+                  setCustomerFilter('all')
+                else
+                  setCustomerFilter(Number(v))
+              }}
+            >
+              <SelectTrigger className="w-48 text-right h-8">
+                <SelectValue placeholder="همه مشتریان" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">همه</SelectItem>
+                {(filterCustomersData?.data ?? []).map((c: any) => (
+                  <SelectItem key={c.id} value={String(c.id)}>
+                    {c.name}
+                    {c.phone ? ` - ${c.phone}` : ''}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="flex flex-col gap-1 text-xs">
+            <span>بانک</span>
+            <Select
+              value={bankFilter === 'all' ? 'all' : String(bankFilter)}
+              onValueChange={(v) => {
+                if (v === 'all')
+                  setBankFilter('all')
+                else
+                  setBankFilter(Number(v))
+              }}
+            >
+              <SelectTrigger className="w-40 text-right h-8">
+                <SelectValue placeholder="همه بانک‌ها" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">همه</SelectItem>
+                {(filterBanksData?.data ?? []).map((b: any) => (
+                  <SelectItem key={b.id} value={String(b.id)}>
+                    {b.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="flex flex-col gap-1 text-xs">
+            <span>دسته‌بندی محصول</span>
+            <Select
+              value={productCategoryFilter}
+              onValueChange={v => setProductCategoryFilter(v as any)}
+            >
+              <SelectTrigger className="w-40 text-right h-8">
+                <SelectValue placeholder="همه دسته‌ها" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">همه</SelectItem>
+                <SelectItem value="secondHand">دست دوم</SelectItem>
+                <SelectItem value="new">نو</SelectItem>
+                <SelectItem value="accessory">لوازم جانبی</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
           <div className="ms-auto flex items-end">
             <Button
               type="button"
@@ -256,6 +356,9 @@ export default function Analytics() {
                 setFromDate(from)
                 setToDate(to)
                 setTypeFilter('all')
+                setCustomerFilter('all')
+                setBankFilter('all')
+                setProductCategoryFilter('all')
               }}
             >
               ریست فیلترها
@@ -332,6 +435,36 @@ export default function Analytics() {
                           labelFormatter={label => `تاریخ: ${label as string}`}
                         />
                         <Line type="monotone" dataKey="total" stroke="#2563eb" dot={false} />
+                      </LineChart>
+                    </ResponsiveContainer>
+                  )}
+          </CardContent>
+        </Card>
+
+        <Card className="shadow-sm">
+          <CardHeader>
+            <CardTitle>تعداد فاکتورها در زمان</CardTitle>
+          </CardHeader>
+          <CardContent className="h-64">
+            {summaryLoading
+              ? (
+                  <p className="text-xs text-muted-foreground">در حال بارگذاری...</p>
+                )
+              : byDay.length === 0
+                ? (
+                    <p className="text-xs text-muted-foreground">داده‌ای برای این بازه وجود ندارد.</p>
+                  )
+                : (
+                    <ResponsiveContainer width="100%" height="100%">
+                      <LineChart data={byDay}>
+                        <CartesianGrid strokeDasharray="3 3" />
+                        <XAxis dataKey="date" />
+                        <YAxis />
+                        <Tooltip
+                          formatter={value => `${value as number} فاکتور`}
+                          labelFormatter={label => `تاریخ: ${label as string}`}
+                        />
+                        <Line type="monotone" dataKey="count" stroke="#16a34a" dot={false} />
                       </LineChart>
                     </ResponsiveContainer>
                   )}
@@ -556,6 +689,11 @@ export default function Analytics() {
                               <span className="font-semibold">
                                 {row.currentQty}
                               </span>
+                              {row.currentQty != null && row.currentQty <= 3 && (
+                                <span className="ms-2 inline-flex items-center rounded-full bg-red-50 px-1.5 py-0.5 text-[9px] text-red-600">
+                                  موجودی کم
+                                </span>
+                              )}
                             </span>
                           </div>
                         </li>
@@ -580,34 +718,50 @@ export default function Analytics() {
                     <p className="text-xs text-muted-foreground">داده‌ای برای این بازه وجود ندارد.</p>
                   )
                 : (
-                    <Table className="border" dir="rtl">
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead className="text-right text-[11px]">حساب بانکی</TableHead>
-                          <TableHead className="text-right text-[11px]">موجودی فعلی</TableHead>
-                          <TableHead className="text-right text-[11px]">تعداد فاکتور</TableHead>
-                          <TableHead className="text-right text-[11px]">ورودی در بازه</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {(banksData?.data ?? []).map((row: BankAnalyticsRow) => (
-                          <TableRow key={row.id}>
-                            <TableCell className="text-right text-xs">
-                              {row.name}
-                            </TableCell>
-                            <TableCell className="text-right text-xs">
-                              {formatRial(row.balance)}
-                            </TableCell>
-                            <TableCell className="text-right text-xs">
-                              {row.invoiceCount}
-                            </TableCell>
-                            <TableCell className="text-right text-xs">
-                              {formatRial(row.totalIn)}
-                            </TableCell>
+                    <>
+                      <Table className="border" dir="rtl">
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead className="text-right text-[11px]">حساب بانکی</TableHead>
+                            <TableHead className="text-right text-[11px]">موجودی فعلی</TableHead>
+                            <TableHead className="text-right text-[11px]">تعداد فاکتور</TableHead>
+                            <TableHead className="text-right text-[11px]">ورودی در بازه</TableHead>
                           </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
+                        </TableHeader>
+                        <TableBody>
+                          {(banksData?.data ?? []).map((row: BankAnalyticsRow) => (
+                            <TableRow key={row.id}>
+                              <TableCell className="text-right text-xs">
+                                {row.name}
+                              </TableCell>
+                              <TableCell className="text-right text-xs">
+                                {formatRial(row.balance)}
+                              </TableCell>
+                              <TableCell className="text-right text-xs">
+                                {row.invoiceCount}
+                              </TableCell>
+                              <TableCell className="text-right text-xs">
+                                {formatRial(row.totalIn)}
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                      <div className="mt-4 h-40">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <BarChart data={banksData?.data ?? []}>
+                            <CartesianGrid strokeDasharray="3 3" />
+                            <XAxis dataKey="name" />
+                            <YAxis tickFormatter={v => formatRial(v as number)} />
+                            <Tooltip
+                              formatter={value => `${formatRial(value as number)} تومان`}
+                              labelFormatter={label => `بانک: ${label as string}`}
+                            />
+                            <Bar dataKey="totalIn" fill="#0f766e" />
+                          </BarChart>
+                        </ResponsiveContainer>
+                      </div>
+                    </>
                   )}
         </CardContent>
       </Card>

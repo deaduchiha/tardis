@@ -116,7 +116,7 @@ const getCustomerAnalytics = authMiddleware
 
     const invoiceCount = sql<number>`count(${invoices.id})`.as('invoiceCount')
     const totalAmount = sql<number>`coalesce(sum(${invoices.totalPrice}), 0)`.as('totalAmount')
-    const lastInvoiceDate = sql<number | null>`max(${invoices.createdDate})`.as('lastInvoiceDate')
+    const lastInvoiceDate = sql<Date | null>`max(${invoices.createdDate})`.as('lastInvoiceDate')
 
     const rows = await db
       .select({

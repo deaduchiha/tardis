@@ -101,6 +101,50 @@ export default function Analytics() {
   const partnerCustomers = meaningfulCustomers.filter(c => c.isPartner).slice(0, 15)
   const regularCustomers = meaningfulCustomers.filter(c => !c.isPartner).slice(0, 15)
 
+  const productRows = (productsData?.data ?? []) as ProductAnalyticsRow[]
+  const topProducts = productRows
+    .filter(p => (p.soldQty ?? 0) > 0 || (p.soldAmount ?? 0) > 0)
+    .slice(0, 15)
+
+  function getProductCategoryLabel(category: string | null | undefined) {
+    if (!category)
+      return '-'
+    if (category === 'secondHand')
+      return 'دست دوم'
+    if (category === 'new')
+      return 'نو'
+    if (category === 'accessory')
+      return 'لوازم جانبی'
+    return category
+  }
+
+  function formatLastInvoiceDate(value: unknown) {
+    if (!value)
+      return '-'
+
+    let d: Date | null = null
+
+    if (value instanceof Date) {
+      d = value
+    } else if (typeof value === 'number') {
+      // Heuristic: if it's in seconds, convert to ms
+      const n = value > 0 && value < 1e12 ? value * 1000 : value
+      d = new Date(n)
+    } else if (typeof value === 'string') {
+      const asNumber = Number(value)
+      if (!Number.isNaN(asNumber) && asNumber > 0 && asNumber < 1e12) {
+        d = new Date(asNumber * 1000)
+      } else {
+        d = new Date(value)
+      }
+    }
+
+    if (!d || Number.isNaN(d.getTime()))
+      return '-'
+
+    return d.toLocaleDateString('fa-IR')
+  }
+
   const formatRial = (v: number) => new Intl.NumberFormat('fa-IR').format(v)
 
   return (
@@ -340,45 +384,53 @@ export default function Analytics() {
                     <p className="text-xs text-muted-foreground">مشتری همکار در این بازه وجود ندارد.</p>
                   )
                 : (
-                    <Table className="border" dir="rtl">
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead className="text-right text-[11px]">مشتری</TableHead>
-                          <TableHead className="text-right text-[11px]">شماره تماس</TableHead>
-                          <TableHead className="text-right text-[11px]">تعداد فاکتور</TableHead>
-                          <TableHead className="text-right text-[11px]">مبلغ کل</TableHead>
-                          <TableHead className="text-right text-[11px]">آخرین خرید</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {partnerCustomers.map(row => (
-                          <TableRow key={row.id}>
-                            <TableCell className="text-right text-xs">
+                    <ul className="space-y-2">
+                      {partnerCustomers.map((row, index) => (
+                        <li
+                          key={row.id}
+                          className="flex items-center justify-between rounded-md border bg-background/60 px-2.5 py-2 text-[11px]"
+                        >
+                          <div className="flex items-center gap-2">
+                            <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-semibold">
+                              {index + 1}
+                            </span>
+                            <div className="flex flex-col gap-0.5">
                               <Link
                                 to={`/dashboard/customers/${row.id}`}
                                 className="font-semibold text-primary hover:underline"
                               >
                                 {row.name}
                               </Link>
-                            </TableCell>
-                            <TableCell className="text-right text-xs">
-                              {row.phone ?? '-'}
-                            </TableCell>
-                            <TableCell className="text-right text-xs">
-                              {row.invoiceCount}
-                            </TableCell>
-                            <TableCell className="text-right text-xs">
-                              {formatRial(row.totalAmount)}
-                            </TableCell>
-                            <TableCell className="text-right text-xs">
-                              {row.lastInvoiceDate
-                                ? new Date(row.lastInvoiceDate).toLocaleDateString('fa-IR')
-                                : '-'}
-                            </TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
+                              <span className="text-[10px] text-muted-foreground">
+                                {row.phone ?? 'شماره ثبت نشده'}
+                              </span>
+                            </div>
+                          </div>
+                          <div className="flex flex-col items-end gap-1">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-1.5 py-0.5 text-[10px] text-emerald-700">
+                              <span>مبلغ</span>
+                              <span className="font-semibold">
+                                {formatRial(row.totalAmount)}
+                                {' '}
+                                تومان
+                              </span>
+                            </span>
+                            <div className="flex gap-2 text-[10px] text-muted-foreground">
+                              <span>
+                                فاکتور:
+                                {' '}
+                                <span className="font-semibold">{row.invoiceCount}</span>
+                              </span>
+                              <span>
+                                آخرین:
+                                {' '}
+                                {formatLastInvoiceDate(row.lastInvoiceDate)}
+                              </span>
+                            </div>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
                   )}
           </CardContent>
         </Card>
@@ -397,96 +449,119 @@ export default function Analytics() {
                     <p className="text-xs text-muted-foreground">مشتری عادی در این بازه وجود ندارد.</p>
                   )
                 : (
-                    <Table className="border" dir="rtl">
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead className="text-right text-[11px]">مشتری</TableHead>
-                          <TableHead className="text-right text-[11px]">شماره تماس</TableHead>
-                          <TableHead className="text-right text-[11px]">تعداد فاکتور</TableHead>
-                          <TableHead className="text-right text-[11px]">مبلغ کل</TableHead>
-                          <TableHead className="text-right text-[11px]">آخرین خرید</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {regularCustomers.map(row => (
-                          <TableRow key={row.id}>
-                            <TableCell className="text-right text-xs">
+                    <ul className="space-y-2">
+                      {regularCustomers.map((row, index) => (
+                        <li
+                          key={row.id}
+                          className="flex items-center justify-between rounded-md border bg-background/60 px-2.5 py-2 text-[11px]"
+                        >
+                          <div className="flex items-center gap-2">
+                            <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-muted text-muted-foreground text-[10px] font-semibold">
+                              {index + 1}
+                            </span>
+                            <div className="flex flex-col gap-0.5">
                               <Link
                                 to={`/dashboard/customers/${row.id}`}
                                 className="font-semibold text-primary hover:underline"
                               >
                                 {row.name}
                               </Link>
-                            </TableCell>
-                            <TableCell className="text-right text-xs">
-                              {row.phone ?? '-'}
-                            </TableCell>
-                            <TableCell className="text-right text-xs">
-                              {row.invoiceCount}
-                            </TableCell>
-                            <TableCell className="text-right text-xs">
-                              {formatRial(row.totalAmount)}
-                            </TableCell>
-                            <TableCell className="text-right text-xs">
-                              {row.lastInvoiceDate
-                                ? new Date(row.lastInvoiceDate).toLocaleDateString('fa-IR')
-                                : '-'}
-                            </TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
+                              <span className="text-[10px] text-muted-foreground">
+                                {row.phone ?? 'شماره ثبت نشده'}
+                              </span>
+                            </div>
+                          </div>
+                          <div className="flex flex-col items-end gap-1">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-1.5 py-0.5 text-[10px] text-sky-700">
+                              <span>مبلغ</span>
+                              <span className="font-semibold">
+                                {formatRial(row.totalAmount)}
+                                {' '}
+                                تومان
+                              </span>
+                            </span>
+                            <div className="flex gap-2 text-[10px] text-muted-foreground">
+                              <span>
+                                فاکتور:
+                                {' '}
+                                <span className="font-semibold">{row.invoiceCount}</span>
+                              </span>
+                              <span>
+                                آخرین:
+                                {' '}
+                                {formatLastInvoiceDate(row.lastInvoiceDate)}
+                              </span>
+                            </div>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
                   )}
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="shadow-sm">
           <CardHeader>
-            <CardTitle>محصولات پرفروش</CardTitle>
+            <CardTitle>محصولات پرفروش (۱۵ مورد)</CardTitle>
           </CardHeader>
           <CardContent>
             {productsLoading
               ? (
                   <p className="text-xs text-muted-foreground">در حال بارگذاری...</p>
                 )
-              : (productsData?.data?.length ?? 0) === 0
-                  ? (
-                      <p className="text-xs text-muted-foreground">داده‌ای برای این بازه وجود ندارد.</p>
-                    )
-                  : (
-                      <Table className="border" dir="rtl">
-                        <TableHeader>
-                          <TableRow>
-                            <TableHead className="text-right text-[11px]">محصول</TableHead>
-                            <TableHead className="text-right text-[11px]">دسته‌بندی</TableHead>
-                            <TableHead className="text-right text-[11px]">تعداد فروش</TableHead>
-                            <TableHead className="text-right text-[11px]">مبلغ فروش</TableHead>
-                            <TableHead className="text-right text-[11px]">موجودی فعلی</TableHead>
-                          </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                          {(productsData?.data ?? []).map((row: ProductAnalyticsRow) => (
-                            <TableRow key={row.id}>
-                              <TableCell className="text-right text-xs">
+              : topProducts.length === 0
+                ? (
+                    <p className="text-xs text-muted-foreground">محصول فروشی در این بازه وجود ندارد.</p>
+                  )
+                : (
+                    <ul className="space-y-2" dir="rtl">
+                      {topProducts.map((row, index) => (
+                        <li
+                          key={row.id}
+                          className="flex items-center justify-between rounded-md border bg-background/60 px-2.5 py-2 text-[11px]"
+                        >
+                          <div className="flex items-center gap-2">
+                            <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-orange-50 text-orange-700 text-[10px] font-semibold">
+                              {index + 1}
+                            </span>
+                            <div className="flex flex-col gap-0.5">
+                              <span className="font-semibold text-foreground">
                                 {row.name}
-                              </TableCell>
-                              <TableCell className="text-right text-xs">
-                                {row.category}
-                              </TableCell>
-                              <TableCell className="text-right text-xs">
-                                {row.soldQty}
-                              </TableCell>
-                              <TableCell className="text-right text-xs">
-                                {formatRial(row.soldAmount)}
-                              </TableCell>
-                              <TableCell className="text-right text-xs">
+                              </span>
+                              <span className="text-[10px] text-muted-foreground">
+                                {getProductCategoryLabel(row.category)}
+                              </span>
+                            </div>
+                          </div>
+                          <div className="flex flex-col items-end gap-1">
+                            <div className="flex gap-1">
+                              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-1.5 py-0.5 text-[10px] text-emerald-700">
+                                <span>فروش</span>
+                                <span className="font-semibold">
+                                  {row.soldQty}
+                                </span>
+                              </span>
+                              <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-1.5 py-0.5 text-[10px] text-sky-700">
+                                <span>مبلغ</span>
+                                <span className="font-semibold">
+                                  {formatRial(row.soldAmount)}
+                                  {' '}
+                                  تومان
+                                </span>
+                              </span>
+                            </div>
+                            <span className="text-[10px] text-muted-foreground">
+                              موجودی فعلی:
+                              {' '}
+                              <span className="font-semibold">
                                 {row.currentQty}
-                              </TableCell>
-                            </TableRow>
-                          ))}
-                        </TableBody>
-                      </Table>
-                    )}
+                              </span>
+                            </span>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
           </CardContent>
         </Card>
       </div>

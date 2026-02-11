@@ -128,7 +128,7 @@ function Products() {
   const [editProduct, setEditProduct] = useState<IProduct | undefined>(undefined)
   const [pagination, setPagination] = useState<PaginationState>({
     pageIndex: 0,
-    pageSize: 25,
+    pageSize: 10,
   })
   const [searchTerm, setSearchTerm] = useState('')
   const [categoryFilter, setCategoryFilter] = useState<'all' | 'secondHand' | 'new' | 'accessory'>('all')

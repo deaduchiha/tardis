@@ -123,7 +123,7 @@ function Currency() {
     apiClient.currencies.getCurrencies.queryOptions({
       input: {
         page: 1,
-        pageSize: 25,
+        pageSize: 10,
         sort: {
           field: 'id',
           direction: 'desc',
@@ -288,6 +288,6 @@ export default Currency
 
 declare module '@tanstack/react-table' {
   export interface TableMeta<TData extends RowData> {
-    setEditCurrency?: (currency: TData) => void
+    setEditCurrency?: (_currency: TData) => void
   }
 }

@@ -71,7 +71,7 @@ const createOrUpdateCustomer = authMiddleware
 
       if (existing) {
         throw new ORPCError('BAD_REQUEST', {
-          message: 'Phone number already exists',
+          message: 'شماره تماس قبلاً ثبت شده است',
         })
       }
     }

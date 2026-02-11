@@ -69,6 +69,12 @@ function CustomerForm({ customer, onSuccess }: CustomerFormProps) {
         onSuccess?.()
       },
       onError(error: { message?: string }) {
+        if (error.message?.includes('شماره تماس')) {
+          form.setError('phone', {
+            type: 'server',
+            message: error.message,
+          })
+        }
         toast.error(error.message ?? 'خطا در ثبت مشتری')
       },
       meta: { form },
@@ -247,6 +253,7 @@ function CustomerForm({ customer, onSuccess }: CustomerFormProps) {
           <Controller
             name="phone"
             control={form.control}
+            rules={{ required: 'شماره تماس الزامی است' }}
             render={({ field, fieldState }) => (
               <Field data-invalid={fieldState.invalid}>
                 <FieldLabel htmlFor="customer-form-phone">شماره تماس</FieldLabel>

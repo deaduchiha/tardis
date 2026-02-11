@@ -336,7 +336,7 @@ async function runContactsImport(db2, vcfPath) {
 let db;
 function getMigrationsPath() {
   {
-    return join$1(process$1.resourcesPath, "migrations");
+    return join$1(import.meta.dirname, "../../src/server/db/migrations");
   }
 }
 async function initializeDb() {
@@ -981,7 +981,7 @@ const createOrUpdateCustomer = authMiddleware.input(z.object({
     ).get();
     if (existing) {
       throw new ORPCError("BAD_REQUEST", {
-        message: "Phone number already exists"
+        message: "شماره تماس قبلاً ثبت شده است"
       });
     }
   }

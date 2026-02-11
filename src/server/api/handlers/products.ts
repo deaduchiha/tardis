@@ -1,10 +1,10 @@
 import { ORPCError } from '@orpc/server'
-import { eq } from 'drizzle-orm'
+import { and, desc, eq, ne, sql } from 'drizzle-orm'
 import z from 'zod'
 import { authMiddleware } from '@/server/api/middleware'
 import { db } from '@/server/db'
 import { listQueryInputSchema, runListQuery } from '@/server/db/list-query'
-import { products } from '@/server/db/schema'
+import { customers, invoiceItems, invoices, products } from '@/server/db/schema'
 
 const getProducts = authMiddleware
   .input(listQueryInputSchema(products))
@@ -123,10 +123,96 @@ const deleteProduct = authMiddleware
     }
   })
 
+const getProductStats = authMiddleware
+  .input(z.object({
+    id: z.coerce.number().int().min(1),
+  }))
+  .handler(async ({ input }) => {
+    const product = await db
+      .select()
+      .from(products)
+      .where(eq(products.id, input.id))
+      .get()
+
+    if (!product) {
+      throw new ORPCError('NOT_FOUND', {
+        message: 'Product not found',
+      })
+    }
+
+    // Ignore canceled invoices in stats
+    const statusCond = ne(invoices.status, 'canceled')
+
+    const sellAgg = await db
+      .select({
+        soldQty: sql<number>`coalesce(sum(${invoiceItems.qty}), 0)`.as('soldQty'),
+        soldAmount: sql<number>`coalesce(sum(${invoiceItems.totalPrice}), 0)`.as('soldAmount'),
+      })
+      .from(invoiceItems)
+      .innerJoin(invoices, eq(invoices.id, invoiceItems.invoiceId))
+      .where(and(
+        eq(invoiceItems.productId, input.id),
+        eq(invoiceItems.kind, 'sell'),
+        statusCond,
+      ))
+      .get()
+
+    const buyAgg = await db
+      .select({
+        boughtQty: sql<number>`coalesce(sum(${invoiceItems.qty}), 0)`.as('boughtQty'),
+        boughtAmount: sql<number>`coalesce(sum(${invoiceItems.totalPrice}), 0)`.as('boughtAmount'),
+      })
+      .from(invoiceItems)
+      .innerJoin(invoices, eq(invoices.id, invoiceItems.invoiceId))
+      .where(and(
+        eq(invoiceItems.productId, input.id),
+        eq(invoiceItems.kind, 'buy'),
+        statusCond,
+      ))
+      .get()
+
+    const invoiceCount = sql<number>`count(distinct ${invoices.id})`.as('invoiceCount')
+    const totalAmount = sql<number>`coalesce(sum(${invoiceItems.totalPrice}), 0)`.as('totalAmount')
+
+    const customerRows = await db
+      .select({
+        id: customers.id,
+        name: customers.name,
+        phone: customers.phone,
+        invoiceCount,
+        totalAmount,
+      })
+      .from(invoiceItems)
+      .innerJoin(invoices, and(
+        eq(invoices.id, invoiceItems.invoiceId),
+        statusCond,
+      ))
+      .innerJoin(customers, eq(customers.id, invoices.customerId))
+      .where(and(
+        eq(invoiceItems.productId, input.id),
+        eq(invoiceItems.kind, 'sell'),
+      ))
+      .groupBy(customers.id)
+      .orderBy(desc(totalAmount))
+
+    return {
+      success: true,
+      product,
+      totals: {
+        soldQty: sellAgg?.soldQty ?? 0,
+        soldAmount: sellAgg?.soldAmount ?? 0,
+        boughtQty: buyAgg?.boughtQty ?? 0,
+        boughtAmount: buyAgg?.boughtAmount ?? 0,
+      },
+      customers: customerRows,
+    }
+  })
+
 export default {
   getProducts,
   getProduct,
   createOrUpdateProduct,
   deleteProduct,
+  getProductStats,
 }
 

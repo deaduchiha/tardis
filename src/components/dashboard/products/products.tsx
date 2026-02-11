@@ -8,6 +8,7 @@ import {
   useReactTable,
 } from '@tanstack/react-table'
 import { useMemo, useState } from 'react'
+import { Link } from 'react-router'
 import { toast } from 'sonner'
 import DeleteDialog from '@/components/delete-dialog'
 import TablePagination from '@/components/table-pagination'
@@ -74,6 +75,22 @@ function getColumns(): ColumnDef<IProduct>[] {
       },
     },
     {
+      id: 'totalPrice',
+      header: 'ارزش کل',
+      cell: ({ row }) => {
+        const qty = row.original.qty ?? 0
+        const price = row.original.price ?? 0
+        const total = qty * price
+        return (
+          <div className="text-right text-xs">
+            {new Intl.NumberFormat('fa-IR').format(total)}
+            {' '}
+            <span className="text-[11px] text-muted-foreground">تومان</span>
+          </div>
+        )
+      },
+    },
+    {
       id: 'actions',
       header: 'عملیات',
       cell: function Cell({ row, table }) {
@@ -89,6 +106,12 @@ function getColumns(): ColumnDef<IProduct>[] {
 
         return (
           <div className="flex items-center gap-2 text-xs">
+            <Button asChild variant="outline" size="xs">
+              <Link to={`/dashboard/products/${row.original.id}`}>
+                مشاهده
+              </Link>
+            </Button>
+
             <DialogTrigger asChild>
               <Button
                 variant="outline"

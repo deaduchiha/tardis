@@ -1525,11 +1525,65 @@ const deleteProduct = authMiddleware.input(z.object({
     product
   };
 });
+const getProductStats = authMiddleware.input(z.object({
+  id: z.coerce.number().int().min(1)
+})).handler(async ({ input }) => {
+  const product = await db.select().from(products$1).where(eq(products$1.id, input.id)).get();
+  if (!product) {
+    throw new ORPCError("NOT_FOUND", {
+      message: "Product not found"
+    });
+  }
+  const statusCond = ne(invoices$1.status, "canceled");
+  const sellAgg = await db.select({
+    soldQty: sql`coalesce(sum(${invoiceItems.qty}), 0)`.as("soldQty"),
+    soldAmount: sql`coalesce(sum(${invoiceItems.totalPrice}), 0)`.as("soldAmount")
+  }).from(invoiceItems).innerJoin(invoices$1, eq(invoices$1.id, invoiceItems.invoiceId)).where(and(
+    eq(invoiceItems.productId, input.id),
+    eq(invoiceItems.kind, "sell"),
+    statusCond
+  )).get();
+  const buyAgg = await db.select({
+    boughtQty: sql`coalesce(sum(${invoiceItems.qty}), 0)`.as("boughtQty"),
+    boughtAmount: sql`coalesce(sum(${invoiceItems.totalPrice}), 0)`.as("boughtAmount")
+  }).from(invoiceItems).innerJoin(invoices$1, eq(invoices$1.id, invoiceItems.invoiceId)).where(and(
+    eq(invoiceItems.productId, input.id),
+    eq(invoiceItems.kind, "buy"),
+    statusCond
+  )).get();
+  const invoiceCount = sql`count(distinct ${invoices$1.id})`.as("invoiceCount");
+  const totalAmount = sql`coalesce(sum(${invoiceItems.totalPrice}), 0)`.as("totalAmount");
+  const customerRows = await db.select({
+    id: customers$1.id,
+    name: customers$1.name,
+    phone: customers$1.phone,
+    invoiceCount,
+    totalAmount
+  }).from(invoiceItems).innerJoin(invoices$1, and(
+    eq(invoices$1.id, invoiceItems.invoiceId),
+    statusCond
+  )).innerJoin(customers$1, eq(customers$1.id, invoices$1.customerId)).where(and(
+    eq(invoiceItems.productId, input.id),
+    eq(invoiceItems.kind, "sell")
+  )).groupBy(customers$1.id).orderBy(desc(totalAmount));
+  return {
+    success: true,
+    product,
+    totals: {
+      soldQty: sellAgg?.soldQty ?? 0,
+      soldAmount: sellAgg?.soldAmount ?? 0,
+      boughtQty: buyAgg?.boughtQty ?? 0,
+      boughtAmount: buyAgg?.boughtAmount ?? 0
+    },
+    customers: customerRows
+  };
+});
 const products = {
   getProducts,
   getProduct,
   createOrUpdateProduct,
-  deleteProduct
+  deleteProduct,
+  getProductStats
 };
 const login = server.input(z.object({
   username: z.string().min(1),

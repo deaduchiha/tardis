@@ -7,6 +7,7 @@ import CustomersPage from './routes/dashboard/customers/route'
 import InvoiceFormPage from './routes/dashboard/invoices/form-route'
 import InvoicesPage from './routes/dashboard/invoices/route'
 import DashboardLayout from './routes/dashboard/layout'
+import ProductDetailPage from './routes/dashboard/products/detail-route'
 import ProductsPage from './routes/dashboard/products/route'
 import DashboardPage from './routes/dashboard/route'
 import Settings from './routes/dashboard/settings/route'
@@ -55,6 +56,10 @@ export const router = createHashRouter([
       {
         path: '/dashboard/products',
         Component: ProductsPage,
+      },
+      {
+        path: '/dashboard/products/:productId',
+        Component: ProductDetailPage,
       },
       {
         path: '/dashboard/banks',

@@ -25,7 +25,7 @@ export function getInvoiceTypeLabel(type: string | null | undefined) {
   if (type === 'sell')
     return 'فروش'
   if (type === 'service')
-    return 'خدمت'
+    return 'خدمات'
   if (type === 'repair')
     return 'تعمیر'
   if (type === 'buy')

@@ -336,7 +336,7 @@ async function runContactsImport(db2, vcfPath) {
 let db;
 function getMigrationsPath() {
   {
-    return join$1(import.meta.dirname, "../../src/server/db/migrations");
+    return join$1(process$1.resourcesPath, "migrations");
   }
 }
 async function initializeDb() {

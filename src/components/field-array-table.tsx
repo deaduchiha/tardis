@@ -1,12 +1,5 @@
+import { RiAddLine, RiDeleteBin7Line } from '@remixicon/react'
 import { Button } from '@/components/ui/button'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
 
 export interface FieldArrayTableColumn {
   header: string
@@ -47,73 +40,86 @@ export function FieldArrayTable({
   addRowLabel = 'افزودن ردیف',
   removeRowLabel = 'حذف آخرین ردیف',
 }: FieldArrayTableProps) {
+  const hasRows = fields.length > 0
+
   return (
-    <div className="space-y-3">
-      <div className="space-y-1">
-        <p className="text-xs font-semibold">{title}</p>
+    <div className="border border-border bg-background" dir="rtl">
+      {/* Header */}
+      <div className="border-b border-border px-4 py-3">
+        <h3 className="text-sm font-semibold text-foreground">{title}</h3>
         {description && (
-          <p className="text-[11px] text-muted-foreground">{description}</p>
+          <p className="mt-1 text-xs text-muted-foreground">{description}</p>
         )}
       </div>
 
-      <Table className="border" dir="rtl">
-        <TableHeader>
-          <TableRow>
-            {columns.map(col => (
-              <TableHead key={col.header} className="text-right text-[11px] text-muted-foreground">
-                {col.header}
-              </TableHead>
-            ))}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {fields.length === 0
-            ? (
-                <TableRow>
-                  <TableCell
-                    colSpan={columns.length}
-                    className="h-16 text-center text-[11px] text-muted-foreground"
+      {/* List of item blocks (no table) */}
+      {!hasRows
+        ? (
+            <div
+              className="flex flex-col items-center justify-center border-b border-border border-dashed bg-muted/20 py-12 px-4 text-center"
+              role="status"
+            >
+              <p className="text-sm text-muted-foreground">{emptyMessage}</p>
+            </div>
+          )
+        : (
+            <ul className="divide-y divide-border">
+              {fields.map((field, index) => {
+                const rowInvalid = getRowInvalid?.(index) ?? false
+                return (
+                  <li
+                    key={field.id}
+                    data-invalid={rowInvalid || undefined}
+                    className={`px-4 py-4 transition-colors ${
+                      rowInvalid ? 'bg-destructive/5' : 'bg-background'
+                    }`}
                   >
-                    {emptyMessage}
-                  </TableCell>
-                </TableRow>
-              )
-            : (
-                fields.map((field, index) => {
-                  const rowInvalid = getRowInvalid?.(index) ?? false
-                  return (
-                    <TableRow
-                      key={field.id}
-                      data-invalid={rowInvalid || undefined}
-                      className={rowInvalid ? 'bg-destructive/5' : undefined}
-                    >
+                    <div className="grid grid-cols-1 gap-4 min-w-0 sm:grid-cols-2 lg:grid-cols-3">
                       {columns.map(col => (
-                        <TableCell key={col.header} className="p-2">
-                          {col.render({
-                            index,
-                            namePrefix,
-                            field: field as { id: string } & Record<string, unknown>,
-                          })}
-                        </TableCell>
+                        <div
+                          key={col.header}
+                          className="flex flex-col gap-1.5 min-w-0"
+                        >
+                          <span className="text-xs font-medium text-muted-foreground">
+                            {col.header}
+                          </span>
+                          <div className="min-w-0 [&:has(textarea)]:min-w-[200px]">
+                            {col.render({
+                              index,
+                              namePrefix,
+                              field: field as { id: string } & Record<string, unknown>,
+                            })}
+                          </div>
+                        </div>
                       ))}
-                    </TableRow>
-                  )
-                })
-              )}
-        </TableBody>
-      </Table>
+                    </div>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
 
-      <div className="flex justify-between gap-2">
-        <Button type="button" variant="outline" size="sm" onClick={onAppend}>
+      {/* Actions */}
+      <div className="flex items-center gap-2 border-t border-border bg-muted/10 px-4 py-2">
+        <Button
+          type="button"
+          variant="default"
+          size="sm"
+          onClick={onAppend}
+          className="gap-1.5"
+        >
+          <RiAddLine className="size-3.5" aria-hidden />
           {addRowLabel}
         </Button>
-        {fields.length > 1 && (
+        {hasRows && fields.length > 1 && (
           <Button
             type="button"
             variant="ghost"
             size="sm"
             onClick={onRemoveLast}
+            className="gap-1.5 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
           >
+            <RiDeleteBin7Line className="size-3.5" aria-hidden />
             {removeRowLabel}
           </Button>
         )}

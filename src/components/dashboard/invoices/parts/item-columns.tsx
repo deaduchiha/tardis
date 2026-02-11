@@ -4,6 +4,7 @@ import type { FieldArrayTableColumn } from '@/components/field-array-table'
 import { useQuery } from '@tanstack/react-query'
 import { Controller, useFormContext, useWatch } from 'react-hook-form'
 import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
 import { apiClient } from '@/server/api/client'
 import { ProductPicker } from './product-picker'
 
@@ -97,7 +98,7 @@ export function useRepairColumns(): FieldArrayTableColumn[] {
               validate: v => (typeof v === 'string' && v.trim() !== '') ? true : 'نام تعمیر را وارد کنید',
             }}
             render={({ field: f, fieldState }) => (
-              <div className="space-y-1">
+              <div className="space-y-1 min-w-[120px]">
                 <Input
                   ref={f.ref}
                   name={f.name}
@@ -132,15 +133,16 @@ export function useRepairColumns(): FieldArrayTableColumn[] {
               validate: v => (typeof v === 'string' && v.trim() !== '') ? true : 'توضیحات را وارد کنید',
             }}
             render={({ field: f, fieldState }) => (
-              <div className="space-y-1">
-                <Input
+              <div className="space-y-1 min-w-[180px]">
+                <Textarea
                   ref={f.ref}
                   name={f.name}
                   onBlur={f.onBlur}
-                  onChange={f.onChange}
+                  onChange={e => f.onChange(e.target.value)}
                   value={typeof f.value === 'string' ? f.value : ''}
-                  placeholder="توضیحات"
-                  className="text-right w-full"
+                  placeholder="شرح تعمیر یا قطعات تعویض‌شده..."
+                  rows={3}
+                  className="text-right w-full min-h-18 resize-y placeholder:text-muted-foreground"
                   aria-invalid={fieldState.invalid}
                   aria-describedby={fieldState.error ? errorId : undefined}
                 />
@@ -167,7 +169,7 @@ export function useRepairColumns(): FieldArrayTableColumn[] {
               validate: v => (v != null && v !== '') ? true : 'قیمت را وارد کنید',
             }}
             render={({ field: f, fieldState }) => (
-              <div className="space-y-1">
+              <div className="space-y-1 min-w-[100px]">
                 <Input
                   type="number"
                   inputMode="numeric"
@@ -294,7 +296,7 @@ function SellPriceCell({ index, namePrefix }: { index: number, namePrefix: strin
 }
 
 export function useSellColumns(): FieldArrayTableColumn[] {
-  const { trigger } = useFormContext<InvoiceFormValues>()
+  const { setValue, trigger } = useFormContext<InvoiceFormValues>()
   return [
     {
       header: 'محصول',
@@ -302,6 +304,7 @@ export function useSellColumns(): FieldArrayTableColumn[] {
         <ProductPicker
           name={`${namePrefix}.${index}.productId` as Path<InvoiceFormValues>}
           errorId={`sell-${index}-productId-error`}
+          onProductSelect={product => setValue(`${namePrefix}.${index}.price` as Path<InvoiceFormValues>, product.price)}
           onSelect={() => trigger(`${namePrefix}.${index}.qty` as Path<InvoiceFormValues>)}
         />
       ),
@@ -322,7 +325,7 @@ export function useSellColumns(): FieldArrayTableColumn[] {
 }
 
 export function useBuyColumns(): FieldArrayTableColumn[] {
-  const { control } = useFormContext<InvoiceFormValues>()
+  const { control, setValue } = useFormContext<InvoiceFormValues>()
   return [
     {
       header: 'محصول',
@@ -330,6 +333,7 @@ export function useBuyColumns(): FieldArrayTableColumn[] {
         <ProductPicker
           name={`${namePrefix}.${index}.productId` as Path<InvoiceFormValues>}
           errorId={`buy-${index}-productId-error`}
+          onProductSelect={product => setValue(`${namePrefix}.${index}.price` as Path<InvoiceFormValues>, product.price)}
         />
       ),
     },

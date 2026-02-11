@@ -20,10 +20,12 @@ type Product = ApiClientOutputs['products']['getProducts']['data'][number]
 interface ProductPickerProps {
   name: Path<InvoiceFormValues>
   errorId: string
+  /** Called when a product is chosen from the list; use to e.g. set that row's price from product.price */
+  onProductSelect?: (_product: { price: number }) => void
   onSelect?: () => void
 }
 
-export function ProductPicker({ name, errorId, onSelect }: ProductPickerProps) {
+export function ProductPicker({ name, errorId, onProductSelect, onSelect }: ProductPickerProps) {
   const { control } = useFormContext<InvoiceFormValues>()
   const [open, setOpen] = useState(false)
   const [searchTerm, setSearchTerm] = useState('')
@@ -52,8 +54,10 @@ export function ProductPicker({ name, errorId, onSelect }: ProductPickerProps) {
       render={({ field, fieldState }) => (
         <ProductPickerUI
           value={field.value as number | null}
-          onChange={(id) => {
+          onChange={(id, product) => {
             field.onChange(id)
+            if (product != null)
+              onProductSelect?.({ price: product.price })
             onSelect?.()
           }}
           invalid={fieldState.invalid}
@@ -73,7 +77,7 @@ export function ProductPicker({ name, errorId, onSelect }: ProductPickerProps) {
 
 interface ProductPickerUIProps {
   value: number | null
-  onChange: (_productId: number | null) => void
+  onChange: (_productId: number | null, _product?: Product) => void
   invalid: boolean
   errorId: string | undefined
   error: { message?: string } | undefined
@@ -166,7 +170,7 @@ function ProductPickerUI({
               type="button"
               className="flex w-full cursor-pointer items-center rounded-sm px-2 py-2 text-right text-xs hover:bg-muted"
               onClick={() => {
-                onChange(null)
+                onChange(null, undefined)
                 setOpen(false)
               }}
             >
@@ -184,7 +188,7 @@ function ProductPickerUI({
                 type="button"
                 className="flex w-full cursor-pointer items-center rounded-sm px-2 py-2 text-right text-xs hover:bg-muted"
                 onClick={() => {
-                  onChange(p.id)
+                  onChange(p.id, p)
                   setOpen(false)
                 }}
               >

@@ -23572,7 +23572,7 @@ const Toaster$1 = /* @__PURE__ */ React.forwardRef(function Toaster(props, ref) 
     }))
   );
 });
-const p = ({ color: C = "currentColor", size: e = 24, className: l, ...i }) => React.createElement("svg", { viewBox: "0 0 24 24", xmlns: "http://www.w3.org/2000/svg", width: e, height: e, fill: C, ...i, className: "remixicon " + (l || "") }, React.createElement("path", { d: "M11 11V5H13V11H19V13H13V19H11V13H5V11H11Z" })), f1 = ({ color: C = "currentColor", size: e = 24, className: l, ...i }) => React.createElement("svg", { viewBox: "0 0 24 24", xmlns: "http://www.w3.org/2000/svg", width: e, height: e, fill: C, ...i, className: "remixicon " + (l || "") }, React.createElement("path", { d: "M11.9999 13.1714L16.9497 8.22168L18.3639 9.63589L11.9999 15.9999L5.63599 9.63589L7.0502 8.22168L11.9999 13.1714Z" })), J1 = ({ color: C = "currentColor", size: e = 24, className: l, ...i }) => React.createElement("svg", { viewBox: "0 0 24 24", xmlns: "http://www.w3.org/2000/svg", width: e, height: e, fill: C, ...i, className: "remixicon " + (l || "") }, React.createElement("path", { d: "M10.8284 12.0007L15.7782 16.9504L14.364 18.3646L8 12.0007L14.364 5.63672L15.7782 7.05093L10.8284 12.0007Z" })), r2 = ({ color: C = "currentColor", size: e = 24, className: l, ...i }) => React.createElement("svg", { viewBox: "0 0 24 24", xmlns: "http://www.w3.org/2000/svg", width: e, height: e, fill: C, ...i, className: "remixicon " + (l || "") }, React.createElement("path", { d: "M13.1717 12.0007L8.22192 7.05093L9.63614 5.63672L16.0001 12.0007L9.63614 18.3646L8.22192 16.9504L13.1717 12.0007Z" })), V2 = ({ color: C = "currentColor", size: e = 24, className: l, ...i }) => React.createElement("svg", { viewBox: "0 0 24 24", xmlns: "http://www.w3.org/2000/svg", width: e, height: e, fill: C, ...i, className: "remixicon " + (l || "") }, React.createElement("path", { d: "M11.9999 10.8284L7.0502 15.7782L5.63599 14.364L11.9999 8L18.3639 14.364L16.9497 15.7782L11.9999 10.8284Z" })), O2 = ({ color: C = "currentColor", size: e = 24, className: l, ...i }) => React.createElement("svg", { viewBox: "0 0 24 24", xmlns: "http://www.w3.org/2000/svg", width: e, height: e, fill: C, ...i, className: "remixicon " + (l || "") }, React.createElement("path", { d: "M2 20H22V22H2V20ZM4 12H6V19H4V12ZM9 12H11V19H9V12ZM13 12H15V19H13V12ZM18 12H20V19H18V12ZM2 7L12 2L22 7V11H2V7ZM4 8.23607V9H20V8.23607L12 4.23607L4 8.23607ZM12 8C11.4477 8 11 7.55228 11 7C11 6.44772 11.4477 6 12 6C12.5523 6 13 6.44772 13 7C13 7.55228 12.5523 8 12 8Z" })), D0 = ({ color: C = "currentColor", size: e = 24, className: l, ...i }) => React.createElement("svg", { viewBox: "0 0 24 24", xmlns: "http://www.w3.org/2000/svg", width: e, height: e, fill: C, ...i, className: "remixicon " + (l || "") }, React.createElement("path", { d: "M20 22H4C3.44772 22 3 21.5523 3 21V3C3 2.44772 3.44772 2 4 2H20C20.5523 2 21 2.44772 21 3V21C21 21.5523 20.5523 22 20 22ZM19 20V4H5V20H19ZM8 9H16V11H8V9ZM8 13H16V15H8V13Z" })), s7 = ({ color: C = "currentColor", size: e = 24, className: l, ...i }) => React.createElement("svg", { viewBox: "0 0 24 24", xmlns: "http://www.w3.org/2000/svg", width: e, height: e, fill: C, ...i, className: "remixicon " + (l || "") }, React.createElement("path", { d: "M9.9997 15.1709L19.1921 5.97852L20.6063 7.39273L9.9997 17.9993L3.63574 11.6354L5.04996 10.2212L9.9997 15.1709Z" })), m7 = ({ color: C = "currentColor", size: e = 24, className: l, ...i }) => React.createElement("svg", { viewBox: "0 0 24 24", xmlns: "http://www.w3.org/2000/svg", width: e, height: e, fill: C, ...i, className: "remixicon " + (l || "") }, React.createElement("path", { d: "M4 12C4 7.58172 7.58172 4 12 4C16.4183 4 20 7.58172 20 12C20 16.4183 16.4183 20 12 20C7.58172 20 4 16.4183 4 12ZM12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22C17.5228 22 22 17.5228 22 12C22 6.47715 17.5228 2 12 2ZM17.4571 9.45711L16.0429 8.04289L11 13.0858L8.20711 10.2929L6.79289 11.7071L11 15.9142L17.4571 9.45711Z" })), A7 = ({ color: C = "currentColor", size: e = 24, className: l, ...i }) => React.createElement("svg", { viewBox: "0 0 24 24", xmlns: "http://www.w3.org/2000/svg", width: e, height: e, fill: C, ...i, className: "remixicon " + (l || "") }, React.createElement("path", { d: "M12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22ZM12 20C16.4183 20 20 16.4183 20 12C20 7.58172 16.4183 4 12 4C7.58172 4 4 7.58172 4 12C4 16.4183 7.58172 20 12 20ZM12 10.5858L14.8284 7.75736L16.2426 9.17157L13.4142 12L16.2426 14.8284L14.8284 16.2426L12 13.4142L9.17157 16.2426L7.75736 14.8284L10.5858 12L7.75736 9.17157L9.17157 7.75736L12 10.5858Z" })), P7 = ({ color: C = "currentColor", size: e = 24, className: l, ...i }) => React.createElement("svg", { viewBox: "0 0 24 24", xmlns: "http://www.w3.org/2000/svg", width: e, height: e, fill: C, ...i, className: "remixicon " + (l || "") }, React.createElement("path", { d: "M11.9997 10.5865L16.9495 5.63672L18.3637 7.05093L13.4139 12.0007L18.3637 16.9504L16.9495 18.3646L11.9997 13.4149L7.04996 18.3646L5.63574 16.9504L10.5855 12.0007L5.63574 7.05093L7.04996 5.63672L11.9997 10.5865Z" })), V6 = ({ color: C = "currentColor", size: e = 24, className: l, ...i }) => React.createElement("svg", { viewBox: "0 0 24 24", xmlns: "http://www.w3.org/2000/svg", width: e, height: e, fill: C, ...i, className: "remixicon " + (l || "") }, React.createElement("path", { d: "M17 6H22V8H20V21C20 21.5523 19.5523 22 19 22H5C4.44772 22 4 21.5523 4 21V8H2V6H7V3C7 2.44772 7.44772 2 8 2H16C16.5523 2 17 2.44772 17 3V6ZM18 8H6V20H18V8ZM9 4V6H15V4H9Z" })), Rt = ({ color: C = "currentColor", size: e = 24, className: l, ...i }) => React.createElement("svg", { viewBox: "0 0 24 24", xmlns: "http://www.w3.org/2000/svg", width: e, height: e, fill: C, ...i, className: "remixicon " + (l || "") }, React.createElement("path", { d: "M12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22ZM12 20C16.4183 20 20 16.4183 20 12C20 7.58172 16.4183 4 12 4C7.58172 4 4 7.58172 4 12C4 16.4183 7.58172 20 12 20ZM11 15H13V17H11V15ZM11 7H13V13H11V7Z" })), Nr = ({ color: C = "currentColor", size: e = 24, className: l, ...i }) => React.createElement("svg", { viewBox: "0 0 24 24", xmlns: "http://www.w3.org/2000/svg", width: e, height: e, fill: C, ...i, className: "remixicon " + (l || "") }, React.createElement("path", { d: "M17 4C20.3137 4 23 6.68629 23 10V14C23 17.3137 20.3137 20 17 20H7C3.68629 20 1 17.3137 1 14V10C1 6.68629 3.68629 4 7 4H17ZM17 6H7C4.8578 6 3.10892 7.68397 3.0049 9.80036L3 10V14C3 16.1422 4.68397 17.8911 6.80036 17.9951L7 18H17C19.1422 18 20.8911 16.316 20.9951 14.1996L21 14V10C21 7.8578 19.316 6.10892 17.1996 6.0049L17 6ZM10 9V11H12V13H9.999L10 15H8L7.999 13H6V11H8V9H10ZM18 13V15H16V13H18ZM16 9V11H14V9H16Z" })), ba = ({ color: C = "currentColor", size: e = 24, className: l, ...i }) => React.createElement("svg", { viewBox: "0 0 24 24", xmlns: "http://www.w3.org/2000/svg", width: e, height: e, fill: C, ...i, className: "remixicon " + (l || "") }, React.createElement("path", { d: "M12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22ZM12 20C16.4183 20 20 16.4183 20 12C20 7.58172 16.4183 4 12 4C7.58172 4 4 7.58172 4 12C4 16.4183 7.58172 20 12 20ZM11 7H13V9H11V7ZM11 11H13V17H11V11Z" })), Lm = ({ color: C = "currentColor", size: e = 24, className: l, ...i }) => React.createElement("svg", { viewBox: "0 0 24 24", xmlns: "http://www.w3.org/2000/svg", width: e, height: e, fill: C, ...i, className: "remixicon " + (l || "") }, React.createElement("path", { d: "M5 3V19H21V21H3V3H5ZM20.2929 6.29289L21.7071 7.70711L16 13.4142L13 10.415L8.70711 14.7071L7.29289 13.2929L13 7.58579L16 10.585L20.2929 6.29289Z" })), Om = ({ color: C = "currentColor", size: e = 24, className: l, ...i }) => React.createElement("svg", { viewBox: "0 0 24 24", xmlns: "http://www.w3.org/2000/svg", width: e, height: e, fill: C, ...i, className: "remixicon " + (l || "") }, React.createElement("path", { d: "M11.9995 2C12.5518 2 12.9995 2.44772 12.9995 3V6C12.9995 6.55228 12.5518 7 11.9995 7C11.4472 7 10.9995 6.55228 10.9995 6V3C10.9995 2.44772 11.4472 2 11.9995 2ZM11.9995 17C12.5518 17 12.9995 17.4477 12.9995 18V21C12.9995 21.5523 12.5518 22 11.9995 22C11.4472 22 10.9995 21.5523 10.9995 21V18C10.9995 17.4477 11.4472 17 11.9995 17ZM20.6597 7C20.9359 7.47829 20.772 8.08988 20.2937 8.36602L17.6956 9.86602C17.2173 10.1422 16.6057 9.97829 16.3296 9.5C16.0535 9.02171 16.2173 8.41012 16.6956 8.13398L19.2937 6.63397C19.772 6.35783 20.3836 6.52171 20.6597 7ZM7.66935 14.5C7.94549 14.9783 7.78161 15.5899 7.30332 15.866L4.70525 17.366C4.22695 17.6422 3.61536 17.4783 3.33922 17C3.06308 16.5217 3.22695 15.9101 3.70525 15.634L6.30332 14.134C6.78161 13.8578 7.3932 14.0217 7.66935 14.5ZM20.6597 17C20.3836 17.4783 19.772 17.6422 19.2937 17.366L16.6956 15.866C16.2173 15.5899 16.0535 14.9783 16.3296 14.5C16.6057 14.0217 17.2173 13.8578 17.6956 14.134L20.2937 15.634C20.772 15.9101 20.9359 16.5217 20.6597 17ZM7.66935 9.5C7.3932 9.97829 6.78161 10.1422 6.30332 9.86602L3.70525 8.36602C3.22695 8.08988 3.06308 7.47829 3.33922 7C3.61536 6.52171 4.22695 6.35783 4.70525 6.63397L7.30332 8.13398C7.78161 8.41012 7.94549 9.02171 7.66935 9.5Z" })), iw = ({ color: C = "currentColor", size: e = 24, className: l, ...i }) => React.createElement("svg", { viewBox: "0 0 24 24", xmlns: "http://www.w3.org/2000/svg", width: e, height: e, fill: C, ...i, className: "remixicon " + (l || "") }, React.createElement("path", { d: "M4 18H6V20H18V4H6V6H4V3C4 2.44772 4.44772 2 5 2H19C19.5523 2 20 2.44772 20 3V21C20 21.5523 19.5523 22 19 22H5C4.44772 22 4 21.5523 4 21V18ZM6 11H13V13H6V16L1 12L6 8V11Z" })), yh = ({ color: C = "currentColor", size: e = 24, className: l, ...i }) => React.createElement("svg", { viewBox: "0 0 24 24", xmlns: "http://www.w3.org/2000/svg", width: e, height: e, fill: C, ...i, className: "remixicon " + (l || "") }, React.createElement("path", { d: "M12.0049 22.0027C6.48204 22.0027 2.00488 17.5256 2.00488 12.0027C2.00488 6.4799 6.48204 2.00275 12.0049 2.00275C17.5277 2.00275 22.0049 6.4799 22.0049 12.0027C22.0049 17.5256 17.5277 22.0027 12.0049 22.0027ZM12.0049 20.0027C16.4232 20.0027 20.0049 16.421 20.0049 12.0027C20.0049 7.58447 16.4232 4.00275 12.0049 4.00275C7.5866 4.00275 4.00488 7.58447 4.00488 12.0027C4.00488 16.421 7.5866 20.0027 12.0049 20.0027ZM8.50488 14.0027H14.0049C14.281 14.0027 14.5049 13.7789 14.5049 13.5027C14.5049 13.2266 14.281 13.0027 14.0049 13.0027H10.0049C8.62417 13.0027 7.50488 11.8835 7.50488 10.5027C7.50488 9.12203 8.62417 8.00275 10.0049 8.00275H11.0049V6.00275H13.0049V8.00275H15.5049V10.0027H10.0049C9.72874 10.0027 9.50488 10.2266 9.50488 10.5027C9.50488 10.7789 9.72874 11.0027 10.0049 11.0027H14.0049C15.3856 11.0027 16.5049 12.122 16.5049 13.5027C16.5049 14.8835 15.3856 16.0027 14.0049 16.0027H13.0049V18.0027H11.0049V16.0027H8.50488V14.0027Z" })), $h = ({ color: C = "currentColor", size: e = 24, className: l, ...i }) => React.createElement("svg", { viewBox: "0 0 24 24", xmlns: "http://www.w3.org/2000/svg", width: e, height: e, fill: C, ...i, className: "remixicon " + (l || "") }, React.createElement("path", { d: "M10 7C10 10.866 13.134 14 17 14C18.9584 14 20.729 13.1957 21.9995 11.8995C22 11.933 22 11.9665 22 12C22 17.5228 17.5228 22 12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C12.0335 2 12.067 2 12.1005 2.00049C10.8043 3.27098 10 5.04157 10 7ZM4 12C4 16.4183 7.58172 20 12 20C15.0583 20 17.7158 18.2839 19.062 15.7621C18.3945 15.9187 17.7035 16 17 16C12.0294 16 8 11.9706 8 7C8 6.29648 8.08133 5.60547 8.2379 4.938C5.71611 6.28423 4 8.9417 4 12Z" })), _V = ({ color: C = "currentColor", size: e = 24, className: l, ...i }) => React.createElement("svg", { viewBox: "0 0 24 24", xmlns: "http://www.w3.org/2000/svg", width: e, height: e, fill: C, ...i, className: "remixicon " + (l || "") }, React.createElement("path", { d: "M15.7279 9.57627L14.3137 8.16206L5 17.4758V18.89H6.41421L15.7279 9.57627ZM17.1421 8.16206L18.5563 6.74785L17.1421 5.33363L15.7279 6.74785L17.1421 8.16206ZM7.24264 20.89H3V16.6473L16.435 3.21231C16.8256 2.82179 17.4587 2.82179 17.8492 3.21231L20.6777 6.04074C21.0682 6.43126 21.0682 7.06443 20.6777 7.45495L7.24264 20.89Z" })), Gv = ({ color: C = "currentColor", size: e = 24, className: l, ...i }) => React.createElement("svg", { viewBox: "0 0 24 24", xmlns: "http://www.w3.org/2000/svg", width: e, height: e, fill: C, ...i, className: "remixicon " + (l || "") }, React.createElement("path", { d: "M8.68637 4.00008L11.293 1.39348C11.6835 1.00295 12.3167 1.00295 12.7072 1.39348L15.3138 4.00008H19.0001C19.5524 4.00008 20.0001 4.4478 20.0001 5.00008V8.68637L22.6067 11.293C22.9972 11.6835 22.9972 12.3167 22.6067 12.7072L20.0001 15.3138V19.0001C20.0001 19.5524 19.5524 20.0001 19.0001 20.0001H15.3138L12.7072 22.6067C12.3167 22.9972 11.6835 22.9972 11.293 22.6067L8.68637 20.0001H5.00008C4.4478 20.0001 4.00008 19.5524 4.00008 19.0001V15.3138L1.39348 12.7072C1.00295 12.3167 1.00295 11.6835 1.39348 11.293L4.00008 8.68637V5.00008C4.00008 4.4478 4.4478 4.00008 5.00008 4.00008H8.68637ZM12.0001 15.0001C13.6569 15.0001 15.0001 13.6569 15.0001 12.0001C15.0001 10.3432 13.6569 9.00008 12.0001 9.00008C10.3432 9.00008 9.00008 10.3432 9.00008 12.0001C9.00008 13.6569 10.3432 15.0001 12.0001 15.0001Z" })), Cp = ({ color: C = "currentColor", size: e = 24, className: l, ...i }) => React.createElement("svg", { viewBox: "0 0 24 24", xmlns: "http://www.w3.org/2000/svg", width: e, height: e, fill: C, ...i, className: "remixicon " + (l || "") }, React.createElement("path", { d: "M3 3H21C21.5523 3 22 3.44772 22 4V20C22 20.5523 21.5523 21 21 21H3C2.44772 21 2 20.5523 2 20V4C2 3.44772 2.44772 3 3 3ZM8 5H4V19H8V5ZM10 5V19H20V5H10Z" })), QN = ({ color: C = "currentColor", size: e = 24, className: l, ...i }) => React.createElement("svg", { viewBox: "0 0 24 24", xmlns: "http://www.w3.org/2000/svg", width: e, height: e, fill: C, ...i, className: "remixicon " + (l || "") }, React.createElement("path", { d: "M12 18C8.68629 18 6 15.3137 6 12C6 8.68629 8.68629 6 12 6C15.3137 6 18 8.68629 18 12C18 15.3137 15.3137 18 12 18ZM12 16C14.2091 16 16 14.2091 16 12C16 9.79086 14.2091 8 12 8C9.79086 8 8 9.79086 8 12C8 14.2091 9.79086 16 12 16ZM11 1H13V4H11V1ZM11 20H13V23H11V20ZM3.51472 4.92893L4.92893 3.51472L7.05025 5.63604L5.63604 7.05025L3.51472 4.92893ZM16.9497 18.364L18.364 16.9497L20.4853 19.0711L19.0711 20.4853L16.9497 18.364ZM19.0711 3.51472L20.4853 4.92893L18.364 7.05025L16.9497 5.63604L19.0711 3.51472ZM5.63604 16.9497L7.05025 18.364L4.92893 20.4853L3.51472 19.0711L5.63604 16.9497ZM23 11V13H20V11H23ZM4 11V13H1V11H4Z" })), kf = ({ color: C = "currentColor", size: e = 24, className: l, ...i }) => React.createElement("svg", { viewBox: "0 0 24 24", xmlns: "http://www.w3.org/2000/svg", width: e, height: e, fill: C, ...i, className: "remixicon " + (l || "") }, React.createElement("path", { d: "M20 22H4V20C4 17.2386 6.23858 15 9 15H15C17.7614 15 20 17.2386 20 20V22ZM12 13C8.68629 13 6 10.3137 6 7C6 3.68629 8.68629 1 12 1C15.3137 1 18 3.68629 18 7C18 10.3137 15.3137 13 12 13Z" })), SF = ({ color: C = "currentColor", size: e = 24, className: l, ...i }) => React.createElement("svg", { viewBox: "0 0 24 24", xmlns: "http://www.w3.org/2000/svg", width: e, height: e, fill: C, ...i, className: "remixicon " + (l || "") }, React.createElement("path", { d: "M12 1L21.5 6.5V17.5L12 23L2.5 17.5V6.5L12 1ZM5.49388 7.0777L12.0001 10.8444L18.5062 7.07774L12 3.311L5.49388 7.0777ZM4.5 8.81329V16.3469L11.0001 20.1101V12.5765L4.5 8.81329ZM13.0001 20.11L19.5 16.3469V8.81337L13.0001 12.5765V20.11Z" })), BW = ({ color: C = "currentColor", size: e = 24, className: l, ...i }) => React.createElement("svg", { viewBox: "0 0 24 24", xmlns: "http://www.w3.org/2000/svg", width: e, height: e, fill: C, ...i, className: "remixicon " + (l || "") }, React.createElement("path", { d: "M12.5812 2.68627C12.2335 2.43791 11.7664 2.43791 11.4187 2.68627L1.9187 9.47198L3.08118 11.0994L11.9999 4.7289L20.9187 11.0994L22.0812 9.47198L12.5812 2.68627ZM19.5812 12.6863L12.5812 7.68627C12.2335 7.43791 11.7664 7.43791 11.4187 7.68627L4.4187 12.6863C4.15591 12.874 3.99994 13.177 3.99994 13.5V20C3.99994 20.5523 4.44765 21 4.99994 21H18.9999C19.5522 21 19.9999 20.5523 19.9999 20V13.5C19.9999 13.177 19.844 12.874 19.5812 12.6863ZM5.99994 19V14.0146L11.9999 9.7289L17.9999 14.0146V19H5.99994Z" }));
+const p = ({ color: C = "currentColor", size: e = 24, className: l, ...i }) => React.createElement("svg", { viewBox: "0 0 24 24", xmlns: "http://www.w3.org/2000/svg", width: e, height: e, fill: C, ...i, className: "remixicon " + (l || "") }, React.createElement("path", { d: "M11 11V5H13V11H19V13H13V19H11V13H5V11H11Z" })), f1 = ({ color: C = "currentColor", size: e = 24, className: l, ...i }) => React.createElement("svg", { viewBox: "0 0 24 24", xmlns: "http://www.w3.org/2000/svg", width: e, height: e, fill: C, ...i, className: "remixicon " + (l || "") }, React.createElement("path", { d: "M11.9999 13.1714L16.9497 8.22168L18.3639 9.63589L11.9999 15.9999L5.63599 9.63589L7.0502 8.22168L11.9999 13.1714Z" })), J1 = ({ color: C = "currentColor", size: e = 24, className: l, ...i }) => React.createElement("svg", { viewBox: "0 0 24 24", xmlns: "http://www.w3.org/2000/svg", width: e, height: e, fill: C, ...i, className: "remixicon " + (l || "") }, React.createElement("path", { d: "M10.8284 12.0007L15.7782 16.9504L14.364 18.3646L8 12.0007L14.364 5.63672L15.7782 7.05093L10.8284 12.0007Z" })), r2 = ({ color: C = "currentColor", size: e = 24, className: l, ...i }) => React.createElement("svg", { viewBox: "0 0 24 24", xmlns: "http://www.w3.org/2000/svg", width: e, height: e, fill: C, ...i, className: "remixicon " + (l || "") }, React.createElement("path", { d: "M13.1717 12.0007L8.22192 7.05093L9.63614 5.63672L16.0001 12.0007L9.63614 18.3646L8.22192 16.9504L13.1717 12.0007Z" })), V2 = ({ color: C = "currentColor", size: e = 24, className: l, ...i }) => React.createElement("svg", { viewBox: "0 0 24 24", xmlns: "http://www.w3.org/2000/svg", width: e, height: e, fill: C, ...i, className: "remixicon " + (l || "") }, React.createElement("path", { d: "M11.9999 10.8284L7.0502 15.7782L5.63599 14.364L11.9999 8L18.3639 14.364L16.9497 15.7782L11.9999 10.8284Z" })), O2 = ({ color: C = "currentColor", size: e = 24, className: l, ...i }) => React.createElement("svg", { viewBox: "0 0 24 24", xmlns: "http://www.w3.org/2000/svg", width: e, height: e, fill: C, ...i, className: "remixicon " + (l || "") }, React.createElement("path", { d: "M2 20H22V22H2V20ZM4 12H6V19H4V12ZM9 12H11V19H9V12ZM13 12H15V19H13V12ZM18 12H20V19H18V12ZM2 7L12 2L22 7V11H2V7ZM4 8.23607V9H20V8.23607L12 4.23607L4 8.23607ZM12 8C11.4477 8 11 7.55228 11 7C11 6.44772 11.4477 6 12 6C12.5523 6 13 6.44772 13 7C13 7.55228 12.5523 8 12 8Z" })), D0 = ({ color: C = "currentColor", size: e = 24, className: l, ...i }) => React.createElement("svg", { viewBox: "0 0 24 24", xmlns: "http://www.w3.org/2000/svg", width: e, height: e, fill: C, ...i, className: "remixicon " + (l || "") }, React.createElement("path", { d: "M20 22H4C3.44772 22 3 21.5523 3 21V3C3 2.44772 3.44772 2 4 2H20C20.5523 2 21 2.44772 21 3V21C21 21.5523 20.5523 22 20 22ZM19 20V4H5V20H19ZM8 9H16V11H8V9ZM8 13H16V15H8V13Z" })), s7 = ({ color: C = "currentColor", size: e = 24, className: l, ...i }) => React.createElement("svg", { viewBox: "0 0 24 24", xmlns: "http://www.w3.org/2000/svg", width: e, height: e, fill: C, ...i, className: "remixicon " + (l || "") }, React.createElement("path", { d: "M9.9997 15.1709L19.1921 5.97852L20.6063 7.39273L9.9997 17.9993L3.63574 11.6354L5.04996 10.2212L9.9997 15.1709Z" })), m7 = ({ color: C = "currentColor", size: e = 24, className: l, ...i }) => React.createElement("svg", { viewBox: "0 0 24 24", xmlns: "http://www.w3.org/2000/svg", width: e, height: e, fill: C, ...i, className: "remixicon " + (l || "") }, React.createElement("path", { d: "M4 12C4 7.58172 7.58172 4 12 4C16.4183 4 20 7.58172 20 12C20 16.4183 16.4183 20 12 20C7.58172 20 4 16.4183 4 12ZM12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22C17.5228 22 22 17.5228 22 12C22 6.47715 17.5228 2 12 2ZM17.4571 9.45711L16.0429 8.04289L11 13.0858L8.20711 10.2929L6.79289 11.7071L11 15.9142L17.4571 9.45711Z" })), A7 = ({ color: C = "currentColor", size: e = 24, className: l, ...i }) => React.createElement("svg", { viewBox: "0 0 24 24", xmlns: "http://www.w3.org/2000/svg", width: e, height: e, fill: C, ...i, className: "remixicon " + (l || "") }, React.createElement("path", { d: "M12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22ZM12 20C16.4183 20 20 16.4183 20 12C20 7.58172 16.4183 4 12 4C7.58172 4 4 7.58172 4 12C4 16.4183 7.58172 20 12 20ZM12 10.5858L14.8284 7.75736L16.2426 9.17157L13.4142 12L16.2426 14.8284L14.8284 16.2426L12 13.4142L9.17157 16.2426L7.75736 14.8284L10.5858 12L7.75736 9.17157L9.17157 7.75736L12 10.5858Z" })), P7 = ({ color: C = "currentColor", size: e = 24, className: l, ...i }) => React.createElement("svg", { viewBox: "0 0 24 24", xmlns: "http://www.w3.org/2000/svg", width: e, height: e, fill: C, ...i, className: "remixicon " + (l || "") }, React.createElement("path", { d: "M11.9997 10.5865L16.9495 5.63672L18.3637 7.05093L13.4139 12.0007L18.3637 16.9504L16.9495 18.3646L11.9997 13.4149L7.04996 18.3646L5.63574 16.9504L10.5855 12.0007L5.63574 7.05093L7.04996 5.63672L11.9997 10.5865Z" })), V6 = ({ color: C = "currentColor", size: e = 24, className: l, ...i }) => React.createElement("svg", { viewBox: "0 0 24 24", xmlns: "http://www.w3.org/2000/svg", width: e, height: e, fill: C, ...i, className: "remixicon " + (l || "") }, React.createElement("path", { d: "M17 6H22V8H20V21C20 21.5523 19.5523 22 19 22H5C4.44772 22 4 21.5523 4 21V8H2V6H7V3C7 2.44772 7.44772 2 8 2H16C16.5523 2 17 2.44772 17 3V6ZM18 8H6V20H18V8ZM9 4V6H15V4H9Z" })), Rt = ({ color: C = "currentColor", size: e = 24, className: l, ...i }) => React.createElement("svg", { viewBox: "0 0 24 24", xmlns: "http://www.w3.org/2000/svg", width: e, height: e, fill: C, ...i, className: "remixicon " + (l || "") }, React.createElement("path", { d: "M12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22ZM12 20C16.4183 20 20 16.4183 20 12C20 7.58172 16.4183 4 12 4C7.58172 4 4 7.58172 4 12C4 16.4183 7.58172 20 12 20ZM11 15H13V17H11V15ZM11 7H13V13H11V7Z" })), Nr = ({ color: C = "currentColor", size: e = 24, className: l, ...i }) => React.createElement("svg", { viewBox: "0 0 24 24", xmlns: "http://www.w3.org/2000/svg", width: e, height: e, fill: C, ...i, className: "remixicon " + (l || "") }, React.createElement("path", { d: "M17 4C20.3137 4 23 6.68629 23 10V14C23 17.3137 20.3137 20 17 20H7C3.68629 20 1 17.3137 1 14V10C1 6.68629 3.68629 4 7 4H17ZM17 6H7C4.8578 6 3.10892 7.68397 3.0049 9.80036L3 10V14C3 16.1422 4.68397 17.8911 6.80036 17.9951L7 18H17C19.1422 18 20.8911 16.316 20.9951 14.1996L21 14V10C21 7.8578 19.316 6.10892 17.1996 6.0049L17 6ZM10 9V11H12V13H9.999L10 15H8L7.999 13H6V11H8V9H10ZM18 13V15H16V13H18ZM16 9V11H14V9H16Z" })), ba = ({ color: C = "currentColor", size: e = 24, className: l, ...i }) => React.createElement("svg", { viewBox: "0 0 24 24", xmlns: "http://www.w3.org/2000/svg", width: e, height: e, fill: C, ...i, className: "remixicon " + (l || "") }, React.createElement("path", { d: "M12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22ZM12 20C16.4183 20 20 16.4183 20 12C20 7.58172 16.4183 4 12 4C7.58172 4 4 7.58172 4 12C4 16.4183 7.58172 20 12 20ZM11 7H13V9H11V7ZM11 11H13V17H11V11Z" })), Lm = ({ color: C = "currentColor", size: e = 24, className: l, ...i }) => React.createElement("svg", { viewBox: "0 0 24 24", xmlns: "http://www.w3.org/2000/svg", width: e, height: e, fill: C, ...i, className: "remixicon " + (l || "") }, React.createElement("path", { d: "M5 3V19H21V21H3V3H5ZM20.2929 6.29289L21.7071 7.70711L16 13.4142L13 10.415L8.70711 14.7071L7.29289 13.2929L13 7.58579L16 10.585L20.2929 6.29289Z" })), Om = ({ color: C = "currentColor", size: e = 24, className: l, ...i }) => React.createElement("svg", { viewBox: "0 0 24 24", xmlns: "http://www.w3.org/2000/svg", width: e, height: e, fill: C, ...i, className: "remixicon " + (l || "") }, React.createElement("path", { d: "M11.9995 2C12.5518 2 12.9995 2.44772 12.9995 3V6C12.9995 6.55228 12.5518 7 11.9995 7C11.4472 7 10.9995 6.55228 10.9995 6V3C10.9995 2.44772 11.4472 2 11.9995 2ZM11.9995 17C12.5518 17 12.9995 17.4477 12.9995 18V21C12.9995 21.5523 12.5518 22 11.9995 22C11.4472 22 10.9995 21.5523 10.9995 21V18C10.9995 17.4477 11.4472 17 11.9995 17ZM20.6597 7C20.9359 7.47829 20.772 8.08988 20.2937 8.36602L17.6956 9.86602C17.2173 10.1422 16.6057 9.97829 16.3296 9.5C16.0535 9.02171 16.2173 8.41012 16.6956 8.13398L19.2937 6.63397C19.772 6.35783 20.3836 6.52171 20.6597 7ZM7.66935 14.5C7.94549 14.9783 7.78161 15.5899 7.30332 15.866L4.70525 17.366C4.22695 17.6422 3.61536 17.4783 3.33922 17C3.06308 16.5217 3.22695 15.9101 3.70525 15.634L6.30332 14.134C6.78161 13.8578 7.3932 14.0217 7.66935 14.5ZM20.6597 17C20.3836 17.4783 19.772 17.6422 19.2937 17.366L16.6956 15.866C16.2173 15.5899 16.0535 14.9783 16.3296 14.5C16.6057 14.0217 17.2173 13.8578 17.6956 14.134L20.2937 15.634C20.772 15.9101 20.9359 16.5217 20.6597 17ZM7.66935 9.5C7.3932 9.97829 6.78161 10.1422 6.30332 9.86602L3.70525 8.36602C3.22695 8.08988 3.06308 7.47829 3.33922 7C3.61536 6.52171 4.22695 6.35783 4.70525 6.63397L7.30332 8.13398C7.78161 8.41012 7.94549 9.02171 7.66935 9.5Z" })), iw = ({ color: C = "currentColor", size: e = 24, className: l, ...i }) => React.createElement("svg", { viewBox: "0 0 24 24", xmlns: "http://www.w3.org/2000/svg", width: e, height: e, fill: C, ...i, className: "remixicon " + (l || "") }, React.createElement("path", { d: "M4 18H6V20H18V4H6V6H4V3C4 2.44772 4.44772 2 5 2H19C19.5523 2 20 2.44772 20 3V21C20 21.5523 19.5523 22 19 22H5C4.44772 22 4 21.5523 4 21V18ZM6 11H13V13H6V16L1 12L6 8V11Z" })), yh = ({ color: C = "currentColor", size: e = 24, className: l, ...i }) => React.createElement("svg", { viewBox: "0 0 24 24", xmlns: "http://www.w3.org/2000/svg", width: e, height: e, fill: C, ...i, className: "remixicon " + (l || "") }, React.createElement("path", { d: "M12.0049 22.0027C6.48204 22.0027 2.00488 17.5256 2.00488 12.0027C2.00488 6.4799 6.48204 2.00275 12.0049 2.00275C17.5277 2.00275 22.0049 6.4799 22.0049 12.0027C22.0049 17.5256 17.5277 22.0027 12.0049 22.0027ZM12.0049 20.0027C16.4232 20.0027 20.0049 16.421 20.0049 12.0027C20.0049 7.58447 16.4232 4.00275 12.0049 4.00275C7.5866 4.00275 4.00488 7.58447 4.00488 12.0027C4.00488 16.421 7.5866 20.0027 12.0049 20.0027ZM8.50488 14.0027H14.0049C14.281 14.0027 14.5049 13.7789 14.5049 13.5027C14.5049 13.2266 14.281 13.0027 14.0049 13.0027H10.0049C8.62417 13.0027 7.50488 11.8835 7.50488 10.5027C7.50488 9.12203 8.62417 8.00275 10.0049 8.00275H11.0049V6.00275H13.0049V8.00275H15.5049V10.0027H10.0049C9.72874 10.0027 9.50488 10.2266 9.50488 10.5027C9.50488 10.7789 9.72874 11.0027 10.0049 11.0027H14.0049C15.3856 11.0027 16.5049 12.122 16.5049 13.5027C16.5049 14.8835 15.3856 16.0027 14.0049 16.0027H13.0049V18.0027H11.0049V16.0027H8.50488V14.0027Z" })), $h = ({ color: C = "currentColor", size: e = 24, className: l, ...i }) => React.createElement("svg", { viewBox: "0 0 24 24", xmlns: "http://www.w3.org/2000/svg", width: e, height: e, fill: C, ...i, className: "remixicon " + (l || "") }, React.createElement("path", { d: "M10 7C10 10.866 13.134 14 17 14C18.9584 14 20.729 13.1957 21.9995 11.8995C22 11.933 22 11.9665 22 12C22 17.5228 17.5228 22 12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C12.0335 2 12.067 2 12.1005 2.00049C10.8043 3.27098 10 5.04157 10 7ZM4 12C4 16.4183 7.58172 20 12 20C15.0583 20 17.7158 18.2839 19.062 15.7621C18.3945 15.9187 17.7035 16 17 16C12.0294 16 8 11.9706 8 7C8 6.29648 8.08133 5.60547 8.2379 4.938C5.71611 6.28423 4 8.9417 4 12Z" })), _V = ({ color: C = "currentColor", size: e = 24, className: l, ...i }) => React.createElement("svg", { viewBox: "0 0 24 24", xmlns: "http://www.w3.org/2000/svg", width: e, height: e, fill: C, ...i, className: "remixicon " + (l || "") }, React.createElement("path", { d: "M15.7279 9.57627L14.3137 8.16206L5 17.4758V18.89H6.41421L15.7279 9.57627ZM17.1421 8.16206L18.5563 6.74785L17.1421 5.33363L15.7279 6.74785L17.1421 8.16206ZM7.24264 20.89H3V16.6473L16.435 3.21231C16.8256 2.82179 17.4587 2.82179 17.8492 3.21231L20.6777 6.04074C21.0682 6.43126 21.0682 7.06443 20.6777 7.45495L7.24264 20.89Z" })), mM = ({ color: C = "currentColor", size: e = 24, className: l, ...i }) => React.createElement("svg", { viewBox: "0 0 24 24", xmlns: "http://www.w3.org/2000/svg", width: e, height: e, fill: C, ...i, className: "remixicon " + (l || "") }, React.createElement("path", { d: "M10.9042 2.10025L20.8037 3.51446L22.2179 13.414L13.0255 22.6063C12.635 22.9969 12.0019 22.9969 11.6113 22.6063L1.71184 12.7069C1.32131 12.3163 1.32131 11.6832 1.71184 11.2926L10.9042 2.10025ZM11.6113 4.22157L3.83316 11.9997L12.3184 20.485L20.0966 12.7069L19.036 5.28223L11.6113 4.22157ZM13.7327 10.5855C12.9516 9.80448 12.9516 8.53815 13.7327 7.7571C14.5137 6.97606 15.78 6.97606 16.5611 7.7571C17.3421 8.53815 17.3421 9.80448 16.5611 10.5855C15.78 11.3666 14.5137 11.3666 13.7327 10.5855Z" })), Gv = ({ color: C = "currentColor", size: e = 24, className: l, ...i }) => React.createElement("svg", { viewBox: "0 0 24 24", xmlns: "http://www.w3.org/2000/svg", width: e, height: e, fill: C, ...i, className: "remixicon " + (l || "") }, React.createElement("path", { d: "M8.68637 4.00008L11.293 1.39348C11.6835 1.00295 12.3167 1.00295 12.7072 1.39348L15.3138 4.00008H19.0001C19.5524 4.00008 20.0001 4.4478 20.0001 5.00008V8.68637L22.6067 11.293C22.9972 11.6835 22.9972 12.3167 22.6067 12.7072L20.0001 15.3138V19.0001C20.0001 19.5524 19.5524 20.0001 19.0001 20.0001H15.3138L12.7072 22.6067C12.3167 22.9972 11.6835 22.9972 11.293 22.6067L8.68637 20.0001H5.00008C4.4478 20.0001 4.00008 19.5524 4.00008 19.0001V15.3138L1.39348 12.7072C1.00295 12.3167 1.00295 11.6835 1.39348 11.293L4.00008 8.68637V5.00008C4.00008 4.4478 4.4478 4.00008 5.00008 4.00008H8.68637ZM12.0001 15.0001C13.6569 15.0001 15.0001 13.6569 15.0001 12.0001C15.0001 10.3432 13.6569 9.00008 12.0001 9.00008C10.3432 9.00008 9.00008 10.3432 9.00008 12.0001C9.00008 13.6569 10.3432 15.0001 12.0001 15.0001Z" })), Cp = ({ color: C = "currentColor", size: e = 24, className: l, ...i }) => React.createElement("svg", { viewBox: "0 0 24 24", xmlns: "http://www.w3.org/2000/svg", width: e, height: e, fill: C, ...i, className: "remixicon " + (l || "") }, React.createElement("path", { d: "M3 3H21C21.5523 3 22 3.44772 22 4V20C22 20.5523 21.5523 21 21 21H3C2.44772 21 2 20.5523 2 20V4C2 3.44772 2.44772 3 3 3ZM8 5H4V19H8V5ZM10 5V19H20V5H10Z" })), QN = ({ color: C = "currentColor", size: e = 24, className: l, ...i }) => React.createElement("svg", { viewBox: "0 0 24 24", xmlns: "http://www.w3.org/2000/svg", width: e, height: e, fill: C, ...i, className: "remixicon " + (l || "") }, React.createElement("path", { d: "M12 18C8.68629 18 6 15.3137 6 12C6 8.68629 8.68629 6 12 6C15.3137 6 18 8.68629 18 12C18 15.3137 15.3137 18 12 18ZM12 16C14.2091 16 16 14.2091 16 12C16 9.79086 14.2091 8 12 8C9.79086 8 8 9.79086 8 12C8 14.2091 9.79086 16 12 16ZM11 1H13V4H11V1ZM11 20H13V23H11V20ZM3.51472 4.92893L4.92893 3.51472L7.05025 5.63604L5.63604 7.05025L3.51472 4.92893ZM16.9497 18.364L18.364 16.9497L20.4853 19.0711L19.0711 20.4853L16.9497 18.364ZM19.0711 3.51472L20.4853 4.92893L18.364 7.05025L16.9497 5.63604L19.0711 3.51472ZM5.63604 16.9497L7.05025 18.364L4.92893 20.4853L3.51472 19.0711L5.63604 16.9497ZM23 11V13H20V11H23ZM4 11V13H1V11H4Z" })), kf = ({ color: C = "currentColor", size: e = 24, className: l, ...i }) => React.createElement("svg", { viewBox: "0 0 24 24", xmlns: "http://www.w3.org/2000/svg", width: e, height: e, fill: C, ...i, className: "remixicon " + (l || "") }, React.createElement("path", { d: "M20 22H4V20C4 17.2386 6.23858 15 9 15H15C17.7614 15 20 17.2386 20 20V22ZM12 13C8.68629 13 6 10.3137 6 7C6 3.68629 8.68629 1 12 1C15.3137 1 18 3.68629 18 7C18 10.3137 15.3137 13 12 13Z" })), SF = ({ color: C = "currentColor", size: e = 24, className: l, ...i }) => React.createElement("svg", { viewBox: "0 0 24 24", xmlns: "http://www.w3.org/2000/svg", width: e, height: e, fill: C, ...i, className: "remixicon " + (l || "") }, React.createElement("path", { d: "M12 1L21.5 6.5V17.5L12 23L2.5 17.5V6.5L12 1ZM5.49388 7.0777L12.0001 10.8444L18.5062 7.07774L12 3.311L5.49388 7.0777ZM4.5 8.81329V16.3469L11.0001 20.1101V12.5765L4.5 8.81329ZM13.0001 20.11L19.5 16.3469V8.81337L13.0001 12.5765V20.11Z" })), BW = ({ color: C = "currentColor", size: e = 24, className: l, ...i }) => React.createElement("svg", { viewBox: "0 0 24 24", xmlns: "http://www.w3.org/2000/svg", width: e, height: e, fill: C, ...i, className: "remixicon " + (l || "") }, React.createElement("path", { d: "M12.5812 2.68627C12.2335 2.43791 11.7664 2.43791 11.4187 2.68627L1.9187 9.47198L3.08118 11.0994L11.9999 4.7289L20.9187 11.0994L22.0812 9.47198L12.5812 2.68627ZM19.5812 12.6863L12.5812 7.68627C12.2335 7.43791 11.7664 7.43791 11.4187 7.68627L4.4187 12.6863C4.15591 12.874 3.99994 13.177 3.99994 13.5V20C3.99994 20.5523 4.44765 21 4.99994 21H18.9999C19.5522 21 19.9999 20.5523 19.9999 20V13.5C19.9999 13.177 19.844 12.874 19.5812 12.6863ZM5.99994 19V14.0146L11.9999 9.7289L17.9999 14.0146V19H5.99994Z" }));
 const Toaster2 = ({ ...props }) => {
   const { theme = "system" } = z();
   return /* @__PURE__ */ jsxRuntimeExports.jsx(
@@ -51814,14 +51814,31 @@ function TableCell({ className, ...props }) {
   );
 }
 function getDefaultDateRange() {
-  const to = /* @__PURE__ */ new Date();
-  const from = /* @__PURE__ */ new Date();
-  from.setDate(from.getDate() - 30);
-  const fmt = (d) => d.toISOString().slice(0, 10);
-  return { from: fmt(from), to: fmt(to) };
+  return { from: "", to: "" };
 }
 function formatRial(v) {
   return new Intl.NumberFormat("fa-IR").format(v);
+}
+function formatChartDateKey(dateKey) {
+  if (!dateKey)
+    return "-";
+  const d = new Date(dateKey);
+  if (Number.isNaN(d.getTime()))
+    return dateKey;
+  return d.toLocaleDateString("fa-IR");
+}
+function getInvoiceTypeLabel(type) {
+  if (!type)
+    return "-";
+  if (type === "sell")
+    return "فروش";
+  if (type === "service")
+    return "خدمات";
+  if (type === "repair")
+    return "تعمیر";
+  if (type === "buy")
+    return "خرید";
+  return type;
 }
 function getProductCategoryLabel(category) {
   if (!category)
@@ -62528,12 +62545,20 @@ function AnalyticsKpiCards(props) {
 }
 function AnalyticsSummaryCharts(props) {
   const { summaryLoading, byDay, byType } = props;
+  const dayChartData = byDay.map((d) => ({
+    ...d,
+    label: formatChartDateKey(d.date)
+  }));
+  const typeChartData = byType.map((t) => ({
+    ...t,
+    label: getInvoiceTypeLabel(t.type)
+  }));
   return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "space-y-4", children: [
     /* @__PURE__ */ jsxRuntimeExports.jsxs(Card, { className: "shadow-sm", children: [
       /* @__PURE__ */ jsxRuntimeExports.jsx(CardHeader, { children: /* @__PURE__ */ jsxRuntimeExports.jsx(CardTitle, { children: "روند مبلغ فاکتورها در زمان" }) }),
-      /* @__PURE__ */ jsxRuntimeExports.jsx(CardContent, { className: "h-64", children: summaryLoading ? /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-xs text-muted-foreground", children: "در حال بارگذاری..." }) : byDay.length === 0 ? /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-xs text-muted-foreground", children: "داده‌ای برای این بازه وجود ندارد." }) : /* @__PURE__ */ jsxRuntimeExports.jsx(ResponsiveContainer, { width: "100%", height: "100%", children: /* @__PURE__ */ jsxRuntimeExports.jsxs(LineChart, { data: byDay, children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsx(CardContent, { className: "h-64", children: summaryLoading ? /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-xs text-muted-foreground", children: "در حال بارگذاری..." }) : byDay.length === 0 ? /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-xs text-muted-foreground", children: "داده‌ای برای این بازه وجود ندارد." }) : /* @__PURE__ */ jsxRuntimeExports.jsx(ResponsiveContainer, { width: "100%", height: "100%", children: /* @__PURE__ */ jsxRuntimeExports.jsxs(LineChart, { data: dayChartData, children: [
         /* @__PURE__ */ jsxRuntimeExports.jsx(CartesianGrid, { strokeDasharray: "3 3" }),
-        /* @__PURE__ */ jsxRuntimeExports.jsx(XAxis, { dataKey: "date" }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx(XAxis, { dataKey: "label" }),
         /* @__PURE__ */ jsxRuntimeExports.jsx(YAxis, { tickFormatter: (v) => formatRial(v) }),
         /* @__PURE__ */ jsxRuntimeExports.jsx(
           Tooltip$1,
@@ -62547,9 +62572,9 @@ function AnalyticsSummaryCharts(props) {
     ] }),
     /* @__PURE__ */ jsxRuntimeExports.jsxs(Card, { className: "shadow-sm", children: [
       /* @__PURE__ */ jsxRuntimeExports.jsx(CardHeader, { children: /* @__PURE__ */ jsxRuntimeExports.jsx(CardTitle, { children: "تعداد فاکتورها در زمان" }) }),
-      /* @__PURE__ */ jsxRuntimeExports.jsx(CardContent, { className: "h-64", children: summaryLoading ? /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-xs text-muted-foreground", children: "در حال بارگذاری..." }) : byDay.length === 0 ? /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-xs text-muted-foreground", children: "داده‌ای برای این بازه وجود ندارد." }) : /* @__PURE__ */ jsxRuntimeExports.jsx(ResponsiveContainer, { width: "100%", height: "100%", children: /* @__PURE__ */ jsxRuntimeExports.jsxs(LineChart, { data: byDay, children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsx(CardContent, { className: "h-64", children: summaryLoading ? /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-xs text-muted-foreground", children: "در حال بارگذاری..." }) : byDay.length === 0 ? /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-xs text-muted-foreground", children: "داده‌ای برای این بازه وجود ندارد." }) : /* @__PURE__ */ jsxRuntimeExports.jsx(ResponsiveContainer, { width: "100%", height: "100%", children: /* @__PURE__ */ jsxRuntimeExports.jsxs(LineChart, { data: dayChartData, children: [
         /* @__PURE__ */ jsxRuntimeExports.jsx(CartesianGrid, { strokeDasharray: "3 3" }),
-        /* @__PURE__ */ jsxRuntimeExports.jsx(XAxis, { dataKey: "date" }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx(XAxis, { dataKey: "label" }),
         /* @__PURE__ */ jsxRuntimeExports.jsx(YAxis, {}),
         /* @__PURE__ */ jsxRuntimeExports.jsx(
           Tooltip$1,
@@ -62563,9 +62588,9 @@ function AnalyticsSummaryCharts(props) {
     ] }),
     /* @__PURE__ */ jsxRuntimeExports.jsxs(Card, { className: "shadow-sm", children: [
       /* @__PURE__ */ jsxRuntimeExports.jsx(CardHeader, { children: /* @__PURE__ */ jsxRuntimeExports.jsx(CardTitle, { children: "مبلغ فاکتورها بر اساس نوع" }) }),
-      /* @__PURE__ */ jsxRuntimeExports.jsx(CardContent, { className: "h-64", children: summaryLoading ? /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-xs text-muted-foreground", children: "در حال بارگذاری..." }) : byType.length === 0 ? /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-xs text-muted-foreground", children: "داده‌ای برای این بازه وجود ندارد." }) : /* @__PURE__ */ jsxRuntimeExports.jsx(ResponsiveContainer, { width: "100%", height: "100%", children: /* @__PURE__ */ jsxRuntimeExports.jsxs(BarChart, { data: byType, children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsx(CardContent, { className: "h-64", children: summaryLoading ? /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-xs text-muted-foreground", children: "در حال بارگذاری..." }) : byType.length === 0 ? /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-xs text-muted-foreground", children: "داده‌ای برای این بازه وجود ندارد." }) : /* @__PURE__ */ jsxRuntimeExports.jsx(ResponsiveContainer, { width: "100%", height: "100%", children: /* @__PURE__ */ jsxRuntimeExports.jsxs(BarChart, { data: typeChartData, children: [
         /* @__PURE__ */ jsxRuntimeExports.jsx(CartesianGrid, { strokeDasharray: "3 3" }),
-        /* @__PURE__ */ jsxRuntimeExports.jsx(XAxis, { dataKey: "type" }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx(XAxis, { dataKey: "label" }),
         /* @__PURE__ */ jsxRuntimeExports.jsx(YAxis, { tickFormatter: (v) => formatRial(v) }),
         /* @__PURE__ */ jsxRuntimeExports.jsx(
           Tooltip$1,
@@ -68224,6 +68249,11 @@ function getColumns$4() {
       cell: ({ row }) => /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "text-right text-xs", children: row.getValue("name") })
     },
     {
+      accessorKey: "cardNumber",
+      header: "شماره کارت",
+      cell: ({ row }) => /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "text-right text-xs", children: row.getValue("cardNumber") ?? "-" })
+    },
+    {
       accessorKey: "balance",
       header: "مانده",
       cell: ({ row }) => {
@@ -68297,6 +68327,7 @@ function Banks() {
     defaultValues: {
       id: void 0,
       name: "",
+      cardNumber: "",
       balance: 0
     }
   });
@@ -68305,6 +68336,7 @@ function Banks() {
       form.reset({
         id: editBank?.id,
         name: editBank?.name ?? "",
+        cardNumber: editBank?.cardNumber ?? "",
         balance: editBank?.balance ?? 0
       });
     }
@@ -68343,6 +68375,7 @@ function Banks() {
     saveBank({
       id: values.id,
       name: values.name.trim(),
+      cardNumber: values.cardNumber.trim(),
       balance: Number(values.balance) || 0
     });
   });
@@ -68382,6 +68415,29 @@ function Banks() {
                         Input,
                         {
                           id: "bank-form-name",
+                          ...field,
+                          className: "text-right",
+                          "aria-invalid": fieldState.invalid
+                        }
+                      ),
+                      /* @__PURE__ */ jsxRuntimeExports.jsx(FieldError, { errors: fieldState.error ? [fieldState.error] : void 0 })
+                    ] })
+                  ] })
+                }
+              ),
+              /* @__PURE__ */ jsxRuntimeExports.jsx(
+                Controller,
+                {
+                  name: "cardNumber",
+                  control: form.control,
+                  rules: { required: "شماره کارت الزامی است" },
+                  render: ({ field, fieldState }) => /* @__PURE__ */ jsxRuntimeExports.jsxs(Field, { "data-invalid": fieldState.invalid, children: [
+                    /* @__PURE__ */ jsxRuntimeExports.jsx(FieldLabel, { htmlFor: "bank-form-cardNumber", children: "شماره کارت" }),
+                    /* @__PURE__ */ jsxRuntimeExports.jsxs(FieldContent, { children: [
+                      /* @__PURE__ */ jsxRuntimeExports.jsx(
+                        Input,
+                        {
+                          id: "bank-form-cardNumber",
                           ...field,
                           className: "text-right",
                           "aria-invalid": fieldState.invalid
@@ -68726,6 +68782,12 @@ function CustomerForm({ customer, onSuccess }) {
         onSuccess?.();
       },
       onError(error) {
+        if (error.message?.includes("شماره تماس")) {
+          form.setError("phone", {
+            type: "server",
+            message: error.message
+          });
+        }
         toast.error(error.message ?? "خطا در ثبت مشتری");
       },
       meta: { form }
@@ -68906,6 +68968,7 @@ function CustomerForm({ customer, onSuccess }) {
           {
             name: "phone",
             control: form.control,
+            rules: { required: "شماره تماس الزامی است" },
             render: ({ field, fieldState }) => /* @__PURE__ */ jsxRuntimeExports.jsxs(Field, { "data-invalid": fieldState.invalid, children: [
               /* @__PURE__ */ jsxRuntimeExports.jsx(FieldLabel, { htmlFor: "customer-form-phone", children: "شماره تماس" }),
               /* @__PURE__ */ jsxRuntimeExports.jsxs(FieldContent, { children: [
@@ -71625,6 +71688,143 @@ DashboardLayout.loader = ({ context }) => {
   const user = context.get(userContext);
   return { user };
 };
+function ProductDetailPage() {
+  const params = useParams();
+  const productId = params.productId ? Number(params.productId) : void 0;
+  const { data: statsData, isLoading } = useQuery(
+    productId ? apiClient.products.getProductStats.queryOptions({
+      input: { id: productId }
+    }) : {
+      queryKey: ["products", "detail", "invalid"],
+      queryFn: async () => void 0,
+      enabled: false
+    }
+  );
+  const product = statsData?.product;
+  const totals = statsData?.totals;
+  const customers = statsData?.customers ?? [];
+  return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "space-y-4", children: [
+    /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center justify-between gap-2", children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("h1", { className: "text-lg font-semibold", children: [
+          "جزئیات محصول",
+          product ? ` #${product.id}` : ""
+        ] }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-xs text-muted-foreground", children: "اطلاعات کامل محصول و گزارش فروش / خرید و مشتریان مرتبط." })
+      ] }),
+      /* @__PURE__ */ jsxRuntimeExports.jsx(Button$1, { asChild: true, variant: "outline", size: "sm", children: /* @__PURE__ */ jsxRuntimeExports.jsx(Link, { to: "/dashboard/products", children: "بازگشت به لیست محصولات" }) })
+    ] }),
+    /* @__PURE__ */ jsxRuntimeExports.jsxs(Card, { className: "text-right", children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsx(CardHeader, { children: /* @__PURE__ */ jsxRuntimeExports.jsx(CardTitle, { children: "اطلاعات محصول" }) }),
+      /* @__PURE__ */ jsxRuntimeExports.jsxs(CardContent, { children: [
+        isLoading && /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-xs text-muted-foreground", children: "در حال بارگذاری اطلاعات محصول..." }),
+        !isLoading && !product && /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-xs text-destructive", children: "محصول یافت نشد." }),
+        product && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "grid gap-3 text-xs md:grid-cols-2", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "font-semibold", children: "نام:" }),
+            " ",
+            /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: product.name })
+          ] }),
+          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "font-semibold", children: "دسته:" }),
+            " ",
+            /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: getProductCategoryLabel(product.category) })
+          ] }),
+          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "font-semibold", children: "موجودی فعلی:" }),
+            " ",
+            /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: product.qty.toLocaleString("fa-IR") })
+          ] }),
+          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "font-semibold", children: "قیمت فروش:" }),
+            " ",
+            /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { children: [
+              formatRial(product.price),
+              " ",
+              "تومان"
+            ] })
+          ] }),
+          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "font-semibold", children: "ارزش کل موجودی :" }),
+            " ",
+            /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { children: [
+              formatRial(product.qty * product.price),
+              " ",
+              "تومان"
+            ] })
+          ] }),
+          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "font-semibold", children: "تاریخ ایجاد:" }),
+            " ",
+            /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: product.createdAt.toLocaleDateString("fa-IR") })
+          ] }),
+          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "font-semibold", children: "آخرین به‌روزرسانی:" }),
+            " ",
+            /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: product.updatedAt.toLocaleDateString("fa-IR") })
+          ] })
+        ] })
+      ] })
+    ] }),
+    /* @__PURE__ */ jsxRuntimeExports.jsxs(Card, { className: "text-right", children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsx(CardHeader, { children: /* @__PURE__ */ jsxRuntimeExports.jsx(CardTitle, { children: "آمار فروش و خرید محصول" }) }),
+      /* @__PURE__ */ jsxRuntimeExports.jsxs(CardContent, { children: [
+        isLoading && /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-xs text-muted-foreground", children: "در حال محاسبه آمار..." }),
+        totals && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "grid gap-3 text-xs md:grid-cols-2 lg:grid-cols-4", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "space-y-1 rounded-md border p-3", children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-[11px] text-muted-foreground", children: "تعداد فروش" }),
+            /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-sm font-semibold", children: totals.soldQty.toLocaleString("fa-IR") })
+          ] }),
+          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "space-y-1 rounded-md border p-3", children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-[11px] text-muted-foreground", children: "مبلغ فروش" }),
+            /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { className: "text-sm font-semibold", children: [
+              formatRial(totals.soldAmount),
+              " ",
+              /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-[11px] text-muted-foreground", children: "تومان" })
+            ] })
+          ] }),
+          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "space-y-1 rounded-md border p-3", children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-[11px] text-muted-foreground", children: "تعداد خرید (ورود به انبار)" }),
+            /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-sm font-semibold", children: totals.boughtQty.toLocaleString("fa-IR") })
+          ] }),
+          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "space-y-1 rounded-md border p-3", children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-[11px] text-muted-foreground", children: "مبلغ خرید" }),
+            /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { className: "text-sm font-semibold", children: [
+              formatRial(totals.boughtAmount),
+              " ",
+              /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-[11px] text-muted-foreground", children: "تومان" })
+            ] })
+          ] })
+        ] })
+      ] })
+    ] }),
+    /* @__PURE__ */ jsxRuntimeExports.jsxs(Card, { className: "text-right", children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsx(CardHeader, { children: /* @__PURE__ */ jsxRuntimeExports.jsx(CardTitle, { children: "مشتریانی که این محصول را خریده‌اند" }) }),
+      /* @__PURE__ */ jsxRuntimeExports.jsxs(CardContent, { children: [
+        isLoading && /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-xs text-muted-foreground", children: "در حال بارگذاری مشتریان..." }),
+        !isLoading && customers.length === 0 && /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-xs text-muted-foreground", children: "تا کنون فروشی برای این محصول ثبت نشده است." }),
+        customers.length > 0 && /* @__PURE__ */ jsxRuntimeExports.jsxs(Table, { className: "border", dir: "rtl", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsx(TableHeader, { children: /* @__PURE__ */ jsxRuntimeExports.jsxs(TableRow, { children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx(TableHead, { className: "text-right text-[11px]", children: "مشتری" }),
+            /* @__PURE__ */ jsxRuntimeExports.jsx(TableHead, { className: "text-right text-[11px]", children: "شماره تماس" }),
+            /* @__PURE__ */ jsxRuntimeExports.jsx(TableHead, { className: "text-right text-[11px]", children: "تعداد فاکتور" }),
+            /* @__PURE__ */ jsxRuntimeExports.jsx(TableHead, { className: "text-right text-[11px]", children: "مبلغ کل" })
+          ] }) }),
+          /* @__PURE__ */ jsxRuntimeExports.jsx(TableBody, { children: customers.map((c2) => /* @__PURE__ */ jsxRuntimeExports.jsxs(TableRow, { children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx(TableCell, { className: "text-right text-xs", children: c2.name }),
+            /* @__PURE__ */ jsxRuntimeExports.jsx(TableCell, { className: "text-right text-xs", children: c2.phone ?? "-" }),
+            /* @__PURE__ */ jsxRuntimeExports.jsx(TableCell, { className: "text-right text-xs", children: c2.invoiceCount.toLocaleString("fa-IR") }),
+            /* @__PURE__ */ jsxRuntimeExports.jsxs(TableCell, { className: "text-right text-xs", children: [
+              formatRial(c2.totalAmount),
+              " ",
+              /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-[11px] text-muted-foreground", children: "تومان" })
+            ] })
+          ] }, c2.id)) })
+        ] })
+      ] })
+    ] })
+  ] });
+}
 const categoryOptions = [
   { value: "secondHand", label: "دسته دوم" },
   { value: "new", label: "نو" },
@@ -71806,6 +72006,36 @@ function ProductForm({ product, onSuccess }) {
 function getColumns$1() {
   return [
     {
+      id: "select",
+      header: ({ table }) => /* @__PURE__ */ jsxRuntimeExports.jsx(
+        "input",
+        {
+          type: "checkbox",
+          checked: table.getIsAllPageRowsSelected(),
+          ref: (el) => {
+            if (el)
+              el.indeterminate = table.getIsSomePageRowsSelected() && !table.getIsAllPageRowsSelected();
+          },
+          onChange: (e) => table.toggleAllPageRowsSelected(e.target.checked),
+          className: "h-4 w-4 rounded border-input cursor-pointer",
+          "aria-label": "انتخاب همه"
+        }
+      ),
+      cell: ({ row }) => /* @__PURE__ */ jsxRuntimeExports.jsx(
+        "input",
+        {
+          type: "checkbox",
+          checked: row.getIsSelected(),
+          onChange: (e) => row.toggleSelected(e.target.checked),
+          onClick: (e) => e.stopPropagation(),
+          className: "h-4 w-4 rounded border-input cursor-pointer",
+          "aria-label": `انتخاب ردیف ${row.original.name}`
+        }
+      ),
+      enableSorting: false,
+      enableHiding: false
+    },
+    {
       accessorKey: "name",
       header: "نام محصول",
       cell: ({ row }) => /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "text-right text-xs", children: row.getValue("name") })
@@ -71832,6 +72062,20 @@ function getColumns$1() {
       }
     },
     {
+      id: "totalPrice",
+      header: "ارزش کل",
+      cell: ({ row }) => {
+        const qty = row.original.qty ?? 0;
+        const price = row.original.price ?? 0;
+        const total = qty * price;
+        return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "text-right text-xs", children: [
+          new Intl.NumberFormat("fa-IR").format(total),
+          " ",
+          /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-[11px] text-muted-foreground", children: "تومان" })
+        ] });
+      }
+    },
+    {
       id: "actions",
       header: "عملیات",
       cell: function Cell3({ row, table }) {
@@ -71844,6 +72088,7 @@ function getColumns$1() {
           })
         );
         return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-2 text-xs", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsx(Button$1, { asChild: true, variant: "outline", size: "xs", children: /* @__PURE__ */ jsxRuntimeExports.jsx(Link, { to: `/dashboard/products/${row.original.id}`, children: "مشاهده" }) }),
           /* @__PURE__ */ jsxRuntimeExports.jsx(DialogTrigger, { asChild: true, children: /* @__PURE__ */ jsxRuntimeExports.jsx(
             Button$1,
             {
@@ -71879,6 +72124,12 @@ function Products() {
   const [rowSelection, setRowSelection] = reactExports.useState({});
   const [dialogOpen, setDialogOpen] = reactExports.useState(false);
   const [editProduct, setEditProduct] = reactExports.useState(void 0);
+  const [bulkPriceOpen, setBulkPriceOpen] = reactExports.useState(false);
+  const [bulkScope, setBulkScope] = reactExports.useState("all");
+  const [bulkCategory, setBulkCategory] = reactExports.useState("secondHand");
+  const [bulkMode, setBulkMode] = reactExports.useState("percent");
+  const [bulkDirection, setBulkDirection] = reactExports.useState("increase");
+  const [bulkValue, setBulkValue] = reactExports.useState("");
   const [pagination, setPagination] = reactExports.useState({
     pageIndex: 0,
     pageSize: 10
@@ -71937,116 +72188,279 @@ function Products() {
     }
     return totals;
   }, [productsData]);
-  return /* @__PURE__ */ jsxRuntimeExports.jsx(
-    Dialog,
-    {
-      open: dialogOpen,
-      onOpenChange: (open) => {
-        setDialogOpen(open);
-        if (!open)
-          setEditProduct(void 0);
+  const bulkPriceMutation = useMutation(
+    apiClient.products.bulkUpdatePrices.mutationOptions({
+      onSuccess(data) {
+        toast.success(`${data.updatedCount.toLocaleString("fa-IR")} محصول به‌روزرسانی شد`);
+        refetch();
+        setBulkPriceOpen(false);
+        setBulkValue("");
       },
-      children: /* @__PURE__ */ jsxRuntimeExports.jsxs(Card, { className: "w-full text-right", children: [
-        /* @__PURE__ */ jsxRuntimeExports.jsxs(CardHeader, { className: "flex flex-row items-center justify-between gap-4", children: [
-          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { children: [
-            /* @__PURE__ */ jsxRuntimeExports.jsx(CardTitle, { children: "مدیریت محصولات" }),
-            /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "mt-1 text-xs text-muted-foreground", children: "محصولات فروشگاه را تعریف، دسته‌بندی و موجودی را مدیریت کنید." })
+      onError(err) {
+        toast.error(err.message ?? "خطا در به‌روزرسانی گروهی قیمت");
+      }
+    })
+  );
+  const selectedProductIds = table.getSelectedRowModel().rows.map((r3) => r3.original.id);
+  const handleBulkPriceSubmit = (e) => {
+    e.preventDefault();
+    const valueNum = bulkMode === "percent" ? Number(bulkValue) : Math.round(Number(bulkValue));
+    if (Number.isNaN(valueNum) || valueNum < 0) {
+      toast.error("مقدار معتبر وارد کنید");
+      return;
+    }
+    if (bulkScope === "selected" && selectedProductIds.length === 0) {
+      toast.error("حداقل یک محصول را در جدول انتخاب کنید");
+      return;
+    }
+    bulkPriceMutation.mutate({
+      scope: bulkScope,
+      productIds: bulkScope === "selected" ? selectedProductIds : void 0,
+      category: bulkScope === "category" ? bulkCategory : void 0,
+      mode: bulkMode,
+      direction: bulkDirection,
+      value: valueNum
+    });
+  };
+  return /* @__PURE__ */ jsxRuntimeExports.jsxs(jsxRuntimeExports.Fragment, { children: [
+    /* @__PURE__ */ jsxRuntimeExports.jsx(
+      Dialog,
+      {
+        open: dialogOpen,
+        onOpenChange: (open) => {
+          setDialogOpen(open);
+          if (!open)
+            setEditProduct(void 0);
+        },
+        children: /* @__PURE__ */ jsxRuntimeExports.jsxs(Card, { className: "w-full text-right", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsxs(CardHeader, { className: "flex flex-row items-center justify-between gap-4", children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx(CardTitle, { children: "مدیریت محصولات" }),
+              /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "mt-1 text-xs text-muted-foreground", children: "محصولات فروشگاه را تعریف، دسته‌بندی و موجودی را مدیریت کنید." })
+            ] }),
+            /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-2", children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsxs(
+                Button$1,
+                {
+                  type: "button",
+                  variant: "outline",
+                  size: "sm",
+                  onClick: () => setBulkPriceOpen(true),
+                  children: [
+                    /* @__PURE__ */ jsxRuntimeExports.jsx(mM, { className: "size-4" }),
+                    /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "mr-2", children: "قیمت‌گذاری گروهی" })
+                  ]
+                }
+              ),
+              /* @__PURE__ */ jsxRuntimeExports.jsx(DialogTrigger, { asChild: true, children: /* @__PURE__ */ jsxRuntimeExports.jsxs(Button$1, { size: "sm", children: [
+                /* @__PURE__ */ jsxRuntimeExports.jsx(p, { className: "size-4" }),
+                /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "mr-2", children: "افزودن محصول" })
+              ] }) })
+            ] })
           ] }),
-          /* @__PURE__ */ jsxRuntimeExports.jsx(DialogTrigger, { asChild: true, children: /* @__PURE__ */ jsxRuntimeExports.jsxs(Button$1, { size: "sm", children: [
-            /* @__PURE__ */ jsxRuntimeExports.jsx(p, { className: "size-4" }),
-            /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "mr-2", children: "افزودن محصول" })
-          ] }) })
-        ] }),
-        /* @__PURE__ */ jsxRuntimeExports.jsxs(CardContent, { className: "space-y-4", children: [
-          /* @__PURE__ */ jsxRuntimeExports.jsx(DialogContent, { className: "sm:max-w-md", children: /* @__PURE__ */ jsxRuntimeExports.jsx(
-            ProductForm,
-            {
-              product: editProduct,
-              onSuccess: () => {
-                refetch();
-                setDialogOpen(false);
-                setEditProduct(void 0);
-              }
-            }
-          ) }),
-          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex flex-wrap items-center gap-2", children: [
-            /* @__PURE__ */ jsxRuntimeExports.jsx(
-              Input,
+          /* @__PURE__ */ jsxRuntimeExports.jsxs(CardContent, { className: "space-y-4", children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx(DialogContent, { className: "sm:max-w-md", children: /* @__PURE__ */ jsxRuntimeExports.jsx(
+              ProductForm,
               {
-                type: "search",
-                placeholder: "جستجو نام محصول...",
-                value: searchTerm,
-                onChange: (e) => handleSearchChange(e.target.value),
-                className: "max-w-xs text-right",
-                "aria-label": "جستجو محصولات"
+                product: editProduct,
+                onSuccess: () => {
+                  refetch();
+                  setDialogOpen(false);
+                  setEditProduct(void 0);
+                }
               }
-            ),
-            /* @__PURE__ */ jsxRuntimeExports.jsxs(
+            ) }),
+            /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex flex-wrap items-center gap-2", children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx(
+                Input,
+                {
+                  type: "search",
+                  placeholder: "جستجو نام محصول...",
+                  value: searchTerm,
+                  onChange: (e) => handleSearchChange(e.target.value),
+                  className: "max-w-xs text-right",
+                  "aria-label": "جستجو محصولات"
+                }
+              ),
+              /* @__PURE__ */ jsxRuntimeExports.jsxs(
+                Select,
+                {
+                  value: categoryFilter,
+                  onValueChange: (value2) => {
+                    setCategoryFilter(value2);
+                    setPagination((prev) => ({ ...prev, pageIndex: 0 }));
+                  },
+                  children: [
+                    /* @__PURE__ */ jsxRuntimeExports.jsx(SelectTrigger, { className: "w-44 text-right", children: /* @__PURE__ */ jsxRuntimeExports.jsx(SelectValue, { placeholder: "فیلتر دسته محصول" }) }),
+                    /* @__PURE__ */ jsxRuntimeExports.jsxs(SelectContent, { children: [
+                      /* @__PURE__ */ jsxRuntimeExports.jsx(SelectItem, { value: "all", children: "همه دسته‌ها" }),
+                      /* @__PURE__ */ jsxRuntimeExports.jsx(SelectItem, { value: "secondHand", children: "دسته دوم" }),
+                      /* @__PURE__ */ jsxRuntimeExports.jsx(SelectItem, { value: "new", children: "نو" }),
+                      /* @__PURE__ */ jsxRuntimeExports.jsx(SelectItem, { value: "accessory", children: "لوازم جانبی" })
+                    ] })
+                  ]
+                }
+              ),
+              /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "ml-auto flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground", children: [
+                /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { children: [
+                  "دسته دوم:",
+                  " ",
+                  /* @__PURE__ */ jsxRuntimeExports.jsx("strong", { children: totalsByCategory.secondHand.toLocaleString("fa-IR") })
+                ] }),
+                /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { children: [
+                  "نو:",
+                  " ",
+                  /* @__PURE__ */ jsxRuntimeExports.jsx("strong", { children: totalsByCategory.new.toLocaleString("fa-IR") })
+                ] }),
+                /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { children: [
+                  "لوازم جانبی:",
+                  " ",
+                  /* @__PURE__ */ jsxRuntimeExports.jsx("strong", { children: totalsByCategory.accessory.toLocaleString("fa-IR") })
+                ] })
+              ] })
+            ] }),
+            /* @__PURE__ */ jsxRuntimeExports.jsxs(Table, { className: "border", dir: "rtl", children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx(TableHeader, { children: table.getHeaderGroups().map((headerGroup) => /* @__PURE__ */ jsxRuntimeExports.jsx(TableRow, { children: headerGroup.headers.map((header) => /* @__PURE__ */ jsxRuntimeExports.jsx(TableHead, { children: header.isPlaceholder ? null : flexRender(
+                header.column.columnDef.header,
+                header.getContext()
+              ) }, header.id)) }, headerGroup.id)) }),
+              /* @__PURE__ */ jsxRuntimeExports.jsx(TableBody, { children: table.getRowModel().rows?.length ? table.getRowModel().rows.map((row) => /* @__PURE__ */ jsxRuntimeExports.jsx(
+                TableRow,
+                {
+                  "data-state": row.getIsSelected() && "selected",
+                  children: row.getVisibleCells().map((cell) => /* @__PURE__ */ jsxRuntimeExports.jsx(TableCell, { children: flexRender(
+                    cell.column.columnDef.cell,
+                    cell.getContext()
+                  ) }, cell.id))
+                },
+                row.id
+              )) : /* @__PURE__ */ jsxRuntimeExports.jsx(TableRow, { children: /* @__PURE__ */ jsxRuntimeExports.jsx(
+                TableCell,
+                {
+                  className: "h-24 text-center text-xs text-muted-foreground",
+                  colSpan: columns.length,
+                  children: "محصولی یافت نشد"
+                }
+              ) }) })
+            ] }),
+            /* @__PURE__ */ jsxRuntimeExports.jsx(TablePagination, { table, id: "products-table" })
+          ] })
+        ] })
+      }
+    ),
+    /* @__PURE__ */ jsxRuntimeExports.jsx(Dialog, { open: bulkPriceOpen, onOpenChange: setBulkPriceOpen, children: /* @__PURE__ */ jsxRuntimeExports.jsxs(DialogContent, { className: "sm:max-w-md", children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsxs(DialogHeader, { children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx(DialogTitle, { children: "قیمت‌گذاری گروهی" }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx(DialogDescription, { children: "قیمت همه محصولات، محصولات انتخاب‌شده در جدول، یا محصولات یک دسته را به‌صورت درصد یا مبلغ ثابت افزایش یا کاهش دهید." })
+      ] }),
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("form", { onSubmit: handleBulkPriceSubmit, className: "space-y-4", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsxs(FieldGroup, { children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsxs(Field, { children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx(FieldLabel, { children: "اعمال روی" }),
+            /* @__PURE__ */ jsxRuntimeExports.jsx(FieldContent, { children: /* @__PURE__ */ jsxRuntimeExports.jsxs(
               Select,
               {
-                value: categoryFilter,
-                onValueChange: (value2) => {
-                  setCategoryFilter(value2);
-                  setPagination((prev) => ({ ...prev, pageIndex: 0 }));
-                },
+                value: bulkScope,
+                onValueChange: (v) => setBulkScope(v),
                 children: [
-                  /* @__PURE__ */ jsxRuntimeExports.jsx(SelectTrigger, { className: "w-44 text-right", children: /* @__PURE__ */ jsxRuntimeExports.jsx(SelectValue, { placeholder: "فیلتر دسته محصول" }) }),
+                  /* @__PURE__ */ jsxRuntimeExports.jsx(SelectTrigger, { className: "text-right w-full", children: /* @__PURE__ */ jsxRuntimeExports.jsx(SelectValue, {}) }),
                   /* @__PURE__ */ jsxRuntimeExports.jsxs(SelectContent, { children: [
-                    /* @__PURE__ */ jsxRuntimeExports.jsx(SelectItem, { value: "all", children: "همه دسته‌ها" }),
-                    /* @__PURE__ */ jsxRuntimeExports.jsx(SelectItem, { value: "secondHand", children: "دسته دوم" }),
+                    /* @__PURE__ */ jsxRuntimeExports.jsx(SelectItem, { value: "all", children: "همه محصولات" }),
+                    /* @__PURE__ */ jsxRuntimeExports.jsxs(SelectItem, { value: "selected", children: [
+                      "محصولات انتخاب‌شده",
+                      selectedProductIds.length > 0 && ` (${selectedProductIds.length})`
+                    ] }),
+                    /* @__PURE__ */ jsxRuntimeExports.jsx(SelectItem, { value: "category", children: "بر اساس دسته" })
+                  ] })
+                ]
+              }
+            ) })
+          ] }),
+          bulkScope === "category" && /* @__PURE__ */ jsxRuntimeExports.jsxs(Field, { children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx(FieldLabel, { children: "دسته" }),
+            /* @__PURE__ */ jsxRuntimeExports.jsx(FieldContent, { children: /* @__PURE__ */ jsxRuntimeExports.jsxs(
+              Select,
+              {
+                value: bulkCategory,
+                onValueChange: (v) => setBulkCategory(v),
+                children: [
+                  /* @__PURE__ */ jsxRuntimeExports.jsx(SelectTrigger, { className: "text-right w-full", children: /* @__PURE__ */ jsxRuntimeExports.jsx(SelectValue, {}) }),
+                  /* @__PURE__ */ jsxRuntimeExports.jsxs(SelectContent, { children: [
+                    /* @__PURE__ */ jsxRuntimeExports.jsx(SelectItem, { value: "secondHand", children: "دست دوم" }),
                     /* @__PURE__ */ jsxRuntimeExports.jsx(SelectItem, { value: "new", children: "نو" }),
                     /* @__PURE__ */ jsxRuntimeExports.jsx(SelectItem, { value: "accessory", children: "لوازم جانبی" })
                   ] })
                 ]
               }
-            ),
-            /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "ml-auto flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground", children: [
-              /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { children: [
-                "دسته دوم:",
-                " ",
-                /* @__PURE__ */ jsxRuntimeExports.jsx("strong", { children: totalsByCategory.secondHand.toLocaleString("fa-IR") })
-              ] }),
-              /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { children: [
-                "نو:",
-                " ",
-                /* @__PURE__ */ jsxRuntimeExports.jsx("strong", { children: totalsByCategory.new.toLocaleString("fa-IR") })
-              ] }),
-              /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { children: [
-                "لوازم جانبی:",
-                " ",
-                /* @__PURE__ */ jsxRuntimeExports.jsx("strong", { children: totalsByCategory.accessory.toLocaleString("fa-IR") })
-              ] })
-            ] })
+            ) })
           ] }),
-          /* @__PURE__ */ jsxRuntimeExports.jsxs(Table, { className: "border", dir: "rtl", children: [
-            /* @__PURE__ */ jsxRuntimeExports.jsx(TableHeader, { children: table.getHeaderGroups().map((headerGroup) => /* @__PURE__ */ jsxRuntimeExports.jsx(TableRow, { children: headerGroup.headers.map((header) => /* @__PURE__ */ jsxRuntimeExports.jsx(TableHead, { children: header.isPlaceholder ? null : flexRender(
-              header.column.columnDef.header,
-              header.getContext()
-            ) }, header.id)) }, headerGroup.id)) }),
-            /* @__PURE__ */ jsxRuntimeExports.jsx(TableBody, { children: table.getRowModel().rows?.length ? table.getRowModel().rows.map((row) => /* @__PURE__ */ jsxRuntimeExports.jsx(
-              TableRow,
+          /* @__PURE__ */ jsxRuntimeExports.jsxs(Field, { children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx(FieldLabel, { children: "نوع تغییر" }),
+            /* @__PURE__ */ jsxRuntimeExports.jsx(FieldContent, { children: /* @__PURE__ */ jsxRuntimeExports.jsxs(
+              Select,
               {
-                "data-state": row.getIsSelected() && "selected",
-                children: row.getVisibleCells().map((cell) => /* @__PURE__ */ jsxRuntimeExports.jsx(TableCell, { children: flexRender(
-                  cell.column.columnDef.cell,
-                  cell.getContext()
-                ) }, cell.id))
-              },
-              row.id
-            )) : /* @__PURE__ */ jsxRuntimeExports.jsx(TableRow, { children: /* @__PURE__ */ jsxRuntimeExports.jsx(
-              TableCell,
-              {
-                className: "h-24 text-center text-xs text-muted-foreground",
-                colSpan: columns.length,
-                children: "محصولی یافت نشد"
+                value: bulkMode,
+                onValueChange: (v) => setBulkMode(v),
+                children: [
+                  /* @__PURE__ */ jsxRuntimeExports.jsx(SelectTrigger, { className: "text-right w-full", children: /* @__PURE__ */ jsxRuntimeExports.jsx(SelectValue, {}) }),
+                  /* @__PURE__ */ jsxRuntimeExports.jsxs(SelectContent, { children: [
+                    /* @__PURE__ */ jsxRuntimeExports.jsx(SelectItem, { value: "percent", children: "درصد" }),
+                    /* @__PURE__ */ jsxRuntimeExports.jsx(SelectItem, { value: "fixed", children: "مبلغ ثابت (تومان)" })
+                  ] })
+                ]
               }
-            ) }) })
+            ) })
           ] }),
-          /* @__PURE__ */ jsxRuntimeExports.jsx(TablePagination, { table, id: "products-table" })
+          /* @__PURE__ */ jsxRuntimeExports.jsxs(Field, { children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx(FieldLabel, { children: "افزایش یا کاهش" }),
+            /* @__PURE__ */ jsxRuntimeExports.jsx(FieldContent, { children: /* @__PURE__ */ jsxRuntimeExports.jsxs(
+              Select,
+              {
+                value: bulkDirection,
+                onValueChange: (v) => setBulkDirection(v),
+                children: [
+                  /* @__PURE__ */ jsxRuntimeExports.jsx(SelectTrigger, { className: "text-right w-full", children: /* @__PURE__ */ jsxRuntimeExports.jsx(SelectValue, {}) }),
+                  /* @__PURE__ */ jsxRuntimeExports.jsxs(SelectContent, { children: [
+                    /* @__PURE__ */ jsxRuntimeExports.jsx(SelectItem, { value: "increase", children: "افزایش" }),
+                    /* @__PURE__ */ jsxRuntimeExports.jsx(SelectItem, { value: "decrease", children: "کاهش" })
+                  ] })
+                ]
+              }
+            ) })
+          ] }),
+          /* @__PURE__ */ jsxRuntimeExports.jsxs(Field, { children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx(FieldLabel, { children: bulkMode === "percent" ? "درصد" : "مبلغ (تومان)" }),
+            /* @__PURE__ */ jsxRuntimeExports.jsx(FieldContent, { children: /* @__PURE__ */ jsxRuntimeExports.jsx(
+              Input,
+              {
+                type: "number",
+                inputMode: "numeric",
+                min: 0,
+                step: bulkMode === "percent" ? 1 : 1e3,
+                value: bulkValue,
+                onChange: (e) => setBulkValue(e.target.value),
+                placeholder: bulkMode === "percent" ? "مثلاً 10" : "مثلاً 50000",
+                className: "text-right",
+                required: true
+              }
+            ) })
+          ] })
+        ] }),
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex justify-end gap-2", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsx(
+            Button$1,
+            {
+              type: "button",
+              variant: "outline",
+              onClick: () => setBulkPriceOpen(false),
+              children: "انصراف"
+            }
+          ),
+          /* @__PURE__ */ jsxRuntimeExports.jsx(Button$1, { type: "submit", disabled: bulkPriceMutation.isPending, children: bulkPriceMutation.isPending ? "در حال اعمال..." : "اعمال تغییر" })
         ] })
       ] })
-    }
-  );
+    ] }) })
+  ] });
 }
 function ProductsPage() {
   return /* @__PURE__ */ jsxRuntimeExports.jsx(Products, {});
@@ -72569,6 +72983,10 @@ const router = createHashRouter([
       {
         path: "/dashboard/products",
         Component: ProductsPage
+      },
+      {
+        path: "/dashboard/products/:productId",
+        Component: ProductDetailPage
       },
       {
         path: "/dashboard/banks",

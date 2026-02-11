@@ -6,7 +6,7 @@ import { RequestHeadersPlugin } from "@orpc/server/plugins";
 import { app, ipcMain, BrowserWindow, shell } from "electron";
 import z from "zod";
 import require$$0, { join } from "path";
-import { relations, eq, getTableColumns, and, sql, desc, gte, lte, like, or, asc, ne, inArray } from "drizzle-orm";
+import { relations, eq, getTableColumns, and, sql, desc, gte, lte, ne, like, or, asc, inArray } from "drizzle-orm";
 import jwt from "jsonwebtoken";
 import process$1 from "node:process";
 import { migrate } from "drizzle-orm/libsql/migrator";
@@ -447,6 +447,8 @@ function buildInvoiceConditions(input) {
     conds.push(eq(invoices$1.type, input.type));
   if (input.status)
     conds.push(eq(invoices$1.status, input.status));
+  else
+    conds.push(ne(invoices$1.status, "canceled"));
   if (input.customerId != null)
     conds.push(eq(invoices$1.customerId, input.customerId));
   if (input.bankId != null)

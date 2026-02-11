@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, lte, sql } from 'drizzle-orm'
+import { and, desc, eq, gte, lte, ne, sql } from 'drizzle-orm'
 import z from 'zod'
 import { authMiddleware } from '@/server/api/middleware'
 import { db } from '@/server/db'
@@ -24,6 +24,9 @@ function buildInvoiceConditions(input: z.infer<typeof analyticsFilterInput>) {
     conds.push(eq(invoices.type, input.type))
   if (input.status)
     conds.push(eq(invoices.status, input.status))
+  else
+    // By default, exclude canceled invoices from analytics
+    conds.push(ne(invoices.status, 'canceled'))
   if (input.customerId != null)
     conds.push(eq(invoices.customerId, input.customerId))
   if (input.bankId != null)

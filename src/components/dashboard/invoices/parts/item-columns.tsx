@@ -263,34 +263,45 @@ function SellPriceCell({ index, namePrefix }: { index: number, namePrefix: strin
       rules={{
         validate: v => (v != null && v !== '') ? true : 'قیمت واحد را وارد کنید',
       }}
-      render={({ field: f, fieldState }) => (
-        <div className="space-y-1">
-          <div className="flex items-center gap-1">
-            <Input
-              type="number"
-              inputMode="numeric"
-              placeholder="قیمت واحد"
-              value={f.value == null ? '' : (typeof f.value === 'number' ? f.value : Number(f.value))}
-              onChange={e => f.onChange(e.target.value === '' ? null : Number(e.target.value))}
-              className="text-right w-full"
-              aria-invalid={fieldState.invalid}
-              aria-describedby={fieldState.error ? errorId : undefined}
-            />
-            {currentProduct != null && (
-              <span className="text-[11px] text-muted-foreground whitespace-nowrap">
-                حداکثر:
-                {' '}
-                {currentProduct.qty ?? 0}
-              </span>
+      render={({ field: f, fieldState }) => {
+        const priceNum = f.value != null && f.value !== '' ? Number(f.value) : Number.NaN
+        const hasPrice = !Number.isNaN(priceNum) && priceNum > 0
+        return (
+          <div className="space-y-1">
+            <div className="flex items-center gap-1">
+              <Input
+                type="number"
+                inputMode="numeric"
+                placeholder="قیمت واحد"
+                value={f.value == null ? '' : (typeof f.value === 'number' ? f.value : Number(f.value))}
+                onChange={e => f.onChange(e.target.value === '' ? null : Number(e.target.value))}
+                className="text-right w-full"
+                aria-invalid={fieldState.invalid}
+                aria-describedby={fieldState.error ? errorId : undefined}
+              />
+              {currentProduct != null && (
+                <span className="text-[11px] text-muted-foreground whitespace-nowrap">
+                  حداکثر:
+                  {' '}
+                  {currentProduct.qty ?? 0}
+                </span>
+              )}
+            </div>
+            {hasPrice && (
+              <p className="text-[11px] text-muted-foreground text-right" dir="ltr">
+                {priceNum.toLocaleString('fa')}
+                <span>تومان</span>
+
+              </p>
+            )}
+            {fieldState.error?.message && (
+              <p id={errorId} className="text-destructive text-[11px]" role="alert">
+                {fieldState.error.message}
+              </p>
             )}
           </div>
-          {fieldState.error?.message && (
-            <p id={errorId} className="text-destructive text-[11px]" role="alert">
-              {fieldState.error.message}
-            </p>
-          )}
-        </div>
-      )}
+        )
+      }}
     />
   )
 }
@@ -389,25 +400,35 @@ export function useBuyColumns(): FieldArrayTableColumn[] {
             rules={{
               validate: v => (v != null && v !== '') ? true : 'قیمت واحد را وارد کنید',
             }}
-            render={({ field: f, fieldState }) => (
-              <div className="space-y-1">
-                <Input
-                  type="number"
-                  inputMode="numeric"
-                  placeholder="قیمت واحد"
-                  value={f.value == null ? '' : (typeof f.value === 'number' ? f.value : Number(f.value))}
-                  onChange={e => f.onChange(e.target.value === '' ? null : Number(e.target.value))}
-                  className="text-right w-full"
-                  aria-invalid={fieldState.invalid}
-                  aria-describedby={fieldState.error ? errorId : undefined}
-                />
-                {fieldState.error?.message && (
-                  <p id={errorId} className="text-destructive text-[11px]" role="alert">
-                    {fieldState.error.message}
-                  </p>
-                )}
-              </div>
-            )}
+            render={({ field: f, fieldState }) => {
+              const priceNum = f.value != null && f.value !== '' ? Number(f.value) : Number.NaN
+              const hasPrice = !Number.isNaN(priceNum) && priceNum > 0
+              return (
+                <div className="space-y-1">
+                  <Input
+                    type="number"
+                    inputMode="numeric"
+                    placeholder="قیمت واحد"
+                    value={f.value == null ? '' : (typeof f.value === 'number' ? f.value : Number(f.value))}
+                    onChange={e => f.onChange(e.target.value === '' ? null : Number(e.target.value))}
+                    className="text-right w-full"
+                    aria-invalid={fieldState.invalid}
+                    aria-describedby={fieldState.error ? errorId : undefined}
+                  />
+                  {hasPrice && (
+                    <p className="text-[11px] text-muted-foreground text-right" dir="ltr">
+                      {priceNum.toLocaleString('fa')}
+                      <span>تومان</span>
+                    </p>
+                  )}
+                  {fieldState.error?.message && (
+                    <p id={errorId} className="text-destructive text-[11px]" role="alert">
+                      {fieldState.error.message}
+                    </p>
+                  )}
+                </div>
+              )
+            }}
           />
         )
       },

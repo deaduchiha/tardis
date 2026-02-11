@@ -252,49 +252,83 @@ export function InvoiceHeaderFields({ banks, isSubmitting, isEdit }: InvoiceHead
           <Controller
             name="paidAmount"
             control={control}
-            render={({ field }) => (
-              <Field>
-                <FieldLabel>مبلغ پرداخت‌شده</FieldLabel>
+            rules={{
+              validate: (v) => {
+                const paid = sanitizeNumber(v) ?? 0
+                if (paid < 0)
+                  return 'مبلغ پرداخت نمی‌تواند منفی باشد'
+                if (paid > invoiceTotal)
+                  return `مبلغ پرداخت نمی‌تواند بیشتر از مبلغ نهایی (${invoiceTotal.toLocaleString('fa-IR')}) باشد`
+                return true
+              },
+            }}
+            render={({ field, fieldState }) => (
+              <Field data-invalid={fieldState.invalid}>
+                <FieldLabel htmlFor="invoice-paidAmount">مبلغ پرداخت‌شده</FieldLabel>
                 <FieldContent>
                   <Input
+                    id="invoice-paidAmount"
                     type="number"
                     inputMode="numeric"
+                    min={0}
+                    max={invoiceTotal}
                     value={field.value ?? ''}
                     onChange={e => field.onChange(e.target.value === '' ? null : Number(e.target.value))}
                     className="text-right"
+                    aria-invalid={fieldState.invalid}
+                    aria-describedby={fieldState.error ? 'invoice-paidAmount-error' : undefined}
                   />
+                  <p className="mt-1 text-[11px] text-muted-foreground">
+                    حداکثر:
+                    {' '}
+                    <span dir="ltr">{invoiceTotal.toLocaleString('fa-IR')}</span>
+                    {' '}
+                    تومان
+                  </p>
+                  {fieldState.error?.message && (
+                    <p id="invoice-paidAmount-error" className="mt-1 text-[11px] text-destructive" role="alert">
+                      {fieldState.error.message}
+                    </p>
+                  )}
                 </FieldContent>
               </Field>
             )}
           />
         </div>
 
-        <Field className="mt-4 border p-2">
+        <Field className="mt-4 border p-3">
           <FieldLabel>خلاصه مبالغ فاکتور</FieldLabel>
-          <FieldContent>
-            <div className="flex flex-wrap gap-4 text-[11px] md:text-xs">
+          <FieldContent className="space-y-2">
+            <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] md:text-xs">
               <span>
                 جمع آیتم‌ها:
                 {' '}
-                <strong>{new Intl.NumberFormat('fa-IR').format(itemsTotal)}</strong>
+                <strong dir="ltr">{itemsTotal.toLocaleString('fa-IR')}</strong>
                 {' '}
                 تومان
               </span>
               <span>
                 مبلغ نهایی (بعد از تخفیف):
                 {' '}
-                <strong>{new Intl.NumberFormat('fa-IR').format(invoiceTotal)}</strong>
+                <strong dir="ltr">{invoiceTotal.toLocaleString('fa-IR')}</strong>
                 {' '}
                 تومان
               </span>
               <span>
                 مانده پرداخت:
                 {' '}
-                <strong>{new Intl.NumberFormat('fa-IR').format(remaining)}</strong>
+                <strong className={paidValue > invoiceTotal ? 'text-destructive' : ''} dir="ltr">
+                  {remaining.toLocaleString('fa-IR')}
+                </strong>
                 {' '}
                 تومان
               </span>
             </div>
+            {paidValue > invoiceTotal && (
+              <p className="text-[11px] text-destructive" role="alert">
+                مبلغ پرداخت‌شده بیشتر از مبلغ نهایی است. لطفاً مبلغ پرداخت را کاهش دهید.
+              </p>
+            )}
           </FieldContent>
         </Field>
       </div>

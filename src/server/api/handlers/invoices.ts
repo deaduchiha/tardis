@@ -187,6 +187,12 @@ const createOrUpdateInvoice = authMiddleware
       const itemsTotal = serviceTotal + repairTotal + sellTotal + buyTotal
       const discount = input.discount ?? 0
       const totalPrice = Math.max(0, itemsTotal - discount)
+      const paid = input.paidAmount ?? 0
+      if (paid > totalPrice) {
+        throw new ORPCError('BAD_REQUEST', {
+          message: 'مبلغ پرداخت‌شده نمی‌تواند بیشتر از مبلغ نهایی فاکتور باشد',
+        })
+      }
 
       const now = new Date()
       const createdDate = input.createdDate ?? now
@@ -196,8 +202,8 @@ const createOrUpdateInvoice = authMiddleware
 
       if (isUpdate) {
         // Preserve repairIsConsumable when not sent (e.g. تسویه button only sends status/paidAmount)
-        const repairIsConsumableValue =
-          input.type === 'repair' && input.repairIsConsumable !== undefined
+        const repairIsConsumableValue
+          = input.type === 'repair' && input.repairIsConsumable !== undefined
             ? input.repairIsConsumable
             : (originalInvoice?.repairIsConsumable ?? false)
 

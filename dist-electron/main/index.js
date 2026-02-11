@@ -1195,6 +1195,12 @@ const createOrUpdateInvoice = authMiddleware.input(createOrUpdateInvoiceInput).h
     const itemsTotal = serviceTotal + repairTotal + sellTotal + buyTotal;
     const discount = input.discount ?? 0;
     const totalPrice = Math.max(0, itemsTotal - discount);
+    const paid = input.paidAmount ?? 0;
+    if (paid > totalPrice) {
+      throw new ORPCError("BAD_REQUEST", {
+        message: "مبلغ پرداخت‌شده نمی‌تواند بیشتر از مبلغ نهایی فاکتور باشد"
+      });
+    }
     const now = /* @__PURE__ */ new Date();
     const createdDate = input.createdDate ?? now;
     let invoiceId;
@@ -1356,17 +1362,17 @@ const createOrUpdateInvoice = authMiddleware.input(createOrUpdateInvoiceInput).h
       }
     }
     const bankBalanceChanges = /* @__PURE__ */ new Map();
-    const computeSignedAmount = (type, paid, repairIsConsumable) => {
-      if (paid <= 0)
+    const computeSignedAmount = (type, paid2, repairIsConsumable) => {
+      if (paid2 <= 0)
         return 0;
       if (type === "sell" || type === "service")
-        return paid;
+        return paid2;
       if (type === "repair") {
         const isConsumable = repairIsConsumable === true || repairIsConsumable === 1;
-        return isConsumable ? -paid : paid;
+        return isConsumable ? -paid2 : paid2;
       }
       if (type === "buy")
-        return -paid;
+        return -paid2;
       return 0;
     };
     if (originalInvoice && originalInvoice.bankId != null) {

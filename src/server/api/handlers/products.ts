@@ -1,5 +1,5 @@
 import { ORPCError } from '@orpc/server'
-import { and, desc, eq, ne, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, ne, sql } from 'drizzle-orm'
 import z from 'zod'
 import { authMiddleware } from '@/server/api/middleware'
 import { db } from '@/server/db'
@@ -208,11 +208,72 @@ const getProductStats = authMiddleware
     }
   })
 
+const bulkUpdatePrices = authMiddleware
+  .input(z.object({
+    scope: z.enum(['all', 'selected', 'category']),
+    productIds: z.array(z.coerce.number().int().min(1)).optional(),
+    category: z.enum(['secondHand', 'new', 'accessory']).optional(),
+    mode: z.enum(['percent', 'fixed']),
+    direction: z.enum(['increase', 'decrease']),
+    value: z.coerce.number().min(0),
+  }))
+  .handler(async ({ input }) => {
+    if (input.scope === 'selected' && (!input.productIds || input.productIds.length === 0)) {
+      throw new ORPCError('BAD_REQUEST', { message: 'برای تغییر گروهی انتخاب‌شده، حداقل یک محصول را انتخاب کنید.' })
+    }
+    if (input.scope === 'category' && !input.category) {
+      throw new ORPCError('BAD_REQUEST', { message: 'برای تغییر بر اساس دسته، دسته را انتخاب کنید.' })
+    }
+    if (input.mode === 'percent' && input.value > 100) {
+      throw new ORPCError('BAD_REQUEST', { message: 'درصد نمی‌تواند بیشتر از ۱۰۰ باشد.' })
+    }
+
+    const conditions: ReturnType<typeof eq>[] = []
+    if (input.scope === 'selected' && input.productIds?.length) {
+      conditions.push(inArray(products.id, input.productIds))
+    }
+    if (input.scope === 'category' && input.category) {
+      conditions.push(eq(products.category, input.category))
+    }
+    const where = conditions.length > 0 ? and(...conditions) : undefined
+
+    const list = await db
+      .select({ id: products.id, price: products.price })
+      .from(products)
+      .where(where)
+
+    if (list.length === 0) {
+      throw new ORPCError('BAD_REQUEST', { message: 'هیچ محصولی برای به‌روزرسانی یافت نشد.' })
+    }
+
+    let updated = 0
+    for (const row of list) {
+      const currentPrice = row.price ?? 0
+      const delta = input.mode === 'percent'
+        ? Math.round((currentPrice * input.value) / 100)
+        : input.value
+      const newPrice = Math.max(
+        0,
+        input.direction === 'increase' ? currentPrice + delta : currentPrice - delta,
+      )
+      await db
+        .update(products)
+        .set({ price: newPrice })
+        .where(eq(products.id, row.id))
+      updated += 1
+    }
+
+    return {
+      success: true,
+      updatedCount: updated,
+    }
+  })
+
 export default {
   getProducts,
   getProduct,
   createOrUpdateProduct,
   deleteProduct,
   getProductStats,
+  bulkUpdatePrices,
 }
-

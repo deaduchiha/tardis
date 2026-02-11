@@ -1578,12 +1578,58 @@ const getProductStats = authMiddleware.input(z.object({
     customers: customerRows
   };
 });
+const bulkUpdatePrices = authMiddleware.input(z.object({
+  scope: z.enum(["all", "selected", "category"]),
+  productIds: z.array(z.coerce.number().int().min(1)).optional(),
+  category: z.enum(["secondHand", "new", "accessory"]).optional(),
+  mode: z.enum(["percent", "fixed"]),
+  direction: z.enum(["increase", "decrease"]),
+  value: z.coerce.number().min(0)
+})).handler(async ({ input }) => {
+  if (input.scope === "selected" && (!input.productIds || input.productIds.length === 0)) {
+    throw new ORPCError("BAD_REQUEST", { message: "برای تغییر گروهی انتخاب‌شده، حداقل یک محصول را انتخاب کنید." });
+  }
+  if (input.scope === "category" && !input.category) {
+    throw new ORPCError("BAD_REQUEST", { message: "برای تغییر بر اساس دسته، دسته را انتخاب کنید." });
+  }
+  if (input.mode === "percent" && input.value > 100) {
+    throw new ORPCError("BAD_REQUEST", { message: "درصد نمی‌تواند بیشتر از ۱۰۰ باشد." });
+  }
+  const conditions = [];
+  if (input.scope === "selected" && input.productIds?.length) {
+    conditions.push(inArray(products$1.id, input.productIds));
+  }
+  if (input.scope === "category" && input.category) {
+    conditions.push(eq(products$1.category, input.category));
+  }
+  const where = conditions.length > 0 ? and(...conditions) : void 0;
+  const list = await db.select({ id: products$1.id, price: products$1.price }).from(products$1).where(where);
+  if (list.length === 0) {
+    throw new ORPCError("BAD_REQUEST", { message: "هیچ محصولی برای به‌روزرسانی یافت نشد." });
+  }
+  let updated = 0;
+  for (const row of list) {
+    const currentPrice = row.price ?? 0;
+    const delta = input.mode === "percent" ? Math.round(currentPrice * input.value / 100) : input.value;
+    const newPrice = Math.max(
+      0,
+      input.direction === "increase" ? currentPrice + delta : currentPrice - delta
+    );
+    await db.update(products$1).set({ price: newPrice }).where(eq(products$1.id, row.id));
+    updated += 1;
+  }
+  return {
+    success: true,
+    updatedCount: updated
+  };
+});
 const products = {
   getProducts,
   getProduct,
   createOrUpdateProduct,
   deleteProduct,
-  getProductStats
+  getProductStats,
+  bulkUpdatePrices
 };
 const login = server.input(z.object({
   username: z.string().min(1),

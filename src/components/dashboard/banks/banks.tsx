@@ -37,6 +37,7 @@ type IBank = ApiClientOutputs['banks']['getBanks']['data'][number]
 interface BankFormInput {
   id?: number
   name: string
+  cardNumber: string
   balance: number
 }
 
@@ -48,6 +49,15 @@ function getColumns(): ColumnDef<IBank>[] {
       cell: ({ row }) => (
         <div className="text-right text-xs">
           {row.getValue('name')}
+        </div>
+      ),
+    },
+    {
+      accessorKey: 'cardNumber',
+      header: 'شماره کارت',
+      cell: ({ row }) => (
+        <div className="text-right text-xs">
+          {row.getValue('cardNumber') ?? '-'}
         </div>
       ),
     },
@@ -137,6 +147,7 @@ function Banks() {
     defaultValues: {
       id: undefined,
       name: '',
+      cardNumber: '',
       balance: 0,
     },
   })
@@ -146,6 +157,7 @@ function Banks() {
       form.reset({
         id: editBank?.id,
         name: editBank?.name ?? '',
+        cardNumber: editBank?.cardNumber ?? '',
         balance: editBank?.balance ?? 0,
       })
     }
@@ -187,6 +199,7 @@ function Banks() {
     saveBank({
       id: values.id,
       name: values.name.trim(),
+      cardNumber: values.cardNumber.trim(),
       balance: Number(values.balance) || 0,
     })
   })
@@ -231,6 +244,26 @@ function Banks() {
                       <FieldContent>
                         <Input
                           id="bank-form-name"
+                          {...field}
+                          className="text-right"
+                          aria-invalid={fieldState.invalid}
+                        />
+                        <FieldError errors={fieldState.error ? [fieldState.error] : undefined} />
+                      </FieldContent>
+                    </Field>
+                  )}
+                />
+
+                <Controller
+                  name="cardNumber"
+                  control={form.control}
+                  rules={{ required: 'شماره کارت الزامی است' }}
+                  render={({ field, fieldState }) => (
+                    <Field data-invalid={fieldState.invalid}>
+                      <FieldLabel htmlFor="bank-form-cardNumber">شماره کارت</FieldLabel>
+                      <FieldContent>
+                        <Input
+                          id="bank-form-cardNumber"
                           {...field}
                           className="text-right"
                           aria-invalid={fieldState.invalid}

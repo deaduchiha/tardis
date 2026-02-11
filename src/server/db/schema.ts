@@ -49,6 +49,7 @@ export const products = sqliteTable('products', {
 export const banks = sqliteTable('banks', {
   id: integer().primaryKey({ autoIncrement: true }),
   name: text().notNull().unique(),
+  cardNumber: text().unique(),
   balance: integer().notNull().default(0),
   createdAt: integer({ mode: 'timestamp' }).notNull().$default(() => new Date()),
   updatedAt: integer({ mode: 'timestamp' }).notNull().$onUpdate(() => new Date()),

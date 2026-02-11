@@ -86,6 +86,7 @@ const products$1 = sqliteTable("products", {
 const banks$1 = sqliteTable("banks", {
   id: integer().primaryKey({ autoIncrement: true }),
   name: text().notNull().unique(),
+  cardNumber: text().unique(),
   balance: integer().notNull().default(0),
   createdAt: integer({ mode: "timestamp" }).notNull().$default(() => /* @__PURE__ */ new Date()),
   updatedAt: integer({ mode: "timestamp" }).notNull().$onUpdate(() => /* @__PURE__ */ new Date())
@@ -689,7 +690,7 @@ const getBanks = authMiddleware.input(listQueryInputSchema(banks$1)).handler(asy
   const { items, pagination } = await runListQuery({
     table: banks$1,
     input,
-    searchColumns: ["name"],
+    searchColumns: ["name", "cardNumber"],
     defaultSort: { field: "id", direction: "desc" }
   });
   return {
@@ -715,11 +716,13 @@ const getBank = authMiddleware.input(z.object({
 const createOrUpdateBank = authMiddleware.input(z.object({
   id: z.coerce.number().int().min(1).optional(),
   name: z.string().trim().min(1),
+  cardNumber: z.string().trim().min(1),
   balance: z.coerce.number().int().min(0).default(0)
 })).handler(async ({ input }) => {
   if (input.id) {
     const [bank2] = await db.update(banks$1).set({
       name: input.name,
+      cardNumber: input.cardNumber,
       balance: input.balance
     }).where(eq(banks$1.id, input.id)).returning();
     if (!bank2) {
@@ -734,6 +737,7 @@ const createOrUpdateBank = authMiddleware.input(z.object({
   }
   const [bank] = await db.insert(banks$1).values({
     name: input.name,
+    cardNumber: input.cardNumber,
     balance: input.balance
   }).returning();
   if (!bank) {

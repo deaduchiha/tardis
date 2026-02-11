@@ -12,7 +12,7 @@ const getBanks = authMiddleware
     const { items, pagination } = await runListQuery({
       table: banks,
       input,
-      searchColumns: ['name'],
+      searchColumns: ['name', 'cardNumber'],
       defaultSort: { field: 'id', direction: 'desc' },
     })
 
@@ -50,6 +50,7 @@ const createOrUpdateBank = authMiddleware
   .input(z.object({
     id: z.coerce.number().int().min(1).optional(),
     name: z.string().trim().min(1),
+    cardNumber: z.string().trim().min(1),
     balance: z.coerce.number().int().min(0).default(0),
   }))
   .handler(async ({ input }) => {
@@ -58,6 +59,7 @@ const createOrUpdateBank = authMiddleware
         .update(banks)
         .set({
           name: input.name,
+          cardNumber: input.cardNumber,
           balance: input.balance,
         })
         .where(eq(banks.id, input.id))
@@ -79,6 +81,7 @@ const createOrUpdateBank = authMiddleware
       .insert(banks)
       .values({
         name: input.name,
+        cardNumber: input.cardNumber,
         balance: input.balance,
       })
       .returning()
@@ -123,4 +126,3 @@ export default {
   createOrUpdateBank,
   deleteBank,
 }
-

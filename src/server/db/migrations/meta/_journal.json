@@ -22,6 +22,13 @@
       "when": 1770740000000,
       "tag": "0002_seed_flags",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1770832614040,
+      "tag": "0003_flowery_roughhouse",
+      "breakpoints": true
     }
   ]
 }

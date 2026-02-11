@@ -36,7 +36,7 @@ function formatDate(value: number | null | undefined) {
   if (!value)
     return '-'
   try {
-    return format(new Date(value), 'yyyy/MM/dd')
+    return format(new Date(value), 'yyyy/MM/dd : HH:mm')
   }
   catch {
     return '-'
@@ -91,7 +91,14 @@ function getColumns(
         const customer = customers.find(c => c.id === customerId)
         return (
           <div className="text-right text-xs">
-            {customer ? customer.name : '-'}
+            {customer
+              ? (
+                  <div>
+                    <p className="font-bold">{customer.name}</p>
+                    <p className="text-muted-foreground">{customer.phone}</p>
+                  </div>
+                )
+              : '-'}
           </div>
         )
       },
@@ -122,7 +129,7 @@ function getColumns(
       accessorKey: 'deliveryDate',
       header: 'تاریخ تحویل',
       cell: ({ row }) => (
-        <div className="text-right text-xs">
+        <div dir="ltr" className="text-right text-xs">
           {formatDate(row.getValue<number | null>('deliveryDate'))}
         </div>
       ),

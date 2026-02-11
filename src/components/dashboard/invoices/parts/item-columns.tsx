@@ -230,7 +230,7 @@ function SellQtyCell({ index, namePrefix }: { index: number, namePrefix: string 
             value={f.value == null ? '' : (typeof f.value === 'number' ? f.value : Number(f.value))}
             onChange={e => f.onChange(e.target.value === '' ? null : Number(e.target.value))}
             onBlur={f.onBlur}
-            className="text-right w-full"
+            className="text-right w-16 md:w-20"
             aria-invalid={fieldState.invalid}
             aria-describedby={fieldState.error ? errorId : undefined}
           />
@@ -359,7 +359,7 @@ export function useBuyColumns(): FieldArrayTableColumn[] {
                   placeholder="تعداد"
                   value={f.value == null ? '' : (typeof f.value === 'number' ? f.value : Number(f.value))}
                   onChange={e => f.onChange(e.target.value === '' ? null : Number(e.target.value))}
-                  className="text-right w-full"
+                  className="text-right w-16 md:w-20"
                   aria-invalid={fieldState.invalid}
                   aria-describedby={fieldState.error ? errorId : undefined}
                 />

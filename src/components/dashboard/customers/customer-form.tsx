@@ -81,7 +81,7 @@ function CustomerForm({ customer, onSuccess }: CustomerFormProps) {
       name: values.name.trim(),
       gender: values.gender || undefined,
       phone: values.phone.trim() || undefined,
-      birthDate: values.birthDate ? (() => { const d = parseLocalDate(values.birthDate); return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12, 0, 0); })() : undefined,
+      birthDate: values.birthDate ? new Date(parseLocalDate(values.birthDate).getFullYear(), parseLocalDate(values.birthDate).getMonth(), parseLocalDate(values.birthDate).getDate(), 12, 0, 0) : undefined,
       address: values.address.trim() || undefined,
       isPartner: values.isPartner,
     })
@@ -191,7 +191,8 @@ function CustomerForm({ customer, onSuccess }: CustomerFormProps) {
                           captionLayout="dropdown"
                           selected={selectedDate}
                           onSelect={(date) => {
-                            if (!date) return
+                            if (!date)
+                              return
                             field.onChange(toLocalDateString(date))
                             document.getElementById('customer-form-birthDate')?.click()
                           }}

@@ -8,6 +8,7 @@ import {
   useReactTable,
 } from '@tanstack/react-table'
 import { useMemo, useState } from 'react'
+import { Link } from 'react-router'
 import { toast } from 'sonner'
 import DeleteDialog from '@/components/delete-dialog'
 import TablePagination from '@/components/table-pagination'
@@ -34,7 +35,12 @@ function getColumns(): ColumnDef<ICustomer>[] {
       header: 'نام',
       cell: ({ row }) => (
         <div className="text-right text-xs">
-          {row.getValue('name')}
+          <Link
+            to={`/dashboard/customers/${row.original.id}`}
+            className="font-semibold text-primary hover:underline"
+          >
+            {row.getValue('name')}
+          </Link>
         </div>
       ),
     },

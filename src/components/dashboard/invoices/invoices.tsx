@@ -32,17 +32,6 @@ type IInvoice = ApiClientOutputs['invoices']['getInvoices']['data'][number]
 type ICustomer = ApiClientOutputs['customers']['getCustomers']['data'][number]
 type IBank = ApiClientOutputs['banks']['getBanks']['data'][number]
 
-function formatDate(value: number | null | undefined) {
-  if (!value)
-    return '-'
-  try {
-    return format(new Date(value), 'yyyy/MM/dd : HH:mm')
-  }
-  catch {
-    return '-'
-  }
-}
-
 function formatCurrency(value: number | null | undefined) {
   if (value == null)
     return '-'
@@ -120,8 +109,8 @@ function getColumns(
       accessorKey: 'createdDate',
       header: 'تاریخ ایجاد',
       cell: ({ row }) => (
-        <div className="text-right text-xs">
-          {formatDate(row.getValue<number | null>('createdDate'))}
+        <div dir="ltr" className="text-right text-xs">
+          {row.original.createdDate.toLocaleDateString('fa-IR')}
         </div>
       ),
     },
@@ -130,7 +119,8 @@ function getColumns(
       header: 'تاریخ تحویل',
       cell: ({ row }) => (
         <div dir="ltr" className="text-right text-xs">
-          {formatDate(row.getValue<number | null>('deliveryDate'))}
+          {row.original.createdDate.toLocaleDateString('fa-IR')}
+
         </div>
       ),
     },

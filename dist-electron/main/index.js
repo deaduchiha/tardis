@@ -101,6 +101,8 @@ const invoices$1 = sqliteTable("invoices", {
   description: text(),
   // type: sell | service | repair | buy
   type: text().notNull(),
+  // When type is repair: true = consumable (expense, decreases bank), false = income
+  repairIsConsumable: integer({ mode: "boolean" }).default(false),
   status: text().notNull().default("draft"),
   // draft | paid | canceled
   customerId: integer().references(() => customers$1.id),
@@ -461,8 +463,9 @@ const getSummary = authMiddleware.input(analyticsFilterInput).handler(async ({ i
   const list = await db.select().from(invoices$1).where(where);
   let totalAmount = 0;
   let totalDiscount = 0;
-  let totalPaid = 0;
   let totalOutstanding = 0;
+  let totalIncome = 0;
+  let totalExpense = 0;
   const byType = {};
   const byDay = {};
   for (const inv of list) {
@@ -472,8 +475,12 @@ const getSummary = authMiddleware.input(analyticsFilterInput).handler(async ({ i
     const outstanding = total - paid;
     totalAmount += total;
     totalDiscount += discount;
-    totalPaid += paid;
     totalOutstanding += outstanding;
+    const isExpense = inv.type === "buy" || inv.type === "repair" && Boolean(inv.repairIsConsumable);
+    if (isExpense)
+      totalExpense += paid;
+    else
+      totalIncome += paid;
     const tKey = inv.type;
     if (!byType[tKey]) {
       byType[tKey] = {
@@ -497,13 +504,16 @@ const getSummary = authMiddleware.input(analyticsFilterInput).handler(async ({ i
       byDay[dayKey].count += 1;
     }
   }
+  const netPaid = totalIncome - totalExpense;
   return {
     success: true,
     summary: {
       totalAmount,
       totalDiscount,
-      totalPaid,
-      totalOutstanding
+      totalPaid: netPaid,
+      totalOutstanding,
+      totalIncome,
+      totalExpense
     },
     byType: Object.values(byType),
     byDay: Object.values(byDay).sort((a, b) => a.date.localeCompare(b.date))
@@ -575,7 +585,17 @@ const getBankAnalytics = authMiddleware.input(
   const baseCond = eq(invoices$1.bankId, banks$1.id);
   const allConds = conds.length ? and(baseCond, ...conds) : baseCond;
   const invoiceCount = sql`count(${invoices$1.id})`.as("invoiceCount");
-  const totalIn = sql`coalesce(sum(${invoices$1.paidAmount}), 0)`.as("totalIn");
+  const totalIn = sql`
+      coalesce(sum(
+        case
+          when ${invoices$1.type} in ('sell','service') then ${invoices$1.paidAmount}
+          when ${invoices$1.type} = 'repair' and (${invoices$1.repairIsConsumable} = 0 or ${invoices$1.repairIsConsumable} is null) then ${invoices$1.paidAmount}
+          when ${invoices$1.type} = 'repair' and ${invoices$1.repairIsConsumable} = 1 then -${invoices$1.paidAmount}
+          when ${invoices$1.type} = 'buy' then -${invoices$1.paidAmount}
+          else 0
+        end
+      ), 0)
+    `.as("totalIn");
   const rows = await db.select({
     id: banks$1.id,
     name: banks$1.name,
@@ -1104,6 +1124,7 @@ const createOrUpdateInvoiceInput = z.object({
   paidAmount: z.coerce.number().int().min(0).default(0),
   description: z.string().trim().optional(),
   type: z.enum(["sell", "service", "repair", "buy"]),
+  repairIsConsumable: z.boolean().optional(),
   customerId: z.coerce.number().int().min(1).optional(),
   bankId: z.coerce.number().int().min(1).optional(),
   status: z.enum(["draft", "paid", "canceled"]).optional(),
@@ -1177,13 +1198,16 @@ const createOrUpdateInvoice = authMiddleware.input(createOrUpdateInvoiceInput).h
     const now = /* @__PURE__ */ new Date();
     const createdDate = input.createdDate ?? now;
     let invoiceId;
+    let savedInvoice;
     if (isUpdate) {
+      const repairIsConsumableValue = input.type === "repair" && input.repairIsConsumable !== void 0 ? input.repairIsConsumable : originalInvoice?.repairIsConsumable ?? false;
       const [existing] = await tx.update(invoices$1).set({
         deliveryDate: input.deliveryDate ?? null,
         discount,
         paidAmount: input.paidAmount ?? 0,
         description: input.description,
         type: input.type,
+        repairIsConsumable: repairIsConsumableValue,
         status: input.status ?? "draft",
         customerId: input.customerId,
         bankId: input.bankId,
@@ -1193,6 +1217,7 @@ const createOrUpdateInvoice = authMiddleware.input(createOrUpdateInvoiceInput).h
         throw new ORPCError("NOT_FOUND", { message: "Invoice not found" });
       }
       invoiceId = existing.id;
+      savedInvoice = existing;
       await tx.delete(invoiceItems).where(eq(invoiceItems.invoiceId, invoiceId));
     } else {
       const [created] = await tx.insert(invoices$1).values({
@@ -1202,6 +1227,7 @@ const createOrUpdateInvoice = authMiddleware.input(createOrUpdateInvoiceInput).h
         paidAmount: input.paidAmount ?? 0,
         description: input.description,
         type: input.type,
+        repairIsConsumable: input.repairIsConsumable ?? false,
         status: input.status ?? "draft",
         customerId: input.customerId,
         bankId: input.bankId,
@@ -1211,6 +1237,7 @@ const createOrUpdateInvoice = authMiddleware.input(createOrUpdateInvoiceInput).h
         throw new ORPCError("INTERNAL_SERVER_ERROR", { message: "Failed to create invoice" });
       }
       invoiceId = created.id;
+      savedInvoice = created;
     }
     const itemsToInsert = [];
     for (const item of serviceItems) {
@@ -1329,19 +1356,25 @@ const createOrUpdateInvoice = authMiddleware.input(createOrUpdateInvoiceInput).h
       }
     }
     const bankBalanceChanges = /* @__PURE__ */ new Map();
-    const computeSignedAmount = (type, paid) => {
+    const computeSignedAmount = (type, paid, repairIsConsumable) => {
       if (paid <= 0)
         return 0;
-      if (type === "sell" || type === "service" || type === "repair")
+      if (type === "sell" || type === "service")
         return paid;
+      if (type === "repair") {
+        const isConsumable = repairIsConsumable === true || repairIsConsumable === 1;
+        return isConsumable ? -paid : paid;
+      }
       if (type === "buy")
         return -paid;
       return 0;
     };
     if (originalInvoice && originalInvoice.bankId != null) {
+      const previousRepairConsumable = originalInvoice.type === "repair" ? Boolean(originalInvoice.repairIsConsumable) : false;
       const previousSigned = computeSignedAmount(
         originalInvoice.type,
-        originalInvoice.paidAmount ?? 0
+        originalInvoice.paidAmount ?? 0,
+        previousRepairConsumable
       );
       if (previousSigned !== 0) {
         bankBalanceChanges.set(
@@ -1350,16 +1383,17 @@ const createOrUpdateInvoice = authMiddleware.input(createOrUpdateInvoiceInput).h
         );
       }
     }
-    const updatedInvoice = await tx.select().from(invoices$1).where(eq(invoices$1.id, invoiceId)).get();
-    if (updatedInvoice && updatedInvoice.bankId != null) {
+    if (savedInvoice.bankId != null) {
+      const repairConsumable = savedInvoice.type === "repair" ? input.repairIsConsumable !== void 0 ? input.repairIsConsumable : Boolean(savedInvoice.repairIsConsumable) : false;
       const newSigned = computeSignedAmount(
-        updatedInvoice.type,
-        updatedInvoice.paidAmount ?? 0
+        savedInvoice.type,
+        savedInvoice.paidAmount ?? 0,
+        repairConsumable
       );
       if (newSigned !== 0) {
         bankBalanceChanges.set(
-          updatedInvoice.bankId,
-          (bankBalanceChanges.get(updatedInvoice.bankId) ?? 0) + newSigned
+          savedInvoice.bankId,
+          (bankBalanceChanges.get(savedInvoice.bankId) ?? 0) + newSigned
         );
       }
     }
@@ -1381,7 +1415,7 @@ const createOrUpdateInvoice = authMiddleware.input(createOrUpdateInvoiceInput).h
     const items = await tx.select().from(invoiceItems).where(eq(invoiceItems.invoiceId, invoiceId));
     return {
       success: true,
-      invoice: updatedInvoice,
+      invoice: savedInvoice,
       items
     };
   });
@@ -1425,10 +1459,9 @@ const cancelInvoice = authMiddleware.input(z.object({
     if (paidAmount > 0 && invoice.bankId != null) {
       const bank = await tx.select().from(banks$1).where(eq(banks$1.id, invoice.bankId)).get();
       if (bank) {
-        const sign = invoice.type === "sell" || invoice.type === "service" || invoice.type === "repair" ? -1 : invoice.type === "buy" ? 1 : 0;
-        if (sign !== 0) {
-          await tx.update(banks$1).set({ balance: bank.balance + sign * paidAmount }).where(eq(banks$1.id, bank.id));
-        }
+        const wasExpense = invoice.type === "buy" || invoice.type === "repair" && Boolean(invoice.repairIsConsumable);
+        const sign = wasExpense ? 1 : -1;
+        await tx.update(banks$1).set({ balance: bank.balance + sign * paidAmount }).where(eq(banks$1.id, bank.id));
       }
     }
     const [updated] = await tx.update(invoices$1).set({ status: "canceled" }).where(eq(invoices$1.id, input.id)).returning();

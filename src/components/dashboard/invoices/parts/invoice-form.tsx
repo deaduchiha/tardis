@@ -74,6 +74,7 @@ export function InvoiceForm({ invoice, onSuccess }: InvoiceFormProps) {
     const payload: CreateOrUpdateInvoiceInput = {
       id: invoice?.id,
       type: values.type,
+      repairIsConsumable: values.type === 'repair' ? (values.repairIsConsumable ?? false) : undefined,
       customerId: values.customerId ?? undefined,
       bankId: values.bankId ?? undefined,
       createdDate: (() => {

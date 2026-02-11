@@ -1,0 +1,1 @@
+ALTER TABLE `invoices` ADD `repairIsConsumable` integer DEFAULT false;

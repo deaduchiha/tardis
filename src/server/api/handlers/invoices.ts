@@ -84,6 +84,7 @@ const createOrUpdateInvoiceInput = z.object({
   paidAmount: z.coerce.number().int().min(0).default(0),
   description: z.string().trim().optional(),
   type: z.enum(['sell', 'service', 'repair', 'buy']),
+  repairIsConsumable: z.boolean().optional(),
   customerId: z.coerce.number().int().min(1).optional(),
   bankId: z.coerce.number().int().min(1).optional(),
   status: z.enum(['draft', 'paid', 'canceled']).optional(),
@@ -191,8 +192,15 @@ const createOrUpdateInvoice = authMiddleware
       const createdDate = input.createdDate ?? now
 
       let invoiceId: number
+      let savedInvoice: (typeof invoices.$inferSelect)
 
       if (isUpdate) {
+        // Preserve repairIsConsumable when not sent (e.g. تسویه button only sends status/paidAmount)
+        const repairIsConsumableValue =
+          input.type === 'repair' && input.repairIsConsumable !== undefined
+            ? input.repairIsConsumable
+            : (originalInvoice?.repairIsConsumable ?? false)
+
         const [existing] = await tx
           .update(invoices)
           .set({
@@ -201,6 +209,7 @@ const createOrUpdateInvoice = authMiddleware
             paidAmount: input.paidAmount ?? 0,
             description: input.description,
             type: input.type,
+            repairIsConsumable: repairIsConsumableValue,
             status: input.status ?? 'draft',
             customerId: input.customerId,
             bankId: input.bankId,
@@ -214,6 +223,7 @@ const createOrUpdateInvoice = authMiddleware
         }
 
         invoiceId = existing.id
+        savedInvoice = existing
 
         // Replace items for update
         await tx
@@ -230,6 +240,7 @@ const createOrUpdateInvoice = authMiddleware
             paidAmount: input.paidAmount ?? 0,
             description: input.description,
             type: input.type,
+            repairIsConsumable: input.repairIsConsumable ?? false,
             status: input.status ?? 'draft',
             customerId: input.customerId,
             bankId: input.bankId,
@@ -242,6 +253,7 @@ const createOrUpdateInvoice = authMiddleware
         }
 
         invoiceId = created.id
+        savedInvoice = created
       }
 
       // Insert items
@@ -403,21 +415,35 @@ const createOrUpdateInvoice = authMiddleware
       // so balances stay correct when editing invoices (amount, type, or bank).
       const bankBalanceChanges = new Map<number, number>()
 
-      const computeSignedAmount = (type: string, paid: number) => {
+      // Income = positive (add to bank), expense = negative (subtract from bank).
+      // Repair: consumable = expense (decrease balance), non-consumable = income (increase balance).
+      const computeSignedAmount = (
+        type: string,
+        paid: number,
+        repairIsConsumable?: boolean | number | null,
+      ) => {
         if (paid <= 0)
           return 0
-        if (type === 'sell' || type === 'service' || type === 'repair')
+        if (type === 'sell' || type === 'service')
           return paid
+        if (type === 'repair') {
+          const isConsumable = repairIsConsumable === true || repairIsConsumable === 1
+          return isConsumable ? -paid : paid
+        }
         if (type === 'buy')
           return -paid
         return 0
       }
 
-      // Reverse previous invoice effect when updating
+      // Reverse previous invoice effect when updating (use Boolean so DB 0/1 is correct)
       if (originalInvoice && originalInvoice.bankId != null) {
+        const previousRepairConsumable = originalInvoice.type === 'repair'
+          ? Boolean(originalInvoice.repairIsConsumable)
+          : false
         const previousSigned = computeSignedAmount(
           originalInvoice.type,
           originalInvoice.paidAmount ?? 0,
+          previousRepairConsumable,
         )
         if (previousSigned !== 0) {
           bankBalanceChanges.set(
@@ -427,22 +453,21 @@ const createOrUpdateInvoice = authMiddleware
         }
       }
 
-      const updatedInvoice = await tx
-        .select()
-        .from(invoices)
-        .where(eq(invoices.id, invoiceId))
-        .get()
-
-      // Apply new invoice effect (for both create and update), using the persisted values.
-      if (updatedInvoice && updatedInvoice.bankId != null) {
+      // Apply new invoice effect. For repair, use input.repairIsConsumable first (same request that just saved it).
+      // repairIsConsumable true = expense → decrease balance; false = income → increase balance.
+      if (savedInvoice.bankId != null) {
+        const repairConsumable = savedInvoice.type === 'repair'
+          ? (input.repairIsConsumable !== undefined ? input.repairIsConsumable : Boolean(savedInvoice.repairIsConsumable))
+          : false
         const newSigned = computeSignedAmount(
-          updatedInvoice.type,
-          updatedInvoice.paidAmount ?? 0,
+          savedInvoice.type,
+          savedInvoice.paidAmount ?? 0,
+          repairConsumable,
         )
         if (newSigned !== 0) {
           bankBalanceChanges.set(
-            updatedInvoice.bankId,
-            (bankBalanceChanges.get(updatedInvoice.bankId) ?? 0) + newSigned,
+            savedInvoice.bankId,
+            (bankBalanceChanges.get(savedInvoice.bankId) ?? 0) + newSigned,
           )
         }
       }
@@ -480,7 +505,7 @@ const createOrUpdateInvoice = authMiddleware
 
       return {
         success: true,
-        invoice: updatedInvoice,
+        invoice: savedInvoice,
         items,
       }
     })
@@ -544,7 +569,7 @@ const cancelInvoice = authMiddleware
         }
       }
 
-      // Reverse bank balance when canceling: subtract paid amount for sell/service/repair, add back for buy
+      // Reverse bank balance when canceling: reverse the effect (income was +, so cancel = -; expense was -, so cancel = +)
       const paidAmount = invoice.paidAmount ?? 0
       if (paidAmount > 0 && invoice.bankId != null) {
         const bank = await tx
@@ -553,13 +578,12 @@ const cancelInvoice = authMiddleware
           .where(eq(banks.id, invoice.bankId))
           .get()
         if (bank) {
-          const sign = invoice.type === 'sell' || invoice.type === 'service' || invoice.type === 'repair' ? -1 : invoice.type === 'buy' ? 1 : 0
-          if (sign !== 0) {
-            await tx
-              .update(banks)
-              .set({ balance: bank.balance + sign * paidAmount })
-              .where(eq(banks.id, bank.id))
-          }
+          const wasExpense = invoice.type === 'buy' || (invoice.type === 'repair' && Boolean(invoice.repairIsConsumable))
+          const sign = wasExpense ? 1 : -1
+          await tx
+            .update(banks)
+            .set({ balance: bank.balance + sign * paidAmount })
+            .where(eq(banks.id, bank.id))
         }
       }
 

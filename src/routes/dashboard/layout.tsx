@@ -1,19 +1,20 @@
 import type { LoaderFunctionArgs } from 'react-router'
 
-import { useEffect, useState } from 'react'
-import { Link, Outlet } from 'react-router'
-import { toast } from 'sonner'
+// import { useEffect, useState } from 'react'
+// import { Link, } from 'react-router'
+import { Outlet } from 'react-router'
+// import { toast } from 'sonner'
 import { AppSidebar } from '@/components/dashboard/app-sidebar'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
+// import {
+//   AlertDialog,
+//   AlertDialogAction,
+//   AlertDialogCancel,
+//   AlertDialogContent,
+//   AlertDialogDescription,
+//   AlertDialogFooter,
+//   AlertDialogHeader,
+//   AlertDialogTitle,
+// } from '@/components/ui/alert-dialog'
 import { Separator } from '@/components/ui/separator'
 import {
   SidebarInset,
@@ -21,27 +22,27 @@ import {
   SidebarTrigger,
 } from '@/components/ui/sidebar'
 import { userContext } from '@/middlewares/auth-middleware'
-import { api } from '@/server/api/client'
+// import { api } from '@/server/api/client'
 
 function DashboardLayout() {
-  const [showCurrenciesUpdatePrompt, setShowCurrenciesUpdatePrompt] = useState(false)
+  // const [showCurrenciesUpdatePrompt, setShowCurrenciesUpdatePrompt] = useState(false)
 
-  useEffect(() => {
-    if (typeof window === 'undefined')
-      return
+  // useEffect(() => {
+  //   if (typeof window === 'undefined')
+  //     return
 
-    // Only ask once per app session
-    if (sessionStorage.getItem('askedCurrenciesUpdate') === 'true')
-      return
+  //   // Only ask once per app session
+  //   if (sessionStorage.getItem('askedCurrenciesUpdate') === 'true')
+  //     return
 
-    // Only when we appear to be online
-    if (!navigator.onLine)
-      return
+  //   // Only when we appear to be online
+  //   if (!navigator.onLine)
+  //     return
 
-    sessionStorage.setItem('askedCurrenciesUpdate', 'true')
-    // eslint-disable-next-line react-hooks-extra/no-direct-set-state-in-use-effect
-    setShowCurrenciesUpdatePrompt(true)
-  }, [])
+  //   sessionStorage.setItem('askedCurrenciesUpdate', 'true')
+  //   // eslint-disable-next-line react-hooks-extra/no-direct-set-state-in-use-effect
+  //   setShowCurrenciesUpdatePrompt(true)
+  // }, [])
 
   return (
     <>
@@ -61,7 +62,7 @@ function DashboardLayout() {
             <Outlet />
           </main>
 
-          <AlertDialog open={showCurrenciesUpdatePrompt} onOpenChange={setShowCurrenciesUpdatePrompt}>
+          {/* <AlertDialog open={showCurrenciesUpdatePrompt} onOpenChange={setShowCurrenciesUpdatePrompt}>
             <AlertDialogContent size="sm" dir="rtl">
               <AlertDialogHeader>
                 <AlertDialogTitle>به‌روزرسانی قیمت ارزها</AlertDialogTitle>
@@ -93,7 +94,7 @@ function DashboardLayout() {
                 </AlertDialogCancel>
               </AlertDialogFooter>
             </AlertDialogContent>
-          </AlertDialog>
+          </AlertDialog> */}
         </SidebarInset>
       </SidebarProvider>
     </>

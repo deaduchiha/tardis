@@ -65,6 +65,8 @@ export const invoices = sqliteTable('invoices', {
   description: text(),
   // type: sell | service | repair | buy
   type: text().notNull(),
+  // When type is repair: true = consumable (expense, decreases bank), false = income
+  repairIsConsumable: integer({ mode: 'boolean' }).default(false),
   status: text().notNull().default('draft'), // draft | paid | canceled
   customerId: integer().references(() => customers.id),
   bankId: integer().references(() => banks.id),

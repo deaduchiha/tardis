@@ -26,6 +26,7 @@ export interface TradeItemValue {
 
 export interface InvoiceFormValues {
   type: InvoiceType
+  repairIsConsumable: boolean
   customerId: number | null
   bankId: number | null
   createdDate: string
@@ -46,6 +47,7 @@ export function mapDetailToValues(
 
   const base: InvoiceFormValues = {
     type: baseType,
+    repairIsConsumable: !!invoice?.repairIsConsumable,
     customerId: invoice?.customerId ?? null,
     bankId: invoice?.bankId ?? null,
     createdDate: formatDateForInput(invoice?.createdDate ?? new Date()),
@@ -98,6 +100,7 @@ export function mapDetailToValues(
 
   return {
     ...base,
+    repairIsConsumable: detail.invoice != null ? !!detail.invoice.repairIsConsumable : base.repairIsConsumable,
     serviceItems,
     repairItems,
     sellItems: sellItems.length ? sellItems : base.sellItems,

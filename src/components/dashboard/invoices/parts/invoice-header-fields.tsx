@@ -77,31 +77,54 @@ export function InvoiceHeaderFields({ banks, isSubmitting, isEdit }: InvoiceHead
     <>
       <div className="border p-4">
         <div className="grid gap-4 md:grid-cols-2">
-          <Controller
-            name="type"
-            control={control}
-            render={({ field }) => (
-              <Field>
-                <FieldLabel>نوع فاکتور</FieldLabel>
-                <FieldContent>
-                  <Select
-                    value={field.value}
-                    onValueChange={v => field.onChange(v as InvoiceType)}
+          <div className="space-y-3">
+            <Controller
+              name="type"
+              control={control}
+              render={({ field }) => (
+                <Field>
+                  <FieldLabel>نوع فاکتور</FieldLabel>
+                  <FieldContent>
+                    <Select
+                      value={field.value}
+                      onValueChange={v => field.onChange(v as InvoiceType)}
+                    >
+                      <SelectTrigger className="w-full text-right">
+                        <SelectValue placeholder="انتخاب نوع فاکتور" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="sell">فروش</SelectItem>
+                        <SelectItem value="service">سرویس</SelectItem>
+                        <SelectItem value="repair">تعمیر</SelectItem>
+                        <SelectItem value="buy">خرید</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </FieldContent>
+                </Field>
+              )}
+            />
+            {values.type === 'repair' && (
+              <Controller
+                name="repairIsConsumable"
+                control={control}
+                render={({ field }) => (
+                  <label
+                    htmlFor="invoice-repair-consumable"
+                    className="flex cursor-pointer items-center gap-2 rounded-md border border-border/60 bg-muted/30 px-3 py-2 text-xs transition-colors hover:bg-muted/50"
                   >
-                    <SelectTrigger className="w-full text-right">
-                      <SelectValue placeholder="انتخاب نوع فاکتور" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="sell">فروش</SelectItem>
-                      <SelectItem value="service">سرویس</SelectItem>
-                      <SelectItem value="repair">تعمیر</SelectItem>
-                      <SelectItem value="buy">خرید</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </FieldContent>
-              </Field>
+                    <input
+                      type="checkbox"
+                      id="invoice-repair-consumable"
+                      checked={field.value}
+                      onChange={e => field.onChange(e.target.checked)}
+                      className="h-4 w-4 rounded border-input"
+                    />
+                    <span>تعمیر مصرفی</span>
+                  </label>
+                )}
+              />
             )}
-          />
+          </div>
 
           <Controller
             name="bankId"

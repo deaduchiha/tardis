@@ -48,8 +48,9 @@ const getSummary = authMiddleware
 
     let totalAmount = 0
     let totalDiscount = 0
-    let totalPaid = 0
     let totalOutstanding = 0
+    let totalIncome = 0
+    let totalExpense = 0
 
     const byType: Record<string, { type: string, total: number }> = {}
     const byDay: Record<string, { date: string, total: number, count: number }> = {}
@@ -62,8 +63,14 @@ const getSummary = authMiddleware
 
       totalAmount += total
       totalDiscount += discount
-      totalPaid += paid
       totalOutstanding += outstanding
+
+      // Income vs expense: consumable repair and buy = expense (decrease bank/analytics)
+      const isExpense = inv.type === 'buy' || (inv.type === 'repair' && Boolean(inv.repairIsConsumable))
+      if (isExpense)
+        totalExpense += paid
+      else
+        totalIncome += paid
 
       const tKey = inv.type
       if (!byType[tKey]) {
@@ -90,13 +97,18 @@ const getSummary = authMiddleware
       }
     }
 
+    // totalPaid as net cash flow (income - expense) so consumable repair and buy reduce it
+    const netPaid = totalIncome - totalExpense
+
     return {
       success: true,
       summary: {
         totalAmount,
         totalDiscount,
-        totalPaid,
+        totalPaid: netPaid,
         totalOutstanding,
+        totalIncome,
+        totalExpense,
       },
       byType: Object.values(byType),
       byDay: Object.values(byDay).sort((a, b) => a.date.localeCompare(b.date)),
@@ -203,7 +215,18 @@ const getBankAnalytics = authMiddleware
     const allConds = conds.length ? and(baseCond, ...conds) : baseCond
 
     const invoiceCount = sql<number>`count(${invoices.id})`.as('invoiceCount')
-    const totalIn = sql<number>`coalesce(sum(${invoices.paidAmount}), 0)`.as('totalIn')
+    // Net inflow: + for sell/service/repair(non-consumable), - for buy/repair(consumable)
+    const totalIn = sql<number>`
+      coalesce(sum(
+        case
+          when ${invoices.type} in ('sell','service') then ${invoices.paidAmount}
+          when ${invoices.type} = 'repair' and (${invoices.repairIsConsumable} = 0 or ${invoices.repairIsConsumable} is null) then ${invoices.paidAmount}
+          when ${invoices.type} = 'repair' and ${invoices.repairIsConsumable} = 1 then -${invoices.paidAmount}
+          when ${invoices.type} = 'buy' then -${invoices.paidAmount}
+          else 0
+        end
+      ), 0)
+    `.as('totalIn')
 
     const rows = await db
       .select({

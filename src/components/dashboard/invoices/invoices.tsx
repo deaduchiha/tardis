@@ -295,6 +295,7 @@ function Invoices() {
       await api.invoices.createOrUpdateInvoice({
         id: detail.invoice.id,
         type: detail.invoice.type as any,
+        repairIsConsumable: detail.invoice.type === 'repair' ? !!detail.invoice.repairIsConsumable : undefined,
         customerId: detail.invoice.customerId ?? undefined,
         bankId: detail.invoice.bankId ?? undefined,
         discount: detail.invoice.discount ?? 0,

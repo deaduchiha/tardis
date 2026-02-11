@@ -10,7 +10,7 @@ import {
   YAxis,
 } from 'recharts'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { formatRial } from './utils'
+import { formatChartDateKey, formatRial, getInvoiceTypeLabel } from './utils'
 
 interface AnalyticsSummaryChartsProps {
   summaryLoading: boolean
@@ -20,6 +20,16 @@ interface AnalyticsSummaryChartsProps {
 
 export function AnalyticsSummaryCharts(props: AnalyticsSummaryChartsProps) {
   const { summaryLoading, byDay, byType } = props
+
+  const dayChartData = byDay.map(d => ({
+    ...d,
+    label: formatChartDateKey(d.date),
+  }))
+
+  const typeChartData = byType.map(t => ({
+    ...t,
+    label: getInvoiceTypeLabel(t.type),
+  }))
 
   return (
     <div className="space-y-4">
@@ -38,9 +48,9 @@ export function AnalyticsSummaryCharts(props: AnalyticsSummaryChartsProps) {
                 )
               : (
                   <ResponsiveContainer width="100%" height="100%">
-                    <LineChart data={byDay}>
+                    <LineChart data={dayChartData}>
                       <CartesianGrid strokeDasharray="3 3" />
-                      <XAxis dataKey="date" />
+                      <XAxis dataKey="label" />
                       <YAxis tickFormatter={v => formatRial(v as number)} />
                       <Tooltip
                         formatter={value => `${formatRial(value as number)} تومان`}
@@ -68,9 +78,9 @@ export function AnalyticsSummaryCharts(props: AnalyticsSummaryChartsProps) {
                 )
               : (
                   <ResponsiveContainer width="100%" height="100%">
-                    <LineChart data={byDay}>
+                    <LineChart data={dayChartData}>
                       <CartesianGrid strokeDasharray="3 3" />
-                      <XAxis dataKey="date" />
+                      <XAxis dataKey="label" />
                       <YAxis />
                       <Tooltip
                         formatter={value => `${value as number} فاکتور`}
@@ -98,9 +108,9 @@ export function AnalyticsSummaryCharts(props: AnalyticsSummaryChartsProps) {
                 )
               : (
                   <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={byType}>
+                    <BarChart data={typeChartData}>
                       <CartesianGrid strokeDasharray="3 3" />
-                      <XAxis dataKey="type" />
+                      <XAxis dataKey="label" />
                       <YAxis tickFormatter={v => formatRial(v as number)} />
                       <Tooltip
                         formatter={value => `${formatRial(value as number)} تومان`}
@@ -115,4 +125,3 @@ export function AnalyticsSummaryCharts(props: AnalyticsSummaryChartsProps) {
     </div>
   )
 }
-

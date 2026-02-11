@@ -1,13 +1,37 @@
 export function getDefaultDateRange() {
-  const to = new Date()
-  const from = new Date()
-  from.setDate(from.getDate() - 30)
-  const fmt = (d: Date) => d.toISOString().slice(0, 10)
-  return { from: fmt(from), to: fmt(to) }
+  // Default: no date limit (show all analytics)
+  return { from: '', to: '' }
 }
 
 export function formatRial(v: number) {
   return new Intl.NumberFormat('fa-IR').format(v)
+}
+
+export function formatChartDateKey(dateKey: string) {
+  if (!dateKey)
+    return '-'
+
+  const d = new Date(dateKey)
+  if (Number.isNaN(d.getTime()))
+    return dateKey
+
+  return d.toLocaleDateString('fa-IR')
+}
+
+export function getInvoiceTypeLabel(type: string | null | undefined) {
+  if (!type)
+    return '-'
+
+  if (type === 'sell')
+    return 'فروش'
+  if (type === 'service')
+    return 'خدمت'
+  if (type === 'repair')
+    return 'تعمیر'
+  if (type === 'buy')
+    return 'خرید'
+
+  return type
 }
 
 export function getProductCategoryLabel(category: string | null | undefined) {
@@ -30,15 +54,18 @@ export function formatLastInvoiceDate(value: unknown) {
 
   if (value instanceof Date) {
     d = value
-  } else if (typeof value === 'number') {
+  }
+  else if (typeof value === 'number') {
     // Heuristic: if it's in seconds, convert to ms
     const n = value > 0 && value < 1e12 ? value * 1000 : value
     d = new Date(n)
-  } else if (typeof value === 'string') {
+  }
+  else if (typeof value === 'string') {
     const asNumber = Number(value)
     if (!Number.isNaN(asNumber) && asNumber > 0 && asNumber < 1e12) {
       d = new Date(asNumber * 1000)
-    } else {
+    }
+    else {
       d = new Date(value)
     }
   }
@@ -48,4 +75,3 @@ export function formatLastInvoiceDate(value: unknown) {
 
   return d.toLocaleDateString('fa-IR')
 }
-

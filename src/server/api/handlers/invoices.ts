@@ -5,7 +5,7 @@ import z from 'zod'
 import { authMiddleware } from '@/server/api/middleware'
 import { db } from '@/server/db'
 import { listQueryInputSchema, runListQuery } from '@/server/db/list-query'
-import { banks, invoiceItems, invoices, productItems, products } from '@/server/db/schema'
+import { banks, customers, invoiceItems, invoices, productItems, products } from '@/server/db/schema'
 
 const getInvoices = authMiddleware
   .input(listQueryInputSchema(invoices))
@@ -17,9 +17,35 @@ const getInvoices = authMiddleware
       defaultSort: { field: 'id', direction: 'desc' },
     })
 
+    const customerIds = Array.from(
+      new Set(
+        items
+          .map(i => i.customerId)
+          .filter((id): id is number => id != null),
+      ),
+    )
+    let customerMap = new Map<number, { name: string, phone: string | null }>()
+    if (customerIds.length) {
+      const customerRows = await db
+        .select({ id: customers.id, name: customers.name, phone: customers.phone })
+        .from(customers)
+        .where(inArray(customers.id, customerIds))
+      customerMap = new Map(
+        customerRows.map(c => [c.id, { name: c.name, phone: c.phone ?? null }]),
+      )
+    }
+
+    const data = items.map((inv) => {
+      const customer = inv.customerId != null ? customerMap.get(inv.customerId) ?? null : null
+      return {
+        ...inv,
+        customer,
+      }
+    })
+
     return {
       success: true,
-      data: items,
+      data,
       pagination,
     }
   })

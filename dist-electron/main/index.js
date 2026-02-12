@@ -1109,9 +1109,28 @@ const getInvoices = authMiddleware.input(listQueryInputSchema(invoices$1)).handl
     searchColumns: ["description"],
     defaultSort: { field: "id", direction: "desc" }
   });
+  const customerIds = Array.from(
+    new Set(
+      items.map((i) => i.customerId).filter((id) => id != null)
+    )
+  );
+  let customerMap = /* @__PURE__ */ new Map();
+  if (customerIds.length) {
+    const customerRows = await db.select({ id: customers$1.id, name: customers$1.name, phone: customers$1.phone }).from(customers$1).where(inArray(customers$1.id, customerIds));
+    customerMap = new Map(
+      customerRows.map((c) => [c.id, { name: c.name, phone: c.phone ?? null }])
+    );
+  }
+  const data = items.map((inv) => {
+    const customer = inv.customerId != null ? customerMap.get(inv.customerId) ?? null : null;
+    return {
+      ...inv,
+      customer
+    };
+  });
   return {
     success: true,
-    data: items,
+    data,
     pagination
   };
 });

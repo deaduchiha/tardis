@@ -279,6 +279,43 @@ function getDbPaths() {
   console.log("Database path:", path2);
   return path2;
 }
+function getLogFilePath() {
+  const dbPath = getDbPaths();
+  const dir = path.dirname(dbPath);
+  return path.join(dir, "app.log");
+}
+function formatLine(level, parts) {
+  const ts = (/* @__PURE__ */ new Date()).toISOString();
+  const message = parts.map((p) => {
+    if (p instanceof Error)
+      return `${p.name}: ${p.message}`;
+    if (typeof p === "string")
+      return p;
+    try {
+      return JSON.stringify(p);
+    } catch {
+      return String(p);
+    }
+  }).join(" ");
+  return `[${ts}] [${level}] ${message}
+`;
+}
+function logInfo(...parts) {
+  const line = formatLine("INFO", parts);
+  try {
+    fs.appendFileSync(getLogFilePath(), line, "utf8");
+  } catch {
+  }
+  console.log(...parts);
+}
+function logError(...parts) {
+  const line = formatLine("ERROR", parts);
+  try {
+    fs.appendFileSync(getLogFilePath(), line, "utf8");
+  } catch {
+  }
+  console.error(...parts);
+}
 const CONTACTS_IMPORT_FLAG = "contacts_vcf_imported";
 function normalizeIranMobile(raw) {
   const digits = raw.replace(/\D/g, "");
@@ -334,41 +371,47 @@ function getDefaultContactsVcfPath() {
   return path.join(process$1.cwd(), "contacts.vcf");
 }
 async function runContactsImport(db2, vcfPath) {
-  const existing = await db2.select().from(seedFlags).where(eq(seedFlags.flag, CONTACTS_IMPORT_FLAG)).get();
-  if (existing)
-    return { ran: false, inserted: 0 };
-  const filePath = getDefaultContactsVcfPath();
-  if (!fs.existsSync(filePath))
-    return { ran: false, inserted: 0 };
-  const content = fs.readFileSync(filePath, "utf-8");
-  const entries = parseVcf(content);
-  const toInsert = [];
-  const seenPhones = /* @__PURE__ */ new Set();
-  for (const { name, phone } of entries) {
-    const normalized = normalizeIranMobile(phone);
-    if (!normalized || seenPhones.has(normalized))
-      continue;
-    seenPhones.add(normalized);
-    toInsert.push({
-      name: name.trim() || "بدون نام",
-      phone: normalized,
-      isPartner: name.toLowerCase().includes("hamkar")
-    });
-  }
-  let inserted = 0;
-  for (const row of toInsert) {
-    try {
-      await db2.insert(customers$1).values({
-        name: row.name,
-        phone: row.phone,
-        isPartner: row.isPartner
-      }).onConflictDoNothing({ target: customers$1.phone }).run();
-      inserted += 1;
-    } catch {
+  try {
+    const existing = await db2.select().from(seedFlags).where(eq(seedFlags.flag, CONTACTS_IMPORT_FLAG)).get();
+    if (existing)
+      return { ran: false, inserted: 0 };
+    const filePath = vcfPath ?? getDefaultContactsVcfPath();
+    if (!fs.existsSync(filePath))
+      return { ran: false, inserted: 0 };
+    const content = fs.readFileSync(filePath, "utf-8");
+    const entries = parseVcf(content);
+    const toInsert = [];
+    const seenPhones = /* @__PURE__ */ new Set();
+    for (const { name, phone } of entries) {
+      const normalized = normalizeIranMobile(phone);
+      if (!normalized || seenPhones.has(normalized))
+        continue;
+      seenPhones.add(normalized);
+      toInsert.push({
+        name: name.trim() || "بدون نام",
+        phone: normalized,
+        isPartner: name.toLowerCase().includes("hamkar")
+      });
     }
+    let inserted = 0;
+    for (const row of toInsert) {
+      try {
+        await db2.insert(customers$1).values({
+          name: row.name,
+          phone: row.phone,
+          isPartner: row.isPartner
+        }).onConflictDoNothing({ target: customers$1.phone }).run();
+        inserted += 1;
+      } catch {
+      }
+    }
+    await db2.insert(seedFlags).values({ flag: CONTACTS_IMPORT_FLAG }).run();
+    logInfo("Contacts import completed", { inserted });
+    return { ran: true, inserted };
+  } catch (err) {
+    logError("Contacts import error", err);
+    return { ran: false, inserted: 0 };
   }
-  await db2.insert(seedFlags).values({ flag: CONTACTS_IMPORT_FLAG }).run();
-  return { ran: true, inserted };
 }
 let db;
 function getMigrationsPath() {
@@ -384,21 +427,31 @@ async function initializeDb() {
     casing: "camelCase",
     schema
   });
-  await migrate(db, { migrationsFolder: getMigrationsPath() }).catch((err) => {
-    console.error("Migration failed:", err);
-    throw err;
-  });
-  await db.insert(users).values({
-    name: "admin",
-    username: "admin",
-    password: "admin123",
-    phoneNumber: "09120000000",
-    birthDate: /* @__PURE__ */ new Date("1990-01-01"),
-    gender: "male"
-  }).onConflictDoNothing().run();
-  await runContactsImport(db).catch((err) => {
-    console.error("Contacts import failed:", err);
-  });
+  let migrationsOk = false;
+  try {
+    await migrate(db, { migrationsFolder: getMigrationsPath() });
+    migrationsOk = true;
+  } catch (err) {
+    logError("Migration failed", err);
+  }
+  if (migrationsOk) {
+    try {
+      await db.insert(users).values({
+        name: "admin",
+        username: "admin",
+        password: "admin123",
+        phoneNumber: "09120000000",
+        birthDate: /* @__PURE__ */ new Date("1990-01-01"),
+        gender: "male"
+      }).onConflictDoNothing().run();
+      logInfo("Default admin user ensured");
+    } catch (err) {
+      logError("Default admin seed failed", err);
+    }
+    await runContactsImport(db).catch((err) => {
+      logError("Contacts import failed", err);
+    });
+  }
 }
 const JWT_SECRET = "i59Ly7s97wZo1ZhsE8NrNnVea9Yk/lMing6erVMAwTI=";
 const JWT_EXPIRES_IN = "30d";
@@ -2150,7 +2203,11 @@ function createWindow() {
   }
 }
 app.whenReady().then(async () => {
-  await initializeDb();
+  try {
+    await initializeDb();
+  } catch (err) {
+    logError("Failed to initialize database", err);
+  }
   electronApp.setAppUserModelId("com.electron");
   app.on("browser-window-created", (_, window) => {
     optimizer.watchWindowShortcuts(window);
@@ -2160,6 +2217,7 @@ app.whenReady().then(async () => {
     const [serverPort] = event.ports;
     handler.upgrade(serverPort);
     serverPort.start();
+    logInfo("ORPC server started");
   });
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0)
@@ -2171,4 +2229,3 @@ app.on("window-all-closed", () => {
     app.quit();
   }
 });
-app.on("ready", createWindow);

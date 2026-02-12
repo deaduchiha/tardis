@@ -69440,6 +69440,7 @@ function mapDetailToValues(invoice, detail) {
   const baseType = invoice?.type ?? "sell";
   const base = {
     type: baseType,
+    repairIsConsumable: !!invoice?.repairIsConsumable,
     customerId: invoice?.customerId ?? null,
     bankId: invoice?.bankId ?? null,
     createdDate: formatDateForInput(invoice?.createdDate ?? /* @__PURE__ */ new Date()),
@@ -69485,6 +69486,7 @@ function mapDetailToValues(invoice, detail) {
   }
   return {
     ...base,
+    repairIsConsumable: detail.invoice != null ? !!detail.invoice.repairIsConsumable : base.repairIsConsumable,
     serviceItems,
     repairItems,
     sellItems: sellItems.length ? sellItems : base.sellItems,
@@ -69498,7 +69500,7 @@ function sanitizeNumber(value2) {
   return Number.isNaN(n) ? void 0 : n;
 }
 function InvoiceHeaderFields({ banks, isSubmitting, isEdit }) {
-  const { control } = useFormContext();
+  const { control, reset } = useFormContext();
   const values = useWatch({ control });
   const {
     serviceItems = [],
@@ -69534,32 +69536,64 @@ function InvoiceHeaderFields({ banks, isSubmitting, isEdit }) {
   return /* @__PURE__ */ jsxRuntimeExports.jsxs(jsxRuntimeExports.Fragment, { children: [
     /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "border p-4", children: [
       /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "grid gap-4 md:grid-cols-2", children: [
-        /* @__PURE__ */ jsxRuntimeExports.jsx(
-          Controller,
-          {
-            name: "type",
-            control,
-            render: ({ field }) => /* @__PURE__ */ jsxRuntimeExports.jsxs(Field, { children: [
-              /* @__PURE__ */ jsxRuntimeExports.jsx(FieldLabel, { children: "نوع فاکتور" }),
-              /* @__PURE__ */ jsxRuntimeExports.jsx(FieldContent, { children: /* @__PURE__ */ jsxRuntimeExports.jsxs(
-                Select,
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "space-y-3", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsx(
+            Controller,
+            {
+              name: "type",
+              control,
+              render: ({ field }) => /* @__PURE__ */ jsxRuntimeExports.jsxs(Field, { children: [
+                /* @__PURE__ */ jsxRuntimeExports.jsx(FieldLabel, { children: "نوع فاکتور" }),
+                /* @__PURE__ */ jsxRuntimeExports.jsx(FieldContent, { children: /* @__PURE__ */ jsxRuntimeExports.jsxs(
+                  Select,
+                  {
+                    value: field.value,
+                    onValueChange: (v) => {
+                      field.onChange(v);
+                      reset();
+                    },
+                    children: [
+                      /* @__PURE__ */ jsxRuntimeExports.jsx(SelectTrigger, { className: "w-full text-right", children: /* @__PURE__ */ jsxRuntimeExports.jsx(SelectValue, { placeholder: "انتخاب نوع فاکتور" }) }),
+                      /* @__PURE__ */ jsxRuntimeExports.jsxs(SelectContent, { children: [
+                        /* @__PURE__ */ jsxRuntimeExports.jsx(SelectItem, { value: "sell", children: "فروش" }),
+                        /* @__PURE__ */ jsxRuntimeExports.jsx(SelectItem, { value: "service", children: "سرویس" }),
+                        /* @__PURE__ */ jsxRuntimeExports.jsx(SelectItem, { value: "repair", children: "تعمیر" }),
+                        /* @__PURE__ */ jsxRuntimeExports.jsx(SelectItem, { value: "buy", children: "خرید" })
+                      ] })
+                    ]
+                  }
+                ) })
+              ] })
+            }
+          ),
+          values.type === "repair" && /* @__PURE__ */ jsxRuntimeExports.jsx(
+            Controller,
+            {
+              name: "repairIsConsumable",
+              control,
+              render: ({ field }) => /* @__PURE__ */ jsxRuntimeExports.jsxs(
+                "label",
                 {
-                  value: field.value,
-                  onValueChange: (v) => field.onChange(v),
+                  htmlFor: "invoice-repair-consumable",
+                  className: "flex cursor-pointer items-center gap-2 rounded-md border border-border/60 bg-muted/30 px-3 py-2 text-xs transition-colors hover:bg-muted/50",
                   children: [
-                    /* @__PURE__ */ jsxRuntimeExports.jsx(SelectTrigger, { className: "w-full text-right", children: /* @__PURE__ */ jsxRuntimeExports.jsx(SelectValue, { placeholder: "انتخاب نوع فاکتور" }) }),
-                    /* @__PURE__ */ jsxRuntimeExports.jsxs(SelectContent, { children: [
-                      /* @__PURE__ */ jsxRuntimeExports.jsx(SelectItem, { value: "sell", children: "فروش" }),
-                      /* @__PURE__ */ jsxRuntimeExports.jsx(SelectItem, { value: "service", children: "سرویس" }),
-                      /* @__PURE__ */ jsxRuntimeExports.jsx(SelectItem, { value: "repair", children: "تعمیر" }),
-                      /* @__PURE__ */ jsxRuntimeExports.jsx(SelectItem, { value: "buy", children: "خرید" })
-                    ] })
+                    /* @__PURE__ */ jsxRuntimeExports.jsx(
+                      "input",
+                      {
+                        type: "checkbox",
+                        id: "invoice-repair-consumable",
+                        checked: field.value,
+                        onChange: (e) => field.onChange(e.target.checked),
+                        className: "h-4 w-4 rounded border-input"
+                      }
+                    ),
+                    /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: "تعمیر مصرفی" })
                   ]
                 }
-              ) })
-            ] })
-          }
-        ),
+              )
+            }
+          )
+        ] }),
         /* @__PURE__ */ jsxRuntimeExports.jsx(
           Controller,
           {
@@ -69692,47 +69726,75 @@ function InvoiceHeaderFields({ banks, isSubmitting, isEdit }) {
           {
             name: "paidAmount",
             control,
-            render: ({ field }) => /* @__PURE__ */ jsxRuntimeExports.jsxs(Field, { children: [
-              /* @__PURE__ */ jsxRuntimeExports.jsx(FieldLabel, { children: "مبلغ پرداخت‌شده" }),
-              /* @__PURE__ */ jsxRuntimeExports.jsx(FieldContent, { children: /* @__PURE__ */ jsxRuntimeExports.jsx(
-                Input,
-                {
-                  type: "number",
-                  inputMode: "numeric",
-                  value: field.value ?? "",
-                  onChange: (e) => field.onChange(e.target.value === "" ? null : Number(e.target.value)),
-                  className: "text-right"
-                }
-              ) })
+            rules: {
+              validate: (v) => {
+                const paid = sanitizeNumber(v) ?? 0;
+                if (paid < 0)
+                  return "مبلغ پرداخت نمی‌تواند منفی باشد";
+                if (paid > invoiceTotal)
+                  return `مبلغ پرداخت نمی‌تواند بیشتر از مبلغ نهایی (${invoiceTotal.toLocaleString("fa-IR")}) باشد`;
+                return true;
+              }
+            },
+            render: ({ field, fieldState }) => /* @__PURE__ */ jsxRuntimeExports.jsxs(Field, { "data-invalid": fieldState.invalid, children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx(FieldLabel, { htmlFor: "invoice-paidAmount", children: "مبلغ پرداخت‌شده" }),
+              /* @__PURE__ */ jsxRuntimeExports.jsxs(FieldContent, { children: [
+                /* @__PURE__ */ jsxRuntimeExports.jsx(
+                  Input,
+                  {
+                    id: "invoice-paidAmount",
+                    type: "number",
+                    inputMode: "numeric",
+                    min: 0,
+                    max: invoiceTotal,
+                    value: field.value ?? "",
+                    onChange: (e) => field.onChange(e.target.value === "" ? null : Number(e.target.value)),
+                    className: "text-right",
+                    "aria-invalid": fieldState.invalid,
+                    "aria-describedby": fieldState.error ? "invoice-paidAmount-error" : void 0
+                  }
+                ),
+                /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { className: "mt-1 text-[11px] text-muted-foreground", children: [
+                  "حداکثر:",
+                  " ",
+                  /* @__PURE__ */ jsxRuntimeExports.jsx("span", { dir: "ltr", children: invoiceTotal.toLocaleString("fa-IR") }),
+                  " ",
+                  "تومان"
+                ] }),
+                fieldState.error?.message && /* @__PURE__ */ jsxRuntimeExports.jsx("p", { id: "invoice-paidAmount-error", className: "mt-1 text-[11px] text-destructive", role: "alert", children: fieldState.error.message })
+              ] })
             ] })
           }
         )
       ] }),
-      /* @__PURE__ */ jsxRuntimeExports.jsxs(Field, { className: "mt-4 border p-2", children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsxs(Field, { className: "mt-4 border p-3", children: [
         /* @__PURE__ */ jsxRuntimeExports.jsx(FieldLabel, { children: "خلاصه مبالغ فاکتور" }),
-        /* @__PURE__ */ jsxRuntimeExports.jsx(FieldContent, { children: /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex flex-wrap gap-4 text-[11px] md:text-xs", children: [
-          /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { children: [
-            "جمع آیتم‌ها:",
-            " ",
-            /* @__PURE__ */ jsxRuntimeExports.jsx("strong", { children: new Intl.NumberFormat("fa-IR").format(itemsTotal) }),
-            " ",
-            "تومان"
+        /* @__PURE__ */ jsxRuntimeExports.jsxs(FieldContent, { className: "space-y-2", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex flex-wrap gap-x-4 gap-y-1 text-[11px] md:text-xs", children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { children: [
+              "جمع آیتم‌ها:",
+              " ",
+              /* @__PURE__ */ jsxRuntimeExports.jsx("strong", { dir: "ltr", children: itemsTotal.toLocaleString("fa-IR") }),
+              " ",
+              "تومان"
+            ] }),
+            /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { children: [
+              "مبلغ نهایی (بعد از تخفیف):",
+              " ",
+              /* @__PURE__ */ jsxRuntimeExports.jsx("strong", { dir: "ltr", children: invoiceTotal.toLocaleString("fa-IR") }),
+              " ",
+              "تومان"
+            ] }),
+            /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { children: [
+              "مانده پرداخت:",
+              " ",
+              /* @__PURE__ */ jsxRuntimeExports.jsx("strong", { className: paidValue > invoiceTotal ? "text-destructive" : "", dir: "ltr", children: remaining.toLocaleString("fa-IR") }),
+              " ",
+              "تومان"
+            ] })
           ] }),
-          /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { children: [
-            "مبلغ نهایی (بعد از تخفیف):",
-            " ",
-            /* @__PURE__ */ jsxRuntimeExports.jsx("strong", { children: new Intl.NumberFormat("fa-IR").format(invoiceTotal) }),
-            " ",
-            "تومان"
-          ] }),
-          /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { children: [
-            "مانده پرداخت:",
-            " ",
-            /* @__PURE__ */ jsxRuntimeExports.jsx("strong", { children: new Intl.NumberFormat("fa-IR").format(remaining) }),
-            " ",
-            "تومان"
-          ] })
-        ] }) })
+          paidValue > invoiceTotal && /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-[11px] text-destructive", role: "alert", children: "مبلغ پرداخت‌شده بیشتر از مبلغ نهایی است. لطفاً مبلغ پرداخت را کاهش دهید." })
+        ] })
       ] })
     ] }),
     /* @__PURE__ */ jsxRuntimeExports.jsx(Field, { orientation: "horizontal", className: "mt-4 gap-2", children: /* @__PURE__ */ jsxRuntimeExports.jsx(Button$1, { type: "submit", disabled: isSubmitting, children: isEdit ? "ثبت تغییرات" : "ثبت فاکتور" }) })
@@ -69751,53 +69813,78 @@ function FieldArrayTable({
   addRowLabel = "افزودن ردیف",
   removeRowLabel = "حذف آخرین ردیف"
 }) {
-  return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "space-y-3", children: [
-    /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "space-y-1", children: [
-      /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-xs font-semibold", children: title }),
-      description && /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-[11px] text-muted-foreground", children: description })
+  const hasRows = fields.length > 0;
+  return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "border border-border bg-background", dir: "rtl", children: [
+    /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "border-b border-border px-4 py-3", children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsx("h3", { className: "text-sm font-semibold text-foreground", children: title }),
+      description && /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "mt-1 text-xs text-muted-foreground", children: description })
     ] }),
-    /* @__PURE__ */ jsxRuntimeExports.jsxs(Table, { className: "border", dir: "rtl", children: [
-      /* @__PURE__ */ jsxRuntimeExports.jsx(TableHeader, { children: /* @__PURE__ */ jsxRuntimeExports.jsx(TableRow, { children: columns.map((col) => /* @__PURE__ */ jsxRuntimeExports.jsx(TableHead, { className: "text-right text-[11px] text-muted-foreground", children: col.header }, col.header)) }) }),
-      /* @__PURE__ */ jsxRuntimeExports.jsx(TableBody, { children: fields.length === 0 ? /* @__PURE__ */ jsxRuntimeExports.jsx(TableRow, { children: /* @__PURE__ */ jsxRuntimeExports.jsx(
-        TableCell,
+    !hasRows ? /* @__PURE__ */ jsxRuntimeExports.jsx(
+      "div",
+      {
+        className: "flex flex-col items-center justify-center border-b border-border border-dashed bg-muted/20 py-12 px-4 text-center",
+        role: "status",
+        children: /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-sm text-muted-foreground", children: emptyMessage })
+      }
+    ) : /* @__PURE__ */ jsxRuntimeExports.jsx("ul", { className: "divide-y divide-border", children: fields.map((field, index2) => {
+      const rowInvalid = getRowInvalid?.(index2) ?? false;
+      return /* @__PURE__ */ jsxRuntimeExports.jsx(
+        "li",
         {
-          colSpan: columns.length,
-          className: "h-16 text-center text-[11px] text-muted-foreground",
-          children: emptyMessage
+          "data-invalid": rowInvalid || void 0,
+          className: `px-4 py-4 transition-colors ${rowInvalid ? "bg-destructive/5" : "bg-background"}`,
+          children: /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "grid grid-cols-1 gap-4 min-w-0 sm:grid-cols-2 lg:grid-cols-3", children: columns.map((col) => /* @__PURE__ */ jsxRuntimeExports.jsxs(
+            "div",
+            {
+              className: "flex flex-col gap-1.5 min-w-0",
+              children: [
+                /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-xs font-medium text-muted-foreground", children: col.header }),
+                /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "min-w-0 [&:has(textarea)]:min-w-[200px]", children: col.render({
+                  index: index2,
+                  namePrefix,
+                  field
+                }) })
+              ]
+            },
+            col.header
+          )) })
+        },
+        field.id
+      );
+    }) }),
+    /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-2 border-t border-border bg-muted/10 px-4 py-2", children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsxs(
+        Button$1,
+        {
+          type: "button",
+          variant: "default",
+          size: "sm",
+          onClick: onAppend,
+          className: "gap-1.5",
+          children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx(p, { className: "size-3.5", "aria-hidden": true }),
+            addRowLabel
+          ]
         }
-      ) }) : fields.map((field, index2) => {
-        const rowInvalid = getRowInvalid?.(index2) ?? false;
-        return /* @__PURE__ */ jsxRuntimeExports.jsx(
-          TableRow,
-          {
-            "data-invalid": rowInvalid || void 0,
-            className: rowInvalid ? "bg-destructive/5" : void 0,
-            children: columns.map((col) => /* @__PURE__ */ jsxRuntimeExports.jsx(TableCell, { className: "p-2", children: col.render({
-              index: index2,
-              namePrefix,
-              field
-            }) }, col.header))
-          },
-          field.id
-        );
-      }) })
-    ] }),
-    /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex justify-between gap-2", children: [
-      /* @__PURE__ */ jsxRuntimeExports.jsx(Button$1, { type: "button", variant: "outline", size: "sm", onClick: onAppend, children: addRowLabel }),
-      fields.length > 1 && /* @__PURE__ */ jsxRuntimeExports.jsx(
+      ),
+      hasRows && fields.length > 1 && /* @__PURE__ */ jsxRuntimeExports.jsxs(
         Button$1,
         {
           type: "button",
           variant: "ghost",
           size: "sm",
           onClick: onRemoveLast,
-          children: removeRowLabel
+          className: "gap-1.5 text-muted-foreground hover:text-destructive hover:bg-destructive/10",
+          children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx(V6, { className: "size-3.5", "aria-hidden": true }),
+            removeRowLabel
+          ]
         }
       )
     ] })
   ] });
 }
-function ProductPicker({ name, errorId, onSelect }) {
+function ProductPicker({ name, errorId, onProductSelect, onSelect }) {
   const { control } = useFormContext();
   const [open, setOpen] = reactExports.useState(false);
   const [searchTerm, setSearchTerm] = reactExports.useState("");
@@ -69825,8 +69912,10 @@ function ProductPicker({ name, errorId, onSelect }) {
         ProductPickerUI,
         {
           value: field.value,
-          onChange: (id) => {
+          onChange: (id, product) => {
             field.onChange(id);
+            if (product != null)
+              onProductSelect?.({ price: product.price });
             onSelect?.();
           },
           invalid: fieldState.invalid,
@@ -69921,7 +70010,7 @@ function ProductPickerUI({
                   type: "button",
                   className: "flex w-full cursor-pointer items-center rounded-sm px-2 py-2 text-right text-xs hover:bg-muted",
                   onClick: () => {
-                    onChange(null);
+                    onChange(null, void 0);
                     setOpen(false);
                   },
                   children: "پاک کردن"
@@ -69935,7 +70024,7 @@ function ProductPickerUI({
                   type: "button",
                   className: "flex w-full cursor-pointer items-center rounded-sm px-2 py-2 text-right text-xs hover:bg-muted",
                   onClick: () => {
-                    onChange(p2.id);
+                    onChange(p2.id, p2);
                     setOpen(false);
                   },
                   children: [
@@ -70041,7 +70130,7 @@ function useRepairColumns() {
             rules: {
               validate: (v) => typeof v === "string" && v.trim() !== "" ? true : "نام تعمیر را وارد کنید"
             },
-            render: ({ field: f, fieldState }) => /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "space-y-1", children: [
+            render: ({ field: f, fieldState }) => /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "space-y-1 min-w-[120px]", children: [
               /* @__PURE__ */ jsxRuntimeExports.jsx(
                 Input,
                 {
@@ -70074,17 +70163,18 @@ function useRepairColumns() {
             rules: {
               validate: (v) => typeof v === "string" && v.trim() !== "" ? true : "توضیحات را وارد کنید"
             },
-            render: ({ field: f, fieldState }) => /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "space-y-1", children: [
+            render: ({ field: f, fieldState }) => /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "space-y-1 min-w-[180px]", children: [
               /* @__PURE__ */ jsxRuntimeExports.jsx(
-                Input,
+                Textarea,
                 {
                   ref: f.ref,
                   name: f.name,
                   onBlur: f.onBlur,
-                  onChange: f.onChange,
+                  onChange: (e) => f.onChange(e.target.value),
                   value: typeof f.value === "string" ? f.value : "",
-                  placeholder: "توضیحات",
-                  className: "text-right w-full",
+                  placeholder: "شرح تعمیر یا قطعات تعویض‌شده...",
+                  rows: 3,
+                  className: "text-right w-full min-h-18 resize-y placeholder:text-muted-foreground",
                   "aria-invalid": fieldState.invalid,
                   "aria-describedby": fieldState.error ? errorId : void 0
                 }
@@ -70107,7 +70197,7 @@ function useRepairColumns() {
             rules: {
               validate: (v) => v != null && v !== "" ? true : "قیمت را وارد کنید"
             },
-            render: ({ field: f, fieldState }) => /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "space-y-1", children: [
+            render: ({ field: f, fieldState }) => /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "space-y-1 min-w-[100px]", children: [
               /* @__PURE__ */ jsxRuntimeExports.jsx(
                 Input,
                 {
@@ -70196,34 +70286,42 @@ function SellPriceCell({ index: index2, namePrefix }) {
       rules: {
         validate: (v) => v != null && v !== "" ? true : "قیمت واحد را وارد کنید"
       },
-      render: ({ field: f, fieldState }) => /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "space-y-1", children: [
-        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-1", children: [
-          /* @__PURE__ */ jsxRuntimeExports.jsx(
-            Input,
-            {
-              type: "number",
-              inputMode: "numeric",
-              placeholder: "قیمت واحد",
-              value: f.value == null ? "" : typeof f.value === "number" ? f.value : Number(f.value),
-              onChange: (e) => f.onChange(e.target.value === "" ? null : Number(e.target.value)),
-              className: "text-right w-full",
-              "aria-invalid": fieldState.invalid,
-              "aria-describedby": fieldState.error ? errorId : void 0
-            }
-          ),
-          currentProduct != null && /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "text-[11px] text-muted-foreground whitespace-nowrap", children: [
-            "حداکثر:",
-            " ",
-            currentProduct.qty ?? 0
-          ] })
-        ] }),
-        fieldState.error?.message && /* @__PURE__ */ jsxRuntimeExports.jsx("p", { id: errorId, className: "text-destructive text-[11px]", role: "alert", children: fieldState.error.message })
-      ] })
+      render: ({ field: f, fieldState }) => {
+        const priceNum = f.value != null && f.value !== "" ? Number(f.value) : Number.NaN;
+        const hasPrice = !Number.isNaN(priceNum) && priceNum > 0;
+        return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "space-y-1", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-1", children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx(
+              Input,
+              {
+                type: "number",
+                inputMode: "numeric",
+                placeholder: "قیمت واحد",
+                value: f.value == null ? "" : typeof f.value === "number" ? f.value : Number(f.value),
+                onChange: (e) => f.onChange(e.target.value === "" ? null : Number(e.target.value)),
+                className: "text-right w-full",
+                "aria-invalid": fieldState.invalid,
+                "aria-describedby": fieldState.error ? errorId : void 0
+              }
+            ),
+            currentProduct != null && /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "text-[11px] text-muted-foreground whitespace-nowrap", children: [
+              "حداکثر:",
+              " ",
+              currentProduct.qty ?? 0
+            ] })
+          ] }),
+          hasPrice && /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { className: "text-[11px] text-muted-foreground text-right", dir: "ltr", children: [
+            priceNum.toLocaleString("fa"),
+            /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: "تومان" })
+          ] }),
+          fieldState.error?.message && /* @__PURE__ */ jsxRuntimeExports.jsx("p", { id: errorId, className: "text-destructive text-[11px]", role: "alert", children: fieldState.error.message })
+        ] });
+      }
     }
   );
 }
 function useSellColumns() {
-  const { trigger } = useFormContext();
+  const { setValue, trigger } = useFormContext();
   return [
     {
       header: "محصول",
@@ -70232,6 +70330,7 @@ function useSellColumns() {
         {
           name: `${namePrefix}.${index2}.productId`,
           errorId: `sell-${index2}-productId-error`,
+          onProductSelect: (product) => setValue(`${namePrefix}.${index2}.price`, product.price),
           onSelect: () => trigger(`${namePrefix}.${index2}.qty`)
         }
       )
@@ -70247,7 +70346,7 @@ function useSellColumns() {
   ];
 }
 function useBuyColumns() {
-  const { control } = useFormContext();
+  const { control, setValue } = useFormContext();
   return [
     {
       header: "محصول",
@@ -70255,7 +70354,8 @@ function useBuyColumns() {
         ProductPicker,
         {
           name: `${namePrefix}.${index2}.productId`,
-          errorId: `buy-${index2}-productId-error`
+          errorId: `buy-${index2}-productId-error`,
+          onProductSelect: (product) => setValue(`${namePrefix}.${index2}.price`, product.price)
         }
       )
     },
@@ -70310,22 +70410,30 @@ function useBuyColumns() {
             rules: {
               validate: (v) => v != null && v !== "" ? true : "قیمت واحد را وارد کنید"
             },
-            render: ({ field: f, fieldState }) => /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "space-y-1", children: [
-              /* @__PURE__ */ jsxRuntimeExports.jsx(
-                Input,
-                {
-                  type: "number",
-                  inputMode: "numeric",
-                  placeholder: "قیمت واحد",
-                  value: f.value == null ? "" : typeof f.value === "number" ? f.value : Number(f.value),
-                  onChange: (e) => f.onChange(e.target.value === "" ? null : Number(e.target.value)),
-                  className: "text-right w-full",
-                  "aria-invalid": fieldState.invalid,
-                  "aria-describedby": fieldState.error ? errorId : void 0
-                }
-              ),
-              fieldState.error?.message && /* @__PURE__ */ jsxRuntimeExports.jsx("p", { id: errorId, className: "text-destructive text-[11px]", role: "alert", children: fieldState.error.message })
-            ] })
+            render: ({ field: f, fieldState }) => {
+              const priceNum = f.value != null && f.value !== "" ? Number(f.value) : Number.NaN;
+              const hasPrice = !Number.isNaN(priceNum) && priceNum > 0;
+              return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "space-y-1", children: [
+                /* @__PURE__ */ jsxRuntimeExports.jsx(
+                  Input,
+                  {
+                    type: "number",
+                    inputMode: "numeric",
+                    placeholder: "قیمت واحد",
+                    value: f.value == null ? "" : typeof f.value === "number" ? f.value : Number(f.value),
+                    onChange: (e) => f.onChange(e.target.value === "" ? null : Number(e.target.value)),
+                    className: "text-right w-full",
+                    "aria-invalid": fieldState.invalid,
+                    "aria-describedby": fieldState.error ? errorId : void 0
+                  }
+                ),
+                hasPrice && /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { className: "text-[11px] text-muted-foreground text-right", dir: "ltr", children: [
+                  priceNum.toLocaleString("fa"),
+                  /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: "تومان" })
+                ] }),
+                fieldState.error?.message && /* @__PURE__ */ jsxRuntimeExports.jsx("p", { id: errorId, className: "text-destructive text-[11px]", role: "alert", children: fieldState.error.message })
+              ] });
+            }
           }
         );
       }
@@ -70448,6 +70556,7 @@ function InvoiceForm({ invoice, onSuccess }) {
     const payload = {
       id: invoice?.id,
       type: values.type,
+      repairIsConsumable: values.type === "repair" ? values.repairIsConsumable ?? false : void 0,
       customerId: values.customerId ?? void 0,
       bankId: values.bankId ?? void 0,
       createdDate: (() => {
@@ -70753,6 +70862,7 @@ function Invoices() {
       await api.invoices.createOrUpdateInvoice({
         id: detail.invoice.id,
         type: detail.invoice.type,
+        repairIsConsumable: detail.invoice.type === "repair" ? !!detail.invoice.repairIsConsumable : void 0,
         customerId: detail.invoice.customerId ?? void 0,
         bankId: detail.invoice.bankId ?? void 0,
         discount: detail.invoice.discount ?? 0,
@@ -71625,17 +71735,6 @@ function SidebarHeaderContent() {
   ] });
 }
 function DashboardLayout() {
-  const [showCurrenciesUpdatePrompt, setShowCurrenciesUpdatePrompt] = reactExports.useState(false);
-  reactExports.useEffect(() => {
-    if (typeof window === "undefined")
-      return;
-    if (sessionStorage.getItem("askedCurrenciesUpdate") === "true")
-      return;
-    if (!navigator.onLine)
-      return;
-    sessionStorage.setItem("askedCurrenciesUpdate", "true");
-    setShowCurrenciesUpdatePrompt(true);
-  }, []);
   return /* @__PURE__ */ jsxRuntimeExports.jsx(jsxRuntimeExports.Fragment, { children: /* @__PURE__ */ jsxRuntimeExports.jsxs(SidebarProvider, { children: [
     /* @__PURE__ */ jsxRuntimeExports.jsx(AppSidebar, {}),
     /* @__PURE__ */ jsxRuntimeExports.jsxs(SidebarInset, { children: [
@@ -71650,37 +71749,7 @@ function DashboardLayout() {
         ),
         /* @__PURE__ */ jsxRuntimeExports.jsx("h1", { className: "text-sm", children: "داشبورد مدیریتی فروشگاه استوک استور" })
       ] }),
-      /* @__PURE__ */ jsxRuntimeExports.jsx("main", { className: "p-4", children: /* @__PURE__ */ jsxRuntimeExports.jsx(Outlet, {}) }),
-      /* @__PURE__ */ jsxRuntimeExports.jsx(AlertDialog, { open: showCurrenciesUpdatePrompt, onOpenChange: setShowCurrenciesUpdatePrompt, children: /* @__PURE__ */ jsxRuntimeExports.jsxs(AlertDialogContent, { size: "sm", dir: "rtl", children: [
-        /* @__PURE__ */ jsxRuntimeExports.jsxs(AlertDialogHeader, { children: [
-          /* @__PURE__ */ jsxRuntimeExports.jsx(AlertDialogTitle, { children: "به‌روزرسانی قیمت ارزها" }),
-          /* @__PURE__ */ jsxRuntimeExports.jsx(AlertDialogDescription, { children: "سیستم به اینترنت متصل است. آیا می‌خواهید قیمت ارزها (دلار، یورو، درهم و تومان) را به‌صورت خودکار از tgju به‌روزرسانی کنید؟" })
-        ] }),
-        /* @__PURE__ */ jsxRuntimeExports.jsxs(AlertDialogFooter, { children: [
-          /* @__PURE__ */ jsxRuntimeExports.jsx(
-            AlertDialogAction,
-            {
-              onClick: async () => {
-                try {
-                  toast.loading("در حال به‌روزرسانی قیمت ارزها...", { id: "currencies-update" });
-                  await api.currencies.updateCurrenciesFromTGJU({});
-                  toast.success("قیمت ارزها با موفقیت به‌روزرسانی شد", { id: "currencies-update" });
-                  setShowCurrenciesUpdatePrompt(false);
-                } catch (_error) {
-                  toast.error("خطا در دریافت قیمت ارزها");
-                }
-              },
-              children: "بله، به‌روزرسانی کن"
-            }
-          ),
-          /* @__PURE__ */ jsxRuntimeExports.jsx(
-            AlertDialogCancel,
-            {
-              children: "بعداً"
-            }
-          )
-        ] })
-      ] }) })
+      /* @__PURE__ */ jsxRuntimeExports.jsx("main", { className: "p-4", children: /* @__PURE__ */ jsxRuntimeExports.jsx(Outlet, {}) })
     ] })
   ] }) });
 }

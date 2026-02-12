@@ -297,6 +297,9 @@ function getDefaultContactsVcfPath() {
   const nextToDb = path.join(path.dirname(dbPath), "contacts.vcf");
   if (fs.existsSync(nextToDb))
     return nextToDb;
+  const inResources = path.join(process$1.resourcesPath, "contacts.vcf");
+  if (fs.existsSync(inResources))
+    return inResources;
   return path.join(process$1.cwd(), "contacts.vcf");
 }
 async function runContactsImport(db2, vcfPath) {

@@ -111,16 +111,64 @@ export function InvoiceForm({ invoice, onSuccess }: InvoiceFormProps) {
           productId: i.productId!,
           qty: sanitizeNumber(i.qty) ?? 1,
           price: sanitizeNumber(i.price) ?? 0,
+          ...(i.hasSubProducts ? { unitId: i.unitId ?? undefined } : {}),
         }))
     }
     else if (values.type === 'buy') {
+      type BuyItemInput = NonNullable<CreateOrUpdateInvoiceInput['buyItems']>[number]
+
       payload.buyItems = values.buyItems
         .filter(i => i.productId && (i.qty ?? 0) > 0)
-        .map(i => ({
-          productId: i.productId!,
-          qty: sanitizeNumber(i.qty) ?? 1,
-          price: sanitizeNumber(i.price) ?? 0,
-        }))
+        .map((i) => {
+          const qty = sanitizeNumber(i.qty) ?? 1
+          const price = sanitizeNumber(i.price) ?? 0
+
+          let units: BuyItemInput['units'] | undefined
+
+          // When the product is managed via sub-products (serials) OR the user has entered
+          // any per-unit metadata, map unitsMeta into the API's buyItems.units array.
+          const hasUnitsMeta = Array.isArray(i.unitsMeta) && i.unitsMeta.length > 0
+
+          if ((i.hasSubProducts || hasUnitsMeta) && qty > 0) {
+            const rawUnits = i.unitsMeta ?? []
+            const normalized: NonNullable<BuyItemInput['units']> = []
+
+            for (let idx = 0; idx < qty; idx++) {
+              const meta = rawUnits[idx]
+
+              if (!meta) {
+                // No metadata entered for this unit; keep an empty object so length === qty
+                normalized.push({})
+                continue
+              }
+
+              const serial = meta.serialNumber?.trim()
+              const desc = meta.description?.trim()
+
+              if (serial || desc) {
+                normalized.push({
+                  // zod schema allows these fields to be optional/nullable
+                  serialNumber: serial ?? null,
+                  description: desc ?? null,
+                } as any)
+              }
+              else {
+                normalized.push({} as any)
+              }
+            }
+
+            if (normalized.some(u => u.serialNumber != null || u.price != null || u.description != null)) {
+              units = normalized
+            }
+          }
+
+          return {
+            productId: i.productId!,
+            qty,
+            price,
+            ...(units ? { units } : {}),
+          }
+        })
     }
 
     mutation.mutate(payload)

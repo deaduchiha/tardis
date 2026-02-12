@@ -7,7 +7,6 @@ import {
   getCoreRowModel,
   useReactTable,
 } from '@tanstack/react-table'
-import { format } from 'date-fns-jalali'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { toast } from 'sonner'
@@ -29,7 +28,6 @@ import {
 import { api, apiClient } from '@/server/api/client'
 
 type IInvoice = ApiClientOutputs['invoices']['getInvoices']['data'][number]
-type ICustomer = ApiClientOutputs['customers']['getCustomers']['data'][number]
 type IBank = ApiClientOutputs['banks']['getBanks']['data'][number]
 
 function formatCurrency(value: number | null | undefined) {
@@ -38,10 +36,7 @@ function formatCurrency(value: number | null | undefined) {
   return new Intl.NumberFormat('fa-IR').format(value)
 }
 
-function getColumns(
-  customers: ICustomer[],
-  banks: IBank[],
-): ColumnDef<IInvoice>[] {
+function getColumns(banks: IBank[]): ColumnDef<IInvoice>[] {
   return [
     {
       accessorKey: 'id',
@@ -73,18 +68,17 @@ function getColumns(
       },
     },
     {
-      accessorKey: 'customerId',
+      accessorKey: 'customer',
       header: 'مشتری',
       cell: ({ row }) => {
-        const customerId = row.getValue<number | null>('customerId')
-        const customer = customers.find(c => c.id === customerId)
+        const customer = row.original.customer
         return (
           <div className="text-right text-xs">
             {customer
               ? (
                   <div>
                     <p className="font-bold">{customer.name}</p>
-                    <p className="text-muted-foreground">{customer.phone}</p>
+                    <p className="text-muted-foreground">{customer.phone ?? '-'}</p>
                   </div>
                 )
               : '-'}
@@ -257,7 +251,7 @@ function Invoices() {
 
       const serviceItems: { name: string, price: number }[] = []
       const repairItems: { name: string, description: string, price: number }[] = []
-      const sellItems: { productId: number, qty: number, price: number }[] = []
+      const sellItems: { productId: number, qty: number, price: number, unitId?: number }[] = []
       const buyItems: { productId: number, qty: number, price: number }[] = []
 
       for (const item of detail.items) {
@@ -279,6 +273,7 @@ function Invoices() {
             productId: item.productId,
             qty: item.qty ?? 1,
             price: item.price ?? 0,
+            unitId: (item as any).unitId ?? undefined,
           })
         }
         else if (item.kind === 'buy' && item.productId) {
@@ -321,8 +316,8 @@ function Invoices() {
   }
 
   const columns = useMemo(
-    () => getColumns(customers, banks),
-    [customers, banks],
+    () => getColumns(banks),
+    [banks],
   )
 
   const table = useReactTable({

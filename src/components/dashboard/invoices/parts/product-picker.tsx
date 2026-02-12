@@ -20,8 +20,11 @@ type Product = ApiClientOutputs['products']['getProducts']['data'][number]
 interface ProductPickerProps {
   name: Path<InvoiceFormValues>
   errorId: string
-  /** Called when a product is chosen from the list; use to e.g. set that row's price from product.price */
-  onProductSelect?: (_product: { price: number }) => void
+  /**
+   * Called when a product is chosen from the list; use to e.g. set that row's price
+   * from product.price or trigger other product-specific UI.
+   */
+  onProductSelect?: (_product: Product) => void
   onSelect?: () => void
 }
 
@@ -57,7 +60,7 @@ export function ProductPicker({ name, errorId, onProductSelect, onSelect }: Prod
           onChange={(id, product) => {
             field.onChange(id)
             if (product != null)
-              onProductSelect?.({ price: product.price })
+              onProductSelect?.(product)
             onSelect?.()
           }}
           invalid={fieldState.invalid}

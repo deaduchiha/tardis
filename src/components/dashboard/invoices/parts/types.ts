@@ -29,6 +29,27 @@ export interface TradeItemValue {
    * This field is never sent to the API.
    */
   initialQty?: number | null
+  /**
+   * Optional physical unit (sub-product / serial) selected for this row.
+   * Used only for sell invoices with products that have sub-products.
+   * This field is mapped to unitId in the API input when present.
+   */
+  unitId?: number | null
+  /**
+   * Whether this row's product is managed via sub-products (serials).
+   * Set on product select from the products list (synchronous),
+   * so validation does not depend on async product fetches.
+   */
+  hasSubProducts?: boolean | null
+  /**
+   * For buy invoices with products that have sub-products:
+   * optional array of per-unit metadata (serial, description) to create
+   * physical units with richer details.
+   */
+  unitsMeta?: {
+    serialNumber: string | null
+    description: string | null
+  }[]
 }
 
 export interface InvoiceFormValues {
@@ -90,19 +111,43 @@ export function mapDetailToValues(
       })
     }
     else if (item.kind === 'sell') {
+      const hasSubFlag = (item as any).hasSubProducts
       sellItems.push({
         productId: item.productId ?? null,
         qty: item.qty ?? 1,
         price: item.price ?? 0,
         initialQty: item.qty ?? 1,
+        unitId: (item as any).unitId ?? null,
+        hasSubProducts: hasSubFlag != null
+          ? Boolean(hasSubFlag)
+          : (((item as any).unitId ?? null) != null),
       })
     }
     else if (item.kind === 'buy') {
+      const units = (item as any).units as {
+        serialNumber: string | null
+        description: string | null
+      }[] | undefined
+
+      const hasUnits = Array.isArray(units) && units.length > 0
+      const hasSubFlag = (item as any).hasSubProducts
+
       buyItems.push({
         productId: item.productId ?? null,
         qty: item.qty ?? 1,
         price: item.price ?? 0,
         initialQty: item.qty ?? 1,
+        // If we have any attached units and product is marked as serial-based,
+        // treat this row as sub-product based.
+        hasSubProducts: hasSubFlag != null
+          ? Boolean(hasSubFlag)
+          : hasUnits,
+        unitsMeta: hasUnits
+          ? units.map(u => ({
+              serialNumber: u.serialNumber ?? null,
+              description: u.description ?? null,
+            }))
+          : undefined,
       })
     }
   }

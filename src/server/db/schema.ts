@@ -35,11 +35,22 @@ export const currencies = sqliteTable('currencies', {
   isMainCurrency: integer({ mode: 'boolean' }).default(false),
 })
 
+/**
+ * Logical products (e.g., "PS5 Slim - 2016").
+ *
+ * - price: Suggested sale price / base price for UI and bulk price updates.
+ *   The actual inventory value at the unit level is obtained by summing productItems.price (where status='in_stock').
+ *
+ * - qty: Aggregate inventory count maintained for compatibility with current logic:
+ *   Updated via buy/sell logic in invoices.ts and kept in sync with the count of in_stock units in product_items.
+ */
 export const products = sqliteTable('products', {
   id: integer().primaryKey({ autoIncrement: true }),
   name: text().notNull(),
   // category: secondHand | new | accessory
   category: text().notNull(),
+  // When true, this product is managed via physical units (product_items / serials)
+  hasSubProducts: integer({ mode: 'boolean' }).notNull().default(false),
   qty: integer().notNull().default(0),
   price: integer().notNull(),
   createdAt: integer({ mode: 'timestamp' }).notNull().$default(() => new Date()),
@@ -95,6 +106,24 @@ export const invoiceItems = sqliteTable('invoice_items', {
   totalPrice: integer().notNull().default(0),
 })
 
+/**
+ * زیرمحصول‌ها / واحدهای فیزیکی هر محصول (برای سریال، قیمت و توضیحات اختصاصی).
+ * قیمت کل و موجودی واقعی می‌تواند بر اساس این جدول محاسبه شود.
+ */
+export const productItems = sqliteTable('product_items', {
+  id: integer().primaryKey({ autoIncrement: true }),
+  productId: integer().notNull().references(() => products.id),
+  // شماره سریال هر دستگاه (اختیاری، ولی در صورت استفاده باید یکتا باشد)
+  serialNumber: text().unique(),
+  price: integer().notNull(),
+  description: text(),
+  // in_stock | reserved | sold
+  status: text().notNull().default('in_stock'),
+  invoiceItemId: integer().references(() => invoiceItems.id),
+  createdAt: integer({ mode: 'timestamp' }).notNull().$default(() => new Date()),
+  updatedAt: integer({ mode: 'timestamp' }).notNull().$onUpdate(() => new Date()),
+})
+
 // Relations definitions
 export const usersRelations = relations(users, () => ({}))
 
@@ -121,10 +150,26 @@ export const invoiceItemsRelations = relations(invoiceItems, ({ one }) => ({
   }),
 }))
 
+export const productsRelations = relations(products, ({ many }) => ({
+  items: many(productItems),
+}))
+
+export const productItemsRelations = relations(productItems, ({ one }) => ({
+  product: one(products, {
+    fields: [productItems.productId],
+    references: [products.id],
+  }),
+  invoiceItem: one(invoiceItems, {
+    fields: [productItems.invoiceItemId],
+    references: [invoiceItems.id],
+  }),
+}))
+
 export type User = typeof users.$inferSelect
 export type Customer = typeof customers.$inferSelect
 export type Currency = typeof currencies.$inferSelect
 export type Product = typeof products.$inferSelect
+export type ProductItem = typeof productItems.$inferSelect
 export type Bank = typeof banks.$inferSelect
 export type Invoice = typeof invoices.$inferSelect
 export type InvoiceItem = typeof invoiceItems.$inferSelect

@@ -30,11 +30,12 @@ interface ProductFormInput {
   id?: number
   name: string
   category: 'secondHand' | 'new' | 'accessory'
+  hasSubProducts: boolean
   qty: number
   price: number
 }
 
-const categoryOptions: { value: ProductFormInput['category']; label: string }[] = [
+const categoryOptions: { value: ProductFormInput['category'], label: string }[] = [
   { value: 'secondHand', label: 'دسته دوم' },
   { value: 'new', label: 'نو' },
   { value: 'accessory', label: 'لوازم جانبی' },
@@ -46,6 +47,7 @@ function ProductForm({ product, onSuccess }: ProductFormProps) {
       id: product?.id,
       name: product?.name ?? '',
       category: (product?.category as ProductFormInput['category']) ?? 'secondHand',
+      hasSubProducts: !!(product as any)?.hasSubProducts,
       qty: product?.qty ?? 0,
       price: product?.price ?? 0,
     },
@@ -69,6 +71,7 @@ function ProductForm({ product, onSuccess }: ProductFormProps) {
       id: values.id,
       name: values.name.trim(),
       category: values.category,
+      hasSubProducts: values.hasSubProducts ?? false,
       qty: Number(values.qty) || 0,
       price: Number(values.price) || 0,
     })
@@ -98,7 +101,7 @@ function ProductForm({ product, onSuccess }: ProductFormProps) {
                     id="product-form-name"
                     aria-invalid={fieldState.invalid}
                     placeholder="نام محصول"
-                    className="text-right"
+                    className="text-right font-arad-en"
                   />
                   <FieldError errors={fieldState.error ? [fieldState.error] : undefined} />
                 </FieldContent>
@@ -116,7 +119,7 @@ function ProductForm({ product, onSuccess }: ProductFormProps) {
                 <FieldContent>
                   <Select
                     value={field.value}
-                    onValueChange={(v) => field.onChange(v as ProductFormInput['category'])}
+                    onValueChange={v => field.onChange(v as ProductFormInput['category'])}
                   >
                     <SelectTrigger
                       id="product-form-category"
@@ -140,6 +143,29 @@ function ProductForm({ product, onSuccess }: ProductFormProps) {
           />
 
           <Controller
+            name="hasSubProducts"
+            control={form.control}
+            render={({ field }) => (
+              <Field>
+                <FieldLabel>این محصول زیرمحصول / سریال دارد؟</FieldLabel>
+                <FieldContent>
+                  <label className="inline-flex items-center gap-2 text-xs cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={field.value}
+                      onChange={e => field.onChange(e.target.checked)}
+                      className="h-4 w-4 rounded border-input"
+                    />
+                    <span className="text-xs text-muted-foreground">
+                      در صورت فعال بودن، موجودی و ارزش واقعی بر اساس زیرمحصول‌ها (سریال‌ها) مدیریت می‌شود.
+                    </span>
+                  </label>
+                </FieldContent>
+              </Field>
+            )}
+          />
+
+          <Controller
             name="qty"
             control={form.control}
             render={({ field, fieldState }) => (
@@ -151,10 +177,16 @@ function ProductForm({ product, onSuccess }: ProductFormProps) {
                     type="number"
                     inputMode="numeric"
                     value={field.value ?? 0}
-                    onChange={(e) => field.onChange(Number(e.target.value) || 0)}
+                    onChange={e => field.onChange(Number(e.target.value) || 0)}
+                    disabled={form.watch('hasSubProducts')}
                     aria-invalid={fieldState.invalid}
                     className="text-right"
                   />
+                  {form.watch('hasSubProducts') && (
+                    <p className="mt-1 text-[11px] text-muted-foreground">
+                      برای این محصول، موجودی واقعی از تعداد زیرمحصول‌های «در انبار» محاسبه می‌شود.
+                    </p>
+                  )}
                   <FieldError errors={fieldState.error ? [fieldState.error] : undefined} />
                 </FieldContent>
               </Field>
@@ -173,11 +205,25 @@ function ProductForm({ product, onSuccess }: ProductFormProps) {
                     type="number"
                     inputMode="numeric"
                     value={field.value ?? 0}
-                    onChange={(e) => field.onChange(Number(e.target.value) || 0)}
+                    onChange={e => field.onChange(Number(e.target.value) || 0)}
+                    disabled={form.watch('hasSubProducts')}
                     aria-invalid={fieldState.invalid}
                     className="text-right"
                     placeholder="قیمت فروش"
                   />
+                  {!form.watch('hasSubProducts') && !!field.value && (
+                    <span className="text-xs text-muted-foreground mt-1" dir="ltr">
+                      {field.value.toLocaleString('fa')}
+                      {' '}
+                      تومان
+                    </span>
+                  )}
+                  {form.watch('hasSubProducts') && (
+                    <p className="mt-1 text-[11px] text-muted-foreground">
+                      برای این محصول، قیمت هر زیرمحصول در تب «زیرمحصول‌ها / سریال‌ها» تنظیم می‌شود.
+                    </p>
+                  )}
+
                   <FieldError errors={fieldState.error ? [fieldState.error] : undefined} />
                 </FieldContent>
               </Field>
@@ -214,4 +260,3 @@ function ProductForm({ product, onSuccess }: ProductFormProps) {
 }
 
 export default ProductForm
-

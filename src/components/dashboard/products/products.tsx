@@ -15,20 +15,7 @@ import DeleteDialog from '@/components/delete-dialog'
 import TablePagination from '@/components/table-pagination'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from '@/components/ui/dialog'
-import {
-  Field,
-  FieldContent,
-  FieldGroup,
-  FieldLabel,
-} from '@/components/ui/field'
+import { Dialog, DialogContent, DialogTrigger } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import {
@@ -40,6 +27,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { apiClient } from '@/server/api/client'
+import { BulkPriceDialog } from './bulk-price-dialog'
 import ProductForm from './product-form'
 
 function getColumns(): ColumnDef<IProduct>[] {
@@ -76,7 +64,7 @@ function getColumns(): ColumnDef<IProduct>[] {
       accessorKey: 'name',
       header: 'نام محصول',
       cell: ({ row }) => (
-        <div className="text-right text-xs">
+        <div className="text-right font-arad-en text-xs">
           {row.getValue('name')}
         </div>
       ),
@@ -106,12 +94,15 @@ function getColumns(): ColumnDef<IProduct>[] {
       accessorKey: 'price',
       header: 'قیمت',
       cell: ({ row }) => {
+        const hasSubProducts = (row.original as any).hasSubProducts
         const price = row.getValue<number>('price')
         return (
           <div className="text-right text-xs">
-            {price != null
-              ? new Intl.NumberFormat('fa-IR').format(price)
-              : '-'}
+            {hasSubProducts
+              ? '۰'
+              : (price != null
+                  ? new Intl.NumberFormat('fa-IR').format(price)
+                  : '-')}
           </div>
         )
       },
@@ -120,9 +111,11 @@ function getColumns(): ColumnDef<IProduct>[] {
       id: 'totalPrice',
       header: 'ارزش کل',
       cell: ({ row }) => {
+        const hasSubProducts = (row.original as any).hasSubProducts
+        const inventoryValue = (row.original as any).inventoryValue ?? 0
         const qty = row.original.qty ?? 0
         const price = row.original.price ?? 0
-        const total = qty * price
+        const total = hasSubProducts ? inventoryValue : qty * price
         return (
           <div className="text-right text-xs">
             {new Intl.NumberFormat('fa-IR').format(total)}
@@ -187,20 +180,11 @@ function getColumns(): ColumnDef<IProduct>[] {
   ]
 }
 
-type BulkScope = 'all' | 'selected' | 'category'
-type BulkMode = 'percent' | 'fixed'
-type BulkDirection = 'increase' | 'decrease'
-
 function Products() {
   const [rowSelection, setRowSelection] = useState({})
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editProduct, setEditProduct] = useState<IProduct | undefined>(undefined)
   const [bulkPriceOpen, setBulkPriceOpen] = useState(false)
-  const [bulkScope, setBulkScope] = useState<BulkScope>('all')
-  const [bulkCategory, setBulkCategory] = useState<'secondHand' | 'new' | 'accessory'>('secondHand')
-  const [bulkMode, setBulkMode] = useState<BulkMode>('percent')
-  const [bulkDirection, setBulkDirection] = useState<BulkDirection>('increase')
-  const [bulkValue, setBulkValue] = useState('')
   const [pagination, setPagination] = useState<PaginationState>({
     pageIndex: 0,
     pageSize: 10,
@@ -252,57 +236,33 @@ function Products() {
     meta: { setEditProduct },
   })
 
-  // Count products (number of products) per category for quick overview
+  // Count products per category for quick overview (based on ALL matching products, not just current page)
   const totalsByCategory = useMemo(() => {
-    const totals = {
+    const base = {
       secondHand: 0,
       new: 0,
       accessory: 0,
     }
-    for (const p of productsData?.data ?? []) {
-      if (p.category in totals) {
-        totals[p.category as keyof typeof totals] += 1
+
+    const apiTotals = (productsData as any)?.totalsByCategory
+    if (apiTotals) {
+      return {
+        secondHand: apiTotals.secondHand ?? 0,
+        new: apiTotals.new ?? 0,
+        accessory: apiTotals.accessory ?? 0,
       }
     }
-    return totals
+
+    // Fallback: compute from current page only (older backend without totalsByCategory)
+    for (const p of productsData?.data ?? []) {
+      if (p.category in base) {
+        base[p.category as keyof typeof base] += 1
+      }
+    }
+    return base
   }, [productsData])
 
-  const bulkPriceMutation = useMutation(
-    apiClient.products.bulkUpdatePrices.mutationOptions({
-      onSuccess(data) {
-        toast.success(`${data.updatedCount.toLocaleString('fa-IR')} محصول به‌روزرسانی شد`)
-        refetch()
-        setBulkPriceOpen(false)
-        setBulkValue('')
-      },
-      onError(err: { message?: string }) {
-        toast.error(err.message ?? 'خطا در به‌روزرسانی گروهی قیمت')
-      },
-    }),
-  )
-
   const selectedProductIds = table.getSelectedRowModel().rows.map(r => r.original.id)
-
-  const handleBulkPriceSubmit = (e: React.FormEvent) => {
-    e.preventDefault()
-    const valueNum = bulkMode === 'percent' ? Number(bulkValue) : Math.round(Number(bulkValue))
-    if (Number.isNaN(valueNum) || valueNum < 0) {
-      toast.error('مقدار معتبر وارد کنید')
-      return
-    }
-    if (bulkScope === 'selected' && selectedProductIds.length === 0) {
-      toast.error('حداقل یک محصول را در جدول انتخاب کنید')
-      return
-    }
-    bulkPriceMutation.mutate({
-      scope: bulkScope,
-      productIds: bulkScope === 'selected' ? selectedProductIds : undefined,
-      category: bulkScope === 'category' ? bulkCategory : undefined,
-      mode: bulkMode,
-      direction: bulkDirection,
-      value: valueNum,
-    })
-  }
 
   return (
     <>
@@ -453,130 +413,14 @@ function Products() {
         </Card>
       </Dialog>
 
-      <Dialog open={bulkPriceOpen} onOpenChange={setBulkPriceOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>قیمت‌گذاری گروهی</DialogTitle>
-            <DialogDescription>
-              قیمت همه محصولات، محصولات انتخاب‌شده در جدول، یا محصولات یک دسته را به‌صورت درصد یا مبلغ ثابت افزایش یا کاهش دهید.
-            </DialogDescription>
-          </DialogHeader>
-          <form onSubmit={handleBulkPriceSubmit} className="space-y-4">
-            <FieldGroup>
-              <Field>
-                <FieldLabel>اعمال روی</FieldLabel>
-                <FieldContent>
-                  <Select
-                    value={bulkScope}
-                    onValueChange={v => setBulkScope(v as BulkScope)}
-                  >
-                    <SelectTrigger className="text-right w-full">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">همه محصولات</SelectItem>
-                      <SelectItem value="selected">
-                        محصولات انتخاب‌شده
-                        {selectedProductIds.length > 0 && ` (${selectedProductIds.length})`}
-                      </SelectItem>
-                      <SelectItem value="category">بر اساس دسته</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </FieldContent>
-              </Field>
-
-              {bulkScope === 'category' && (
-                <Field>
-                  <FieldLabel>دسته</FieldLabel>
-                  <FieldContent>
-                    <Select
-                      value={bulkCategory}
-                      onValueChange={v => setBulkCategory(v as typeof bulkCategory)}
-                    >
-                      <SelectTrigger className="text-right w-full">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="secondHand">دست دوم</SelectItem>
-                        <SelectItem value="new">نو</SelectItem>
-                        <SelectItem value="accessory">لوازم جانبی</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </FieldContent>
-                </Field>
-              )}
-
-              <Field>
-                <FieldLabel>نوع تغییر</FieldLabel>
-                <FieldContent>
-                  <Select
-                    value={bulkMode}
-                    onValueChange={v => setBulkMode(v as BulkMode)}
-                  >
-                    <SelectTrigger className="text-right w-full">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="percent">درصد</SelectItem>
-                      <SelectItem value="fixed">مبلغ ثابت (تومان)</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </FieldContent>
-              </Field>
-
-              <Field>
-                <FieldLabel>افزایش یا کاهش</FieldLabel>
-                <FieldContent>
-                  <Select
-                    value={bulkDirection}
-                    onValueChange={v => setBulkDirection(v as BulkDirection)}
-                  >
-                    <SelectTrigger className="text-right w-full">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="increase">افزایش</SelectItem>
-                      <SelectItem value="decrease">کاهش</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </FieldContent>
-              </Field>
-
-              <Field>
-                <FieldLabel>
-                  {bulkMode === 'percent' ? 'درصد' : 'مبلغ (تومان)'}
-                </FieldLabel>
-                <FieldContent>
-                  <Input
-                    type="number"
-                    inputMode="numeric"
-                    min={0}
-                    step={bulkMode === 'percent' ? 1 : 1000}
-                    value={bulkValue}
-                    onChange={e => setBulkValue(e.target.value)}
-                    placeholder={bulkMode === 'percent' ? 'مثلاً 10' : 'مثلاً 50000'}
-                    className="text-right"
-                    required
-                  />
-                </FieldContent>
-              </Field>
-            </FieldGroup>
-
-            <div className="flex justify-end gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setBulkPriceOpen(false)}
-              >
-                انصراف
-              </Button>
-              <Button type="submit" disabled={bulkPriceMutation.isPending}>
-                {bulkPriceMutation.isPending ? 'در حال اعمال...' : 'اعمال تغییر'}
-              </Button>
-            </div>
-          </form>
-        </DialogContent>
-      </Dialog>
+      <BulkPriceDialog
+        open={bulkPriceOpen}
+        onOpenChange={setBulkPriceOpen}
+        selectedProductIds={selectedProductIds}
+        onSuccess={() => {
+          refetch()
+        }}
+      />
     </>
   )
 }

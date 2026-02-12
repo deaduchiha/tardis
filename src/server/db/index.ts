@@ -33,29 +33,34 @@ export async function initializeDb() {
     schema,
   })
 
+  let migrationsOk = false
   try {
     await migrate(db, { migrationsFolder: getMigrationsPath() })
+    migrationsOk = true
   }
   catch (err) {
     console.error('Migration failed:', err)
     // Don't throw: allow app to start; API calls may fail until DB is fixed
   }
 
-  try {
-    await db.insert(users).values({
-      name: 'admin',
-      username: 'admin',
-      password: 'admin123',
-      phoneNumber: '09120000000',
-      birthDate: new Date('1990-01-01'),
-      gender: 'male',
-    }).onConflictDoNothing().run()
-  }
-  catch (err) {
-    console.error('Default admin seed failed:', err)
-  }
+  if (migrationsOk) {
+    try {
+      await db.insert(users).values({
+        name: 'admin',
+        username: 'admin',
+        password: 'admin123',
+        phoneNumber: '09120000000',
+        birthDate: new Date('1990-01-01'),
+        gender: 'male',
+      }).onConflictDoNothing().run()
+    }
+    catch (err) {
+      console.error('Default admin seed failed:', err)
+    }
 
-  await runContactsImport(db).catch((err) => {
-    console.error('Contacts import failed:', err)
-  })
+    // One-time contacts import (uses _seed_flags so it runs only once per install)
+    await runContactsImport(db).catch((err) => {
+      console.error('Contacts import failed:', err)
+    })
+  }
 }

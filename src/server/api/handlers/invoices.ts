@@ -5,7 +5,7 @@ import z from 'zod'
 import { authMiddleware } from '@/server/api/middleware'
 import { db } from '@/server/db'
 import { listQueryInputSchema, runListQuery } from '@/server/db/list-query'
-import { banks, invoiceItems, invoices, products } from '@/server/db/schema'
+import { banks, invoiceItems, invoices, productItems, products } from '@/server/db/schema'
 
 const getInvoices = authMiddleware
   .input(listQueryInputSchema(invoices))
@@ -357,8 +357,43 @@ const createOrUpdateInvoice = authMiddleware
         }
       }
 
+      let insertedItems: (typeof invoiceItems.$inferSelect)[] = []
       if (itemsToInsert.length) {
-        await tx.insert(invoiceItems).values(itemsToInsert as any)
+        insertedItems = await tx
+          .insert(invoiceItems)
+          .values(itemsToInsert as any)
+          .returning()
+      }
+
+      // When buying, create physical units (productItems) for each bought quantity.
+      // Initial implementation: one unit per qty with nullable serialNumber and price = item.price.
+      if (buyItems.length) {
+        const buyInvoiceItems = insertedItems.filter(i => i.kind === 'buy')
+        const unitsToInsert: (typeof productItems.$inferInsert)[] = []
+
+        for (const invItem of buyInvoiceItems) {
+          const matchingBuy = buyItems.find(b => b.productId === invItem.productId)
+          if (!matchingBuy)
+            continue
+
+          const qty = matchingBuy.qty ?? 0
+          for (let i = 0; i < qty; i++) {
+            unitsToInsert.push({
+              productId: invItem.productId!,
+              serialNumber: null,
+              price: matchingBuy.price,
+              description: null,
+              status: 'in_stock',
+              invoiceItemId: null,
+              createdAt: new Date(),
+              updatedAt: new Date(),
+            } as any)
+          }
+        }
+
+        if (unitsToInsert.length) {
+          await tx.insert(productItems).values(unitsToInsert as any)
+        }
       }
 
       // Update product stock based on sell / buy (on create: apply new; on update: reverse original then apply new = delta only)

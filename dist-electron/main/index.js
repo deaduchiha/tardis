@@ -78,6 +78,8 @@ const products$1 = sqliteTable("products", {
   name: text().notNull(),
   // category: secondHand | new | accessory
   category: text().notNull(),
+  // When true, this product is managed via physical units (product_items / serials)
+  hasSubProducts: integer({ mode: "boolean" }).notNull().default(false),
   qty: integer().notNull().default(0),
   price: integer().notNull(),
   createdAt: integer({ mode: "timestamp" }).notNull().$default(() => /* @__PURE__ */ new Date()),
@@ -128,6 +130,19 @@ const invoiceItems = sqliteTable("invoice_items", {
   price: integer().notNull().default(0),
   totalPrice: integer().notNull().default(0)
 });
+const productItems = sqliteTable("product_items", {
+  id: integer().primaryKey({ autoIncrement: true }),
+  productId: integer().notNull().references(() => products$1.id),
+  // شماره سریال هر دستگاه (اختیاری، ولی در صورت استفاده باید یکتا باشد)
+  serialNumber: text().unique(),
+  price: integer().notNull(),
+  description: text(),
+  // in_stock | reserved | sold
+  status: text().notNull().default("in_stock"),
+  invoiceItemId: integer().references(() => invoiceItems.id),
+  createdAt: integer({ mode: "timestamp" }).notNull().$default(() => /* @__PURE__ */ new Date()),
+  updatedAt: integer({ mode: "timestamp" }).notNull().$onUpdate(() => /* @__PURE__ */ new Date())
+});
 const usersRelations = relations(users, () => ({}));
 const invoicesRelations = relations(invoices$1, ({ one, many }) => ({
   customer: one(customers$1, {
@@ -150,6 +165,19 @@ const invoiceItemsRelations = relations(invoiceItems, ({ one }) => ({
     references: [products$1.id]
   })
 }));
+const productsRelations = relations(products$1, ({ many }) => ({
+  items: many(productItems)
+}));
+const productItemsRelations = relations(productItems, ({ one }) => ({
+  product: one(products$1, {
+    fields: [productItems.productId],
+    references: [products$1.id]
+  }),
+  invoiceItem: one(invoiceItems, {
+    fields: [productItems.invoiceItemId],
+    references: [invoiceItems.id]
+  })
+}));
 const schema = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
   __proto__: null,
   banks: banks$1,
@@ -159,7 +187,10 @@ const schema = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProper
   invoiceItemsRelations,
   invoices: invoices$1,
   invoicesRelations,
+  productItems,
+  productItemsRelations,
   products: products$1,
+  productsRelations,
   seedFlags,
   users,
   usersRelations
@@ -1320,8 +1351,34 @@ const createOrUpdateInvoice = authMiddleware.input(createOrUpdateInvoiceInput).h
         });
       }
     }
+    let insertedItems = [];
     if (itemsToInsert.length) {
-      await tx.insert(invoiceItems).values(itemsToInsert);
+      insertedItems = await tx.insert(invoiceItems).values(itemsToInsert).returning();
+    }
+    if (buyItems.length) {
+      const buyInvoiceItems = insertedItems.filter((i) => i.kind === "buy");
+      const unitsToInsert = [];
+      for (const invItem of buyInvoiceItems) {
+        const matchingBuy = buyItems.find((b) => b.productId === invItem.productId);
+        if (!matchingBuy)
+          continue;
+        const qty = matchingBuy.qty ?? 0;
+        for (let i = 0; i < qty; i++) {
+          unitsToInsert.push({
+            productId: invItem.productId,
+            serialNumber: null,
+            price: matchingBuy.price,
+            description: null,
+            status: "in_stock",
+            invoiceItemId: null,
+            createdAt: /* @__PURE__ */ new Date(),
+            updatedAt: /* @__PURE__ */ new Date()
+          });
+        }
+      }
+      if (unitsToInsert.length) {
+        await tx.insert(productItems).values(unitsToInsert);
+      }
     }
     if (sellItems.length || buyItems.length || originalSellMap.size > 0 || originalBuyMap.size > 0) {
       const stockChanges = /* @__PURE__ */ new Map();
@@ -1495,9 +1552,37 @@ const getProducts = authMiddleware.input(listQueryInputSchema(products$1)).handl
     searchColumns: ["name"],
     defaultSort: { field: "id", direction: "desc" }
   });
+  const subProductIds = items.filter((p) => p.hasSubProducts).map((p) => p.id);
+  let aggregates = /* @__PURE__ */ new Map();
+  if (subProductIds.length > 0) {
+    const rows = await db.select({
+      productId: productItems.productId,
+      unitCount: sql`coalesce(sum(case when ${productItems.status} = 'in_stock' then 1 else 0 end), 0)`.as("unitCount"),
+      inventoryValue: sql`coalesce(sum(case when ${productItems.status} = 'in_stock' then ${productItems.price} else 0 end), 0)`.as("inventoryValue")
+    }).from(productItems).where(inArray(productItems.productId, subProductIds)).groupBy(productItems.productId);
+    aggregates = new Map(rows.map((r) => [r.productId, { unitCount: r.unitCount, inventoryValue: r.inventoryValue }]));
+  }
+  const data = items.map((p) => {
+    const hasSub = p.hasSubProducts;
+    const baseQty = p.qty ?? 0;
+    const basePrice = p.price ?? 0;
+    if (!hasSub) {
+      return {
+        ...p,
+        unitCount: baseQty,
+        inventoryValue: baseQty * basePrice
+      };
+    }
+    const agg = aggregates.get(p.id) ?? { unitCount: 0, inventoryValue: 0 };
+    return {
+      ...p,
+      unitCount: agg.unitCount,
+      inventoryValue: agg.inventoryValue
+    };
+  });
   return {
     success: true,
-    data: items,
+    data,
     pagination
   };
 });
@@ -1519,6 +1604,7 @@ const createOrUpdateProduct = authMiddleware.input(z.object({
   id: z.coerce.number().int().min(1).optional(),
   name: z.string().trim().min(1),
   category: z.enum(["secondHand", "new", "accessory"]),
+  hasSubProducts: z.boolean().optional(),
   qty: z.coerce.number().int().min(0).default(0),
   price: z.coerce.number().int().min(0)
 })).handler(async ({ input }) => {
@@ -1526,6 +1612,7 @@ const createOrUpdateProduct = authMiddleware.input(z.object({
     const [product2] = await db.update(products$1).set({
       name: input.name,
       category: input.category,
+      hasSubProducts: input.hasSubProducts ?? false,
       qty: input.qty,
       price: input.price
     }).where(eq(products$1.id, input.id)).returning();
@@ -1542,6 +1629,7 @@ const createOrUpdateProduct = authMiddleware.input(z.object({
   const [product] = await db.insert(products$1).values({
     name: input.name,
     category: input.category,
+    hasSubProducts: input.hasSubProducts ?? false,
     qty: input.qty,
     price: input.price
   }).returning();
@@ -1622,6 +1710,95 @@ const getProductStats = authMiddleware.input(z.object({
     customers: customerRows
   };
 });
+const getProductUnits = authMiddleware.input(z.object({
+  productId: z.coerce.number().int().min(1)
+})).handler(async ({ input }) => {
+  const items = await db.select({
+    id: productItems.id,
+    productId: productItems.productId,
+    serialNumber: productItems.serialNumber,
+    price: productItems.price,
+    description: productItems.description,
+    createdAt: productItems.createdAt,
+    updatedAt: productItems.updatedAt
+  }).from(productItems).where(eq(productItems.productId, input.productId)).orderBy(desc(productItems.id));
+  return {
+    success: true,
+    items
+  };
+});
+const createOrUpdateProductUnit = authMiddleware.input(z.object({
+  id: z.coerce.number().int().min(1).optional(),
+  productId: z.coerce.number().int().min(1),
+  serialNumber: z.string().trim().min(1).optional().nullable(),
+  price: z.coerce.number().int().min(0),
+  description: z.string().trim().optional().nullable()
+})).handler(async ({ input }) => {
+  return db.transaction(async (tx) => {
+    if (input.id) {
+      const existing = await tx.select().from(productItems).where(eq(productItems.id, input.id)).get();
+      if (!existing) {
+        throw new ORPCError("NOT_FOUND", { message: "Product unit not found" });
+      }
+      const [updated] = await tx.update(productItems).set({
+        serialNumber: input.serialNumber ?? null,
+        price: input.price,
+        description: input.description ?? null
+      }).where(eq(productItems.id, input.id)).returning();
+      if (!updated) {
+        throw new ORPCError("INTERNAL_SERVER_ERROR", { message: "Failed to update product unit" });
+      }
+      return {
+        success: true,
+        item: updated
+      };
+    }
+    const [created] = await tx.insert(productItems).values({
+      productId: input.productId,
+      serialNumber: input.serialNumber ?? null,
+      price: input.price,
+      description: input.description ?? null
+    }).returning();
+    if (!created) {
+      throw new ORPCError("INTERNAL_SERVER_ERROR", { message: "Failed to create product unit" });
+    }
+    const productRow = await tx.select().from(products$1).where(eq(products$1.id, created.productId)).get();
+    if (productRow) {
+      await tx.update(products$1).set({ qty: (productRow.qty ?? 0) + 1 }).where(eq(products$1.id, created.productId));
+    }
+    return {
+      success: true,
+      item: created
+    };
+  });
+});
+const deleteProductUnit = authMiddleware.input(z.object({
+  id: z.coerce.number().int().min(1)
+})).handler(async ({ input }) => {
+  return db.transaction(async (tx) => {
+    const existing = await tx.select().from(productItems).where(eq(productItems.id, input.id)).get();
+    if (!existing) {
+      throw new ORPCError("NOT_FOUND", { message: "Product unit not found" });
+    }
+    if (existing.invoiceItemId != null) {
+      throw new ORPCError("BAD_REQUEST", {
+        message: "امکان حذف واحدی که در فاکتور استفاده شده وجود ندارد."
+      });
+    }
+    const [deleted] = await tx.delete(productItems).where(eq(productItems.id, input.id)).returning();
+    if (!deleted) {
+      throw new ORPCError("INTERNAL_SERVER_ERROR", { message: "Failed to delete product unit" });
+    }
+    const productRow = await tx.select().from(products$1).where(eq(products$1.id, existing.productId)).get();
+    if (productRow) {
+      await tx.update(products$1).set({ qty: Math.max(0, (productRow.qty ?? 0) - 1) }).where(eq(products$1.id, existing.productId));
+    }
+    return {
+      success: true,
+      item: deleted
+    };
+  });
+});
 const bulkUpdatePrices = authMiddleware.input(z.object({
   scope: z.enum(["all", "selected", "category"]),
   productIds: z.array(z.coerce.number().int().min(1)).optional(),
@@ -1670,6 +1847,9 @@ const bulkUpdatePrices = authMiddleware.input(z.object({
 const products = {
   getProducts,
   getProduct,
+  getProductUnits,
+  createOrUpdateProductUnit,
+  deleteProductUnit,
   createOrUpdateProduct,
   deleteProduct,
   getProductStats,

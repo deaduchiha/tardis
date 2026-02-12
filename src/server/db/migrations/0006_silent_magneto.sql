@@ -1,0 +1,1 @@
+ALTER TABLE `products` ADD `hasSubProducts` integer DEFAULT false NOT NULL;

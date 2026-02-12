@@ -106,12 +106,15 @@ function getColumns(): ColumnDef<IProduct>[] {
       accessorKey: 'price',
       header: 'قیمت',
       cell: ({ row }) => {
+        const hasSubProducts = (row.original as any).hasSubProducts
         const price = row.getValue<number>('price')
         return (
           <div className="text-right text-xs">
-            {price != null
-              ? new Intl.NumberFormat('fa-IR').format(price)
-              : '-'}
+            {hasSubProducts
+              ? '۰'
+              : (price != null
+                  ? new Intl.NumberFormat('fa-IR').format(price)
+                  : '-')}
           </div>
         )
       },
@@ -120,9 +123,11 @@ function getColumns(): ColumnDef<IProduct>[] {
       id: 'totalPrice',
       header: 'ارزش کل',
       cell: ({ row }) => {
+        const hasSubProducts = (row.original as any).hasSubProducts
+        const inventoryValue = (row.original as any).inventoryValue ?? 0
         const qty = row.original.qty ?? 0
         const price = row.original.price ?? 0
-        const total = qty * price
+        const total = hasSubProducts ? inventoryValue : qty * price
         return (
           <div className="text-right text-xs">
             {new Intl.NumberFormat('fa-IR').format(total)}

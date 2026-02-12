@@ -4,7 +4,7 @@ import z from 'zod'
 import { authMiddleware } from '@/server/api/middleware'
 import { db } from '@/server/db'
 import { listQueryInputSchema, runListQuery } from '@/server/db/list-query'
-import { customers, invoiceItems, invoices, products } from '@/server/db/schema'
+import { customers, invoiceItems, invoices, productItems, products } from '@/server/db/schema'
 
 const getProducts = authMiddleware
   .input(listQueryInputSchema(products))
@@ -16,9 +16,48 @@ const getProducts = authMiddleware
       defaultSort: { field: 'id', direction: 'desc' },
     })
 
+    // Compute aggregate unitCount / inventoryValue for products that use subProducts
+    const subProductIds = items.filter(p => (p as any).hasSubProducts).map(p => p.id)
+
+    let aggregates = new Map<number, { unitCount: number, inventoryValue: number }>()
+    if (subProductIds.length > 0) {
+      const rows = await db
+        .select({
+          productId: productItems.productId,
+          unitCount: sql<number>`coalesce(sum(case when ${productItems.status} = 'in_stock' then 1 else 0 end), 0)`.as('unitCount'),
+          inventoryValue: sql<number>`coalesce(sum(case when ${productItems.status} = 'in_stock' then ${productItems.price} else 0 end), 0)`.as('inventoryValue'),
+        })
+        .from(productItems)
+        .where(inArray(productItems.productId, subProductIds))
+        .groupBy(productItems.productId)
+
+      aggregates = new Map(rows.map(r => [r.productId, { unitCount: r.unitCount, inventoryValue: r.inventoryValue }]))
+    }
+
+    const data = items.map((p) => {
+      const hasSub = (p as any).hasSubProducts
+      const baseQty = p.qty ?? 0
+      const basePrice = p.price ?? 0
+
+      if (!hasSub) {
+        return {
+          ...p,
+          unitCount: baseQty,
+          inventoryValue: baseQty * basePrice,
+        }
+      }
+
+      const agg = aggregates.get(p.id) ?? { unitCount: 0, inventoryValue: 0 }
+      return {
+        ...p,
+        unitCount: agg.unitCount,
+        inventoryValue: agg.inventoryValue,
+      }
+    })
+
     return {
       success: true,
-      data: items,
+      data,
       pagination,
     }
   })
@@ -51,6 +90,7 @@ const createOrUpdateProduct = authMiddleware
     id: z.coerce.number().int().min(1).optional(),
     name: z.string().trim().min(1),
     category: z.enum(['secondHand', 'new', 'accessory']),
+    hasSubProducts: z.boolean().optional(),
     qty: z.coerce.number().int().min(0).default(0),
     price: z.coerce.number().int().min(0),
   }))
@@ -61,6 +101,7 @@ const createOrUpdateProduct = authMiddleware
         .set({
           name: input.name,
           category: input.category,
+          hasSubProducts: input.hasSubProducts ?? false,
           qty: input.qty,
           price: input.price,
         })
@@ -84,6 +125,7 @@ const createOrUpdateProduct = authMiddleware
       .values({
         name: input.name,
         category: input.category,
+        hasSubProducts: input.hasSubProducts ?? false,
         qty: input.qty,
         price: input.price,
       })
@@ -208,6 +250,157 @@ const getProductStats = authMiddleware
     }
   })
 
+const getProductUnits = authMiddleware
+  .input(z.object({
+    productId: z.coerce.number().int().min(1),
+  }))
+  .handler(async ({ input }) => {
+    const items = await db
+      .select({
+        id: productItems.id,
+        productId: productItems.productId,
+        serialNumber: productItems.serialNumber,
+        price: productItems.price,
+        description: productItems.description,
+        createdAt: productItems.createdAt,
+        updatedAt: productItems.updatedAt,
+      })
+      .from(productItems)
+      .where(eq(productItems.productId, input.productId))
+      .orderBy(desc(productItems.id))
+
+    return {
+      success: true,
+      items,
+    }
+  })
+
+const createOrUpdateProductUnit = authMiddleware
+  .input(z.object({
+    id: z.coerce.number().int().min(1).optional(),
+    productId: z.coerce.number().int().min(1),
+    serialNumber: z.string().trim().min(1).optional().nullable(),
+    price: z.coerce.number().int().min(0),
+    description: z.string().trim().optional().nullable(),
+  }))
+  .handler(async ({ input }) => {
+    return db.transaction(async (tx) => {
+      if (input.id) {
+        const existing = await tx
+          .select()
+          .from(productItems)
+          .where(eq(productItems.id, input.id))
+          .get()
+
+        if (!existing) {
+          throw new ORPCError('NOT_FOUND', { message: 'Product unit not found' })
+        }
+
+        const [updated] = await tx
+          .update(productItems)
+          .set({
+            serialNumber: input.serialNumber ?? null,
+            price: input.price,
+            description: input.description ?? null,
+          })
+          .where(eq(productItems.id, input.id))
+          .returning()
+
+        if (!updated) {
+          throw new ORPCError('INTERNAL_SERVER_ERROR', { message: 'Failed to update product unit' })
+        }
+
+        return {
+          success: true,
+          item: updated,
+        }
+      }
+
+      const [created] = await tx
+        .insert(productItems)
+        .values({
+          productId: input.productId,
+          serialNumber: input.serialNumber ?? null,
+          price: input.price,
+          description: input.description ?? null,
+        })
+        .returning()
+
+      if (!created) {
+        throw new ORPCError('INTERNAL_SERVER_ERROR', { message: 'Failed to create product unit' })
+      }
+
+      const productRow = await tx
+        .select()
+        .from(products)
+        .where(eq(products.id, created.productId))
+        .get()
+
+      if (productRow) {
+        await tx
+          .update(products)
+          .set({ qty: (productRow.qty ?? 0) + 1 })
+          .where(eq(products.id, created.productId))
+      }
+
+      return {
+        success: true,
+        item: created,
+      }
+    })
+  })
+
+const deleteProductUnit = authMiddleware
+  .input(z.object({
+    id: z.coerce.number().int().min(1),
+  }))
+  .handler(async ({ input }) => {
+    return db.transaction(async (tx) => {
+      const existing = await tx
+        .select()
+        .from(productItems)
+        .where(eq(productItems.id, input.id))
+        .get()
+
+      if (!existing) {
+        throw new ORPCError('NOT_FOUND', { message: 'Product unit not found' })
+      }
+
+      if (existing.invoiceItemId != null) {
+        throw new ORPCError('BAD_REQUEST', {
+          message: 'امکان حذف واحدی که در فاکتور استفاده شده وجود ندارد.',
+        })
+      }
+
+      const [deleted] = await tx
+        .delete(productItems)
+        .where(eq(productItems.id, input.id))
+        .returning()
+
+      if (!deleted) {
+        throw new ORPCError('INTERNAL_SERVER_ERROR', { message: 'Failed to delete product unit' })
+      }
+
+      const productRow = await tx
+        .select()
+        .from(products)
+        .where(eq(products.id, existing.productId))
+        .get()
+
+      if (productRow) {
+        await tx
+          .update(products)
+          .set({ qty: Math.max(0, (productRow.qty ?? 0) - 1) })
+          .where(eq(products.id, existing.productId))
+      }
+
+      return {
+        success: true,
+        item: deleted,
+      }
+    })
+  })
+
 const bulkUpdatePrices = authMiddleware
   .input(z.object({
     scope: z.enum(['all', 'selected', 'category']),
@@ -272,6 +465,9 @@ const bulkUpdatePrices = authMiddleware
 export default {
   getProducts,
   getProduct,
+  getProductUnits,
+  createOrUpdateProductUnit,
+  deleteProductUnit,
   createOrUpdateProduct,
   deleteProduct,
   getProductStats,

@@ -1,15 +1,27 @@
 import type { ApiClientOutputs } from '@/server/api/client'
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
 import { Link, useParams } from 'react-router'
+import { toast } from 'sonner'
 import { formatRial, getProductCategoryLabel } from '@/components/dashboard/analytics/parts/utils'
+import DeleteDialog from '@/components/delete-dialog'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { apiClient } from '@/server/api/client'
+import { ProductUnitForm } from './product-unit-form'
 
 type ProductStats = ApiClientOutputs['products']['getProductStats']
 type Product = ProductStats['product']
-type ProductCustomerRow = ProductStats['customers'][number]
+type ProductUnitsResponse = ApiClientOutputs['products']['getProductUnits']
+type ProductUnit = ProductUnitsResponse['items'][number]
 
 function ProductDetailPage() {
   const params = useParams()
@@ -29,7 +41,41 @@ function ProductDetailPage() {
 
   const product = statsData?.product as Product | undefined
   const totals = statsData?.totals
-  const customers = (statsData?.customers ?? []) as ProductCustomerRow[]
+
+  const {
+    data: unitsData,
+    isLoading: isLoadingUnits,
+    refetch: refetchUnits,
+  } = useQuery(
+    productId
+      ? apiClient.products.getProductUnits.queryOptions({
+          input: { productId },
+        })
+      : {
+          queryKey: ['products', 'units', 'invalid'],
+          queryFn: async () => undefined,
+          enabled: false,
+        },
+  )
+
+  const units = (unitsData?.items ?? []) as ProductUnit[]
+  const unitCountInStock = units.length
+  const inventoryValue = units.reduce((sum, u) => sum + (u.price ?? 0), 0)
+
+  const [unitDialogOpen, setUnitDialogOpen] = useState(false)
+  const [editingUnit, setEditingUnit] = useState<ProductUnit | null>(null)
+
+  const deleteUnitMutation = useMutation(
+    apiClient.products.deleteProductUnit.mutationOptions({
+      onSuccess() {
+        toast.success('زیرمحصول با موفقیت حذف شد')
+        refetchUnits()
+      },
+      onError(err: { message?: string }) {
+        toast.error(err.message ?? 'خطا در حذف زیرمحصول')
+      },
+    }),
+  )
 
   return (
     <div className="space-y-4">
@@ -74,12 +120,12 @@ function ProductDetailPage() {
                 <span>{getProductCategoryLabel(product.category)}</span>
               </div>
               <div>
-                <span className="font-semibold">موجودی فعلی:</span>
+                <span className="font-semibold">موجودی فعلی (کلی):</span>
                 {' '}
                 <span>{product.qty.toLocaleString('fa-IR')}</span>
               </div>
               <div>
-                <span className="font-semibold">قیمت فروش:</span>
+                <span className="font-semibold">قیمت پیشنهادی فروش:</span>
                 {' '}
                 <span>
                   {formatRial(product.price)}
@@ -88,10 +134,15 @@ function ProductDetailPage() {
                 </span>
               </div>
               <div>
-                <span className="font-semibold">ارزش کل موجودی :</span>
+                <span className="font-semibold">تعداد واحدهای در انبار (بر اساس سریال):</span>
+                {' '}
+                <span>{unitCountInStock.toLocaleString('fa-IR')}</span>
+              </div>
+              <div>
+                <span className="font-semibold">ارزش واقعی موجودی (بر اساس زیرمحصول‌ها):</span>
                 {' '}
                 <span>
-                  {formatRial(product.qty * product.price)}
+                  {formatRial(inventoryValue)}
                   {' '}
                   تومان
                 </span>
@@ -156,41 +207,114 @@ function ProductDetailPage() {
 
       <Card className="text-right">
         <CardHeader>
-          <CardTitle>مشتریانی که این محصول را خریده‌اند</CardTitle>
+          <div className="flex items-center justify-between gap-2">
+            <CardTitle>زیرمحصول‌ها / سریال‌ها</CardTitle>
+            {product && product.hasSubProducts && productId && (
+              <Dialog
+                open={unitDialogOpen}
+                onOpenChange={(open) => {
+                  setUnitDialogOpen(open)
+                  if (!open)
+                    setEditingUnit(null)
+                }}
+              >
+                <DialogTrigger asChild>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setEditingUnit(null)
+                    }}
+                  >
+                    افزودن زیرمحصول
+                  </Button>
+                </DialogTrigger>
+                <DialogContent dir="rtl" className="max-w-md">
+                  <DialogHeader>
+                    <DialogTitle>{editingUnit ? 'ویرایش زیرمحصول' : 'افزودن زیرمحصول جدید'}</DialogTitle>
+                  </DialogHeader>
+                  <ProductUnitForm
+                    productId={productId}
+                    unit={editingUnit}
+                    onSuccess={() => {
+                      setUnitDialogOpen(false)
+                      setEditingUnit(null)
+                      refetchUnits()
+                    }}
+                    onCancel={() => {
+                      setUnitDialogOpen(false)
+                      setEditingUnit(null)
+                    }}
+                  />
+                </DialogContent>
+              </Dialog>
+            )}
+          </div>
         </CardHeader>
         <CardContent>
-          {isLoading && (
-            <p className="text-xs text-muted-foreground">در حال بارگذاری مشتریان...</p>
+          {isLoadingUnits && (
+            <p className="text-xs text-muted-foreground">در حال بارگذاری زیرمحصول‌ها...</p>
           )}
-          {!isLoading && customers.length === 0 && (
-            <p className="text-xs text-muted-foreground">تا کنون فروشی برای این محصول ثبت نشده است.</p>
+          {!isLoadingUnits && units.length === 0 && (
+            <p className="text-xs text-muted-foreground">
+              هنوز هیچ زیرمحصول/سریالی برای این محصول ثبت نشده است.
+            </p>
           )}
-          {customers.length > 0 && (
+          {units.length > 0 && (
             <Table className="border" dir="rtl">
               <TableHeader>
                 <TableRow>
-                  <TableHead className="text-right text-[11px]">مشتری</TableHead>
-                  <TableHead className="text-right text-[11px]">شماره تماس</TableHead>
-                  <TableHead className="text-right text-[11px]">تعداد فاکتور</TableHead>
-                  <TableHead className="text-right text-[11px]">مبلغ کل</TableHead>
+                  <TableHead className="text-right text-[11px]">شماره سریال</TableHead>
+                  <TableHead className="text-right text-[11px]">قیمت</TableHead>
+                  <TableHead className="text-right text-[11px]">توضیحات</TableHead>
+                  <TableHead className="text-right text-[11px]">عملیات</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {customers.map(c => (
-                  <TableRow key={c.id}>
-                    <TableCell className="text-right text-xs">
-                      {c.name}
+                {units.map(u => (
+                  <TableRow key={u.id}>
+                    <TableCell className="text-right text-xs font-arad-en">
+                      {u.serialNumber ?? '-'}
                     </TableCell>
                     <TableCell className="text-right text-xs">
-                      {c.phone ?? '-'}
-                    </TableCell>
-                    <TableCell className="text-right text-xs">
-                      {c.invoiceCount.toLocaleString('fa-IR')}
-                    </TableCell>
-                    <TableCell className="text-right text-xs">
-                      {formatRial(c.totalAmount)}
+                      {formatRial(u.price)}
                       {' '}
                       <span className="text-[11px] text-muted-foreground">تومان</span>
+                    </TableCell>
+                    <TableCell className="text-right text-xs">
+                      {u.description ?? '-'}
+                    </TableCell>
+                    <TableCell className="text-right text-xs">
+                      <div className="flex items-center gap-2">
+                        <Button
+                          type="button"
+                          size="xs"
+                          variant="outline"
+                          onClick={() => {
+                            setEditingUnit(u)
+                            setUnitDialogOpen(true)
+                          }}
+                        >
+                          ویرایش
+                        </Button>
+                        <DeleteDialog
+                          title="حذف زیرمحصول"
+                          description={() => (
+                            <span>
+                              آیا از حذف این زیرمحصول
+                              {' '}
+                              <strong>{u.serialNumber ?? `#${u.id}`}</strong>
+                              {' '}
+                              مطمئن هستید؟
+                            </span>
+                          )}
+                          isPending={deleteUnitMutation.isPending}
+                          onConfirm={() => {
+                            deleteUnitMutation.mutate({ id: u.id })
+                          }}
+                        />
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))}

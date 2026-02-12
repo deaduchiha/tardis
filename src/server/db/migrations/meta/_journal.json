@@ -36,6 +36,20 @@
       "when": 1770847089602,
       "tag": "0004_regular_phantom_reporter",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1770901963281,
+      "tag": "0005_harsh_fixer",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1770903494453,
+      "tag": "0006_silent_magneto",
+      "breakpoints": true
     }
   ]
 }

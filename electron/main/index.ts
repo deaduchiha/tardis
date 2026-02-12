@@ -48,6 +48,7 @@ function createWindow() {
     height: 770,
     show: false,
     autoHideMenuBar: true,
+
     // titleBarStyle: 'hiddenInset',
     ...(process.platform === 'linux' ? { icon } : {}),
     webPreferences: {
@@ -106,3 +107,5 @@ app.on('window-all-closed', () => {
     app.quit()
   }
 })
+
+app.on('ready', createWindow)

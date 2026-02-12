@@ -202,6 +202,10 @@ function SellQtyCell({ index, namePrefix }: { index: number, namePrefix: string 
     enabled: productId != null && productId > 0,
   })
   const product = productData?.product
+  const initialQty = useWatch({
+    control,
+    name: `${namePrefix}.${index}.initialQty` as Path<InvoiceFormValues>,
+  }) as number | null
   const qtyFieldName = `${namePrefix}.${index}.qty` as Path<InvoiceFormValues>
   const errorId = `sell-${index}-qty-error`
   return (
@@ -214,7 +218,9 @@ function SellQtyCell({ index, namePrefix }: { index: number, namePrefix: string 
             return true
           if (value == null || value === '')
             return 'تعداد را وارد کنید'
-          const maxQty = product.qty ?? 0
+          const baseStock = product.qty ?? 0
+          const reservedByThisInvoice = initialQty ?? 0
+          const maxQty = baseStock + reservedByThisInvoice
           const qty = Number(value)
           if (qty <= 0)
             return 'تعداد را وارد کنید'
@@ -223,26 +229,42 @@ function SellQtyCell({ index, namePrefix }: { index: number, namePrefix: string 
           return true
         },
       }}
-      render={({ field: f, fieldState }) => (
-        <div className="space-y-1">
-          <Input
-            type="number"
-            inputMode="numeric"
-            placeholder="تعداد"
-            value={f.value == null ? '' : (typeof f.value === 'number' ? f.value : Number(f.value))}
-            onChange={e => f.onChange(e.target.value === '' ? null : Number(e.target.value))}
-            onBlur={f.onBlur}
-            className="text-right w-16 md:w-20"
-            aria-invalid={fieldState.invalid}
-            aria-describedby={fieldState.error ? errorId : undefined}
-          />
-          {fieldState.error?.message && (
-            <p id={errorId} className="text-destructive text-[11px]" role="alert">
-              {fieldState.error.message}
-            </p>
-          )}
-        </div>
-      )}
+      render={({ field: f, fieldState }) => {
+        const baseStock = product?.qty ?? 0
+        const reservedByThisInvoice = initialQty ?? 0
+        const maxQty = baseStock + reservedByThisInvoice
+        return (
+          <div className="space-y-1">
+            <Input
+              type="number"
+              inputMode="numeric"
+              placeholder="تعداد"
+              value={f.value == null ? '' : (typeof f.value === 'number' ? f.value : Number(f.value))}
+              onChange={e => f.onChange(e.target.value === '' ? null : Number(e.target.value))}
+              onBlur={f.onBlur}
+              className="text-right w-16 md:w-20"
+              aria-invalid={fieldState.invalid}
+              aria-describedby={fieldState.error ? errorId : undefined}
+            />
+            {product && (
+              <p className="text-[11px] text-muted-foreground">
+                موجودی فعلی:
+                {' '}
+                <span dir="ltr">{baseStock.toLocaleString('fa-IR')}</span>
+                {' '}
+                | حداکثر قابل فروش در این فاکتور:
+                {' '}
+                <span dir="ltr">{maxQty.toLocaleString('fa-IR')}</span>
+              </p>
+            )}
+            {fieldState.error?.message && (
+              <p id={errorId} className="text-destructive text-[11px]" role="alert">
+                {fieldState.error.message}
+              </p>
+            )}
+          </div>
+        )
+      }}
     />
   )
 }

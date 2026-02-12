@@ -36,7 +36,7 @@ interface InvoiceHeaderFieldsProps {
 }
 
 export function InvoiceHeaderFields({ banks, isSubmitting, isEdit }: InvoiceHeaderFieldsProps) {
-  const { control } = useFormContext<InvoiceFormValues>()
+  const { control, reset } = useFormContext<InvoiceFormValues>()
   const values = useWatch({ control }) as InvoiceFormValues
 
   const {
@@ -87,7 +87,10 @@ export function InvoiceHeaderFields({ banks, isSubmitting, isEdit }: InvoiceHead
                   <FieldContent>
                     <Select
                       value={field.value}
-                      onValueChange={v => field.onChange(v as InvoiceType)}
+                      onValueChange={(v) => {
+                        field.onChange(v as InvoiceType)
+                        reset()
+                      }}
                     >
                       <SelectTrigger className="w-full text-right">
                         <SelectValue placeholder="انتخاب نوع فاکتور" />

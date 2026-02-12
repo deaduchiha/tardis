@@ -30,7 +30,7 @@ import { apiClient } from '@/server/api/client'
 import { BulkPriceDialog } from './bulk-price-dialog'
 import ProductForm from './product-form'
 
-function getColumns(): ColumnDef<IProduct>[] {
+function getColumns(refetch: () => void): ColumnDef<IProduct>[] {
   return [
     {
       id: 'select',
@@ -155,6 +155,7 @@ function getColumns(): ColumnDef<IProduct>[] {
           apiClient.products.deleteProduct.mutationOptions({
             onSuccess() {
               toast.success('محصول با موفقیت حذف شد')
+              refetch()
             },
           }),
         )
@@ -212,8 +213,6 @@ function Products() {
   const [searchTerm, setSearchTerm] = useState('')
   const [categoryFilter, setCategoryFilter] = useState<'all' | 'secondHand' | 'new' | 'accessory'>('all')
 
-  const columns = useMemo(() => getColumns(), [])
-
   const filters = useMemo(() => {
     if (categoryFilter === 'all')
       return undefined
@@ -233,6 +232,8 @@ function Products() {
       },
     }),
   )
+
+  const columns = useMemo(() => getColumns(refetch), [refetch])
 
   const handleSearchChange = (value: string) => {
     setSearchTerm(value)

@@ -1,6 +1,14 @@
 import { createHashRouter } from 'react-router'
 import { authMiddleware } from './middlewares/auth-middleware'
+import AnalyticsPage from './routes/dashboard/analytics/route'
+import BanksPage from './routes/dashboard/banks/route'
+import CustomerDetailPage from './routes/dashboard/customers/detail-route'
+import CustomersPage from './routes/dashboard/customers/route'
+import InvoiceFormPage from './routes/dashboard/invoices/form-route'
+import InvoicesPage from './routes/dashboard/invoices/route'
 import DashboardLayout from './routes/dashboard/layout'
+import ProductDetailPage from './routes/dashboard/products/detail-route'
+import ProductsPage from './routes/dashboard/products/route'
 import DashboardPage from './routes/dashboard/route'
 import Settings from './routes/dashboard/settings/route'
 import LoginPage from './routes/route'
@@ -20,6 +28,42 @@ export const router = createHashRouter([
       {
         index: true,
         Component: DashboardPage,
+      },
+      {
+        path: '/dashboard/customers',
+        Component: CustomersPage,
+      },
+      {
+        path: '/dashboard/customers/:customerId',
+        Component: CustomerDetailPage,
+      },
+      {
+        path: '/dashboard/analytics',
+        Component: AnalyticsPage,
+      },
+      {
+        path: '/dashboard/invoices',
+        Component: InvoicesPage,
+      },
+      {
+        path: '/dashboard/invoices/new',
+        Component: InvoiceFormPage,
+      },
+      {
+        path: '/dashboard/invoices/:invoiceId',
+        Component: InvoiceFormPage,
+      },
+      {
+        path: '/dashboard/products',
+        Component: ProductsPage,
+      },
+      {
+        path: '/dashboard/products/:productId',
+        Component: ProductDetailPage,
+      },
+      {
+        path: '/dashboard/banks',
+        Component: BanksPage,
       },
       {
         path: '/dashboard/settings',

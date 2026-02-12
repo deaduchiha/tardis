@@ -1,5 +1,5 @@
 import { relations } from 'drizzle-orm'
-import { integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
+import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core'
 import { passwordText } from '../utils/password'
 
 export const users = sqliteTable('users', {
@@ -14,49 +14,6 @@ export const users = sqliteTable('users', {
   updatedAt: integer({ mode: 'timestamp' }).notNull().$onUpdate(() => new Date()),
 })
 
-export const brands = sqliteTable('brands', {
-  id: integer().primaryKey(),
-  name: text().notNull().unique(),
-  createdAt: integer({ mode: 'timestamp' }).notNull().$default(() => new Date()),
-  updatedAt: integer({ mode: 'timestamp' }).notNull().$onUpdate(() => new Date()),
-})
-
-export const companies = sqliteTable('companies', {
-  id: integer().primaryKey(),
-  name: text().notNull().unique(),
-  phone: text(),
-  address: text(),
-  createdAt: integer({ mode: 'timestamp' }).notNull().$default(() => new Date()),
-  updatedAt: integer({ mode: 'timestamp' }).notNull().$onUpdate(() => new Date()),
-})
-
-export const doctors = sqliteTable('doctors', {
-  id: integer().primaryKey(),
-  name: text().notNull().unique(),
-  createdAt: integer({ mode: 'timestamp' }).notNull().$default(() => new Date()),
-  updatedAt: integer({ mode: 'timestamp' }).notNull().$onUpdate(() => new Date()),
-})
-
-export const banks = sqliteTable('banks', {
-  id: integer().primaryKey(),
-  name: text().notNull().unique(),
-  createdAt: integer({ mode: 'timestamp' }).notNull().$default(() => new Date()),
-  updatedAt: integer({ mode: 'timestamp' }).notNull().$onUpdate(() => new Date()),
-})
-
-export const lenses = sqliteTable('lenses', {
-  id: integer().primaryKey(),
-  name: text().notNull(),
-  type: text({ enum: ['NORMAL', 'TWO_CENTERS', 'GRADUAL'] }).notNull(),
-  groupName: text().notNull(),
-  price: integer(),
-  refractiveIndex: integer(),
-  coating: text(),
-  color: text(),
-  createdAt: integer({ mode: 'timestamp' }).notNull().$default(() => new Date()),
-  updatedAt: integer({ mode: 'timestamp' }).notNull().$onUpdate(() => new Date()),
-})
-
 export const customers = sqliteTable('customers', {
   id: integer().primaryKey(),
   name: text().notNull(),
@@ -65,6 +22,7 @@ export const customers = sqliteTable('customers', {
   phone: text().unique(), // only phone is unique
   birthDate: integer({ mode: 'timestamp' }),
   address: text(),
+  isPartner: integer({ mode: 'boolean' }).default(false),
   createdAt: integer({ mode: 'timestamp' }).notNull().$default(() => new Date()),
   updatedAt: integer({ mode: 'timestamp' }).notNull().$onUpdate(() => new Date()),
 })
@@ -77,286 +35,96 @@ export const currencies = sqliteTable('currencies', {
   isMainCurrency: integer({ mode: 'boolean' }).default(false),
 })
 
-export const frames = sqliteTable('frames', {
-  id: integer().primaryKey(),
-  brandId: integer().references(() => brands.id, { onDelete: 'restrict' }),
-  companyId: integer().references(() => companies.id, { onDelete: 'restrict' }),
-  group: text({ enum: ['SUNNY', 'MEDICAL'] }).notNull(),
-  gender: text({ enum: ['MALE', 'FEMALE', 'KIDS', 'SPORT'] }).notNull(),
-  type: text({ enum: ['CAOUTCHOUC', 'METAL', 'METAL_CAOUTCHOUC', 'RIMLESS', 'GRIEF'] }).notNull(),
-  modelCode: text().notNull(),
-  colorCode: text().notNull(),
-  size: integer().notNull(),
+export const products = sqliteTable('products', {
+  id: integer().primaryKey({ autoIncrement: true }),
+  name: text().notNull(),
+  // category: secondHand | new | accessory
+  category: text().notNull(),
+  qty: integer().notNull().default(0),
   price: integer().notNull(),
-  currencyId: integer().references(() => currencies.id, { onDelete: 'restrict' }).notNull(),
   createdAt: integer({ mode: 'timestamp' }).notNull().$default(() => new Date()),
   updatedAt: integer({ mode: 'timestamp' }).notNull().$onUpdate(() => new Date()),
-}, table => ([
-  // TODO: is it necessary to have a unique index on all these fields?
-  uniqueIndex('frames_unique_together').on(
-    table.brandId,
-    table.group,
-    table.gender,
-    table.type,
-    table.companyId,
-    table.modelCode,
-    table.colorCode,
-    table.size,
-  ),
-]
-))
-
-export const eyeNumbers = sqliteTable('eye_numbers', {
-  id: integer().primaryKey(),
-  sphRight: integer().notNull().default(0),
-  clyRight: integer().notNull().default(0),
-  axeRight: integer().notNull().default(0),
-  prismRight: integer().notNull().default(0),
-  sphLeft: integer().notNull().default(0),
-  clyLeft: integer().notNull().default(0),
-  axeLeft: integer().notNull().default(0),
-  prismLeft: integer().notNull().default(0),
-  pd: integer().notNull().default(0),
 })
 
-export const medicalGlasses = sqliteTable('medical_glasses', {
-  id: integer().primaryKey(),
-  distanceLensId: integer().references(() => lenses.id, { onDelete: 'restrict' }),
-  readingLensId: integer().references(() => lenses.id, { onDelete: 'restrict' }),
-
-  distanceFrameId: integer().references(() => frames.id, { onDelete: 'restrict' }),
-  readingFrameId: integer().references(() => frames.id, { onDelete: 'restrict' }),
-
-  distanceEyeNumberId: integer().references(() => eyeNumbers.id, { onDelete: 'restrict' }),
-  readingEyeNumberId: integer().references(() => eyeNumbers.id, { onDelete: 'restrict' }),
-
-  readingLensPrice: integer().notNull().default(0),
-  distanceLensPrice: integer().notNull().default(0),
-  readingFramePrice: integer().notNull().default(0),
-  distanceFramePrice: integer().notNull().default(0),
-  doctorId: integer().references(() => doctors.id, { onDelete: 'restrict' }),
+export const banks = sqliteTable('banks', {
+  id: integer().primaryKey({ autoIncrement: true }),
+  name: text().notNull().unique(),
+  cardNumber: text().unique(),
+  balance: integer().notNull().default(0),
+  createdAt: integer({ mode: 'timestamp' }).notNull().$default(() => new Date()),
+  updatedAt: integer({ mode: 'timestamp' }).notNull().$onUpdate(() => new Date()),
 })
 
-export const bills = sqliteTable('bills', {
-  id: integer().primaryKey(),
-
-  ticketNumber: integer().notNull(), // شاره قبض دستی وارد میشه
-  type: text({ enum: ['SUNNY', 'MEDICAL', 'REPAIR'] }).notNull(),
-  customerId: integer().notNull().references(() => customers.id, { onDelete: 'restrict' }),
-
-  note: text(),
-
-  // only if type is MEDICAL
-  medicalGlassId: integer().references(() => medicalGlasses.id, { onDelete: 'restrict' }),
-  billLensType: text({ enum: ['NORMAL', 'TWO_CENTERS', 'GRADUAL'] }),
-
-  // repair only fields
-  repairItems: text({ mode: 'json' }).$type<(
-    'TAVIZ_FANAR'
-    | 'TAVIZ_LOULA'
-    | 'TAVIZ_DASTE'
-    | 'TAMIR_BADANE'
-    | 'TAMIR_DASTE'
-    | 'JOOSH_MAMOULI'
-    | 'JOOSH_TITANIUM'
-    | 'SAKHT')[]>(),
-  repairSend: text({ enum: ['COMPANY', 'TEHRAN', 'SARI'] }),
-
-  // costs
-  totalCost: integer().notNull().default(0),
-  off: integer().notNull().default(0),
-  depositCost: integer().notNull().default(0),
-  remainingCost: integer().notNull().default(0),
-
-  // pos device
-  depositBankId: integer().references(() => banks.id, { onDelete: 'restrict' }),
-  totalBankId: integer().references(() => banks.id, { onDelete: 'restrict' }),
-
-  hasGuarantee: integer({ mode: 'boolean' }).notNull().default(false),
-  orderDate: integer({ mode: 'timestamp' }).notNull(),
+export const invoices = sqliteTable('invoices', {
+  id: integer().primaryKey({ autoIncrement: true }),
   deliveryDate: integer({ mode: 'timestamp' }),
-  description: text().notNull(),
+  createdDate: integer({ mode: 'timestamp' }).notNull().$default(() => new Date()),
+  totalPrice: integer().notNull().default(0),
+  discount: integer().notNull().default(0),
+  paidAmount: integer().notNull().default(0),
+  description: text(),
+  // type: sell | service | repair | buy
+  type: text().notNull(),
+  // When type is repair: true = consumable (expense, decreases bank), false = income
+  repairIsConsumable: integer({ mode: 'boolean' }).default(false),
+  status: text().notNull().default('draft'), // draft | paid | canceled
+  customerId: integer().references(() => customers.id),
+  bankId: integer().references(() => banks.id),
   createdAt: integer({ mode: 'timestamp' }).notNull().$default(() => new Date()),
   updatedAt: integer({ mode: 'timestamp' }).notNull().$onUpdate(() => new Date()),
 })
 
-// Many-to-many: Bill.sun_glasses <-> Frame
-export const billSunGlasses = sqliteTable('bill_sun_glasses', {
-  id: integer().primaryKey(),
-  billId: integer().notNull().references(() => bills.id, { onDelete: 'cascade' }),
-  frameId: integer().notNull().references(() => frames.id, { onDelete: 'cascade' }),
+/** One-off seed job flags (e.g. contacts_vcf_imported). Used to run imports only once. */
+export const seedFlags = sqliteTable('_seed_flags', {
+  flag: text().primaryKey(),
 })
 
-export const insuranceForms = sqliteTable('insurance_forms', {
-  id: integer().primaryKey(),
-  billId: integer().references(() => bills.id, { onDelete: 'cascade' }),
-  name: text().notNull(),
-  frameCost: integer().notNull().default(0),
-  lensCost: integer().notNull().default(0),
-  totalCost: integer().notNull().default(0),
-  date: integer({ mode: 'timestamp' }),
-  createdAt: integer({ mode: 'timestamp' }).notNull().$default(() => new Date()),
-  updatedAt: integer({ mode: 'timestamp' }).notNull().$onUpdate(() => new Date()),
-})
-
-export const checks = sqliteTable('checks', {
-  id: integer().primaryKey(),
-  name: text().notNull(),
-  billId: integer().notNull().references(() => bills.id, { onDelete: 'cascade' }),
-  amount: integer().notNull().default(0),
-  isPass: integer({ mode: 'boolean' }).notNull().default(false),
-  bankName: text().notNull(),
-  checkDesc: text(),
-  date: integer({ mode: 'timestamp' }).notNull(),
-  createdAt: integer({ mode: 'timestamp' }).notNull().$default(() => new Date()),
-  updatedAt: integer({ mode: 'timestamp' }).notNull().$onUpdate(() => new Date()),
+export const invoiceItems = sqliteTable('invoice_items', {
+  id: integer().primaryKey({ autoIncrement: true }),
+  invoiceId: integer().notNull().references(() => invoices.id),
+  // kind: service | repair | sell | buy
+  kind: text().notNull(),
+  // For service/repair items
+  name: text(),
+  description: text(),
+  // For sell/buy items
+  productId: integer().references(() => products.id),
+  productName: text(),
+  qty: integer().notNull().default(1),
+  price: integer().notNull().default(0),
+  totalPrice: integer().notNull().default(0),
 })
 
 // Relations definitions
 export const usersRelations = relations(users, () => ({}))
 
-export const brandsRelations = relations(brands, ({ many }) => ({
-  frames: many(frames),
-}))
-
-export const companiesRelations = relations(companies, ({ many }) => ({
-  frames: many(frames),
-}))
-
-export const doctorsRelations = relations(doctors, ({ many }) => ({
-  medicalGlasses: many(medicalGlasses),
-}))
-
-export const banksRelations = relations(banks, ({ many }) => ({
-  depositBills: many(bills, { relationName: 'depositBank' }),
-  totalBills: many(bills, { relationName: 'totalBank' }),
-}))
-
-export const lensesRelations = relations(lenses, ({ many }) => ({
-  medicalGlassesDistance: many(medicalGlasses, { relationName: 'distanceLens' }),
-  medicalGlassesReading: many(medicalGlasses, { relationName: 'readingLens' }),
-}))
-
-export const customersRelations = relations(customers, ({ many }) => ({
-  bills: many(bills),
-}))
-
-export const framesRelations = relations(frames, ({ one, many }) => ({
-  brand: one(brands, {
-    fields: [frames.brandId],
-    references: [brands.id],
-  }),
-  company: one(companies, {
-    fields: [frames.companyId],
-    references: [companies.id],
-  }),
-  currency: one(currencies, {
-    fields: [frames.currencyId],
-    references: [currencies.id],
-  }),
-  billSunGlasses: many(billSunGlasses),
-  medicalGlassesDistance: many(medicalGlasses, { relationName: 'distanceFrame' }),
-  medicalGlassesReading: many(medicalGlasses, { relationName: 'readingFrame' }),
-}))
-
-export const currenciesRelations = relations(currencies, ({ many }) => ({
-  frames: many(frames),
-}))
-
-export const eyeNumbersRelations = relations(eyeNumbers, ({ many }) => ({
-  medicalGlassesDistance: many(medicalGlasses, { relationName: 'distanceEyeNumber' }),
-  medicalGlassesReading: many(medicalGlasses, { relationName: 'readingEyeNumber' }),
-}))
-
-export const medicalGlassesRelations = relations(medicalGlasses, ({ one }) => ({
-  distanceLens: one(lenses, {
-    fields: [medicalGlasses.distanceLensId],
-    references: [lenses.id],
-  }),
-  readingLens: one(lenses, {
-    fields: [medicalGlasses.readingLensId],
-    references: [lenses.id],
-  }),
-  distanceFrame: one(frames, {
-    fields: [medicalGlasses.distanceFrameId],
-    references: [frames.id],
-  }),
-  readingFrame: one(frames, {
-    fields: [medicalGlasses.readingFrameId],
-    references: [frames.id],
-  }),
-  distanceEyeNumber: one(eyeNumbers, {
-    fields: [medicalGlasses.distanceEyeNumberId],
-    references: [eyeNumbers.id],
-  }),
-  readingEyeNumber: one(eyeNumbers, {
-    fields: [medicalGlasses.readingEyeNumberId],
-    references: [eyeNumbers.id],
-  }),
-  doctor: one(doctors, {
-    fields: [medicalGlasses.doctorId],
-    references: [doctors.id],
-  }),
-}))
-
-export const billsRelations = relations(bills, ({ one, many }) => ({
+export const invoicesRelations = relations(invoices, ({ one, many }) => ({
   customer: one(customers, {
-    fields: [bills.customerId],
+    fields: [invoices.customerId],
     references: [customers.id],
   }),
-  medicalGlass: one(medicalGlasses, {
-    fields: [bills.medicalGlassId],
-    references: [medicalGlasses.id],
-  }),
-  depositBank: one(banks, {
-    fields: [bills.depositBankId],
+  bank: one(banks, {
+    fields: [invoices.bankId],
     references: [banks.id],
   }),
-  totalBank: one(banks, {
-    fields: [bills.totalBankId],
-    references: [banks.id],
-  }),
-  billSunGlasses: many(billSunGlasses),
-  insuranceForms: many(insuranceForms),
-  checks: many(checks),
+  items: many(invoiceItems),
 }))
 
-export const billSunGlassesRelations = relations(billSunGlasses, ({ one }) => ({
-  bill: one(bills, {
-    fields: [billSunGlasses.billId],
-    references: [bills.id],
+export const invoiceItemsRelations = relations(invoiceItems, ({ one }) => ({
+  invoice: one(invoices, {
+    fields: [invoiceItems.invoiceId],
+    references: [invoices.id],
   }),
-  frame: one(frames, {
-    fields: [billSunGlasses.frameId],
-    references: [frames.id],
-  }),
-}))
-
-export const insuranceFormsRelations = relations(insuranceForms, ({ one }) => ({
-  bill: one(bills, {
-    fields: [insuranceForms.billId],
-    references: [bills.id],
-  }),
-}))
-
-export const checksRelations = relations(checks, ({ one }) => ({
-  bill: one(bills, {
-    fields: [checks.billId],
-    references: [bills.id],
+  product: one(products, {
+    fields: [invoiceItems.productId],
+    references: [products.id],
   }),
 }))
 
 export type User = typeof users.$inferSelect
-export type Brand = typeof brands.$inferSelect
-export type Company = typeof companies.$inferSelect
-export type Doctor = typeof doctors.$inferSelect
-export type Bank = typeof banks.$inferSelect
-export type Lens = typeof lenses.$inferSelect
-export type Frame = typeof frames.$inferSelect
 export type Customer = typeof customers.$inferSelect
-export type EyeNumber = typeof eyeNumbers.$inferSelect
-export type MedicalGlass = typeof medicalGlasses.$inferSelect
-export type Bill = typeof bills.$inferSelect
-export type InsuranceForm = typeof insuranceForms.$inferSelect
-export type Check = typeof checks.$inferSelect
 export type Currency = typeof currencies.$inferSelect
+export type Product = typeof products.$inferSelect
+export type Bank = typeof banks.$inferSelect
+export type Invoice = typeof invoices.$inferSelect
+export type InvoiceItem = typeof invoiceItems.$inferSelect

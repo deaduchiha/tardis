@@ -1,0 +1,128 @@
+import { ORPCError } from '@orpc/server'
+import { eq } from 'drizzle-orm'
+import z from 'zod'
+import { authMiddleware } from '@/server/api/middleware'
+import { db } from '@/server/db'
+import { listQueryInputSchema, runListQuery } from '@/server/db/list-query'
+import { banks } from '@/server/db/schema'
+
+const getBanks = authMiddleware
+  .input(listQueryInputSchema(banks))
+  .handler(async ({ input }) => {
+    const { items, pagination } = await runListQuery({
+      table: banks,
+      input,
+      searchColumns: ['name', 'cardNumber'],
+      defaultSort: { field: 'id', direction: 'desc' },
+    })
+
+    return {
+      success: true,
+      data: items,
+      pagination,
+    }
+  })
+
+const getBank = authMiddleware
+  .input(z.object({
+    id: z.coerce.number().int().min(1),
+  }))
+  .handler(async ({ input }) => {
+    const bank = await db
+      .select()
+      .from(banks)
+      .where(eq(banks.id, input.id))
+      .get()
+
+    if (!bank) {
+      throw new ORPCError('NOT_FOUND', {
+        message: 'Bank not found',
+      })
+    }
+
+    return {
+      success: true,
+      bank,
+    }
+  })
+
+const createOrUpdateBank = authMiddleware
+  .input(z.object({
+    id: z.coerce.number().int().min(1).optional(),
+    name: z.string().trim().min(1),
+    cardNumber: z.string().trim().min(1),
+    balance: z.coerce.number().int().min(0).default(0),
+  }))
+  .handler(async ({ input }) => {
+    if (input.id) {
+      const [bank] = await db
+        .update(banks)
+        .set({
+          name: input.name,
+          cardNumber: input.cardNumber,
+          balance: input.balance,
+        })
+        .where(eq(banks.id, input.id))
+        .returning()
+
+      if (!bank) {
+        throw new ORPCError('NOT_FOUND', {
+          message: 'Bank not found',
+        })
+      }
+
+      return {
+        success: true,
+        bank,
+      }
+    }
+
+    const [bank] = await db
+      .insert(banks)
+      .values({
+        name: input.name,
+        cardNumber: input.cardNumber,
+        balance: input.balance,
+      })
+      .returning()
+
+    if (!bank) {
+      throw new ORPCError('INTERNAL_SERVER_ERROR', {
+        message: 'Failed to create bank',
+      })
+    }
+
+    return {
+      success: true,
+      bank,
+    }
+  })
+
+const deleteBank = authMiddleware
+  .input(z.object({
+    id: z.coerce.number().int().min(1),
+  }))
+  .handler(async ({ input }) => {
+    const [bank] = await db
+      .delete(banks)
+      .where(eq(banks.id, input.id))
+      .returning()
+
+    if (!bank) {
+      throw new ORPCError('NOT_FOUND', {
+        message: 'Bank not found',
+      })
+    }
+
+    return {
+      success: true,
+      bank,
+    }
+  })
+
+export default {
+  getBanks,
+  getBank,
+  createOrUpdateBank,
+  deleteBank,
+}

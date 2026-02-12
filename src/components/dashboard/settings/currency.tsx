@@ -114,6 +114,7 @@ function getColumns(): ColumnDef<ICurrency>[] {
 
 function Currency() {
   const [rowSelection, setRowSelection] = useState({})
+  const [dialogOpen, setDialogOpen] = useState(false)
   const [editCurrency, setEditCurrency] = useState<ICurrency | undefined>(undefined)
 
   const columns = useMemo(() => getColumns(), [])
@@ -122,7 +123,7 @@ function Currency() {
     apiClient.currencies.getCurrencies.queryOptions({
       input: {
         page: 1,
-        pageSize: 25,
+        pageSize: 10,
         sort: {
           field: 'id',
           direction: 'desc',
@@ -174,7 +175,14 @@ function Currency() {
   })
 
   return (
-    <Dialog onOpenChange={open => setEditCurrency(open ? editCurrency : undefined)}>
+    <Dialog
+      open={dialogOpen}
+      onOpenChange={(open) => {
+        setDialogOpen(open)
+        if (!open)
+          setEditCurrency(undefined)
+      }}
+    >
       <Card className="w-full text-right">
         <CardHeader className="flex flex-row items-center justify-between gap-4">
           <div>
@@ -209,7 +217,14 @@ function Currency() {
 
         <CardContent className="space-y-4">
           <DialogContent className="sm:max-w-md">
-            <CurrencyForm currency={editCurrency} onSuccess={refetch} />
+            <CurrencyForm
+              currency={editCurrency}
+              onSuccess={() => {
+                refetch()
+                setDialogOpen(false)
+                setEditCurrency(undefined)
+              }}
+            />
           </DialogContent>
 
           <Table className="border" dir="rtl">
@@ -273,6 +288,6 @@ export default Currency
 
 declare module '@tanstack/react-table' {
   export interface TableMeta<TData extends RowData> {
-    setEditCurrency?: (currency: TData) => void
+    setEditCurrency?: (_currency: TData) => void
   }
 }

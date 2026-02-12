@@ -54,6 +54,7 @@ const createOrUpdateCustomer = authMiddleware
     phone: z.string().trim().min(1).nullable().optional(),
     birthDate: z.coerce.date().optional(),
     address: z.string().trim().min(1).nullable().optional(),
+    isPartner: z.boolean().optional(),
   }))
   .handler(async ({ input }) => {
     // Enforce phone uniqueness before write (if provided)
@@ -70,7 +71,7 @@ const createOrUpdateCustomer = authMiddleware
 
       if (existing) {
         throw new ORPCError('BAD_REQUEST', {
-          message: 'Phone number already exists',
+          message: 'شماره تماس قبلاً ثبت شده است',
         })
       }
     }
@@ -85,6 +86,7 @@ const createOrUpdateCustomer = authMiddleware
           phone: input.phone,
           birthDate: input.birthDate,
           address: input.address,
+          isPartner: input.isPartner ?? false,
         })
         .where(eq(customers.id, input.id))
         .returning()
@@ -110,6 +112,7 @@ const createOrUpdateCustomer = authMiddleware
         phone: input.phone,
         birthDate: input.birthDate,
         address: input.address,
+        isPartner: input.isPartner ?? false,
       })
       .returning()
 

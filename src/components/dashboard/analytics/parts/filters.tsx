@@ -1,0 +1,319 @@
+import { RiArrowDownSLine } from '@remixicon/react'
+import { useQuery } from '@tanstack/react-query'
+import { useEffect, useState } from 'react'
+import { Button } from '@/components/ui/button'
+import { Calendar } from '@/components/ui/calendar'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { parseLocalDate, toLocalDateString } from '@/lib/utils'
+import { apiClient } from '@/server/api/client'
+
+type InvoiceTypeFilter = 'all' | 'sell' | 'service' | 'repair' | 'buy'
+type ProductCategoryFilter = 'all' | 'secondHand' | 'new' | 'accessory'
+
+interface AnalyticsFiltersProps {
+  fromDate: string
+  toDate: string
+  typeFilter: InvoiceTypeFilter
+  customerFilter: number | 'all'
+  bankFilter: number | 'all'
+  productCategoryFilter: ProductCategoryFilter
+  onFromDateChange: (_value: string) => void
+  onToDateChange: (_value: string) => void
+  onTypeFilterChange: (_value: InvoiceTypeFilter) => void
+  onCustomerFilterChange: (_value: number | 'all') => void
+  onBankFilterChange: (_value: number | 'all') => void
+  onProductCategoryFilterChange: (_value: ProductCategoryFilter) => void
+  onResetFilters: () => void
+  customersOptions: { id: number, name: string, phone?: string | null }[]
+  banksOptions: { id: number, name: string }[]
+}
+
+export function AnalyticsFilters(props: AnalyticsFiltersProps) {
+  const {
+    fromDate,
+    toDate,
+    typeFilter,
+    customerFilter,
+    bankFilter,
+    productCategoryFilter,
+    onFromDateChange,
+    onToDateChange,
+    onTypeFilterChange,
+    onCustomerFilterChange,
+    onBankFilterChange,
+    onProductCategoryFilterChange,
+    onResetFilters,
+    customersOptions,
+    banksOptions,
+  } = props
+  const [customerPopoverOpen, setCustomerPopoverOpen] = useState(false)
+  const [customerSearch, setCustomerSearch] = useState('')
+  const [debouncedCustomerSearch, setDebouncedCustomerSearch] = useState('')
+  const [customerFilterLabel, setCustomerFilterLabel] = useState<string | null>(null)
+
+  useEffect(() => {
+    const t = setTimeout(
+      () => setDebouncedCustomerSearch(customerSearch.trim()),
+      300,
+    )
+    return () => clearTimeout(t)
+  }, [customerSearch])
+
+  const { data: customerSearchData, isFetching: customerSearchLoading } = useQuery({
+    ...apiClient.customers.getCustomers.queryOptions({
+      input: {
+        page: 1,
+        pageSize: 20,
+        sort: { field: 'id', direction: 'desc' },
+        ...(debouncedCustomerSearch ? { search: debouncedCustomerSearch } : {}),
+      },
+    }),
+    enabled: customerPopoverOpen,
+  })
+
+  const searchResults = (customerSearchData?.data ?? customersOptions) as {
+    id: number
+    name: string
+    phone?: string | null
+  }[]
+
+  const currentCustomerFromOptions = customersOptions.find(
+    c => customerFilter !== 'all' && c.id === customerFilter,
+  )
+
+  const customerLabel = customerFilter === 'all'
+    ? 'همه مشتریان'
+    : customerFilterLabel
+      ?? (currentCustomerFromOptions
+        ? `${currentCustomerFromOptions.name}${currentCustomerFromOptions.phone ? ` - ${currentCustomerFromOptions.phone}` : ''}`
+        : 'در حال بارگذاری...')
+
+  return (
+    <Card
+      size="sm"
+      className="shadow-sm bg-linear-to-b from-background to-muted/40"
+    >
+      <CardHeader className="flex flex-row items-center justify-between gap-4">
+        <CardTitle>فیلترها</CardTitle>
+      </CardHeader>
+      <CardContent className="flex flex-wrap items-end gap-3">
+        <div className="flex flex-col gap-1 text-xs">
+          <span>از تاریخ</span>
+          <Popover modal={false}>
+            <PopoverTrigger asChild>
+              <Button
+                type="button"
+                variant="outline"
+                className="h-8 w-40 justify-between text-right font-normal"
+              >
+                <span className="truncate">
+                  {fromDate
+                    ? parseLocalDate(fromDate).toLocaleDateString('fa-IR')
+                    : 'انتخاب تاریخ'}
+                </span>
+                <RiArrowDownSLine className="size-4 text-muted-foreground" />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent align="start" className="w-auto overflow-hidden p-0">
+              <Calendar
+                mode="single"
+                captionLayout="dropdown"
+                selected={fromDate ? parseLocalDate(fromDate) : undefined}
+                onSelect={(date) => {
+                  if (!date)
+                    return
+                  onFromDateChange(toLocalDateString(date))
+                }}
+              />
+            </PopoverContent>
+          </Popover>
+        </div>
+        <div className="flex flex-col gap-1 text-xs">
+          <span>تا تاریخ</span>
+          <Popover modal={false}>
+            <PopoverTrigger asChild>
+              <Button
+                type="button"
+                variant="outline"
+                className="h-8 w-40 justify-between text-right font-normal"
+              >
+                <span className="truncate">
+                  {toDate
+                    ? parseLocalDate(toDate).toLocaleDateString('fa-IR')
+                    : 'انتخاب تاریخ'}
+                </span>
+                <RiArrowDownSLine className="size-4 text-muted-foreground" />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent align="start" className="w-auto overflow-hidden p-0">
+              <Calendar
+                mode="single"
+                captionLayout="dropdown"
+                selected={toDate ? parseLocalDate(toDate) : undefined}
+                onSelect={(date) => {
+                  if (!date)
+                    return
+                  onToDateChange(toLocalDateString(date))
+                }}
+              />
+            </PopoverContent>
+          </Popover>
+        </div>
+        <div className="flex flex-col gap-1 text-xs">
+          <span>نوع فاکتور</span>
+          <Select
+            value={typeFilter}
+            onValueChange={v => onTypeFilterChange(v as InvoiceTypeFilter)}
+          >
+            <SelectTrigger className="w-40 text-right h-8">
+              <SelectValue placeholder="همه انواع" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">همه</SelectItem>
+              <SelectItem value="sell">فروش</SelectItem>
+              <SelectItem value="service">سرویس</SelectItem>
+              <SelectItem value="repair">تعمیر</SelectItem>
+              <SelectItem value="buy">خرید</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="flex flex-col gap-1 text-xs">
+          <span>مشتری</span>
+          <Popover
+            open={customerPopoverOpen}
+            onOpenChange={(open) => {
+              setCustomerPopoverOpen(open)
+              if (open)
+                setCustomerSearch('')
+            }}
+          >
+            <PopoverTrigger asChild>
+              <Button
+                type="button"
+                variant="outline"
+                className="h-8 w-52 justify-between text-right font-normal"
+              >
+                <span className="truncate">
+                  {customerLabel}
+                </span>
+                <RiArrowDownSLine className="size-4 text-muted-foreground" />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-(--radix-popover-trigger-width) p-0" align="start">
+              <div className="border-b p-2">
+                <Input
+                  type="search"
+                  placeholder="جستجو با نام یا تلفن..."
+                  value={customerSearch}
+                  onChange={e => setCustomerSearch(e.target.value)}
+                  className="h-8 text-right"
+                  autoComplete="off"
+                />
+              </div>
+              <div className="max-h-64 overflow-auto p-1 text-xs">
+                <button
+                  type="button"
+                  className="flex w-full cursor-pointer items-center rounded-sm px-2 py-2 text-right hover:bg-muted"
+                  onClick={() => {
+                    onCustomerFilterChange('all')
+                    setCustomerFilterLabel(null)
+                    setCustomerPopoverOpen(false)
+                  }}
+                >
+                  همه مشتریان
+                </button>
+                {customerSearchLoading && searchResults.length === 0 && (
+                  <p className="py-2 text-center text-[11px] text-muted-foreground">
+                    در حال بارگذاری...
+                  </p>
+                )}
+                {!customerSearchLoading && searchResults.length === 0 && debouncedCustomerSearch && (
+                  <p className="py-2 text-center text-[11px] text-muted-foreground">
+                    نتیجه‌ای یافت نشد
+                  </p>
+                )}
+                {searchResults.map(c => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    className="flex w-full cursor-pointer items-center rounded-sm px-2 py-2 text-right hover:bg-muted"
+                    onClick={() => {
+                      onCustomerFilterChange(c.id)
+                      setCustomerFilterLabel(
+                        `${c.name}${c.phone ? ` - ${c.phone}` : ''}`,
+                      )
+                      setCustomerPopoverOpen(false)
+                    }}
+                  >
+                    <span className="truncate">
+                      {c.name}
+                      {c.phone ? ` - ${c.phone}` : ''}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </PopoverContent>
+          </Popover>
+        </div>
+        <div className="flex flex-col gap-1 text-xs">
+          <span>بانک</span>
+          <Select
+            value={bankFilter === 'all' ? 'all' : String(bankFilter)}
+            onValueChange={(v) => {
+              if (v === 'all')
+                onBankFilterChange('all')
+              else
+                onBankFilterChange(Number(v))
+            }}
+          >
+            <SelectTrigger className="w-40 text-right h-8">
+              <SelectValue placeholder="همه بانک‌ها" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">همه</SelectItem>
+              {banksOptions.map(b => (
+                <SelectItem key={b.id} value={String(b.id)}>
+                  {b.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="flex flex-col gap-1 text-xs">
+          <span>دسته‌بندی محصول</span>
+          <Select
+            value={productCategoryFilter}
+            onValueChange={v => onProductCategoryFilterChange(v as ProductCategoryFilter)}
+          >
+            <SelectTrigger className="w-40 text-right h-8">
+              <SelectValue placeholder="همه دسته‌ها" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">همه</SelectItem>
+              <SelectItem value="secondHand">دست دوم</SelectItem>
+              <SelectItem value="new">نو</SelectItem>
+              <SelectItem value="accessory">لوازم جانبی</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="ms-auto flex items-end">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={onResetFilters}
+          >
+            ریست فیلترها
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
+  )
+}

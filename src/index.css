@@ -144,6 +144,7 @@
   --spacing: 0.25rem;
 }
 
+
 .dark {
   --background: oklch(0.2223 0.0060 271.1393);
   --foreground: oklch(0.9551 0 0);
@@ -271,4 +272,11 @@ body {
   html {
     @apply font-arad;
     }
+}
+
+@layer base {
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
 }

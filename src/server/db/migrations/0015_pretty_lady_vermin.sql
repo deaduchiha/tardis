@@ -1,1 +1,0 @@
-ALTER TABLE `currencies` RENAME COLUMN "symbol" TO "symb";

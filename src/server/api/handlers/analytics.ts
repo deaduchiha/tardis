@@ -1,0 +1,256 @@
+import { and, desc, eq, gte, lte, ne, sql } from 'drizzle-orm'
+import z from 'zod'
+import { authMiddleware } from '@/server/api/middleware'
+import { db } from '@/server/db'
+import { banks, customers, invoiceItems, invoices, products } from '@/server/db/schema'
+
+const analyticsFilterInput = z.object({
+  fromDate: z.coerce.number().optional(),
+  toDate: z.coerce.number().optional(),
+  type: z.enum(['sell', 'service', 'repair', 'buy']).optional(),
+  status: z.enum(['draft', 'paid', 'canceled']).optional(),
+  customerId: z.coerce.number().int().optional(),
+  bankId: z.coerce.number().int().optional(),
+})
+
+function buildInvoiceConditions(input: z.infer<typeof analyticsFilterInput>) {
+  const conds: any[] = []
+
+  if (input.fromDate != null)
+    conds.push(gte(invoices.createdDate, new Date(input.fromDate)))
+  if (input.toDate != null)
+    conds.push(lte(invoices.createdDate, new Date(input.toDate)))
+  if (input.type)
+    conds.push(eq(invoices.type, input.type))
+  if (input.status)
+    conds.push(eq(invoices.status, input.status))
+  else
+    // By default, exclude canceled invoices from analytics
+    conds.push(ne(invoices.status, 'canceled'))
+  if (input.customerId != null)
+    conds.push(eq(invoices.customerId, input.customerId))
+  if (input.bankId != null)
+    conds.push(eq(invoices.bankId, input.bankId))
+
+  return conds
+}
+
+const getSummary = authMiddleware
+  .input(analyticsFilterInput)
+  .handler(async ({ input }) => {
+    const conds = buildInvoiceConditions(input)
+    const where = conds.length ? and(...conds) : undefined
+
+    const list = await db
+      .select()
+      .from(invoices)
+      .where(where)
+
+    let totalAmount = 0
+    let totalDiscount = 0
+    let totalOutstanding = 0
+    let totalIncome = 0
+    let totalExpense = 0
+
+    const byType: Record<string, { type: string, total: number }> = {}
+    const byDay: Record<string, { date: string, total: number, count: number }> = {}
+
+    for (const inv of list) {
+      const total = inv.totalPrice ?? 0
+      const discount = inv.discount ?? 0
+      const paid = inv.paidAmount ?? 0
+      const outstanding = total - paid
+
+      totalAmount += total
+      totalDiscount += discount
+      totalOutstanding += outstanding
+
+      // Income vs expense: consumable repair and buy = expense (decrease bank/analytics)
+      const isExpense = inv.type === 'buy' || (inv.type === 'repair' && Boolean(inv.repairIsConsumable))
+      if (isExpense)
+        totalExpense += paid
+      else
+        totalIncome += paid
+
+      const tKey = inv.type
+      if (!byType[tKey]) {
+        byType[tKey] = {
+          type: tKey,
+          total: 0,
+        }
+      }
+      byType[tKey].total += total
+
+      const created = inv.createdDate
+      if (created) {
+        const d = new Date(created)
+        const dayKey = d.toISOString().slice(0, 10)
+        if (!byDay[dayKey]) {
+          byDay[dayKey] = {
+            date: dayKey,
+            total: 0,
+            count: 0,
+          }
+        }
+        byDay[dayKey].total += total
+        byDay[dayKey].count += 1
+      }
+    }
+
+    // totalPaid as net cash flow (income - expense) so consumable repair and buy reduce it
+    const netPaid = totalIncome - totalExpense
+
+    return {
+      success: true,
+      summary: {
+        totalAmount,
+        totalDiscount,
+        totalPaid: netPaid,
+        totalOutstanding,
+        totalIncome,
+        totalExpense,
+      },
+      byType: Object.values(byType),
+      byDay: Object.values(byDay).sort((a, b) => a.date.localeCompare(b.date)),
+    }
+  })
+
+const getCustomerAnalytics = authMiddleware
+  .input(
+    analyticsFilterInput.extend({
+      limit: z.coerce.number().int().min(1).max(200).optional(),
+    }),
+  )
+  .handler(async ({ input }) => {
+    const limit = input.limit ?? 50
+
+    const conds = buildInvoiceConditions(input)
+    // Always join on customerId when aggregating
+    const baseCond = eq(invoices.customerId, customers.id)
+    const allConds = conds.length ? and(baseCond, ...conds) : baseCond
+
+    const invoiceCount = sql<number>`count(${invoices.id})`.as('invoiceCount')
+    const totalAmount = sql<number>`coalesce(sum(${invoices.totalPrice}), 0)`.as('totalAmount')
+    const lastInvoiceDate = sql<Date | null>`max(${invoices.createdDate})`.as('lastInvoiceDate')
+
+    const rows = await db
+      .select({
+        id: customers.id,
+        name: customers.name,
+        phone: customers.phone,
+        isPartner: customers.isPartner,
+        invoiceCount,
+        totalAmount,
+        lastInvoiceDate,
+      })
+      .from(customers)
+      .leftJoin(invoices, allConds)
+      .groupBy(customers.id)
+      .orderBy(desc(totalAmount))
+      .limit(limit)
+
+    return {
+      success: true,
+      data: rows,
+    }
+  })
+
+const getProductAnalytics = authMiddleware
+  .input(
+    analyticsFilterInput.extend({
+      limit: z.coerce.number().int().min(1).max(200).optional(),
+    }),
+  )
+  .handler(async ({ input }) => {
+    const limit = input.limit ?? 50
+
+    // For products we join invoiceItems -> invoices
+    const itemBaseCond = and(
+      eq(invoiceItems.productId, products.id),
+      eq(invoiceItems.kind, 'sell'),
+    )
+
+    const invoiceConds = buildInvoiceConditions(input)
+    const invoiceWhere = invoiceConds.length ? and(...invoiceConds) : undefined
+
+    const soldQty = sql<number>`coalesce(sum(${invoiceItems.qty}), 0)`.as('soldQty')
+    const soldAmount = sql<number>`coalesce(sum(${invoiceItems.totalPrice}), 0)`.as('soldAmount')
+
+    const rows = await db
+      .select({
+        id: products.id,
+        name: products.name,
+        category: products.category,
+        currentQty: products.qty,
+        soldQty,
+        soldAmount,
+      })
+      .from(products)
+      .leftJoin(invoiceItems, itemBaseCond)
+      .leftJoin(
+        invoices,
+        and(eq(invoices.id, invoiceItems.invoiceId), invoiceWhere ?? sql`1=1`),
+      )
+      .groupBy(products.id)
+      .orderBy(desc(soldAmount))
+      .limit(limit)
+
+    return {
+      success: true,
+      data: rows,
+    }
+  })
+
+const getBankAnalytics = authMiddleware
+  .input(
+    analyticsFilterInput.extend({
+      limit: z.coerce.number().int().min(1).max(200).optional(),
+    }),
+  )
+  .handler(async ({ input }) => {
+    const limit = input.limit ?? 50
+
+    const conds = buildInvoiceConditions(input)
+    const baseCond = eq(invoices.bankId, banks.id)
+    const allConds = conds.length ? and(baseCond, ...conds) : baseCond
+
+    const invoiceCount = sql<number>`count(${invoices.id})`.as('invoiceCount')
+    // Net inflow: + for sell/service/repair(non-consumable), - for buy/repair(consumable)
+    const totalIn = sql<number>`
+      coalesce(sum(
+        case
+          when ${invoices.type} in ('sell','service') then ${invoices.paidAmount}
+          when ${invoices.type} = 'repair' and (${invoices.repairIsConsumable} = 0 or ${invoices.repairIsConsumable} is null) then ${invoices.paidAmount}
+          when ${invoices.type} = 'repair' and ${invoices.repairIsConsumable} = 1 then -${invoices.paidAmount}
+          when ${invoices.type} = 'buy' then -${invoices.paidAmount}
+          else 0
+        end
+      ), 0)
+    `.as('totalIn')
+
+    const rows = await db
+      .select({
+        id: banks.id,
+        name: banks.name,
+        balance: banks.balance,
+        invoiceCount,
+        totalIn,
+      })
+      .from(banks)
+      .leftJoin(invoices, allConds)
+      .groupBy(banks.id)
+      .orderBy(desc(totalIn))
+      .limit(limit)
+
+    return {
+      success: true,
+      data: rows,
+    }
+  })
+
+export default {
+  getSummary,
+  getCustomerAnalytics,
+  getProductAnalytics,
+  getBankAnalytics,
+}

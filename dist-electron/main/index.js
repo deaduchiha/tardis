@@ -1,4 +1,4 @@
-import { join as join$1 } from "node:path";
+import path, { join as join$1 } from "node:path";
 import { electronApp, optimizer, is } from "@electron-toolkit/utils";
 import { os, ORPCError, onError, ValidationError } from "@orpc/server";
 import { RPCHandler } from "@orpc/server/message-port";
@@ -6,78 +6,21 @@ import { RequestHeadersPlugin } from "@orpc/server/plugins";
 import { app, ipcMain, BrowserWindow, shell } from "electron";
 import z from "zod";
 import require$$0, { join } from "path";
-import { relations, getTableColumns, and, eq, like, or, asc, desc, sql, gte, lte, ne } from "drizzle-orm";
-import * as cheerio from "cheerio";
+import { relations, eq, getTableColumns, and, sql, desc, gte, lte, ne, like, or, asc, inArray } from "drizzle-orm";
 import jwt from "jsonwebtoken";
-import "node:process";
+import process$1 from "node:process";
 import { migrate } from "drizzle-orm/libsql/migrator";
 import { drizzle } from "drizzle-orm/libsql/node";
-import { customType, sqliteTable, integer, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { customType, sqliteTable, integer, text } from "drizzle-orm/sqlite-core";
 import { randomBytes, scryptSync } from "node:crypto";
 import fs from "node:fs";
 import require$$1 from "os";
+import * as cheerio from "cheerio";
 import __cjs_mod__ from "node:module";
 const __filename = import.meta.filename;
 const __dirname = import.meta.dirname;
 const require2 = __cjs_mod__.createRequire(import.meta.url);
 const icon = join(import.meta.dirname, "./chunks/electron-vite-B3lHkTgr.svg");
-const allowedCurrencies = {
-  USD: {
-    name: "دلار",
-    symbol: "$"
-  },
-  EUR: {
-    name: "یورو",
-    symbol: "€"
-  },
-  AED: {
-    name: "درهم امارات",
-    symbol: "AED"
-  },
-  IRT: {
-    name: "تومان",
-    symbol: "تومان"
-  }
-};
-async function getLatestPricesFromTJGU() {
-  const URL = "https://www.tgju.org/currency";
-  const data = await fetch(URL).then((r) => r.text());
-  const $ = cheerio.load(data);
-  const extractPrice = (marketSlug) => {
-    const row = $(`tr[data-market-nameslug="${marketSlug}"]`);
-    const priceText = row.find("td.nf").first().text().trim();
-    if (!priceText) {
-      throw new TypeError(`Price not found for market ${marketSlug}`);
-    }
-    const numeric = Number(priceText.replace(/,/g, ""));
-    if (!Number.isFinite(numeric)) {
-      throw new TypeError(`Invalid price value for market ${marketSlug}: "${priceText}"`);
-    }
-    return rialToToman(numeric);
-  };
-  const USD = extractPrice("price_dollar_rl");
-  const EUR = extractPrice("price_eur");
-  const AED = extractPrice("price_aed");
-  const IRT = 1;
-  console.log({
-    USD,
-    EUR,
-    AED,
-    IRT
-  });
-  return {
-    USD,
-    EUR,
-    AED,
-    IRT
-  };
-}
-function rialToToman(rial) {
-  if (!Number.isFinite(rial)) {
-    throw new TypeError("Invalid Rial amount");
-  }
-  return rial / 10;
-}
 const passwordText = customType({
   dataType() {
     return "text";
@@ -110,44 +53,6 @@ const users = sqliteTable("users", {
   createdAt: integer({ mode: "timestamp" }).notNull().$default(() => /* @__PURE__ */ new Date()),
   updatedAt: integer({ mode: "timestamp" }).notNull().$onUpdate(() => /* @__PURE__ */ new Date())
 });
-const brands = sqliteTable("brands", {
-  id: integer().primaryKey(),
-  name: text().notNull().unique(),
-  createdAt: integer({ mode: "timestamp" }).notNull().$default(() => /* @__PURE__ */ new Date()),
-  updatedAt: integer({ mode: "timestamp" }).notNull().$onUpdate(() => /* @__PURE__ */ new Date())
-});
-const companies = sqliteTable("companies", {
-  id: integer().primaryKey(),
-  name: text().notNull().unique(),
-  phone: text(),
-  address: text(),
-  createdAt: integer({ mode: "timestamp" }).notNull().$default(() => /* @__PURE__ */ new Date()),
-  updatedAt: integer({ mode: "timestamp" }).notNull().$onUpdate(() => /* @__PURE__ */ new Date())
-});
-const doctors = sqliteTable("doctors", {
-  id: integer().primaryKey(),
-  name: text().notNull().unique(),
-  createdAt: integer({ mode: "timestamp" }).notNull().$default(() => /* @__PURE__ */ new Date()),
-  updatedAt: integer({ mode: "timestamp" }).notNull().$onUpdate(() => /* @__PURE__ */ new Date())
-});
-const banks = sqliteTable("banks", {
-  id: integer().primaryKey(),
-  name: text().notNull().unique(),
-  createdAt: integer({ mode: "timestamp" }).notNull().$default(() => /* @__PURE__ */ new Date()),
-  updatedAt: integer({ mode: "timestamp" }).notNull().$onUpdate(() => /* @__PURE__ */ new Date())
-});
-const lenses = sqliteTable("lenses", {
-  id: integer().primaryKey(),
-  name: text().notNull(),
-  type: text({ enum: ["NORMAL", "TWO_CENTERS", "GRADUAL"] }).notNull(),
-  groupName: text().notNull(),
-  price: integer(),
-  refractiveIndex: integer(),
-  coating: text(),
-  color: text(),
-  createdAt: integer({ mode: "timestamp" }).notNull().$default(() => /* @__PURE__ */ new Date()),
-  updatedAt: integer({ mode: "timestamp" }).notNull().$onUpdate(() => /* @__PURE__ */ new Date())
-});
 const customers$1 = sqliteTable("customers", {
   id: integer().primaryKey(),
   name: text().notNull(),
@@ -157,6 +62,7 @@ const customers$1 = sqliteTable("customers", {
   // only phone is unique
   birthDate: integer({ mode: "timestamp" }),
   address: text(),
+  isPartner: integer({ mode: "boolean" }).default(false),
   createdAt: integer({ mode: "timestamp" }).notNull().$default(() => /* @__PURE__ */ new Date()),
   updatedAt: integer({ mode: "timestamp" }).notNull().$onUpdate(() => /* @__PURE__ */ new Date())
 });
@@ -167,263 +73,94 @@ const currencies$1 = sqliteTable("currencies", {
   symbol: text().notNull(),
   isMainCurrency: integer({ mode: "boolean" }).default(false)
 });
-const frames = sqliteTable("frames", {
-  id: integer().primaryKey(),
-  brandId: integer().references(() => brands.id, { onDelete: "restrict" }),
-  companyId: integer().references(() => companies.id, { onDelete: "restrict" }),
-  group: text({ enum: ["SUNNY", "MEDICAL"] }).notNull(),
-  gender: text({ enum: ["MALE", "FEMALE", "KIDS", "SPORT"] }).notNull(),
-  type: text({ enum: ["CAOUTCHOUC", "METAL", "METAL_CAOUTCHOUC", "RIMLESS", "GRIEF"] }).notNull(),
-  modelCode: text().notNull(),
-  colorCode: text().notNull(),
-  size: integer().notNull(),
+const products$1 = sqliteTable("products", {
+  id: integer().primaryKey({ autoIncrement: true }),
+  name: text().notNull(),
+  // category: secondHand | new | accessory
+  category: text().notNull(),
+  qty: integer().notNull().default(0),
   price: integer().notNull(),
-  currencyId: integer().references(() => currencies$1.id, { onDelete: "restrict" }).notNull(),
   createdAt: integer({ mode: "timestamp" }).notNull().$default(() => /* @__PURE__ */ new Date()),
   updatedAt: integer({ mode: "timestamp" }).notNull().$onUpdate(() => /* @__PURE__ */ new Date())
-}, (table) => [
-  // TODO: is it necessary to have a unique index on all these fields?
-  uniqueIndex("frames_unique_together").on(
-    table.brandId,
-    table.group,
-    table.gender,
-    table.type,
-    table.companyId,
-    table.modelCode,
-    table.colorCode,
-    table.size
-  )
-]);
-const eyeNumbers = sqliteTable("eye_numbers", {
-  id: integer().primaryKey(),
-  sphRight: integer().notNull().default(0),
-  clyRight: integer().notNull().default(0),
-  axeRight: integer().notNull().default(0),
-  prismRight: integer().notNull().default(0),
-  sphLeft: integer().notNull().default(0),
-  clyLeft: integer().notNull().default(0),
-  axeLeft: integer().notNull().default(0),
-  prismLeft: integer().notNull().default(0),
-  pd: integer().notNull().default(0)
 });
-const medicalGlasses = sqliteTable("medical_glasses", {
-  id: integer().primaryKey(),
-  distanceLensId: integer().references(() => lenses.id, { onDelete: "restrict" }),
-  readingLensId: integer().references(() => lenses.id, { onDelete: "restrict" }),
-  distanceFrameId: integer().references(() => frames.id, { onDelete: "restrict" }),
-  readingFrameId: integer().references(() => frames.id, { onDelete: "restrict" }),
-  distanceEyeNumberId: integer().references(() => eyeNumbers.id, { onDelete: "restrict" }),
-  readingEyeNumberId: integer().references(() => eyeNumbers.id, { onDelete: "restrict" }),
-  readingLensPrice: integer().notNull().default(0),
-  distanceLensPrice: integer().notNull().default(0),
-  readingFramePrice: integer().notNull().default(0),
-  distanceFramePrice: integer().notNull().default(0),
-  doctorId: integer().references(() => doctors.id, { onDelete: "restrict" })
+const banks$1 = sqliteTable("banks", {
+  id: integer().primaryKey({ autoIncrement: true }),
+  name: text().notNull().unique(),
+  cardNumber: text().unique(),
+  balance: integer().notNull().default(0),
+  createdAt: integer({ mode: "timestamp" }).notNull().$default(() => /* @__PURE__ */ new Date()),
+  updatedAt: integer({ mode: "timestamp" }).notNull().$onUpdate(() => /* @__PURE__ */ new Date())
 });
-const bills = sqliteTable("bills", {
-  id: integer().primaryKey(),
-  ticketNumber: integer().notNull(),
-  // شاره قبض دستی وارد میشه
-  type: text({ enum: ["SUNNY", "MEDICAL", "REPAIR"] }).notNull(),
-  customerId: integer().notNull().references(() => customers$1.id, { onDelete: "restrict" }),
-  note: text(),
-  // only if type is MEDICAL
-  medicalGlassId: integer().references(() => medicalGlasses.id, { onDelete: "restrict" }),
-  billLensType: text({ enum: ["NORMAL", "TWO_CENTERS", "GRADUAL"] }),
-  // repair only fields
-  repairItems: text({ mode: "json" }).$type(),
-  repairSend: text({ enum: ["COMPANY", "TEHRAN", "SARI"] }),
-  // costs
-  totalCost: integer().notNull().default(0),
-  off: integer().notNull().default(0),
-  depositCost: integer().notNull().default(0),
-  remainingCost: integer().notNull().default(0),
-  // pos device
-  depositBankId: integer().references(() => banks.id, { onDelete: "restrict" }),
-  totalBankId: integer().references(() => banks.id, { onDelete: "restrict" }),
-  hasGuarantee: integer({ mode: "boolean" }).notNull().default(false),
-  orderDate: integer({ mode: "timestamp" }).notNull(),
+const invoices$1 = sqliteTable("invoices", {
+  id: integer().primaryKey({ autoIncrement: true }),
   deliveryDate: integer({ mode: "timestamp" }),
-  description: text().notNull(),
+  createdDate: integer({ mode: "timestamp" }).notNull().$default(() => /* @__PURE__ */ new Date()),
+  totalPrice: integer().notNull().default(0),
+  discount: integer().notNull().default(0),
+  paidAmount: integer().notNull().default(0),
+  description: text(),
+  // type: sell | service | repair | buy
+  type: text().notNull(),
+  // When type is repair: true = consumable (expense, decreases bank), false = income
+  repairIsConsumable: integer({ mode: "boolean" }).default(false),
+  status: text().notNull().default("draft"),
+  // draft | paid | canceled
+  customerId: integer().references(() => customers$1.id),
+  bankId: integer().references(() => banks$1.id),
   createdAt: integer({ mode: "timestamp" }).notNull().$default(() => /* @__PURE__ */ new Date()),
   updatedAt: integer({ mode: "timestamp" }).notNull().$onUpdate(() => /* @__PURE__ */ new Date())
 });
-const billSunGlasses = sqliteTable("bill_sun_glasses", {
-  id: integer().primaryKey(),
-  billId: integer().notNull().references(() => bills.id, { onDelete: "cascade" }),
-  frameId: integer().notNull().references(() => frames.id, { onDelete: "cascade" })
+const seedFlags = sqliteTable("_seed_flags", {
+  flag: text().primaryKey()
 });
-const insuranceForms = sqliteTable("insurance_forms", {
-  id: integer().primaryKey(),
-  billId: integer().references(() => bills.id, { onDelete: "cascade" }),
-  name: text().notNull(),
-  frameCost: integer().notNull().default(0),
-  lensCost: integer().notNull().default(0),
-  totalCost: integer().notNull().default(0),
-  date: integer({ mode: "timestamp" }),
-  createdAt: integer({ mode: "timestamp" }).notNull().$default(() => /* @__PURE__ */ new Date()),
-  updatedAt: integer({ mode: "timestamp" }).notNull().$onUpdate(() => /* @__PURE__ */ new Date())
-});
-const checks = sqliteTable("checks", {
-  id: integer().primaryKey(),
-  name: text().notNull(),
-  billId: integer().notNull().references(() => bills.id, { onDelete: "cascade" }),
-  amount: integer().notNull().default(0),
-  isPass: integer({ mode: "boolean" }).notNull().default(false),
-  bankName: text().notNull(),
-  checkDesc: text(),
-  date: integer({ mode: "timestamp" }).notNull(),
-  createdAt: integer({ mode: "timestamp" }).notNull().$default(() => /* @__PURE__ */ new Date()),
-  updatedAt: integer({ mode: "timestamp" }).notNull().$onUpdate(() => /* @__PURE__ */ new Date())
+const invoiceItems = sqliteTable("invoice_items", {
+  id: integer().primaryKey({ autoIncrement: true }),
+  invoiceId: integer().notNull().references(() => invoices$1.id),
+  // kind: service | repair | sell | buy
+  kind: text().notNull(),
+  // For service/repair items
+  name: text(),
+  description: text(),
+  // For sell/buy items
+  productId: integer().references(() => products$1.id),
+  productName: text(),
+  qty: integer().notNull().default(1),
+  price: integer().notNull().default(0),
+  totalPrice: integer().notNull().default(0)
 });
 const usersRelations = relations(users, () => ({}));
-const brandsRelations = relations(brands, ({ many }) => ({
-  frames: many(frames)
-}));
-const companiesRelations = relations(companies, ({ many }) => ({
-  frames: many(frames)
-}));
-const doctorsRelations = relations(doctors, ({ many }) => ({
-  medicalGlasses: many(medicalGlasses)
-}));
-const banksRelations = relations(banks, ({ many }) => ({
-  depositBills: many(bills, { relationName: "depositBank" }),
-  totalBills: many(bills, { relationName: "totalBank" })
-}));
-const lensesRelations = relations(lenses, ({ many }) => ({
-  medicalGlassesDistance: many(medicalGlasses, { relationName: "distanceLens" }),
-  medicalGlassesReading: many(medicalGlasses, { relationName: "readingLens" })
-}));
-const customersRelations = relations(customers$1, ({ many }) => ({
-  bills: many(bills)
-}));
-const framesRelations = relations(frames, ({ one, many }) => ({
-  brand: one(brands, {
-    fields: [frames.brandId],
-    references: [brands.id]
-  }),
-  company: one(companies, {
-    fields: [frames.companyId],
-    references: [companies.id]
-  }),
-  currency: one(currencies$1, {
-    fields: [frames.currencyId],
-    references: [currencies$1.id]
-  }),
-  billSunGlasses: many(billSunGlasses),
-  medicalGlassesDistance: many(medicalGlasses, { relationName: "distanceFrame" }),
-  medicalGlassesReading: many(medicalGlasses, { relationName: "readingFrame" })
-}));
-const currenciesRelations = relations(currencies$1, ({ many }) => ({
-  frames: many(frames)
-}));
-const eyeNumbersRelations = relations(eyeNumbers, ({ many }) => ({
-  medicalGlassesDistance: many(medicalGlasses, { relationName: "distanceEyeNumber" }),
-  medicalGlassesReading: many(medicalGlasses, { relationName: "readingEyeNumber" })
-}));
-const medicalGlassesRelations = relations(medicalGlasses, ({ one }) => ({
-  distanceLens: one(lenses, {
-    fields: [medicalGlasses.distanceLensId],
-    references: [lenses.id]
-  }),
-  readingLens: one(lenses, {
-    fields: [medicalGlasses.readingLensId],
-    references: [lenses.id]
-  }),
-  distanceFrame: one(frames, {
-    fields: [medicalGlasses.distanceFrameId],
-    references: [frames.id]
-  }),
-  readingFrame: one(frames, {
-    fields: [medicalGlasses.readingFrameId],
-    references: [frames.id]
-  }),
-  distanceEyeNumber: one(eyeNumbers, {
-    fields: [medicalGlasses.distanceEyeNumberId],
-    references: [eyeNumbers.id]
-  }),
-  readingEyeNumber: one(eyeNumbers, {
-    fields: [medicalGlasses.readingEyeNumberId],
-    references: [eyeNumbers.id]
-  }),
-  doctor: one(doctors, {
-    fields: [medicalGlasses.doctorId],
-    references: [doctors.id]
-  })
-}));
-const billsRelations = relations(bills, ({ one, many }) => ({
+const invoicesRelations = relations(invoices$1, ({ one, many }) => ({
   customer: one(customers$1, {
-    fields: [bills.customerId],
+    fields: [invoices$1.customerId],
     references: [customers$1.id]
   }),
-  medicalGlass: one(medicalGlasses, {
-    fields: [bills.medicalGlassId],
-    references: [medicalGlasses.id]
+  bank: one(banks$1, {
+    fields: [invoices$1.bankId],
+    references: [banks$1.id]
   }),
-  depositBank: one(banks, {
-    fields: [bills.depositBankId],
-    references: [banks.id]
-  }),
-  totalBank: one(banks, {
-    fields: [bills.totalBankId],
-    references: [banks.id]
-  }),
-  billSunGlasses: many(billSunGlasses),
-  insuranceForms: many(insuranceForms),
-  checks: many(checks)
+  items: many(invoiceItems)
 }));
-const billSunGlassesRelations = relations(billSunGlasses, ({ one }) => ({
-  bill: one(bills, {
-    fields: [billSunGlasses.billId],
-    references: [bills.id]
+const invoiceItemsRelations = relations(invoiceItems, ({ one }) => ({
+  invoice: one(invoices$1, {
+    fields: [invoiceItems.invoiceId],
+    references: [invoices$1.id]
   }),
-  frame: one(frames, {
-    fields: [billSunGlasses.frameId],
-    references: [frames.id]
-  })
-}));
-const insuranceFormsRelations = relations(insuranceForms, ({ one }) => ({
-  bill: one(bills, {
-    fields: [insuranceForms.billId],
-    references: [bills.id]
-  })
-}));
-const checksRelations = relations(checks, ({ one }) => ({
-  bill: one(bills, {
-    fields: [checks.billId],
-    references: [bills.id]
+  product: one(products$1, {
+    fields: [invoiceItems.productId],
+    references: [products$1.id]
   })
 }));
 const schema = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
   __proto__: null,
-  banks,
-  banksRelations,
-  billSunGlasses,
-  billSunGlassesRelations,
-  bills,
-  billsRelations,
-  brands,
-  brandsRelations,
-  checks,
-  checksRelations,
-  companies,
-  companiesRelations,
+  banks: banks$1,
   currencies: currencies$1,
-  currenciesRelations,
   customers: customers$1,
-  customersRelations,
-  doctors,
-  doctorsRelations,
-  eyeNumbers,
-  eyeNumbersRelations,
-  frames,
-  framesRelations,
-  insuranceForms,
-  insuranceFormsRelations,
-  lenses,
-  lensesRelations,
-  medicalGlasses,
-  medicalGlassesRelations,
+  invoiceItems,
+  invoiceItemsRelations,
+  invoices: invoices$1,
+  invoicesRelations,
+  products: products$1,
+  seedFlags,
   users,
   usersRelations
 }, Symbol.toStringTag, { value: "Module" }));
@@ -435,42 +172,42 @@ var hasRequiredEnvPaths;
 function requireEnvPaths() {
   if (hasRequiredEnvPaths) return envPaths$1.exports;
   hasRequiredEnvPaths = 1;
-  const path = require$$0;
+  const path2 = require$$0;
   const os2 = require$$1;
   const homedir = os2.homedir();
   const tmpdir = os2.tmpdir();
   const { env } = process;
   const macos = (name) => {
-    const library = path.join(homedir, "Library");
+    const library = path2.join(homedir, "Library");
     return {
-      data: path.join(library, "Application Support", name),
-      config: path.join(library, "Preferences", name),
-      cache: path.join(library, "Caches", name),
-      log: path.join(library, "Logs", name),
-      temp: path.join(tmpdir, name)
+      data: path2.join(library, "Application Support", name),
+      config: path2.join(library, "Preferences", name),
+      cache: path2.join(library, "Caches", name),
+      log: path2.join(library, "Logs", name),
+      temp: path2.join(tmpdir, name)
     };
   };
   const windows = (name) => {
-    const appData = env.APPDATA || path.join(homedir, "AppData", "Roaming");
-    const localAppData = env.LOCALAPPDATA || path.join(homedir, "AppData", "Local");
+    const appData = env.APPDATA || path2.join(homedir, "AppData", "Roaming");
+    const localAppData = env.LOCALAPPDATA || path2.join(homedir, "AppData", "Local");
     return {
       // Data/config/cache/log are invented by me as Windows isn't opinionated about this
-      data: path.join(localAppData, name, "Data"),
-      config: path.join(appData, name, "Config"),
-      cache: path.join(localAppData, name, "Cache"),
-      log: path.join(localAppData, name, "Log"),
-      temp: path.join(tmpdir, name)
+      data: path2.join(localAppData, name, "Data"),
+      config: path2.join(appData, name, "Config"),
+      cache: path2.join(localAppData, name, "Cache"),
+      log: path2.join(localAppData, name, "Log"),
+      temp: path2.join(tmpdir, name)
     };
   };
   const linux = (name) => {
-    const username = path.basename(homedir);
+    const username = path2.basename(homedir);
     return {
-      data: path.join(env.XDG_DATA_HOME || path.join(homedir, ".local", "share"), name),
-      config: path.join(env.XDG_CONFIG_HOME || path.join(homedir, ".config"), name),
-      cache: path.join(env.XDG_CACHE_HOME || path.join(homedir, ".cache"), name),
+      data: path2.join(env.XDG_DATA_HOME || path2.join(homedir, ".local", "share"), name),
+      config: path2.join(env.XDG_CONFIG_HOME || path2.join(homedir, ".config"), name),
+      cache: path2.join(env.XDG_CACHE_HOME || path2.join(homedir, ".cache"), name),
       // https://wiki.debian.org/XDGBaseDirectorySpecification#state
-      log: path.join(env.XDG_STATE_HOME || path.join(homedir, ".local", "state"), name),
-      temp: path.join(tmpdir, username, name)
+      log: path2.join(env.XDG_STATE_HOME || path2.join(homedir, ".local", "state"), name),
+      temp: path2.join(tmpdir, username, name)
     };
   };
   const envPaths2 = (name, options) => {
@@ -499,17 +236,105 @@ function getAppPaths() {
   const appName = process.env.VITE_APP_NAME || "Stock Store";
   return envPaths(appName, { suffix: "" });
 }
-function createDirIfNotExists(path) {
-  if (!fs.existsSync(path)) {
-    fs.mkdirSync(path, { recursive: true });
+function createDirIfNotExists(path2) {
+  if (!fs.existsSync(path2)) {
+    fs.mkdirSync(path2, { recursive: true });
   }
 }
 function getDbPaths() {
   const appName = process.env.VITE_APP_NAME || "Stock Store";
   createDirIfNotExists(getAppPaths().data);
-  const path = join$1(getAppPaths().data, `${appName}.db`);
-  console.log("Database path:", path);
-  return path;
+  const path2 = join$1(getAppPaths().data, `${appName}.db`);
+  console.log("Database path:", path2);
+  return path2;
+}
+const CONTACTS_IMPORT_FLAG = "contacts_vcf_imported";
+function normalizeIranMobile(raw) {
+  const digits = raw.replace(/\D/g, "");
+  if (digits.length === 10 && digits.startsWith("9"))
+    return `0${digits}`;
+  if (digits.length === 11 && digits.startsWith("09"))
+    return digits;
+  if (digits.length === 12 && digits.startsWith("98")) {
+    const rest = digits.slice(2);
+    if (rest.startsWith("9") && rest.length === 10)
+      return `0${rest}`;
+  }
+  if (digits.length === 11 && digits.startsWith("98")) {
+    const rest = digits.slice(2);
+    if (rest.startsWith("9"))
+      return `0${rest}`;
+  }
+  return null;
+}
+function parseVcf(content) {
+  const blocks = content.split(/\r?\nBEGIN:VCARD\r?\n/i).filter(Boolean);
+  const results = [];
+  for (const block of blocks) {
+    const lines = block.split(/\r?\n/);
+    let name = "";
+    let phone = "";
+    for (const line of lines) {
+      if (line.startsWith("FN:")) {
+        name = line.slice(3).trim();
+      } else if (/^(?:item\d+\.)?TEL[^:]*:/i.test(line)) {
+        const value = line.replace(/^[^:]+:/, "").trim();
+        if (value && !phone)
+          phone = value;
+      } else if (line.startsWith("TEL;") || line.startsWith("TEL:")) {
+        const value = line.replace(/^[^:]+:/, "").trim();
+        if (value && !phone)
+          phone = value;
+      }
+    }
+    if (name && phone)
+      results.push({ name, phone });
+  }
+  return results;
+}
+function getDefaultContactsVcfPath() {
+  const dbPath = getDbPaths();
+  const nextToDb = path.join(path.dirname(dbPath), "contacts.vcf");
+  if (fs.existsSync(nextToDb))
+    return nextToDb;
+  return path.join(process$1.cwd(), "contacts.vcf");
+}
+async function runContactsImport(db2, vcfPath) {
+  const existing = await db2.select().from(seedFlags).where(eq(seedFlags.flag, CONTACTS_IMPORT_FLAG)).get();
+  if (existing)
+    return { ran: false, inserted: 0 };
+  const filePath = getDefaultContactsVcfPath();
+  if (!fs.existsSync(filePath))
+    return { ran: false, inserted: 0 };
+  const content = fs.readFileSync(filePath, "utf-8");
+  const entries = parseVcf(content);
+  const toInsert = [];
+  const seenPhones = /* @__PURE__ */ new Set();
+  for (const { name, phone } of entries) {
+    const normalized = normalizeIranMobile(phone);
+    if (!normalized || seenPhones.has(normalized))
+      continue;
+    seenPhones.add(normalized);
+    toInsert.push({
+      name: name.trim() || "بدون نام",
+      phone: normalized,
+      isPartner: name.toLowerCase().includes("hamkar")
+    });
+  }
+  let inserted = 0;
+  for (const row of toInsert) {
+    try {
+      await db2.insert(customers$1).values({
+        name: row.name,
+        phone: row.phone,
+        isPartner: row.isPartner
+      }).onConflictDoNothing({ target: customers$1.phone }).run();
+      inserted += 1;
+    } catch {
+    }
+  }
+  await db2.insert(seedFlags).values({ flag: CONTACTS_IMPORT_FLAG }).run();
+  return { ran: true, inserted };
 }
 let db;
 function getMigrationsPath() {
@@ -537,6 +362,9 @@ async function initializeDb() {
     birthDate: /* @__PURE__ */ new Date("1990-01-01"),
     gender: "male"
   }).onConflictDoNothing().run();
+  await runContactsImport(db).catch((err) => {
+    console.error("Contacts import failed:", err);
+  });
 }
 const JWT_SECRET = "i59Ly7s97wZo1ZhsE8NrNnVea9Yk/lMing6erVMAwTI=";
 const JWT_EXPIRES_IN = "30d";
@@ -603,6 +431,189 @@ const authMiddleware = server.$context().use(async ({ context, next }) => {
     }
   });
 });
+const analyticsFilterInput = z.object({
+  fromDate: z.coerce.number().optional(),
+  toDate: z.coerce.number().optional(),
+  type: z.enum(["sell", "service", "repair", "buy"]).optional(),
+  status: z.enum(["draft", "paid", "canceled"]).optional(),
+  customerId: z.coerce.number().int().optional(),
+  bankId: z.coerce.number().int().optional()
+});
+function buildInvoiceConditions(input) {
+  const conds = [];
+  if (input.fromDate != null)
+    conds.push(gte(invoices$1.createdDate, new Date(input.fromDate)));
+  if (input.toDate != null)
+    conds.push(lte(invoices$1.createdDate, new Date(input.toDate)));
+  if (input.type)
+    conds.push(eq(invoices$1.type, input.type));
+  if (input.status)
+    conds.push(eq(invoices$1.status, input.status));
+  else
+    conds.push(ne(invoices$1.status, "canceled"));
+  if (input.customerId != null)
+    conds.push(eq(invoices$1.customerId, input.customerId));
+  if (input.bankId != null)
+    conds.push(eq(invoices$1.bankId, input.bankId));
+  return conds;
+}
+const getSummary = authMiddleware.input(analyticsFilterInput).handler(async ({ input }) => {
+  const conds = buildInvoiceConditions(input);
+  const where = conds.length ? and(...conds) : void 0;
+  const list = await db.select().from(invoices$1).where(where);
+  let totalAmount = 0;
+  let totalDiscount = 0;
+  let totalOutstanding = 0;
+  let totalIncome = 0;
+  let totalExpense = 0;
+  const byType = {};
+  const byDay = {};
+  for (const inv of list) {
+    const total = inv.totalPrice ?? 0;
+    const discount = inv.discount ?? 0;
+    const paid = inv.paidAmount ?? 0;
+    const outstanding = total - paid;
+    totalAmount += total;
+    totalDiscount += discount;
+    totalOutstanding += outstanding;
+    const isExpense = inv.type === "buy" || inv.type === "repair" && Boolean(inv.repairIsConsumable);
+    if (isExpense)
+      totalExpense += paid;
+    else
+      totalIncome += paid;
+    const tKey = inv.type;
+    if (!byType[tKey]) {
+      byType[tKey] = {
+        type: tKey,
+        total: 0
+      };
+    }
+    byType[tKey].total += total;
+    const created = inv.createdDate;
+    if (created) {
+      const d = new Date(created);
+      const dayKey = d.toISOString().slice(0, 10);
+      if (!byDay[dayKey]) {
+        byDay[dayKey] = {
+          date: dayKey,
+          total: 0,
+          count: 0
+        };
+      }
+      byDay[dayKey].total += total;
+      byDay[dayKey].count += 1;
+    }
+  }
+  const netPaid = totalIncome - totalExpense;
+  return {
+    success: true,
+    summary: {
+      totalAmount,
+      totalDiscount,
+      totalPaid: netPaid,
+      totalOutstanding,
+      totalIncome,
+      totalExpense
+    },
+    byType: Object.values(byType),
+    byDay: Object.values(byDay).sort((a, b) => a.date.localeCompare(b.date))
+  };
+});
+const getCustomerAnalytics = authMiddleware.input(
+  analyticsFilterInput.extend({
+    limit: z.coerce.number().int().min(1).max(200).optional()
+  })
+).handler(async ({ input }) => {
+  const limit = input.limit ?? 50;
+  const conds = buildInvoiceConditions(input);
+  const baseCond = eq(invoices$1.customerId, customers$1.id);
+  const allConds = conds.length ? and(baseCond, ...conds) : baseCond;
+  const invoiceCount = sql`count(${invoices$1.id})`.as("invoiceCount");
+  const totalAmount = sql`coalesce(sum(${invoices$1.totalPrice}), 0)`.as("totalAmount");
+  const lastInvoiceDate = sql`max(${invoices$1.createdDate})`.as("lastInvoiceDate");
+  const rows = await db.select({
+    id: customers$1.id,
+    name: customers$1.name,
+    phone: customers$1.phone,
+    isPartner: customers$1.isPartner,
+    invoiceCount,
+    totalAmount,
+    lastInvoiceDate
+  }).from(customers$1).leftJoin(invoices$1, allConds).groupBy(customers$1.id).orderBy(desc(totalAmount)).limit(limit);
+  return {
+    success: true,
+    data: rows
+  };
+});
+const getProductAnalytics = authMiddleware.input(
+  analyticsFilterInput.extend({
+    limit: z.coerce.number().int().min(1).max(200).optional()
+  })
+).handler(async ({ input }) => {
+  const limit = input.limit ?? 50;
+  const itemBaseCond = and(
+    eq(invoiceItems.productId, products$1.id),
+    eq(invoiceItems.kind, "sell")
+  );
+  const invoiceConds = buildInvoiceConditions(input);
+  const invoiceWhere = invoiceConds.length ? and(...invoiceConds) : void 0;
+  const soldQty = sql`coalesce(sum(${invoiceItems.qty}), 0)`.as("soldQty");
+  const soldAmount = sql`coalesce(sum(${invoiceItems.totalPrice}), 0)`.as("soldAmount");
+  const rows = await db.select({
+    id: products$1.id,
+    name: products$1.name,
+    category: products$1.category,
+    currentQty: products$1.qty,
+    soldQty,
+    soldAmount
+  }).from(products$1).leftJoin(invoiceItems, itemBaseCond).leftJoin(
+    invoices$1,
+    and(eq(invoices$1.id, invoiceItems.invoiceId), invoiceWhere ?? sql`1=1`)
+  ).groupBy(products$1.id).orderBy(desc(soldAmount)).limit(limit);
+  return {
+    success: true,
+    data: rows
+  };
+});
+const getBankAnalytics = authMiddleware.input(
+  analyticsFilterInput.extend({
+    limit: z.coerce.number().int().min(1).max(200).optional()
+  })
+).handler(async ({ input }) => {
+  const limit = input.limit ?? 50;
+  const conds = buildInvoiceConditions(input);
+  const baseCond = eq(invoices$1.bankId, banks$1.id);
+  const allConds = conds.length ? and(baseCond, ...conds) : baseCond;
+  const invoiceCount = sql`count(${invoices$1.id})`.as("invoiceCount");
+  const totalIn = sql`
+      coalesce(sum(
+        case
+          when ${invoices$1.type} in ('sell','service') then ${invoices$1.paidAmount}
+          when ${invoices$1.type} = 'repair' and (${invoices$1.repairIsConsumable} = 0 or ${invoices$1.repairIsConsumable} is null) then ${invoices$1.paidAmount}
+          when ${invoices$1.type} = 'repair' and ${invoices$1.repairIsConsumable} = 1 then -${invoices$1.paidAmount}
+          when ${invoices$1.type} = 'buy' then -${invoices$1.paidAmount}
+          else 0
+        end
+      ), 0)
+    `.as("totalIn");
+  const rows = await db.select({
+    id: banks$1.id,
+    name: banks$1.name,
+    balance: banks$1.balance,
+    invoiceCount,
+    totalIn
+  }).from(banks$1).leftJoin(invoices$1, allConds).groupBy(banks$1.id).orderBy(desc(totalIn)).limit(limit);
+  return {
+    success: true,
+    data: rows
+  };
+});
+const analytics = {
+  getSummary,
+  getCustomerAnalytics,
+  getProductAnalytics,
+  getBankAnalytics
+};
 const filterValueSchema = z.union([
   z.string(),
   z.number(),
@@ -696,6 +707,147 @@ async function runListQuery(params) {
       totalPages
     }
   };
+}
+const getBanks = authMiddleware.input(listQueryInputSchema(banks$1)).handler(async ({ input }) => {
+  const { items, pagination } = await runListQuery({
+    table: banks$1,
+    input,
+    searchColumns: ["name", "cardNumber"],
+    defaultSort: { field: "id", direction: "desc" }
+  });
+  return {
+    success: true,
+    data: items,
+    pagination
+  };
+});
+const getBank = authMiddleware.input(z.object({
+  id: z.coerce.number().int().min(1)
+})).handler(async ({ input }) => {
+  const bank = await db.select().from(banks$1).where(eq(banks$1.id, input.id)).get();
+  if (!bank) {
+    throw new ORPCError("NOT_FOUND", {
+      message: "Bank not found"
+    });
+  }
+  return {
+    success: true,
+    bank
+  };
+});
+const createOrUpdateBank = authMiddleware.input(z.object({
+  id: z.coerce.number().int().min(1).optional(),
+  name: z.string().trim().min(1),
+  cardNumber: z.string().trim().min(1),
+  balance: z.coerce.number().int().min(0).default(0)
+})).handler(async ({ input }) => {
+  if (input.id) {
+    const [bank2] = await db.update(banks$1).set({
+      name: input.name,
+      cardNumber: input.cardNumber,
+      balance: input.balance
+    }).where(eq(banks$1.id, input.id)).returning();
+    if (!bank2) {
+      throw new ORPCError("NOT_FOUND", {
+        message: "Bank not found"
+      });
+    }
+    return {
+      success: true,
+      bank: bank2
+    };
+  }
+  const [bank] = await db.insert(banks$1).values({
+    name: input.name,
+    cardNumber: input.cardNumber,
+    balance: input.balance
+  }).returning();
+  if (!bank) {
+    throw new ORPCError("INTERNAL_SERVER_ERROR", {
+      message: "Failed to create bank"
+    });
+  }
+  return {
+    success: true,
+    bank
+  };
+});
+const deleteBank = authMiddleware.input(z.object({
+  id: z.coerce.number().int().min(1)
+})).handler(async ({ input }) => {
+  const [bank] = await db.delete(banks$1).where(eq(banks$1.id, input.id)).returning();
+  if (!bank) {
+    throw new ORPCError("NOT_FOUND", {
+      message: "Bank not found"
+    });
+  }
+  return {
+    success: true,
+    bank
+  };
+});
+const banks = {
+  getBanks,
+  getBank,
+  createOrUpdateBank,
+  deleteBank
+};
+const allowedCurrencies = {
+  USD: {
+    name: "دلار",
+    symbol: "$"
+  },
+  EUR: {
+    name: "یورو",
+    symbol: "€"
+  },
+  AED: {
+    name: "درهم امارات",
+    symbol: "AED"
+  },
+  IRT: {
+    name: "تومان",
+    symbol: "تومان"
+  }
+};
+async function getLatestPricesFromTJGU() {
+  const URL = "https://www.tgju.org/currency";
+  const data = await fetch(URL).then((r) => r.text());
+  const $ = cheerio.load(data);
+  const extractPrice = (marketSlug) => {
+    const row = $(`tr[data-market-nameslug="${marketSlug}"]`);
+    const priceText = row.find("td.nf").first().text().trim();
+    if (!priceText) {
+      throw new TypeError(`Price not found for market ${marketSlug}`);
+    }
+    const numeric = Number(priceText.replace(/,/g, ""));
+    if (!Number.isFinite(numeric)) {
+      throw new TypeError(`Invalid price value for market ${marketSlug}: "${priceText}"`);
+    }
+    return rialToToman(numeric);
+  };
+  const USD = extractPrice("price_dollar_rl");
+  const EUR = extractPrice("price_eur");
+  const AED = extractPrice("price_aed");
+  const IRT = 1;
+  console.log({
+    USD,
+    EUR,
+    AED,
+    IRT
+  });
+  return {
+    USD,
+    EUR,
+    AED,
+    IRT
+  };
+}
+function rialToToman(rial) {
+  if (!Number.isFinite(rial)) {
+    throw new TypeError("Invalid Rial amount");
+  }
+  return rial / 10;
 }
 const getMainCurrency = authMiddleware.handler(async () => {
   const mainCurrency = await db.select().from(currencies$1).where(eq(currencies$1.isMainCurrency, true)).get();
@@ -846,7 +998,8 @@ const createOrUpdateCustomer = authMiddleware.input(z.object({
   gender: z.string().nullable().refine((value) => ["male", "female"].includes(value || "male")).optional(),
   phone: z.string().trim().min(1).nullable().optional(),
   birthDate: z.coerce.date().optional(),
-  address: z.string().trim().min(1).nullable().optional()
+  address: z.string().trim().min(1).nullable().optional(),
+  isPartner: z.boolean().optional()
 })).handler(async ({ input }) => {
   if (input.phone) {
     const existing = await db.select({ id: customers$1.id }).from(customers$1).where(
@@ -854,7 +1007,7 @@ const createOrUpdateCustomer = authMiddleware.input(z.object({
     ).get();
     if (existing) {
       throw new ORPCError("BAD_REQUEST", {
-        message: "Phone number already exists"
+        message: "شماره تماس قبلاً ثبت شده است"
       });
     }
   }
@@ -864,7 +1017,8 @@ const createOrUpdateCustomer = authMiddleware.input(z.object({
       gender: input.gender,
       phone: input.phone,
       birthDate: input.birthDate,
-      address: input.address
+      address: input.address,
+      isPartner: input.isPartner ?? false
     }).where(eq(customers$1.id, input.id)).returning();
     if (!customer2) {
       throw new ORPCError("NOT_FOUND", {
@@ -881,7 +1035,8 @@ const createOrUpdateCustomer = authMiddleware.input(z.object({
     gender: input.gender,
     phone: input.phone,
     birthDate: input.birthDate,
-    address: input.address
+    address: input.address,
+    isPartner: input.isPartner ?? false
   }).returning();
   if (!customer) {
     throw new ORPCError("INTERNAL_SERVER_ERROR", {
@@ -912,6 +1067,608 @@ const customers = {
   getCustomer,
   createOrUpdateCustomer,
   deleteCustomer
+};
+const getInvoices = authMiddleware.input(listQueryInputSchema(invoices$1)).handler(async ({ input }) => {
+  const { items, pagination } = await runListQuery({
+    table: invoices$1,
+    input,
+    searchColumns: ["description"],
+    defaultSort: { field: "id", direction: "desc" }
+  });
+  return {
+    success: true,
+    data: items,
+    pagination
+  };
+});
+const getInvoice = authMiddleware.input(z.object({
+  id: z.coerce.number().int().min(1)
+})).handler(async ({ input }) => {
+  const invoice = await db.select().from(invoices$1).where(eq(invoices$1.id, input.id)).get();
+  if (!invoice) {
+    throw new ORPCError("NOT_FOUND", {
+      message: "Invoice not found"
+    });
+  }
+  const items = await db.select().from(invoiceItems).where(eq(invoiceItems.invoiceId, invoice.id));
+  return {
+    success: true,
+    invoice,
+    items
+  };
+});
+const serviceItemSchema = z.object({
+  name: z.string().trim().min(1),
+  price: z.coerce.number().int().min(0)
+});
+const repairItemSchema = z.object({
+  name: z.string().trim().min(1),
+  description: z.string().trim().min(1),
+  price: z.coerce.number().int().min(0)
+});
+const sellItemSchema = z.object({
+  productId: z.coerce.number().int().min(1),
+  qty: z.coerce.number().int().min(1),
+  price: z.coerce.number().int().min(0)
+});
+const buyItemSchema = z.object({
+  productId: z.coerce.number().int().min(1),
+  qty: z.coerce.number().int().min(1),
+  price: z.coerce.number().int().min(0)
+});
+const createOrUpdateInvoiceInput = z.object({
+  id: z.coerce.number().int().min(1).optional(),
+  deliveryDate: z.coerce.date().optional(),
+  createdDate: z.coerce.date().optional(),
+  discount: z.coerce.number().int().min(0).default(0),
+  paidAmount: z.coerce.number().int().min(0).default(0),
+  description: z.string().trim().optional(),
+  type: z.enum(["sell", "service", "repair", "buy"]),
+  repairIsConsumable: z.boolean().optional(),
+  customerId: z.coerce.number().int().min(1).optional(),
+  bankId: z.coerce.number().int().min(1).optional(),
+  status: z.enum(["draft", "paid", "canceled"]).optional(),
+  serviceItems: z.array(serviceItemSchema).optional(),
+  repairItems: z.array(repairItemSchema).optional(),
+  sellItems: z.array(sellItemSchema).optional(),
+  buyItems: z.array(buyItemSchema).optional()
+});
+const createOrUpdateInvoice = authMiddleware.input(createOrUpdateInvoiceInput).handler(async ({ input }) => {
+  return db.transaction(async (tx) => {
+    const isUpdate = !!input.id;
+    let originalInvoice = null;
+    if (isUpdate && input.id) {
+      originalInvoice = await tx.select().from(invoices$1).where(eq(invoices$1.id, input.id)).get() ?? null;
+      if (!originalInvoice) {
+        throw new ORPCError("NOT_FOUND", { message: "Invoice not found" });
+      }
+    }
+    if (!input.bankId) {
+      throw new ORPCError("BAD_REQUEST", { message: "Bank is required" });
+    }
+    const serviceItems = input.serviceItems ?? [];
+    const repairItems = input.repairItems ?? [];
+    const sellItems = input.sellItems ?? [];
+    const buyItems = input.buyItems ?? [];
+    let originalSellMap = /* @__PURE__ */ new Map();
+    let originalBuyMap = /* @__PURE__ */ new Map();
+    if (isUpdate && input.id) {
+      const existingItems = await tx.select().from(invoiceItems).where(eq(invoiceItems.invoiceId, input.id));
+      for (const row of existingItems) {
+        if (row.kind === "sell" && row.productId != null) {
+          originalSellMap.set(row.productId, (originalSellMap.get(row.productId) ?? 0) + (row.qty ?? 0));
+        } else if (row.kind === "buy" && row.productId != null) {
+          originalBuyMap.set(row.productId, (originalBuyMap.get(row.productId) ?? 0) + (row.qty ?? 0));
+        }
+      }
+    }
+    if (input.type === "service" && !serviceItems.length)
+      throw new ORPCError("BAD_REQUEST", { message: "Service invoice must have at least one service item" });
+    if (input.type === "repair" && !repairItems.length)
+      throw new ORPCError("BAD_REQUEST", { message: "Repair invoice must have at least one repair item" });
+    if (input.type === "sell" && !sellItems.length)
+      throw new ORPCError("BAD_REQUEST", { message: "Sell invoice must have at least one sell item" });
+    if (input.type === "buy" && !buyItems.length)
+      throw new ORPCError("BAD_REQUEST", { message: "Buy invoice must have at least one buy item" });
+    if (input.type === "sell") {
+      const productIds = Array.from(new Set(sellItems.map((i) => i.productId)));
+      const existingProducts = await tx.select().from(products$1).where(inArray(products$1.id, productIds));
+      const productMap = new Map(existingProducts.map((p) => [p.id, p]));
+      for (const item of sellItems) {
+        const product = productMap.get(item.productId);
+        if (!product) {
+          throw new ORPCError("BAD_REQUEST", {
+            message: `Product with id ${item.productId} not found`
+          });
+        }
+        if (item.qty > product.qty) {
+          throw new ORPCError("BAD_REQUEST", {
+            message: `Not enough stock for product "${product.name}". Available: ${product.qty}, requested: ${item.qty}`
+          });
+        }
+      }
+    }
+    const serviceTotal = serviceItems.reduce((sum, item) => sum + item.price, 0);
+    const repairTotal = repairItems.reduce((sum, item) => sum + item.price, 0);
+    const sellTotal = sellItems.reduce((sum, item) => sum + item.price * item.qty, 0);
+    const buyTotal = buyItems.reduce((sum, item) => sum + item.price * item.qty, 0);
+    const itemsTotal = serviceTotal + repairTotal + sellTotal + buyTotal;
+    const discount = input.discount ?? 0;
+    const totalPrice = Math.max(0, itemsTotal - discount);
+    const paid = input.paidAmount ?? 0;
+    if (paid > totalPrice) {
+      throw new ORPCError("BAD_REQUEST", {
+        message: "مبلغ پرداخت‌شده نمی‌تواند بیشتر از مبلغ نهایی فاکتور باشد"
+      });
+    }
+    const now = /* @__PURE__ */ new Date();
+    const createdDate = input.createdDate ?? now;
+    let invoiceId;
+    let savedInvoice;
+    if (isUpdate) {
+      const repairIsConsumableValue = input.type === "repair" && input.repairIsConsumable !== void 0 ? input.repairIsConsumable : originalInvoice?.repairIsConsumable ?? false;
+      const [existing] = await tx.update(invoices$1).set({
+        deliveryDate: input.deliveryDate ?? null,
+        discount,
+        paidAmount: input.paidAmount ?? 0,
+        description: input.description,
+        type: input.type,
+        repairIsConsumable: repairIsConsumableValue,
+        status: input.status ?? "draft",
+        customerId: input.customerId,
+        bankId: input.bankId,
+        totalPrice
+      }).where(eq(invoices$1.id, input.id)).returning();
+      if (!existing) {
+        throw new ORPCError("NOT_FOUND", { message: "Invoice not found" });
+      }
+      invoiceId = existing.id;
+      savedInvoice = existing;
+      await tx.delete(invoiceItems).where(eq(invoiceItems.invoiceId, invoiceId));
+    } else {
+      const [created] = await tx.insert(invoices$1).values({
+        deliveryDate: input.deliveryDate ?? null,
+        createdDate,
+        discount,
+        paidAmount: input.paidAmount ?? 0,
+        description: input.description,
+        type: input.type,
+        repairIsConsumable: input.repairIsConsumable ?? false,
+        status: input.status ?? "draft",
+        customerId: input.customerId,
+        bankId: input.bankId,
+        totalPrice
+      }).returning();
+      if (!created) {
+        throw new ORPCError("INTERNAL_SERVER_ERROR", { message: "Failed to create invoice" });
+      }
+      invoiceId = created.id;
+      savedInvoice = created;
+    }
+    const itemsToInsert = [];
+    for (const item of serviceItems) {
+      itemsToInsert.push({
+        invoiceId,
+        kind: "service",
+        name: item.name,
+        description: null,
+        productId: null,
+        productName: null,
+        qty: 1,
+        price: item.price,
+        totalPrice: item.price
+      });
+    }
+    for (const item of repairItems) {
+      itemsToInsert.push({
+        invoiceId,
+        kind: "repair",
+        name: item.name,
+        description: item.description,
+        productId: null,
+        productName: null,
+        qty: 1,
+        price: item.price,
+        totalPrice: item.price
+      });
+    }
+    if (sellItems.length) {
+      const productIds = Array.from(new Set(sellItems.map((i) => i.productId)));
+      const existingProducts = await tx.select().from(products$1).where(inArray(products$1.id, productIds));
+      const productMap = new Map(existingProducts.map((p) => [p.id, p]));
+      for (const item of sellItems) {
+        const product = productMap.get(item.productId);
+        itemsToInsert.push({
+          invoiceId,
+          kind: "sell",
+          name: null,
+          description: null,
+          productId: product.id,
+          productName: product.name,
+          qty: item.qty,
+          price: item.price,
+          totalPrice: item.price * item.qty
+        });
+      }
+    }
+    if (buyItems.length) {
+      const productIds = Array.from(new Set(buyItems.map((i) => i.productId)));
+      const existingProducts = await tx.select().from(products$1).where(inArray(products$1.id, productIds));
+      const productMap = new Map(existingProducts.map((p) => [p.id, p]));
+      for (const item of buyItems) {
+        const product = productMap.get(item.productId);
+        if (!product) {
+          throw new ORPCError("BAD_REQUEST", {
+            message: `Product with id ${item.productId} not found`
+          });
+        }
+        itemsToInsert.push({
+          invoiceId,
+          kind: "buy",
+          name: null,
+          description: null,
+          productId: product.id,
+          productName: product.name,
+          qty: item.qty,
+          price: item.price,
+          totalPrice: item.price * item.qty
+        });
+      }
+    }
+    if (itemsToInsert.length) {
+      await tx.insert(invoiceItems).values(itemsToInsert);
+    }
+    if (sellItems.length || buyItems.length || originalSellMap.size > 0 || originalBuyMap.size > 0) {
+      const stockChanges = /* @__PURE__ */ new Map();
+      if (isUpdate) {
+        for (const [productId, qty] of originalSellMap) {
+          stockChanges.set(productId, (stockChanges.get(productId) ?? 0) + qty);
+        }
+        for (const item of sellItems) {
+          stockChanges.set(item.productId, (stockChanges.get(item.productId) ?? 0) - item.qty);
+        }
+        for (const [productId, qty] of originalBuyMap) {
+          stockChanges.set(productId, (stockChanges.get(productId) ?? 0) - qty);
+        }
+        for (const item of buyItems) {
+          stockChanges.set(item.productId, (stockChanges.get(item.productId) ?? 0) + item.qty);
+        }
+      } else {
+        for (const item of sellItems) {
+          stockChanges.set(item.productId, (stockChanges.get(item.productId) ?? 0) - item.qty);
+        }
+        for (const item of buyItems) {
+          stockChanges.set(item.productId, (stockChanges.get(item.productId) ?? 0) + item.qty);
+        }
+      }
+      const productIds = Array.from(stockChanges.keys());
+      const existingProducts = await tx.select().from(products$1).where(inArray(products$1.id, productIds));
+      const productMap = new Map(existingProducts.map((p) => [p.id, p]));
+      for (const productId of productIds) {
+        const product = productMap.get(productId);
+        if (!product) {
+          throw new ORPCError("BAD_REQUEST", {
+            message: `Product with id ${productId} not found`
+          });
+        }
+        const delta = stockChanges.get(productId) ?? 0;
+        const newQty = product.qty + delta;
+        if (newQty < 0) {
+          throw new ORPCError("BAD_REQUEST", {
+            message: `Resulting stock for product "${product.name}" would be negative`
+          });
+        }
+        await tx.update(products$1).set({ qty: newQty }).where(eq(products$1.id, productId));
+      }
+    }
+    const bankBalanceChanges = /* @__PURE__ */ new Map();
+    const computeSignedAmount = (type, paid2, repairIsConsumable) => {
+      if (paid2 <= 0)
+        return 0;
+      if (type === "sell" || type === "service")
+        return paid2;
+      if (type === "repair") {
+        const isConsumable = repairIsConsumable === true || repairIsConsumable === 1;
+        return isConsumable ? -paid2 : paid2;
+      }
+      if (type === "buy")
+        return -paid2;
+      return 0;
+    };
+    if (originalInvoice && originalInvoice.bankId != null) {
+      const previousRepairConsumable = originalInvoice.type === "repair" ? Boolean(originalInvoice.repairIsConsumable) : false;
+      const previousSigned = computeSignedAmount(
+        originalInvoice.type,
+        originalInvoice.paidAmount ?? 0,
+        previousRepairConsumable
+      );
+      if (previousSigned !== 0) {
+        bankBalanceChanges.set(
+          originalInvoice.bankId,
+          (bankBalanceChanges.get(originalInvoice.bankId) ?? 0) - previousSigned
+        );
+      }
+    }
+    if (savedInvoice.bankId != null) {
+      const repairConsumable = savedInvoice.type === "repair" ? input.repairIsConsumable !== void 0 ? input.repairIsConsumable : Boolean(savedInvoice.repairIsConsumable) : false;
+      const newSigned = computeSignedAmount(
+        savedInvoice.type,
+        savedInvoice.paidAmount ?? 0,
+        repairConsumable
+      );
+      if (newSigned !== 0) {
+        bankBalanceChanges.set(
+          savedInvoice.bankId,
+          (bankBalanceChanges.get(savedInvoice.bankId) ?? 0) + newSigned
+        );
+      }
+    }
+    if (bankBalanceChanges.size > 0) {
+      const bankIds = Array.from(bankBalanceChanges.keys());
+      const existingBanks = await tx.select().from(banks$1).where(inArray(banks$1.id, bankIds));
+      const bankMap = new Map(existingBanks.map((b) => [b.id, b]));
+      for (const bankId of bankIds) {
+        const bank = bankMap.get(bankId);
+        if (!bank) {
+          throw new ORPCError("BAD_REQUEST", { message: `Bank with id ${bankId} not found` });
+        }
+        const delta = bankBalanceChanges.get(bankId) ?? 0;
+        if (delta === 0)
+          continue;
+        await tx.update(banks$1).set({ balance: bank.balance + delta }).where(eq(banks$1.id, bankId));
+      }
+    }
+    const items = await tx.select().from(invoiceItems).where(eq(invoiceItems.invoiceId, invoiceId));
+    return {
+      success: true,
+      invoice: savedInvoice,
+      items
+    };
+  });
+});
+const cancelInvoice = authMiddleware.input(z.object({
+  id: z.coerce.number().int().min(1)
+})).handler(async ({ input }) => {
+  return db.transaction(async (tx) => {
+    const invoice = await tx.select().from(invoices$1).where(eq(invoices$1.id, input.id)).get();
+    if (!invoice) {
+      throw new ORPCError("NOT_FOUND", { message: "Invoice not found" });
+    }
+    const items = await tx.select().from(invoiceItems).where(eq(invoiceItems.invoiceId, input.id));
+    const stockChanges = /* @__PURE__ */ new Map();
+    for (const item of items) {
+      if (item.kind === "sell" && item.productId != null && item.qty != null) {
+        stockChanges.set(item.productId, (stockChanges.get(item.productId) ?? 0) + item.qty);
+      } else if (item.kind === "buy" && item.productId != null && item.qty != null) {
+        stockChanges.set(item.productId, (stockChanges.get(item.productId) ?? 0) - item.qty);
+      }
+    }
+    if (stockChanges.size > 0) {
+      const productIds = Array.from(stockChanges.keys());
+      const existingProducts = await tx.select().from(products$1).where(inArray(products$1.id, productIds));
+      const productMap = new Map(existingProducts.map((p) => [p.id, p]));
+      for (const productId of productIds) {
+        const product = productMap.get(productId);
+        if (!product)
+          continue;
+        const delta = stockChanges.get(productId) ?? 0;
+        const newQty = product.qty + delta;
+        if (newQty < 0) {
+          throw new ORPCError("BAD_REQUEST", {
+            message: `Cannot cancel: product "${product.name}" stock would become negative (current: ${product.qty}, would subtract: ${-delta})`
+          });
+        }
+        await tx.update(products$1).set({ qty: newQty }).where(eq(products$1.id, productId));
+      }
+    }
+    const paidAmount = invoice.paidAmount ?? 0;
+    if (paidAmount > 0 && invoice.bankId != null) {
+      const bank = await tx.select().from(banks$1).where(eq(banks$1.id, invoice.bankId)).get();
+      if (bank) {
+        const wasExpense = invoice.type === "buy" || invoice.type === "repair" && Boolean(invoice.repairIsConsumable);
+        const sign = wasExpense ? 1 : -1;
+        await tx.update(banks$1).set({ balance: bank.balance + sign * paidAmount }).where(eq(banks$1.id, bank.id));
+      }
+    }
+    const [updated] = await tx.update(invoices$1).set({ status: "canceled" }).where(eq(invoices$1.id, input.id)).returning();
+    return {
+      success: true,
+      invoice: updated
+    };
+  });
+});
+const invoices = {
+  getInvoices,
+  getInvoice,
+  createOrUpdateInvoice,
+  cancelInvoice
+};
+const getProducts = authMiddleware.input(listQueryInputSchema(products$1)).handler(async ({ input }) => {
+  const { items, pagination } = await runListQuery({
+    table: products$1,
+    input,
+    searchColumns: ["name"],
+    defaultSort: { field: "id", direction: "desc" }
+  });
+  return {
+    success: true,
+    data: items,
+    pagination
+  };
+});
+const getProduct = authMiddleware.input(z.object({
+  id: z.coerce.number().int().min(1)
+})).handler(async ({ input }) => {
+  const product = await db.select().from(products$1).where(eq(products$1.id, input.id)).get();
+  if (!product) {
+    throw new ORPCError("NOT_FOUND", {
+      message: "Product not found"
+    });
+  }
+  return {
+    success: true,
+    product
+  };
+});
+const createOrUpdateProduct = authMiddleware.input(z.object({
+  id: z.coerce.number().int().min(1).optional(),
+  name: z.string().trim().min(1),
+  category: z.enum(["secondHand", "new", "accessory"]),
+  qty: z.coerce.number().int().min(0).default(0),
+  price: z.coerce.number().int().min(0)
+})).handler(async ({ input }) => {
+  if (input.id) {
+    const [product2] = await db.update(products$1).set({
+      name: input.name,
+      category: input.category,
+      qty: input.qty,
+      price: input.price
+    }).where(eq(products$1.id, input.id)).returning();
+    if (!product2) {
+      throw new ORPCError("NOT_FOUND", {
+        message: "Product not found"
+      });
+    }
+    return {
+      success: true,
+      product: product2
+    };
+  }
+  const [product] = await db.insert(products$1).values({
+    name: input.name,
+    category: input.category,
+    qty: input.qty,
+    price: input.price
+  }).returning();
+  if (!product) {
+    throw new ORPCError("INTERNAL_SERVER_ERROR", {
+      message: "Failed to create product"
+    });
+  }
+  return {
+    success: true,
+    product
+  };
+});
+const deleteProduct = authMiddleware.input(z.object({
+  id: z.coerce.number().int().min(1)
+})).handler(async ({ input }) => {
+  const [product] = await db.delete(products$1).where(eq(products$1.id, input.id)).returning();
+  if (!product) {
+    throw new ORPCError("NOT_FOUND", {
+      message: "Product not found"
+    });
+  }
+  return {
+    success: true,
+    product
+  };
+});
+const getProductStats = authMiddleware.input(z.object({
+  id: z.coerce.number().int().min(1)
+})).handler(async ({ input }) => {
+  const product = await db.select().from(products$1).where(eq(products$1.id, input.id)).get();
+  if (!product) {
+    throw new ORPCError("NOT_FOUND", {
+      message: "Product not found"
+    });
+  }
+  const statusCond = ne(invoices$1.status, "canceled");
+  const sellAgg = await db.select({
+    soldQty: sql`coalesce(sum(${invoiceItems.qty}), 0)`.as("soldQty"),
+    soldAmount: sql`coalesce(sum(${invoiceItems.totalPrice}), 0)`.as("soldAmount")
+  }).from(invoiceItems).innerJoin(invoices$1, eq(invoices$1.id, invoiceItems.invoiceId)).where(and(
+    eq(invoiceItems.productId, input.id),
+    eq(invoiceItems.kind, "sell"),
+    statusCond
+  )).get();
+  const buyAgg = await db.select({
+    boughtQty: sql`coalesce(sum(${invoiceItems.qty}), 0)`.as("boughtQty"),
+    boughtAmount: sql`coalesce(sum(${invoiceItems.totalPrice}), 0)`.as("boughtAmount")
+  }).from(invoiceItems).innerJoin(invoices$1, eq(invoices$1.id, invoiceItems.invoiceId)).where(and(
+    eq(invoiceItems.productId, input.id),
+    eq(invoiceItems.kind, "buy"),
+    statusCond
+  )).get();
+  const invoiceCount = sql`count(distinct ${invoices$1.id})`.as("invoiceCount");
+  const totalAmount = sql`coalesce(sum(${invoiceItems.totalPrice}), 0)`.as("totalAmount");
+  const customerRows = await db.select({
+    id: customers$1.id,
+    name: customers$1.name,
+    phone: customers$1.phone,
+    invoiceCount,
+    totalAmount
+  }).from(invoiceItems).innerJoin(invoices$1, and(
+    eq(invoices$1.id, invoiceItems.invoiceId),
+    statusCond
+  )).innerJoin(customers$1, eq(customers$1.id, invoices$1.customerId)).where(and(
+    eq(invoiceItems.productId, input.id),
+    eq(invoiceItems.kind, "sell")
+  )).groupBy(customers$1.id).orderBy(desc(totalAmount));
+  return {
+    success: true,
+    product,
+    totals: {
+      soldQty: sellAgg?.soldQty ?? 0,
+      soldAmount: sellAgg?.soldAmount ?? 0,
+      boughtQty: buyAgg?.boughtQty ?? 0,
+      boughtAmount: buyAgg?.boughtAmount ?? 0
+    },
+    customers: customerRows
+  };
+});
+const bulkUpdatePrices = authMiddleware.input(z.object({
+  scope: z.enum(["all", "selected", "category"]),
+  productIds: z.array(z.coerce.number().int().min(1)).optional(),
+  category: z.enum(["secondHand", "new", "accessory"]).optional(),
+  mode: z.enum(["percent", "fixed"]),
+  direction: z.enum(["increase", "decrease"]),
+  value: z.coerce.number().min(0)
+})).handler(async ({ input }) => {
+  if (input.scope === "selected" && (!input.productIds || input.productIds.length === 0)) {
+    throw new ORPCError("BAD_REQUEST", { message: "برای تغییر گروهی انتخاب‌شده، حداقل یک محصول را انتخاب کنید." });
+  }
+  if (input.scope === "category" && !input.category) {
+    throw new ORPCError("BAD_REQUEST", { message: "برای تغییر بر اساس دسته، دسته را انتخاب کنید." });
+  }
+  if (input.mode === "percent" && input.value > 100) {
+    throw new ORPCError("BAD_REQUEST", { message: "درصد نمی‌تواند بیشتر از ۱۰۰ باشد." });
+  }
+  const conditions = [];
+  if (input.scope === "selected" && input.productIds?.length) {
+    conditions.push(inArray(products$1.id, input.productIds));
+  }
+  if (input.scope === "category" && input.category) {
+    conditions.push(eq(products$1.category, input.category));
+  }
+  const where = conditions.length > 0 ? and(...conditions) : void 0;
+  const list = await db.select({ id: products$1.id, price: products$1.price }).from(products$1).where(where);
+  if (list.length === 0) {
+    throw new ORPCError("BAD_REQUEST", { message: "هیچ محصولی برای به‌روزرسانی یافت نشد." });
+  }
+  let updated = 0;
+  for (const row of list) {
+    const currentPrice = row.price ?? 0;
+    const delta = input.mode === "percent" ? Math.round(currentPrice * input.value / 100) : input.value;
+    const newPrice = Math.max(
+      0,
+      input.direction === "increase" ? currentPrice + delta : currentPrice - delta
+    );
+    await db.update(products$1).set({ price: newPrice }).where(eq(products$1.id, row.id));
+    updated += 1;
+  }
+  return {
+    success: true,
+    updatedCount: updated
+  };
+});
+const products = {
+  getProducts,
+  getProduct,
+  createOrUpdateProduct,
+  deleteProduct,
+  getProductStats,
+  bulkUpdatePrices
 };
 const login = server.input(z.object({
   username: z.string().min(1),
@@ -950,7 +1707,11 @@ const user = {
 const router = {
   user,
   customers,
-  currencies
+  currencies,
+  products,
+  banks,
+  invoices,
+  analytics
 };
 const handler = new RPCHandler(router, {
   plugins: [

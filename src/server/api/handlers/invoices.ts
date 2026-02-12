@@ -1,0 +1,614 @@
+/* eslint-disable prefer-const */
+import { ORPCError } from '@orpc/server'
+import { eq, inArray } from 'drizzle-orm'
+import z from 'zod'
+import { authMiddleware } from '@/server/api/middleware'
+import { db } from '@/server/db'
+import { listQueryInputSchema, runListQuery } from '@/server/db/list-query'
+import { banks, invoiceItems, invoices, products } from '@/server/db/schema'
+
+const getInvoices = authMiddleware
+  .input(listQueryInputSchema(invoices))
+  .handler(async ({ input }) => {
+    const { items, pagination } = await runListQuery({
+      table: invoices,
+      input,
+      searchColumns: ['description'],
+      defaultSort: { field: 'id', direction: 'desc' },
+    })
+
+    return {
+      success: true,
+      data: items,
+      pagination,
+    }
+  })
+
+const getInvoice = authMiddleware
+  .input(z.object({
+    id: z.coerce.number().int().min(1),
+  }))
+  .handler(async ({ input }) => {
+    const invoice = await db
+      .select()
+      .from(invoices)
+      .where(eq(invoices.id, input.id))
+      .get()
+
+    if (!invoice) {
+      throw new ORPCError('NOT_FOUND', {
+        message: 'Invoice not found',
+      })
+    }
+
+    const items = await db
+      .select()
+      .from(invoiceItems)
+      .where(eq(invoiceItems.invoiceId, invoice.id))
+
+    return {
+      success: true,
+      invoice,
+      items,
+    }
+  })
+
+const serviceItemSchema = z.object({
+  name: z.string().trim().min(1),
+  price: z.coerce.number().int().min(0),
+})
+
+const repairItemSchema = z.object({
+  name: z.string().trim().min(1),
+  description: z.string().trim().min(1),
+  price: z.coerce.number().int().min(0),
+})
+
+const sellItemSchema = z.object({
+  productId: z.coerce.number().int().min(1),
+  qty: z.coerce.number().int().min(1),
+  price: z.coerce.number().int().min(0),
+})
+
+const buyItemSchema = z.object({
+  productId: z.coerce.number().int().min(1),
+  qty: z.coerce.number().int().min(1),
+  price: z.coerce.number().int().min(0),
+})
+
+const createOrUpdateInvoiceInput = z.object({
+  id: z.coerce.number().int().min(1).optional(),
+  deliveryDate: z.coerce.date().optional(),
+  createdDate: z.coerce.date().optional(),
+  discount: z.coerce.number().int().min(0).default(0),
+  paidAmount: z.coerce.number().int().min(0).default(0),
+  description: z.string().trim().optional(),
+  type: z.enum(['sell', 'service', 'repair', 'buy']),
+  repairIsConsumable: z.boolean().optional(),
+  customerId: z.coerce.number().int().min(1).optional(),
+  bankId: z.coerce.number().int().min(1).optional(),
+  status: z.enum(['draft', 'paid', 'canceled']).optional(),
+  serviceItems: z.array(serviceItemSchema).optional(),
+  repairItems: z.array(repairItemSchema).optional(),
+  sellItems: z.array(sellItemSchema).optional(),
+  buyItems: z.array(buyItemSchema).optional(),
+})
+
+const createOrUpdateInvoice = authMiddleware
+  .input(createOrUpdateInvoiceInput)
+  .handler(async ({ input }) => {
+    return db.transaction(async (tx) => {
+      const isUpdate = !!input.id
+
+      // Load original invoice when updating so we can correctly adjust bank balance deltas
+      let originalInvoice: (typeof invoices.$inferSelect) | null = null
+      if (isUpdate && input.id) {
+        originalInvoice = (await tx
+          .select()
+          .from(invoices)
+          .where(eq(invoices.id, input.id))
+          .get()) ?? null
+
+        if (!originalInvoice) {
+          throw new ORPCError('NOT_FOUND', { message: 'Invoice not found' })
+        }
+      }
+
+      if (!input.bankId) {
+        throw new ORPCError('BAD_REQUEST', { message: 'Bank is required' })
+      }
+
+      // Prepare items based on type
+      const serviceItems = input.serviceItems ?? []
+      const repairItems = input.repairItems ?? []
+      const sellItems = input.sellItems ?? []
+      const buyItems = input.buyItems ?? []
+
+      // When editing, load original sell/buy items so we only apply stock delta (reverse original + apply new)
+      let originalSellMap = new Map<number, number>()
+      let originalBuyMap = new Map<number, number>()
+      if (isUpdate && input.id) {
+        const existingItems = await tx
+          .select()
+          .from(invoiceItems)
+          .where(eq(invoiceItems.invoiceId, input.id))
+        for (const row of existingItems) {
+          if (row.kind === 'sell' && row.productId != null) {
+            originalSellMap.set(row.productId, (originalSellMap.get(row.productId) ?? 0) + (row.qty ?? 0))
+          }
+          else if (row.kind === 'buy' && row.productId != null) {
+            originalBuyMap.set(row.productId, (originalBuyMap.get(row.productId) ?? 0) + (row.qty ?? 0))
+          }
+        }
+      }
+
+      // Basic type → items validation
+      if (input.type === 'service' && !serviceItems.length)
+        throw new ORPCError('BAD_REQUEST', { message: 'Service invoice must have at least one service item' })
+      if (input.type === 'repair' && !repairItems.length)
+        throw new ORPCError('BAD_REQUEST', { message: 'Repair invoice must have at least one repair item' })
+      if (input.type === 'sell' && !sellItems.length)
+        throw new ORPCError('BAD_REQUEST', { message: 'Sell invoice must have at least one sell item' })
+      if (input.type === 'buy' && !buyItems.length)
+        throw new ORPCError('BAD_REQUEST', { message: 'Buy invoice must have at least one buy item' })
+
+      // Enforce stock rules for sell
+      if (input.type === 'sell') {
+        const productIds = Array.from(new Set(sellItems.map(i => i.productId)))
+        const existingProducts = await tx
+          .select()
+          .from(products)
+          .where(inArray(products.id, productIds))
+
+        const productMap = new Map(existingProducts.map(p => [p.id, p]))
+
+        for (const item of sellItems) {
+          const product = productMap.get(item.productId)
+          if (!product) {
+            throw new ORPCError('BAD_REQUEST', {
+              message: `Product with id ${item.productId} not found`,
+            })
+          }
+
+          if (item.qty > product.qty) {
+            throw new ORPCError('BAD_REQUEST', {
+              message: `Not enough stock for product "${product.name}". Available: ${product.qty}, requested: ${item.qty}`,
+            })
+          }
+        }
+      }
+
+      // Calculate totals
+      const serviceTotal = serviceItems.reduce((sum, item) => sum + item.price, 0)
+      const repairTotal = repairItems.reduce((sum, item) => sum + item.price, 0)
+      const sellTotal = sellItems.reduce((sum, item) => sum + item.price * item.qty, 0)
+      const buyTotal = buyItems.reduce((sum, item) => sum + item.price * item.qty, 0)
+
+      const itemsTotal = serviceTotal + repairTotal + sellTotal + buyTotal
+      const discount = input.discount ?? 0
+      const totalPrice = Math.max(0, itemsTotal - discount)
+      const paid = input.paidAmount ?? 0
+      if (paid > totalPrice) {
+        throw new ORPCError('BAD_REQUEST', {
+          message: 'مبلغ پرداخت‌شده نمی‌تواند بیشتر از مبلغ نهایی فاکتور باشد',
+        })
+      }
+
+      const now = new Date()
+      const createdDate = input.createdDate ?? now
+
+      let invoiceId: number
+      let savedInvoice: (typeof invoices.$inferSelect)
+
+      if (isUpdate) {
+        // Preserve repairIsConsumable when not sent (e.g. تسویه button only sends status/paidAmount)
+        const repairIsConsumableValue
+          = input.type === 'repair' && input.repairIsConsumable !== undefined
+            ? input.repairIsConsumable
+            : (originalInvoice?.repairIsConsumable ?? false)
+
+        const [existing] = await tx
+          .update(invoices)
+          .set({
+            deliveryDate: input.deliveryDate ?? null,
+            discount,
+            paidAmount: input.paidAmount ?? 0,
+            description: input.description,
+            type: input.type,
+            repairIsConsumable: repairIsConsumableValue,
+            status: input.status ?? 'draft',
+            customerId: input.customerId,
+            bankId: input.bankId,
+            totalPrice,
+          })
+          .where(eq(invoices.id, input.id!))
+          .returning()
+
+        if (!existing) {
+          throw new ORPCError('NOT_FOUND', { message: 'Invoice not found' })
+        }
+
+        invoiceId = existing.id
+        savedInvoice = existing
+
+        // Replace items for update
+        await tx
+          .delete(invoiceItems)
+          .where(eq(invoiceItems.invoiceId, invoiceId))
+      }
+      else {
+        const [created] = await tx
+          .insert(invoices)
+          .values({
+            deliveryDate: input.deliveryDate ?? null,
+            createdDate,
+            discount,
+            paidAmount: input.paidAmount ?? 0,
+            description: input.description,
+            type: input.type,
+            repairIsConsumable: input.repairIsConsumable ?? false,
+            status: input.status ?? 'draft',
+            customerId: input.customerId,
+            bankId: input.bankId,
+            totalPrice,
+          })
+          .returning()
+
+        if (!created) {
+          throw new ORPCError('INTERNAL_SERVER_ERROR', { message: 'Failed to create invoice' })
+        }
+
+        invoiceId = created.id
+        savedInvoice = created
+      }
+
+      // Insert items
+      const itemsToInsert: (typeof invoiceItems.$inferInsert)[] = []
+
+      for (const item of serviceItems) {
+        itemsToInsert.push({
+          invoiceId,
+          kind: 'service',
+          name: item.name,
+          description: null,
+          productId: null,
+          productName: null,
+          qty: 1,
+          price: item.price,
+          totalPrice: item.price,
+        } as any)
+      }
+
+      for (const item of repairItems) {
+        itemsToInsert.push({
+          invoiceId,
+          kind: 'repair',
+          name: item.name,
+          description: item.description,
+          productId: null,
+          productName: null,
+          qty: 1,
+          price: item.price,
+          totalPrice: item.price,
+        } as any)
+      }
+
+      if (sellItems.length) {
+        const productIds = Array.from(new Set(sellItems.map(i => i.productId)))
+        const existingProducts = await tx
+          .select()
+          .from(products)
+          .where(inArray(products.id, productIds))
+
+        const productMap = new Map(existingProducts.map(p => [p.id, p]))
+
+        for (const item of sellItems) {
+          const product = productMap.get(item.productId)!
+          itemsToInsert.push({
+            invoiceId,
+            kind: 'sell',
+            name: null,
+            description: null,
+            productId: product.id,
+            productName: product.name,
+            qty: item.qty,
+            price: item.price,
+            totalPrice: item.price * item.qty,
+          } as any)
+        }
+      }
+
+      if (buyItems.length) {
+        const productIds = Array.from(new Set(buyItems.map(i => i.productId)))
+        const existingProducts = await tx
+          .select()
+          .from(products)
+          .where(inArray(products.id, productIds))
+
+        const productMap = new Map(existingProducts.map(p => [p.id, p]))
+
+        for (const item of buyItems) {
+          const product = productMap.get(item.productId)
+          if (!product) {
+            throw new ORPCError('BAD_REQUEST', {
+              message: `Product with id ${item.productId} not found`,
+            })
+          }
+
+          itemsToInsert.push({
+            invoiceId,
+            kind: 'buy',
+            name: null,
+            description: null,
+            productId: product.id,
+            productName: product.name,
+            qty: item.qty,
+            price: item.price,
+            totalPrice: item.price * item.qty,
+          } as any)
+        }
+      }
+
+      if (itemsToInsert.length) {
+        await tx.insert(invoiceItems).values(itemsToInsert as any)
+      }
+
+      // Update product stock based on sell / buy (on create: apply new; on update: reverse original then apply new = delta only)
+      if (sellItems.length || buyItems.length || originalSellMap.size > 0 || originalBuyMap.size > 0) {
+        const stockChanges = new Map<number, number>()
+
+        if (isUpdate) {
+          // Reverse original sell (add back to stock)
+          for (const [productId, qty] of originalSellMap) {
+            stockChanges.set(productId, (stockChanges.get(productId) ?? 0) + qty)
+          }
+          // Apply new sell (subtract from stock)
+          for (const item of sellItems) {
+            stockChanges.set(item.productId, (stockChanges.get(item.productId) ?? 0) - item.qty)
+          }
+          // Reverse original buy (subtract from stock)
+          for (const [productId, qty] of originalBuyMap) {
+            stockChanges.set(productId, (stockChanges.get(productId) ?? 0) - qty)
+          }
+          // Apply new buy (add to stock)
+          for (const item of buyItems) {
+            stockChanges.set(item.productId, (stockChanges.get(item.productId) ?? 0) + item.qty)
+          }
+        }
+        else {
+          for (const item of sellItems) {
+            stockChanges.set(item.productId, (stockChanges.get(item.productId) ?? 0) - item.qty)
+          }
+          for (const item of buyItems) {
+            stockChanges.set(item.productId, (stockChanges.get(item.productId) ?? 0) + item.qty)
+          }
+        }
+
+        const productIds = Array.from(stockChanges.keys())
+        const existingProducts = await tx
+          .select()
+          .from(products)
+          .where(inArray(products.id, productIds))
+
+        const productMap = new Map(existingProducts.map(p => [p.id, p]))
+
+        for (const productId of productIds) {
+          const product = productMap.get(productId)
+          if (!product) {
+            throw new ORPCError('BAD_REQUEST', {
+              message: `Product with id ${productId} not found`,
+            })
+          }
+
+          const delta = stockChanges.get(productId) ?? 0
+          const newQty = product.qty + delta
+
+          if (newQty < 0) {
+            throw new ORPCError('BAD_REQUEST', {
+              message: `Resulting stock for product "${product.name}" would be negative`,
+            })
+          }
+
+          await tx
+            .update(products)
+            .set({ qty: newQty })
+            .where(eq(products.id, productId))
+        }
+      }
+
+      // Update bank balance based on paidAmount and type.
+      // For updates, we reverse the original invoice effect and then apply the new effect,
+      // so balances stay correct when editing invoices (amount, type, or bank).
+      const bankBalanceChanges = new Map<number, number>()
+
+      // Income = positive (add to bank), expense = negative (subtract from bank).
+      // Repair: consumable = expense (decrease balance), non-consumable = income (increase balance).
+      const computeSignedAmount = (
+        type: string,
+        paid: number,
+        repairIsConsumable?: boolean | number | null,
+      ) => {
+        if (paid <= 0)
+          return 0
+        if (type === 'sell' || type === 'service')
+          return paid
+        if (type === 'repair') {
+          const isConsumable = repairIsConsumable === true || repairIsConsumable === 1
+          return isConsumable ? -paid : paid
+        }
+        if (type === 'buy')
+          return -paid
+        return 0
+      }
+
+      // Reverse previous invoice effect when updating (use Boolean so DB 0/1 is correct)
+      if (originalInvoice && originalInvoice.bankId != null) {
+        const previousRepairConsumable = originalInvoice.type === 'repair'
+          ? Boolean(originalInvoice.repairIsConsumable)
+          : false
+        const previousSigned = computeSignedAmount(
+          originalInvoice.type,
+          originalInvoice.paidAmount ?? 0,
+          previousRepairConsumable,
+        )
+        if (previousSigned !== 0) {
+          bankBalanceChanges.set(
+            originalInvoice.bankId,
+            (bankBalanceChanges.get(originalInvoice.bankId) ?? 0) - previousSigned,
+          )
+        }
+      }
+
+      // Apply new invoice effect. For repair, use input.repairIsConsumable first (same request that just saved it).
+      // repairIsConsumable true = expense → decrease balance; false = income → increase balance.
+      if (savedInvoice.bankId != null) {
+        const repairConsumable = savedInvoice.type === 'repair'
+          ? (input.repairIsConsumable !== undefined ? input.repairIsConsumable : Boolean(savedInvoice.repairIsConsumable))
+          : false
+        const newSigned = computeSignedAmount(
+          savedInvoice.type,
+          savedInvoice.paidAmount ?? 0,
+          repairConsumable,
+        )
+        if (newSigned !== 0) {
+          bankBalanceChanges.set(
+            savedInvoice.bankId,
+            (bankBalanceChanges.get(savedInvoice.bankId) ?? 0) + newSigned,
+          )
+        }
+      }
+
+      if (bankBalanceChanges.size > 0) {
+        const bankIds = Array.from(bankBalanceChanges.keys())
+        const existingBanks = await tx
+          .select()
+          .from(banks)
+          .where(inArray(banks.id, bankIds))
+
+        const bankMap = new Map(existingBanks.map(b => [b.id, b]))
+
+        for (const bankId of bankIds) {
+          const bank = bankMap.get(bankId)
+          if (!bank) {
+            throw new ORPCError('BAD_REQUEST', { message: `Bank with id ${bankId} not found` })
+          }
+
+          const delta = bankBalanceChanges.get(bankId) ?? 0
+          if (delta === 0)
+            continue
+
+          await tx
+            .update(banks)
+            .set({ balance: bank.balance + delta })
+            .where(eq(banks.id, bankId))
+        }
+      }
+
+      const items = await tx
+        .select()
+        .from(invoiceItems)
+        .where(eq(invoiceItems.invoiceId, invoiceId))
+
+      return {
+        success: true,
+        invoice: savedInvoice,
+        items,
+      }
+    })
+  })
+
+const cancelInvoice = authMiddleware
+  .input(z.object({
+    id: z.coerce.number().int().min(1),
+  }))
+  .handler(async ({ input }) => {
+    return db.transaction(async (tx) => {
+      const invoice = await tx
+        .select()
+        .from(invoices)
+        .where(eq(invoices.id, input.id))
+        .get()
+
+      if (!invoice) {
+        throw new ORPCError('NOT_FOUND', { message: 'Invoice not found' })
+      }
+
+      const items = await tx
+        .select()
+        .from(invoiceItems)
+        .where(eq(invoiceItems.invoiceId, input.id))
+
+      // Reverse product stock: sell items add qty back, buy items subtract qty
+      const stockChanges = new Map<number, number>()
+      for (const item of items) {
+        if (item.kind === 'sell' && item.productId != null && item.qty != null) {
+          stockChanges.set(item.productId, (stockChanges.get(item.productId) ?? 0) + item.qty)
+        }
+        else if (item.kind === 'buy' && item.productId != null && item.qty != null) {
+          stockChanges.set(item.productId, (stockChanges.get(item.productId) ?? 0) - item.qty)
+        }
+      }
+
+      if (stockChanges.size > 0) {
+        const productIds = Array.from(stockChanges.keys())
+        const existingProducts = await tx
+          .select()
+          .from(products)
+          .where(inArray(products.id, productIds))
+        const productMap = new Map(existingProducts.map(p => [p.id, p]))
+
+        for (const productId of productIds) {
+          const product = productMap.get(productId)
+          if (!product)
+            continue
+          const delta = stockChanges.get(productId) ?? 0
+          const newQty = product.qty + delta
+          if (newQty < 0) {
+            throw new ORPCError('BAD_REQUEST', {
+              message: `Cannot cancel: product "${product.name}" stock would become negative (current: ${product.qty}, would subtract: ${-delta})`,
+            })
+          }
+          await tx
+            .update(products)
+            .set({ qty: newQty })
+            .where(eq(products.id, productId))
+        }
+      }
+
+      // Reverse bank balance when canceling: reverse the effect (income was +, so cancel = -; expense was -, so cancel = +)
+      const paidAmount = invoice.paidAmount ?? 0
+      if (paidAmount > 0 && invoice.bankId != null) {
+        const bank = await tx
+          .select()
+          .from(banks)
+          .where(eq(banks.id, invoice.bankId))
+          .get()
+        if (bank) {
+          const wasExpense = invoice.type === 'buy' || (invoice.type === 'repair' && Boolean(invoice.repairIsConsumable))
+          const sign = wasExpense ? 1 : -1
+          await tx
+            .update(banks)
+            .set({ balance: bank.balance + sign * paidAmount })
+            .where(eq(banks.id, bank.id))
+        }
+      }
+
+      const [updated] = await tx
+        .update(invoices)
+        .set({ status: 'canceled' })
+        .where(eq(invoices.id, input.id))
+        .returning()
+
+      return {
+        success: true,
+        invoice: updated!,
+      }
+    })
+  })
+
+export default {
+  getInvoices,
+  getInvoice,
+  createOrUpdateInvoice,
+  cancelInvoice,
+}

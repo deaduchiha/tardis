@@ -55,7 +55,7 @@ function CurrencyForm({ currency, onSuccess }: CurrencyFormProps) {
   const mutation = useMutation(apiClient.currencies.createOrUpdateCurrency.mutationOptions({
     onSuccess() {
       toast.success(`ارز با موفقیت ${currency ? 'به‌روزرسانی' : 'ایجاد'} شد`)
-      ;(document.querySelector('button[data-slot="dialog-close"]') as HTMLButtonElement)?.click()
+
       onSuccess?.()
     },
     meta: {
@@ -152,7 +152,7 @@ function CurrencyForm({ currency, onSuccess }: CurrencyFormProps) {
                     value={field.value ?? ''}
                   />
 
-                  {field.value && (
+                  {!!field.value && (
                     <span className="text-xs text-muted-foreground">
                       {field.value.toLocaleString('fa')}
                       {' '}

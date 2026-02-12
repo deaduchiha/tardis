@@ -9,6 +9,7 @@ import z from 'zod'
 import icon from '@/public/electron-vite.svg?asset'
 import { router } from '@/server/api/router'
 import { initializeDb } from '@/server/db'
+import { logError, logInfo } from '@/server/utils/logger'
 
 const handler = new RPCHandler(router, {
   plugins: [
@@ -81,7 +82,7 @@ app.whenReady().then(async () => {
     // In production, avoid crashing the whole app if DB init fails.
     // Log the error and still allow the window to open so the user
     // can at least see an error state instead of a silent crash.
-    console.error('Failed to initialize database:', err)
+    logError('Failed to initialize database', err)
   }
 
   // Set app user model id for windows
@@ -100,6 +101,7 @@ app.whenReady().then(async () => {
     const [serverPort] = event.ports
     handler.upgrade(serverPort)
     serverPort.start()
+    logInfo('ORPC server started')
   })
 
   app.on('activate', () => {

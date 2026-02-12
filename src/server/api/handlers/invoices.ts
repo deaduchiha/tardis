@@ -153,6 +153,9 @@ const createOrUpdateInvoice = authMiddleware
         throw new ORPCError('BAD_REQUEST', { message: 'Buy invoice must have at least one buy item' })
 
       // Enforce stock rules for sell
+      // On create: requested qty must be <= current stock.
+      // On update: requested qty can reuse the originally sold qty for that invoice,
+      // so the effective available stock = current stock + original sold qty for that product.
       if (input.type === 'sell') {
         const productIds = Array.from(new Set(sellItems.map(i => i.productId)))
         const existingProducts = await tx
@@ -170,9 +173,14 @@ const createOrUpdateInvoice = authMiddleware
             })
           }
 
-          if (item.qty > product.qty) {
+          const originalQtyForInvoice = isUpdate
+            ? (originalSellMap.get(item.productId) ?? 0)
+            : 0
+          const effectiveAvailable = (product.qty ?? 0) + originalQtyForInvoice
+
+          if (item.qty > effectiveAvailable) {
             throw new ORPCError('BAD_REQUEST', {
-              message: `Not enough stock for product "${product.name}". Available: ${product.qty}, requested: ${item.qty}`,
+              message: `Not enough stock for product "${product.name}". Available: ${effectiveAvailable}, requested: ${item.qty}`,
             })
           }
         }

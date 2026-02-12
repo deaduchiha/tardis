@@ -9,6 +9,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
 import { eq } from 'drizzle-orm'
+import { logError, logInfo } from '@/server/utils/logger'
 import { getDbPaths } from '@/server/utils/platform-dir'
 import { customers, seedFlags } from './schema'
 
@@ -144,10 +145,11 @@ export async function runContactsImport(
     }
 
     await db.insert(seedFlags).values({ flag: CONTACTS_IMPORT_FLAG }).run()
+    logInfo('Contacts import completed', { inserted })
     return { ran: true, inserted }
   }
   catch (err) {
-    console.error('Contacts import error:', err)
+    logError('Contacts import error', err)
     return { ran: false, inserted: 0 }
   }
 }

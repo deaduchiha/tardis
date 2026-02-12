@@ -5,6 +5,7 @@ import process from 'node:process'
 import { migrate } from 'drizzle-orm/libsql/migrator'
 import { drizzle } from 'drizzle-orm/libsql/node'
 import { users } from '@/server/db/schema'
+import { logError, logInfo } from '@/server/utils/logger'
 import { getDbPaths } from '@/server/utils/platform-dir'
 import * as schema from './schema'
 import { runContactsImport } from './seed-contacts'
@@ -39,7 +40,7 @@ export async function initializeDb() {
     migrationsOk = true
   }
   catch (err) {
-    console.error('Migration failed:', err)
+    logError('Migration failed', err)
     // Don't throw: allow app to start; API calls may fail until DB is fixed
   }
 
@@ -53,14 +54,15 @@ export async function initializeDb() {
         birthDate: new Date('1990-01-01'),
         gender: 'male',
       }).onConflictDoNothing().run()
+      logInfo('Default admin user ensured')
     }
     catch (err) {
-      console.error('Default admin seed failed:', err)
+      logError('Default admin seed failed', err)
     }
 
     // One-time contacts import (uses _seed_flags so it runs only once per install)
     await runContactsImport(db).catch((err) => {
-      console.error('Contacts import failed:', err)
+      logError('Contacts import failed', err)
     })
   }
 }

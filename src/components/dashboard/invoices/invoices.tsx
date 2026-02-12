@@ -7,7 +7,6 @@ import {
   getCoreRowModel,
   useReactTable,
 } from '@tanstack/react-table'
-import { format } from 'date-fns-jalali'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { toast } from 'sonner'
@@ -325,6 +324,8 @@ function Invoices() {
     () => getColumns(customers, banks),
     [customers, banks],
   )
+
+  console.log(invoicesData)
 
   const table = useReactTable({
     columns,

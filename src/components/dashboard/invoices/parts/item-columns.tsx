@@ -701,12 +701,25 @@ function BuyProductCell({ index, namePrefix }: { index: number, namePrefix: stri
 function BuyQtyCell({ index, namePrefix }: { index: number, namePrefix: string }) {
   const { control } = useFormContext<InvoiceFormValues>()
   const errorId = `buy-${index}-qty-error`
+  const hasSubProducts = useWatch({
+    control,
+    name: `${namePrefix}.${index}.hasSubProducts` as Path<InvoiceFormValues>,
+  }) as boolean | null
+
   return (
     <Controller
       name={`${namePrefix}.${index}.qty` as Path<InvoiceFormValues>}
       control={control}
       rules={{
         validate: (v) => {
+          if (hasSubProducts) {
+            if (v == null || v === '')
+              return 'برای زیرمحصول‌ها، تعداد هر ردیف باید ۱ باشد'
+            const qty = Number(v)
+            if (qty !== 1)
+              return 'برای زیرمحصول‌ها، تعداد هر ردیف باید ۱ باشد'
+            return true
+          }
           if (v == null || v === '')
             return 'تعداد را وارد کنید'
           const qty = Number(v)
@@ -715,25 +728,47 @@ function BuyQtyCell({ index, namePrefix }: { index: number, namePrefix: string }
           return true
         },
       }}
-      render={({ field: f, fieldState }) => (
-        <div className="space-y-1">
-          <Input
-            type="number"
-            inputMode="numeric"
-            placeholder="תعداد"
-            value={f.value == null ? '' : (typeof f.value === 'number' ? f.value : Number(f.value))}
-            onChange={e => f.onChange(e.target.value === '' ? null : Number(e.target.value))}
-            className="text-right w-16 md:w-20"
-            aria-invalid={fieldState.invalid}
-            aria-describedby={fieldState.error ? errorId : undefined}
-          />
-          {fieldState.error?.message && (
-            <p id={errorId} className="text-destructive text-[11px]" role="alert">
-              {fieldState.error.message}
-            </p>
-          )}
-        </div>
-      )}
+      render={({ field: f, fieldState }) => {
+        if (hasSubProducts) {
+          if (f.value !== 1) {
+            f.onChange(1)
+          }
+          return (
+            <div className="space-y-1">
+              <Input
+                type="number"
+                inputMode="numeric"
+                value={1}
+                disabled
+                className="text-right w-16 md:w-20 bg-muted/50"
+              />
+              <p className="text-[11px] text-muted-foreground">
+                برای زیرمحصول‌ها، تعداد هر ردیف همیشه ۱ است.
+              </p>
+            </div>
+          )
+        }
+
+        return (
+          <div className="space-y-1">
+            <Input
+              type="number"
+              inputMode="numeric"
+              placeholder="تعداد"
+              value={f.value == null ? '' : (typeof f.value === 'number' ? f.value : Number(f.value))}
+              onChange={e => f.onChange(e.target.value === '' ? null : Number(e.target.value))}
+              className="text-right w-16 md:w-20"
+              aria-invalid={fieldState.invalid}
+              aria-describedby={fieldState.error ? errorId : undefined}
+            />
+            {fieldState.error?.message && (
+              <p id={errorId} className="text-destructive text-[11px]" role="alert">
+                {fieldState.error.message}
+              </p>
+            )}
+          </div>
+        )
+      }}
     />
   )
 }

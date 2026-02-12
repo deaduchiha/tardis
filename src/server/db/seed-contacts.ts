@@ -94,53 +94,60 @@ export function getDefaultContactsVcfPath(): string {
 
 /**
  * If contacts_vcf_imported is not set and contacts.vcf exists, import once and set the flag.
- * Safe to call on every app startup.
+ * Safe to call on every app startup; runs only once per database (migration-style).
+ * Never throws: logs errors and returns so install/startup never crashes.
  */
 export async function runContactsImport(
   db: LibSQLDatabase<typeof schema>,
   vcfPath?: string,
 ): Promise<{ ran: boolean, inserted: number }> {
-  const existing = await db.select().from(seedFlags).where(eq(seedFlags.flag, CONTACTS_IMPORT_FLAG)).get()
-  if (existing)
-    return { ran: false, inserted: 0 }
+  try {
+    const existing = await db.select().from(seedFlags).where(eq(seedFlags.flag, CONTACTS_IMPORT_FLAG)).get()
+    if (existing)
+      return { ran: false, inserted: 0 }
 
-  const filePath = vcfPath ?? getDefaultContactsVcfPath()
-  if (!fs.existsSync(filePath))
-    return { ran: false, inserted: 0 }
+    const filePath = vcfPath ?? getDefaultContactsVcfPath()
+    if (!fs.existsSync(filePath))
+      return { ran: false, inserted: 0 }
 
-  const content = fs.readFileSync(filePath, 'utf-8')
-  const entries = parseVcf(content)
+    const content = fs.readFileSync(filePath, 'utf-8')
+    const entries = parseVcf(content)
 
-  const toInsert: { name: string, phone: string, isPartner: boolean }[] = []
-  const seenPhones = new Set<string>()
+    const toInsert: { name: string, phone: string, isPartner: boolean }[] = []
+    const seenPhones = new Set<string>()
 
-  for (const { name, phone } of entries) {
-    const normalized = normalizeIranMobile(phone)
-    if (!normalized || seenPhones.has(normalized))
-      continue
-    seenPhones.add(normalized)
-    toInsert.push({
-      name: name.trim() || 'بدون نام',
-      phone: normalized,
-      isPartner: name.toLowerCase().includes('hamkar'),
-    })
-  }
-
-  let inserted = 0
-  for (const row of toInsert) {
-    try {
-      await db.insert(customers).values({
-        name: row.name,
-        phone: row.phone,
-        isPartner: row.isPartner,
-      }).onConflictDoNothing({ target: customers.phone }).run()
-      inserted += 1
+    for (const { name, phone } of entries) {
+      const normalized = normalizeIranMobile(phone)
+      if (!normalized || seenPhones.has(normalized))
+        continue
+      seenPhones.add(normalized)
+      toInsert.push({
+        name: name.trim() || 'بدون نام',
+        phone: normalized,
+        isPartner: name.toLowerCase().includes('hamkar'),
+      })
     }
-    catch {
-      // duplicate or error, skip
-    }
-  }
 
-  await db.insert(seedFlags).values({ flag: CONTACTS_IMPORT_FLAG }).run()
-  return { ran: true, inserted }
+    let inserted = 0
+    for (const row of toInsert) {
+      try {
+        await db.insert(customers).values({
+          name: row.name,
+          phone: row.phone,
+          isPartner: row.isPartner,
+        }).onConflictDoNothing({ target: customers.phone }).run()
+        inserted += 1
+      }
+      catch {
+        // duplicate or error, skip
+      }
+    }
+
+    await db.insert(seedFlags).values({ flag: CONTACTS_IMPORT_FLAG }).run()
+    return { ran: true, inserted }
+  }
+  catch (err) {
+    console.error('Contacts import error:', err)
+    return { ran: false, inserted: 0 }
+  }
 }

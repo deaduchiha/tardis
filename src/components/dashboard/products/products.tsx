@@ -64,7 +64,7 @@ function getColumns(): ColumnDef<IProduct>[] {
       accessorKey: 'name',
       header: 'نام محصول',
       cell: ({ row }) => (
-        <div className="text-right text-xs">
+        <div className="text-right font-arad-en text-xs">
           {row.getValue('name')}
         </div>
       ),

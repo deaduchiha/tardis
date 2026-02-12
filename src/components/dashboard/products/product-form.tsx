@@ -101,7 +101,7 @@ function ProductForm({ product, onSuccess }: ProductFormProps) {
                     id="product-form-name"
                     aria-invalid={fieldState.invalid}
                     placeholder="نام محصول"
-                    className="text-right"
+                    className="text-right font-arad-en"
                   />
                   <FieldError errors={fieldState.error ? [fieldState.error] : undefined} />
                 </FieldContent>

@@ -12,6 +12,9 @@ files:
 extraResources:
   - from: src/server/db/migrations
     to: migrations
+  # Ship initial contacts.vcf so one-time contacts import works in installed apps
+  - from: contacts.vcf
+    to: contacts.vcf
 asarUnpack:
   - resources/**
 win:

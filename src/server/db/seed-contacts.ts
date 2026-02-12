@@ -67,12 +67,28 @@ export function parseVcf(content: string): { name: string, phone: string }[] {
   return results
 }
 
-/** Resolve path to contacts.vcf: next to DB file, then cwd. */
+/**
+ * Resolve path to contacts.vcf.
+ * Priority:
+ * 1) Next to DB file (user-provided/overridden)
+ * 2) Packaged app resources (for installed Windows/macOS/Linux builds)
+ * 3) Current working directory (primarily for development)
+ */
 export function getDefaultContactsVcfPath(): string {
   const dbPath = getDbPaths()
   const nextToDb = path.join(path.dirname(dbPath), 'contacts.vcf')
   if (fs.existsSync(nextToDb))
     return nextToDb
+
+  // In packaged Electron builds, contacts.vcf can be shipped in the resources folder
+  // (e.g. via electron-builder "extraResources"). This makes the one-time import
+  // work on Windows/macOS/Linux installers without needing a manual file.
+
+  const inResources = path.join(process.resourcesPath, 'contacts.vcf')
+  if (fs.existsSync(inResources))
+    return inResources
+
+  // Fallback: look in the current working directory (handy for development)
   return path.join(process.cwd(), 'contacts.vcf')
 }
 

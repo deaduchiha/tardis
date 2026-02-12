@@ -147,7 +147,7 @@ function CustomerPickerUI({
           <PopoverContent className="w-(--radix-popover-trigger-width) p-0" align="start">
             <div className="border-b p-2">
               <Input
-                ref={searchInputRef}
+                ref={searchInputRef as React.RefObject<HTMLInputElement>}
                 type="search"
                 placeholder="جستجو با نام یا تلفن..."
                 value={searchTerm}

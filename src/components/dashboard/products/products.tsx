@@ -30,7 +30,7 @@ import { apiClient } from '@/server/api/client'
 import { BulkPriceDialog } from './bulk-price-dialog'
 import ProductForm from './product-form'
 
-function getColumns(): ColumnDef<IProduct>[] {
+function getColumns(refetch: () => void): ColumnDef<IProduct>[] {
   return [
     {
       id: 'select',
@@ -77,6 +77,26 @@ function getColumns(): ColumnDef<IProduct>[] {
         return (
           <div className="text-right text-xs">
             {c === 'secondHand' ? 'دسته دوم' : c === 'new' ? 'نو' : 'لوازم جانبی'}
+          </div>
+        )
+      },
+    },
+    {
+      accessorKey: 'hasSubProducts',
+      header: 'زیرمحصول / سریال',
+      cell: ({ row }) => {
+        const hasSubProducts = Boolean((row.original as { hasSubProducts?: boolean | number }).hasSubProducts)
+        return (
+          <div className="text-right text-xs">
+            {hasSubProducts
+              ? (
+                  <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
+                    بله
+                  </span>
+                )
+              : (
+                  <span className="text-muted-foreground">خیر</span>
+                )}
           </div>
         )
       },
@@ -135,6 +155,7 @@ function getColumns(): ColumnDef<IProduct>[] {
           apiClient.products.deleteProduct.mutationOptions({
             onSuccess() {
               toast.success('محصول با موفقیت حذف شد')
+              refetch()
             },
           }),
         )
@@ -187,12 +208,10 @@ function Products() {
   const [bulkPriceOpen, setBulkPriceOpen] = useState(false)
   const [pagination, setPagination] = useState<PaginationState>({
     pageIndex: 0,
-    pageSize: 10,
+    pageSize: 50,
   })
   const [searchTerm, setSearchTerm] = useState('')
   const [categoryFilter, setCategoryFilter] = useState<'all' | 'secondHand' | 'new' | 'accessory'>('all')
-
-  const columns = useMemo(() => getColumns(), [])
 
   const filters = useMemo(() => {
     if (categoryFilter === 'all')
@@ -213,6 +232,8 @@ function Products() {
       },
     }),
   )
+
+  const columns = useMemo(() => getColumns(refetch), [refetch])
 
   const handleSearchChange = (value: string) => {
     setSearchTerm(value)

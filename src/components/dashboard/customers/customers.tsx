@@ -143,7 +143,7 @@ function Customers() {
   const [editCustomer, setEditCustomer] = useState<ICustomer | undefined>(undefined)
   const [pagination, setPagination] = useState<PaginationState>({
     pageIndex: 0,
-    pageSize: 10,
+    pageSize: 50,
   })
   const [searchTerm, setSearchTerm] = useState('')
   const [partnerFilter, setPartnerFilter] = useState<'all' | 'partner'>('all')

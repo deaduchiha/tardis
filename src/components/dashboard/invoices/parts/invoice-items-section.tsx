@@ -1,7 +1,7 @@
 import type { InvoiceFormValues } from './types'
 import { useFieldArray, useFormContext } from 'react-hook-form'
-import { FieldArrayTable } from '@/components/field-array-table'
 import { FieldError } from '@/components/ui/field'
+import { InvoiceItemsList } from './invoice-items-list'
 import {
   getBuyColumns,
   getSellColumns,
@@ -24,9 +24,9 @@ export function InvoiceItemsSection() {
   const buyColumns = getBuyColumns()
 
   return (
-    <div className="w-full space-y-4 border p-3">
+    <div className="w-full space-y-4">
       {type === 'service' && (
-        <FieldArrayTable
+        <InvoiceItemsList
           title="آیتم‌های سرویس"
           description="برای هر سرویس نام و مبلغ آن را وارد کنید."
           namePrefix="serviceItems"
@@ -39,7 +39,7 @@ export function InvoiceItemsSection() {
       )}
 
       {type === 'repair' && (
-        <FieldArrayTable
+        <InvoiceItemsList
           title="آیتم‌های تعمیر"
           description="نوع تعمیر، توضیح کوتاه و مبلغ را مشخص کنید."
           namePrefix="repairItems"
@@ -52,7 +52,7 @@ export function InvoiceItemsSection() {
       )}
 
       {type === 'sell' && (
-        <FieldArrayTable
+        <InvoiceItemsList
           title="آیتم‌های فروش"
           description="محصول را انتخاب کنید، تعداد و قیمت واحد را وارد کنید. تعداد نباید بیشتر از موجودی باشد."
           namePrefix="sellItems"
@@ -65,7 +65,7 @@ export function InvoiceItemsSection() {
       )}
 
       {type === 'buy' && (
-        <FieldArrayTable
+        <InvoiceItemsList
           title="آیتم‌های خرید"
           description="محصول خریداری‌شده، تعداد و قیمت واحد را وارد کنید تا موجودی افزایش یابد."
           namePrefix="buyItems"

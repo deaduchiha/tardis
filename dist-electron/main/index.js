@@ -1128,21 +1128,38 @@ const getInvoice = authMiddleware.input(z.object({
   let itemsWithUnit = items;
   if (items.length) {
     const itemIds = items.map((i) => i.id);
+    const productIds = Array.from(
+      new Set(
+        items.map((i) => i.productId).filter((id) => id != null)
+      )
+    );
+    let productMap = /* @__PURE__ */ new Map();
+    if (productIds.length) {
+      const productRows = await db.select().from(products$1).where(inArray(products$1.id, productIds));
+      productMap = new Map(productRows.map((p) => [p.id, p]));
+    }
     const unitRows = await db.select().from(productItems).where(inArray(productItems.invoiceItemId, itemIds));
-    const unitByInvoiceItemId = /* @__PURE__ */ new Map();
+    const unitsByInvoiceItemId = /* @__PURE__ */ new Map();
     for (const u of unitRows) {
-      if (u.invoiceItemId != null && !unitByInvoiceItemId.has(u.invoiceItemId)) {
-        unitByInvoiceItemId.set(u.invoiceItemId, u);
-      }
+      if (u.invoiceItemId == null)
+        continue;
+      const existing = unitsByInvoiceItemId.get(u.invoiceItemId) ?? [];
+      existing.push(u);
+      unitsByInvoiceItemId.set(u.invoiceItemId, existing);
     }
     itemsWithUnit = items.map((it) => {
-      const unit = unitByInvoiceItemId.get(it.id);
+      const units = unitsByInvoiceItemId.get(it.id) ?? [];
+      const first = units[0];
+      const product = it.productId != null ? productMap.get(it.productId) : void 0;
+      const hasSubProducts = product ? Boolean(product.hasSubProducts) : false;
       return {
         ...it,
-        unitId: unit?.id ?? null,
-        unitSerialNumber: unit?.serialNumber ?? null,
-        unitPrice: unit?.price ?? null,
-        unitDescription: unit?.description ?? null
+        unitId: first?.id ?? null,
+        unitSerialNumber: first?.serialNumber ?? null,
+        unitPrice: first?.price ?? null,
+        unitDescription: first?.description ?? null,
+        units,
+        hasSubProducts
       };
     });
   }
@@ -1468,7 +1485,9 @@ const createOrUpdateInvoice = authMiddleware.input(createOrUpdateInvoiceInput).h
               price: u.price ?? matchingBuy.price,
               description: u.description ?? null,
               status: "in_stock",
-              invoiceItemId: null,
+              // Link created units to this invoice item so we can
+              // reconstruct sub-product metadata when editing.
+              invoiceItemId: invItem.id,
               createdAt: /* @__PURE__ */ new Date(),
               updatedAt: /* @__PURE__ */ new Date()
             });
@@ -1481,7 +1500,7 @@ const createOrUpdateInvoice = authMiddleware.input(createOrUpdateInvoiceInput).h
               price: matchingBuy.price,
               description: null,
               status: "in_stock",
-              invoiceItemId: null,
+              invoiceItemId: invItem.id,
               createdAt: /* @__PURE__ */ new Date(),
               updatedAt: /* @__PURE__ */ new Date()
             });

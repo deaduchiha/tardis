@@ -125,9 +125,11 @@ export function InvoiceForm({ invoice, onSuccess }: InvoiceFormProps) {
 
           let units: BuyItemInput['units'] | undefined
 
-          // When the product is managed via sub-products (serials), map per-unit metadata
-          // from the form's unitsMeta field into the API's buyItems.units array.
-          if (i.hasSubProducts && qty > 0) {
+          // When the product is managed via sub-products (serials) OR the user has entered
+          // any per-unit metadata, map unitsMeta into the API's buyItems.units array.
+          const hasUnitsMeta = Array.isArray(i.unitsMeta) && i.unitsMeta.length > 0
+
+          if ((i.hasSubProducts || hasUnitsMeta) && qty > 0) {
             const rawUnits = i.unitsMeta ?? []
             const normalized: NonNullable<BuyItemInput['units']> = []
 
@@ -142,13 +144,11 @@ export function InvoiceForm({ invoice, onSuccess }: InvoiceFormProps) {
 
               const serial = meta.serialNumber?.trim()
               const desc = meta.description?.trim()
-              const unitPrice = sanitizeNumber(meta.price ?? null)
 
-              if (serial || desc || unitPrice != null) {
+              if (serial || desc) {
                 normalized.push({
                   // zod schema allows these fields to be optional/nullable
                   serialNumber: serial ?? null,
-                  price: unitPrice ?? undefined,
                   description: desc ?? null,
                 } as any)
               }

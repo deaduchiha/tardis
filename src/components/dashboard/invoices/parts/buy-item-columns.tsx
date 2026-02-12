@@ -50,15 +50,15 @@ function BuyProductCell({ index, namePrefix }: { index: number, namePrefix: stri
   const unitsMeta = useWatch({
     control,
     name: unitsMetaFieldName,
-  }) as { serialNumber: string | null, price: number | null, description: string | null }[] | undefined
+  }) as { serialNumber: string | null, description: string | null }[] | undefined
 
   const effectiveUnits = useMemo(() => {
     if (!hasSubProducts || !qty || qty <= 0)
-      return [] as { serialNumber: string | null, price: number | null, description: string | null }[]
+      return [] as { serialNumber: string | null, description: string | null }[]
     const base = unitsMeta ?? []
-    const next: { serialNumber: string | null, price: number | null, description: string | null }[] = []
+    const next: { serialNumber: string | null, description: string | null }[] = []
     for (let i = 0; i < qty; i++) {
-      next.push(base[i] ?? { serialNumber: null, price: null, description: null })
+      next.push(base[i] ?? { serialNumber: null, description: null })
     }
     return next
   }, [hasSubProducts, qty, unitsMeta])
@@ -78,7 +78,7 @@ function BuyProductCell({ index, namePrefix }: { index: number, namePrefix: stri
       {hasSubProducts && (
         <div className="rounded-none border border-dashed border-border bg-muted/30 px-3 py-2 text-[11px] space-y-2">
           <p className="text-[11px] text-muted-foreground">
-            برای این خرید می‌توانید برای هر واحد، شماره سریال، قیمت و توضیحات را وارد کنید.
+            برای این خرید می‌توانید برای هر واحد، شماره سریال و توضیحات را وارد کنید.
             تعداد ردیف‌ها بر اساس تعداد خرید (تعداد) تعیین می‌شود.
           </p>
           {(!qty || qty <= 0) && (
@@ -110,22 +110,6 @@ function BuyProductCell({ index, namePrefix }: { index: number, namePrefix: stri
                         next[i] = {
                           ...next[i],
                           serialNumber: e.target.value || null,
-                        }
-                        setValue(unitsMetaFieldName, next as any)
-                      }}
-                    />
-                    <Input
-                      placeholder="قیمت واحد (اختیاری)"
-                      className="text-right text-[11px]"
-                      type="number"
-                      inputMode="numeric"
-                      value={unit.price ?? ''}
-                      onChange={(e) => {
-                        const v = e.target.value
-                        const next = [...effectiveUnits]
-                        next[i] = {
-                          ...next[i],
-                          price: v === '' ? null : Number(v),
                         }
                         setValue(unitsMetaFieldName, next as any)
                       }}
@@ -197,16 +181,41 @@ function BuyQtyCell({ index, namePrefix }: { index: number, namePrefix: string }
 function BuyPriceCell({ index, namePrefix }: { index: number, namePrefix: string }) {
   const { control } = useFormContext<InvoiceFormValues>()
   const errorId = `buy-${index}-price-error`
+  const hasSubProducts = useWatch({
+    control,
+    name: `${namePrefix}.${index}.hasSubProducts` as Path<InvoiceFormValues>,
+  }) as boolean | null
+
   return (
     <Controller
       name={`${namePrefix}.${index}.price` as Path<InvoiceFormValues>}
       control={control}
       rules={{
-        validate: v => (v != null && v !== '') ? true : 'قیمت واحد را وارد کنید',
+        validate: (v) => {
+          if (hasSubProducts)
+            return true
+          return (v != null && v !== '') ? true : 'قیمت واحد را وارد کنید'
+        },
       }}
       render={({ field: f, fieldState }) => {
         const priceNum = f.value != null && f.value !== '' ? Number(f.value) : Number.NaN
         const hasPrice = !Number.isNaN(priceNum) && priceNum > 0
+        if (hasSubProducts) {
+          return (
+            <div className="space-y-1">
+              <p className="text-[11px] text-muted-foreground text-right">
+                قیمت هر واحد از روی زیرمحصول‌ها تعیین می‌شود.
+              </p>
+              {hasPrice && (
+                <p className="text-[11px] text-muted-foreground text-right" dir="ltr">
+                  {priceNum.toLocaleString('fa')}
+                  <span> تومان</span>
+                </p>
+              )}
+            </div>
+          )
+        }
+
         return (
           <div className="space-y-1">
             <Input
@@ -222,7 +231,7 @@ function BuyPriceCell({ index, namePrefix }: { index: number, namePrefix: string
             {hasPrice && (
               <p className="text-[11px] text-muted-foreground text-right" dir="ltr">
                 {priceNum.toLocaleString('fa')}
-                <span>تومان</span>
+                <span> تومان</span>
               </p>
             )}
             {fieldState.error?.message && (

@@ -257,19 +257,30 @@ function Products() {
     meta: { setEditProduct },
   })
 
-  // Count products (number of products) per category for quick overview
+  // Count products per category for quick overview (based on ALL matching products, not just current page)
   const totalsByCategory = useMemo(() => {
-    const totals = {
+    const base = {
       secondHand: 0,
       new: 0,
       accessory: 0,
     }
-    for (const p of productsData?.data ?? []) {
-      if (p.category in totals) {
-        totals[p.category as keyof typeof totals] += 1
+
+    const apiTotals = (productsData as any)?.totalsByCategory
+    if (apiTotals) {
+      return {
+        secondHand: apiTotals.secondHand ?? 0,
+        new: apiTotals.new ?? 0,
+        accessory: apiTotals.accessory ?? 0,
       }
     }
-    return totals
+
+    // Fallback: compute from current page only (older backend without totalsByCategory)
+    for (const p of productsData?.data ?? []) {
+      if (p.category in base) {
+        base[p.category as keyof typeof base] += 1
+      }
+    }
+    return base
   }, [productsData])
 
   const bulkPriceMutation = useMutation(

@@ -1,5 +1,5 @@
 import { ORPCError } from '@orpc/server'
-import { and, desc, eq, inArray, ne, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, like, ne, sql } from 'drizzle-orm'
 import z from 'zod'
 import { authMiddleware } from '@/server/api/middleware'
 import { db } from '@/server/db'
@@ -55,10 +55,54 @@ const getProducts = authMiddleware
       }
     })
 
+    // Compute category totals across ALL matching products (ignoring pagination)
+    const categoryConditions: any[] = []
+
+    // Apply category filter if present
+    if (input.filters && (input.filters as any).category) {
+      const catFilter = (input.filters as any).category
+      if (catFilter && typeof catFilter === 'object' && 'eq' in catFilter && catFilter.eq) {
+        categoryConditions.push(eq(products.category, catFilter.eq as any))
+      }
+    }
+
+    // Apply name search if present
+    if (input.search && input.search.trim()) {
+      categoryConditions.push(like(products.name, `%${input.search.trim()}%`))
+    }
+
+    const categoryWhere = categoryConditions.length
+      ? and(...(categoryConditions as any))
+      : undefined
+
+    const categoryRows = await db
+      .select({
+        category: products.category,
+        count: sql<number>`count(*)`.as('count'),
+      })
+      .from(products)
+      .where(categoryWhere)
+      .groupBy(products.category)
+
+    const totalsByCategory = {
+      secondHand: 0,
+      new: 0,
+      accessory: 0,
+    }
+    for (const row of categoryRows) {
+      if (row.category === 'secondHand')
+        totalsByCategory.secondHand = row.count
+      else if (row.category === 'new')
+        totalsByCategory.new = row.count
+      else if (row.category === 'accessory')
+        totalsByCategory.accessory = row.count
+    }
+
     return {
       success: true,
       data,
       pagination,
+      totalsByCategory,
     }
   })
 

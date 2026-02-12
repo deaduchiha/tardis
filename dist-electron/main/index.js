@@ -1580,10 +1580,39 @@ const getProducts = authMiddleware.input(listQueryInputSchema(products$1)).handl
       inventoryValue: agg.inventoryValue
     };
   });
+  const categoryConditions = [];
+  if (input.filters && input.filters.category) {
+    const catFilter = input.filters.category;
+    if (catFilter && typeof catFilter === "object" && "eq" in catFilter && catFilter.eq) {
+      categoryConditions.push(eq(products$1.category, catFilter.eq));
+    }
+  }
+  if (input.search && input.search.trim()) {
+    categoryConditions.push(like(products$1.name, `%${input.search.trim()}%`));
+  }
+  const categoryWhere = categoryConditions.length ? and(...categoryConditions) : void 0;
+  const categoryRows = await db.select({
+    category: products$1.category,
+    count: sql`count(*)`.as("count")
+  }).from(products$1).where(categoryWhere).groupBy(products$1.category);
+  const totalsByCategory = {
+    secondHand: 0,
+    new: 0,
+    accessory: 0
+  };
+  for (const row of categoryRows) {
+    if (row.category === "secondHand")
+      totalsByCategory.secondHand = row.count;
+    else if (row.category === "new")
+      totalsByCategory.new = row.count;
+    else if (row.category === "accessory")
+      totalsByCategory.accessory = row.count;
+  }
   return {
     success: true,
     data,
-    pagination
+    pagination,
+    totalsByCategory
   };
 });
 const getProduct = authMiddleware.input(z.object({

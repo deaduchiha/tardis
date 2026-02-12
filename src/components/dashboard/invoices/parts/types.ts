@@ -22,6 +22,13 @@ export interface TradeItemValue {
   productId: number | null
   qty: number | null
   price: number | null
+  /**
+   * Original quantity from the saved invoice (edit mode).
+   * Used on the frontend to show the correct available stock:
+   * effectiveAvailable = currentProduct.qty + initialQty.
+   * This field is never sent to the API.
+   */
+  initialQty?: number | null
 }
 
 export interface InvoiceFormValues {
@@ -56,7 +63,7 @@ export function mapDetailToValues(
     description: invoice?.description ?? '',
     serviceItems: [],
     repairItems: [],
-    sellItems: baseType === 'sell' ? [{ productId: null, qty: 1, price: null }] : [],
+    sellItems: baseType === 'sell' ? [{ productId: null, qty: 1, price: null, initialQty: null }] : [],
     buyItems: [],
   }
 
@@ -87,6 +94,7 @@ export function mapDetailToValues(
         productId: item.productId ?? null,
         qty: item.qty ?? 1,
         price: item.price ?? 0,
+        initialQty: item.qty ?? 1,
       })
     }
     else if (item.kind === 'buy') {
@@ -94,6 +102,7 @@ export function mapDetailToValues(
         productId: item.productId ?? null,
         qty: item.qty ?? 1,
         price: item.price ?? 0,
+        initialQty: item.qty ?? 1,
       })
     }
   }

@@ -1184,9 +1184,11 @@ const createOrUpdateInvoice = authMiddleware.input(createOrUpdateInvoiceInput).h
             message: `Product with id ${item.productId} not found`
           });
         }
-        if (item.qty > product.qty) {
+        const originalQtyForInvoice = isUpdate ? originalSellMap.get(item.productId) ?? 0 : 0;
+        const effectiveAvailable = (product.qty ?? 0) + originalQtyForInvoice;
+        if (item.qty > effectiveAvailable) {
           throw new ORPCError("BAD_REQUEST", {
-            message: `Not enough stock for product "${product.name}". Available: ${product.qty}, requested: ${item.qty}`
+            message: `Not enough stock for product "${product.name}". Available: ${effectiveAvailable}, requested: ${item.qty}`
           });
         }
       }

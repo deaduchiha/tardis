@@ -74,7 +74,15 @@ function createWindow() {
   }
 }
 app.whenReady().then(async () => {
-  await initializeDb()
+  try {
+    await initializeDb()
+  }
+  catch (err) {
+    // In production, avoid crashing the whole app if DB init fails.
+    // Log the error and still allow the window to open so the user
+    // can at least see an error state instead of a silent crash.
+    console.error('Failed to initialize database:', err)
+  }
 
   // Set app user model id for windows
   electronApp.setAppUserModelId('com.electron')
@@ -107,5 +115,3 @@ app.on('window-all-closed', () => {
     app.quit()
   }
 })
-
-app.on('ready', createWindow)

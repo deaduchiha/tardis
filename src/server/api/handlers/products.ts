@@ -297,8 +297,23 @@ const getProductStats = authMiddleware
 const getProductUnits = authMiddleware
   .input(z.object({
     productId: z.coerce.number().int().min(1),
+    /**
+     * When true, only return units that are currently available for sale/use:
+     * - status = 'in_stock'
+     * - invoiceItemId IS NULL (not attached to any invoice item)
+     */
+    onlyAvailable: z.boolean().optional().default(false),
   }))
   .handler(async ({ input }) => {
+    let condition: any = eq(productItems.productId, input.productId)
+    if (input.onlyAvailable) {
+      condition = and(
+        condition,
+        eq(productItems.status, 'in_stock'),
+        sql`${productItems.invoiceItemId} IS NULL`,
+      )
+    }
+
     const items = await db
       .select({
         id: productItems.id,
@@ -306,11 +321,12 @@ const getProductUnits = authMiddleware
         serialNumber: productItems.serialNumber,
         price: productItems.price,
         description: productItems.description,
+        invoiceItemId: productItems.invoiceItemId,
         createdAt: productItems.createdAt,
         updatedAt: productItems.updatedAt,
       })
       .from(productItems)
-      .where(eq(productItems.productId, input.productId))
+      .where(condition)
       .orderBy(desc(productItems.id))
 
     return {

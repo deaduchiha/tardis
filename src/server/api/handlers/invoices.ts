@@ -46,10 +46,39 @@ const getInvoice = authMiddleware
       .from(invoiceItems)
       .where(eq(invoiceItems.invoiceId, invoice.id))
 
+    // Attach related product unit (sub-product / serial) info, if any, to each invoice item
+    let itemsWithUnit: any[] = items
+
+    if (items.length) {
+      const itemIds = items.map(i => i.id)
+      const unitRows = await db
+        .select()
+        .from(productItems)
+        .where(inArray(productItems.invoiceItemId, itemIds))
+
+      const unitByInvoiceItemId = new Map<number, (typeof productItems.$inferSelect)>()
+      for (const u of unitRows) {
+        if (u.invoiceItemId != null && !unitByInvoiceItemId.has(u.invoiceItemId)) {
+          unitByInvoiceItemId.set(u.invoiceItemId, u)
+        }
+      }
+
+      itemsWithUnit = items.map((it) => {
+        const unit = unitByInvoiceItemId.get(it.id)
+        return {
+          ...it,
+          unitId: unit?.id ?? null,
+          unitSerialNumber: unit?.serialNumber ?? null,
+          unitPrice: unit?.price ?? null,
+          unitDescription: unit?.description ?? null,
+        }
+      })
+    }
+
     return {
       success: true,
       invoice,
-      items,
+      items: itemsWithUnit,
     }
   })
 
@@ -68,6 +97,11 @@ const sellItemSchema = z.object({
   productId: z.coerce.number().int().min(1),
   qty: z.coerce.number().int().min(1),
   price: z.coerce.number().int().min(0),
+  /**
+   * Optional physical unit (sub-product / serial) to attach to this sell item.
+   * For products with hasSubProducts=true, the UI enforces qty=1 and requires a unitId.
+   */
+  unitId: z.coerce.number().int().min(1).optional(),
 })
 
 const buyItemSchema = z.object({
@@ -127,11 +161,13 @@ const createOrUpdateInvoice = authMiddleware
       // When editing, load original sell/buy items so we only apply stock delta (reverse original + apply new)
       let originalSellMap = new Map<number, number>()
       let originalBuyMap = new Map<number, number>()
+      let existingItems: (typeof invoiceItems.$inferSelect)[] = []
       if (isUpdate && input.id) {
-        const existingItems = await tx
+        existingItems = await tx
           .select()
           .from(invoiceItems)
           .where(eq(invoiceItems.invoiceId, input.id))
+
         for (const row of existingItems) {
           if (row.kind === 'sell' && row.productId != null) {
             originalSellMap.set(row.productId, (originalSellMap.get(row.productId) ?? 0) + (row.qty ?? 0))
@@ -139,6 +175,18 @@ const createOrUpdateInvoice = authMiddleware
           else if (row.kind === 'buy' && row.productId != null) {
             originalBuyMap.set(row.productId, (originalBuyMap.get(row.productId) ?? 0) + (row.qty ?? 0))
           }
+        }
+
+        // Release any product units (sub-products) associated with these invoice items
+        if (existingItems.length) {
+          const existingItemIds = existingItems.map(i => i.id)
+          await tx
+            .update(productItems)
+            .set({
+              invoiceItemId: null,
+              status: 'in_stock',
+            })
+            .where(inArray(productItems.invoiceItemId, existingItemIds))
         }
       }
 
@@ -171,6 +219,22 @@ const createOrUpdateInvoice = authMiddleware
             throw new ORPCError('BAD_REQUEST', {
               message: `Product with id ${item.productId} not found`,
             })
+          }
+
+          const hasSub = (product as any).hasSubProducts
+
+          // For products with physical units / serials, enforce qty=1 and require a unitId.
+          if (hasSub) {
+            if (item.qty !== 1) {
+              throw new ORPCError('BAD_REQUEST', {
+                message: `برای محصول "${product.name}" که سریال دارد، هر ردیف باید تعداد ۱ داشته باشد`,
+              })
+            }
+            if (!item.unitId) {
+              throw new ORPCError('BAD_REQUEST', {
+                message: `برای محصول "${product.name}" باید یک زیرمحصول / سریال انتخاب کنید`,
+              })
+            }
           }
 
           const originalQtyForInvoice = isUpdate
@@ -301,6 +365,8 @@ const createOrUpdateInvoice = authMiddleware
         } as any)
       }
 
+      const sellItemUnitIds: (number | null)[] = []
+
       if (sellItems.length) {
         const productIds = Array.from(new Set(sellItems.map(i => i.productId)))
         const existingProducts = await tx
@@ -323,6 +389,7 @@ const createOrUpdateInvoice = authMiddleware
             price: item.price,
             totalPrice: item.price * item.qty,
           } as any)
+          sellItemUnitIds.push(item.unitId ?? null)
         }
       }
 
@@ -363,6 +430,51 @@ const createOrUpdateInvoice = authMiddleware
           .insert(invoiceItems)
           .values(itemsToInsert as any)
           .returning()
+      }
+
+      // Attach selected physical units (productItems) to their corresponding sell invoice items
+      if (sellItems.length && insertedItems.length && sellItemUnitIds.length) {
+        const sellInvoiceItems = insertedItems.filter(i => i.kind === 'sell')
+
+        for (let idx = 0; idx < sellInvoiceItems.length; idx++) {
+          const unitId = sellItemUnitIds[idx]
+          if (!unitId)
+            continue
+
+          const invItem = sellInvoiceItems[idx]
+
+          const unit = await tx
+            .select()
+            .from(productItems)
+            .where(eq(productItems.id, unitId))
+            .get()
+
+          if (!unit) {
+            throw new ORPCError('BAD_REQUEST', {
+              message: 'زیرمحصول انتخاب‌شده یافت نشد',
+            })
+          }
+
+          if (unit.productId !== invItem.productId) {
+            throw new ORPCError('BAD_REQUEST', {
+              message: 'زیرمحصول انتخاب‌شده با محصول این ردیف فاکتور هم‌خوانی ندارد',
+            })
+          }
+
+          if (unit.invoiceItemId != null) {
+            throw new ORPCError('BAD_REQUEST', {
+              message: 'این زیرمحصول قبلاً در یک فاکتور دیگر استفاده شده است',
+            })
+          }
+
+          await tx
+            .update(productItems)
+            .set({
+              invoiceItemId: invItem.id,
+              status: 'sold',
+            })
+            .where(eq(productItems.id, unitId))
+        }
       }
 
       // When buying, create physical units (productItems) for each bought quantity.
@@ -580,6 +692,18 @@ const cancelInvoice = authMiddleware
         .select()
         .from(invoiceItems)
         .where(eq(invoiceItems.invoiceId, input.id))
+
+      // Release any product units (sub-products) associated with these invoice items
+      if (items.length) {
+        const itemIds = items.map(i => i.id)
+        await tx
+          .update(productItems)
+          .set({
+            invoiceItemId: null,
+            status: 'in_stock',
+          })
+          .where(inArray(productItems.invoiceItemId, itemIds))
+      }
 
       // Reverse product stock: sell items add qty back, buy items subtract qty
       const stockChanges = new Map<number, number>()

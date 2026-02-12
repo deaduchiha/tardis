@@ -1125,10 +1125,31 @@ const getInvoice = authMiddleware.input(z.object({
     });
   }
   const items = await db.select().from(invoiceItems).where(eq(invoiceItems.invoiceId, invoice.id));
+  let itemsWithUnit = items;
+  if (items.length) {
+    const itemIds = items.map((i) => i.id);
+    const unitRows = await db.select().from(productItems).where(inArray(productItems.invoiceItemId, itemIds));
+    const unitByInvoiceItemId = /* @__PURE__ */ new Map();
+    for (const u of unitRows) {
+      if (u.invoiceItemId != null && !unitByInvoiceItemId.has(u.invoiceItemId)) {
+        unitByInvoiceItemId.set(u.invoiceItemId, u);
+      }
+    }
+    itemsWithUnit = items.map((it) => {
+      const unit = unitByInvoiceItemId.get(it.id);
+      return {
+        ...it,
+        unitId: unit?.id ?? null,
+        unitSerialNumber: unit?.serialNumber ?? null,
+        unitPrice: unit?.price ?? null,
+        unitDescription: unit?.description ?? null
+      };
+    });
+  }
   return {
     success: true,
     invoice,
-    items
+    items: itemsWithUnit
   };
 });
 const serviceItemSchema = z.object({
@@ -1143,7 +1164,12 @@ const repairItemSchema = z.object({
 const sellItemSchema = z.object({
   productId: z.coerce.number().int().min(1),
   qty: z.coerce.number().int().min(1),
-  price: z.coerce.number().int().min(0)
+  price: z.coerce.number().int().min(0),
+  /**
+   * Optional physical unit (sub-product / serial) to attach to this sell item.
+   * For products with hasSubProducts=true, the UI enforces qty=1 and requires a unitId.
+   */
+  unitId: z.coerce.number().int().min(1).optional()
 });
 const buyItemSchema = z.object({
   productId: z.coerce.number().int().min(1),
@@ -1186,14 +1212,22 @@ const createOrUpdateInvoice = authMiddleware.input(createOrUpdateInvoiceInput).h
     const buyItems = input.buyItems ?? [];
     let originalSellMap = /* @__PURE__ */ new Map();
     let originalBuyMap = /* @__PURE__ */ new Map();
+    let existingItems = [];
     if (isUpdate && input.id) {
-      const existingItems = await tx.select().from(invoiceItems).where(eq(invoiceItems.invoiceId, input.id));
+      existingItems = await tx.select().from(invoiceItems).where(eq(invoiceItems.invoiceId, input.id));
       for (const row of existingItems) {
         if (row.kind === "sell" && row.productId != null) {
           originalSellMap.set(row.productId, (originalSellMap.get(row.productId) ?? 0) + (row.qty ?? 0));
         } else if (row.kind === "buy" && row.productId != null) {
           originalBuyMap.set(row.productId, (originalBuyMap.get(row.productId) ?? 0) + (row.qty ?? 0));
         }
+      }
+      if (existingItems.length) {
+        const existingItemIds = existingItems.map((i) => i.id);
+        await tx.update(productItems).set({
+          invoiceItemId: null,
+          status: "in_stock"
+        }).where(inArray(productItems.invoiceItemId, existingItemIds));
       }
     }
     if (input.type === "service" && !serviceItems.length)
@@ -1214,6 +1248,19 @@ const createOrUpdateInvoice = authMiddleware.input(createOrUpdateInvoiceInput).h
           throw new ORPCError("BAD_REQUEST", {
             message: `Product with id ${item.productId} not found`
           });
+        }
+        const hasSub = product.hasSubProducts;
+        if (hasSub) {
+          if (item.qty !== 1) {
+            throw new ORPCError("BAD_REQUEST", {
+              message: `برای محصول "${product.name}" که سریال دارد، هر ردیف باید تعداد ۱ داشته باشد`
+            });
+          }
+          if (!item.unitId) {
+            throw new ORPCError("BAD_REQUEST", {
+              message: `برای محصول "${product.name}" باید یک زیرمحصول / سریال انتخاب کنید`
+            });
+          }
         }
         const originalQtyForInvoice = isUpdate ? originalSellMap.get(item.productId) ?? 0 : 0;
         const effectiveAvailable = (product.qty ?? 0) + originalQtyForInvoice;
@@ -1308,6 +1355,7 @@ const createOrUpdateInvoice = authMiddleware.input(createOrUpdateInvoiceInput).h
         totalPrice: item.price
       });
     }
+    const sellItemUnitIds = [];
     if (sellItems.length) {
       const productIds = Array.from(new Set(sellItems.map((i) => i.productId)));
       const existingProducts = await tx.select().from(products$1).where(inArray(products$1.id, productIds));
@@ -1325,6 +1373,7 @@ const createOrUpdateInvoice = authMiddleware.input(createOrUpdateInvoiceInput).h
           price: item.price,
           totalPrice: item.price * item.qty
         });
+        sellItemUnitIds.push(item.unitId ?? null);
       }
     }
     if (buyItems.length) {
@@ -1354,6 +1403,35 @@ const createOrUpdateInvoice = authMiddleware.input(createOrUpdateInvoiceInput).h
     let insertedItems = [];
     if (itemsToInsert.length) {
       insertedItems = await tx.insert(invoiceItems).values(itemsToInsert).returning();
+    }
+    if (sellItems.length && insertedItems.length && sellItemUnitIds.length) {
+      const sellInvoiceItems = insertedItems.filter((i) => i.kind === "sell");
+      for (let idx = 0; idx < sellInvoiceItems.length; idx++) {
+        const unitId = sellItemUnitIds[idx];
+        if (!unitId)
+          continue;
+        const invItem = sellInvoiceItems[idx];
+        const unit = await tx.select().from(productItems).where(eq(productItems.id, unitId)).get();
+        if (!unit) {
+          throw new ORPCError("BAD_REQUEST", {
+            message: "زیرمحصول انتخاب‌شده یافت نشد"
+          });
+        }
+        if (unit.productId !== invItem.productId) {
+          throw new ORPCError("BAD_REQUEST", {
+            message: "زیرمحصول انتخاب‌شده با محصول این ردیف فاکتور هم‌خوانی ندارد"
+          });
+        }
+        if (unit.invoiceItemId != null) {
+          throw new ORPCError("BAD_REQUEST", {
+            message: "این زیرمحصول قبلاً در یک فاکتور دیگر استفاده شده است"
+          });
+        }
+        await tx.update(productItems).set({
+          invoiceItemId: invItem.id,
+          status: "sold"
+        }).where(eq(productItems.id, unitId));
+      }
     }
     if (buyItems.length) {
       const buyInvoiceItems = insertedItems.filter((i) => i.kind === "buy");
@@ -1497,6 +1575,13 @@ const cancelInvoice = authMiddleware.input(z.object({
       throw new ORPCError("NOT_FOUND", { message: "Invoice not found" });
     }
     const items = await tx.select().from(invoiceItems).where(eq(invoiceItems.invoiceId, input.id));
+    if (items.length) {
+      const itemIds = items.map((i) => i.id);
+      await tx.update(productItems).set({
+        invoiceItemId: null,
+        status: "in_stock"
+      }).where(inArray(productItems.invoiceItemId, itemIds));
+    }
     const stockChanges = /* @__PURE__ */ new Map();
     for (const item of items) {
       if (item.kind === "sell" && item.productId != null && item.qty != null) {
@@ -1740,17 +1825,32 @@ const getProductStats = authMiddleware.input(z.object({
   };
 });
 const getProductUnits = authMiddleware.input(z.object({
-  productId: z.coerce.number().int().min(1)
+  productId: z.coerce.number().int().min(1),
+  /**
+   * When true, only return units that are currently available for sale/use:
+   * - status = 'in_stock'
+   * - invoiceItemId IS NULL (not attached to any invoice item)
+   */
+  onlyAvailable: z.boolean().optional().default(false)
 })).handler(async ({ input }) => {
+  let condition = eq(productItems.productId, input.productId);
+  if (input.onlyAvailable) {
+    condition = and(
+      condition,
+      eq(productItems.status, "in_stock"),
+      sql`${productItems.invoiceItemId} IS NULL`
+    );
+  }
   const items = await db.select({
     id: productItems.id,
     productId: productItems.productId,
     serialNumber: productItems.serialNumber,
     price: productItems.price,
     description: productItems.description,
+    invoiceItemId: productItems.invoiceItemId,
     createdAt: productItems.createdAt,
     updatedAt: productItems.updatedAt
-  }).from(productItems).where(eq(productItems.productId, input.productId)).orderBy(desc(productItems.id));
+  }).from(productItems).where(condition).orderBy(desc(productItems.id));
   return {
     success: true,
     items

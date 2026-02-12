@@ -257,7 +257,7 @@ function Invoices() {
 
       const serviceItems: { name: string, price: number }[] = []
       const repairItems: { name: string, description: string, price: number }[] = []
-      const sellItems: { productId: number, qty: number, price: number }[] = []
+      const sellItems: { productId: number, qty: number, price: number, unitId?: number }[] = []
       const buyItems: { productId: number, qty: number, price: number }[] = []
 
       for (const item of detail.items) {
@@ -279,6 +279,7 @@ function Invoices() {
             productId: item.productId,
             qty: item.qty ?? 1,
             price: item.price ?? 0,
+            unitId: (item as any).unitId ?? undefined,
           })
         }
         else if (item.kind === 'buy' && item.productId) {

@@ -88,8 +88,17 @@ export function InvoiceHeaderFields({ banks, isSubmitting, isEdit }: InvoiceHead
                     <Select
                       value={field.value}
                       onValueChange={(v) => {
-                        field.onChange(v as InvoiceType)
-                        reset()
+                        const newType = v as InvoiceType
+
+                        // Preserve current header fields, but reset item lists based on new type
+                        reset({
+                          ...values,
+                          type: newType,
+                          serviceItems: newType === 'service' ? (values.serviceItems?.length ? values.serviceItems : [{ name: '', price: null }]) : [],
+                          repairItems: newType === 'repair' ? (values.repairItems?.length ? values.repairItems : [{ name: '', description: '', price: null }]) : [],
+                          sellItems: newType === 'sell' ? (values.sellItems?.length ? values.sellItems : [{ productId: null, qty: 1, price: null }]) : [],
+                          buyItems: newType === 'buy' ? (values.buyItems?.length ? values.buyItems : [{ productId: null, qty: 1, price: null }]) : [],
+                        })
                       }}
                     >
                       <SelectTrigger className="w-full text-right">

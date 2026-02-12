@@ -3,9 +3,9 @@ import { useFieldArray, useFormContext } from 'react-hook-form'
 import { FieldArrayTable } from '@/components/field-array-table'
 import { FieldError } from '@/components/ui/field'
 import {
+  getSellColumns,
   useBuyColumns,
   useRepairColumns,
-  useSellColumns,
   useServiceColumns,
 } from './item-columns'
 
@@ -20,7 +20,7 @@ export function InvoiceItemsSection() {
 
   const serviceColumns = useServiceColumns()
   const repairColumns = useRepairColumns()
-  const sellColumns = useSellColumns()
+  const sellColumns = getSellColumns()
   const buyColumns = useBuyColumns()
 
   return (

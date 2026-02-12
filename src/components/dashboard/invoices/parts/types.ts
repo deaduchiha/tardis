@@ -29,6 +29,18 @@ export interface TradeItemValue {
    * This field is never sent to the API.
    */
   initialQty?: number | null
+  /**
+   * Optional physical unit (sub-product / serial) selected for this row.
+   * Used only for sell invoices with products that have sub-products.
+   * This field is mapped to unitId in the API input when present.
+   */
+  unitId?: number | null
+  /**
+   * Whether this row's product is managed via sub-products (serials).
+   * Set on product select from the products list (synchronous),
+   * so validation does not depend on async product fetches.
+   */
+  hasSubProducts?: boolean | null
 }
 
 export interface InvoiceFormValues {
@@ -95,6 +107,8 @@ export function mapDetailToValues(
         qty: item.qty ?? 1,
         price: item.price ?? 0,
         initialQty: item.qty ?? 1,
+        unitId: (item as any).unitId ?? null,
+        hasSubProducts: ((item as any).unitId ?? null) != null,
       })
     }
     else if (item.kind === 'buy') {

@@ -111,6 +111,7 @@ export function InvoiceForm({ invoice, onSuccess }: InvoiceFormProps) {
           productId: i.productId!,
           qty: sanitizeNumber(i.qty) ?? 1,
           price: sanitizeNumber(i.price) ?? 0,
+          ...(i.hasSubProducts ? { unitId: i.unitId ?? undefined } : {}),
         }))
     }
     else if (values.type === 'buy') {

@@ -8,6 +8,7 @@ on:
 jobs:
   build-mac:
     name: Build macOS (using Bun)
+    environment: stock-store
     runs-on: macos-latest
     steps:
       - name: Checkout
@@ -52,6 +53,7 @@ jobs:
 
   build-windows:
     name: Build Windows (using Bun)
+    environment: stock-store
     runs-on: windows-latest
     steps:
       - name: Checkout

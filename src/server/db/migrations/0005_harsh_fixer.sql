@@ -33,9 +33,7 @@ SELECT
   strftime('%s','now') as createdAt,
   strftime('%s','now') as updatedAt
 FROM `products` p
-WHERE p.`qty` > 0
--- one row per existing unit
--- (SQLite trick: cross-join a generated numbers table)
+-- one row per existing unit (SQLite: cross-join a generated numbers table)
 JOIN (
   WITH RECURSIVE cnt(x) AS (
     SELECT 1
@@ -43,5 +41,5 @@ JOIN (
     SELECT x+1 FROM cnt WHERE x < 1000
   )
   SELECT x FROM cnt
-) AS gen
-ON gen.x <= p.`qty`;
+) AS gen ON gen.x <= p.`qty`
+WHERE p.`qty` > 0;

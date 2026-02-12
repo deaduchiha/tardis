@@ -69449,7 +69449,7 @@ function mapDetailToValues(invoice, detail) {
     description: invoice?.description ?? "",
     serviceItems: [],
     repairItems: [],
-    sellItems: baseType === "sell" ? [{ productId: null, qty: 1, price: null }] : [],
+    sellItems: baseType === "sell" ? [{ productId: null, qty: 1, price: null, initialQty: null }] : [],
     buyItems: []
   };
   if (!detail)
@@ -69471,16 +69471,31 @@ function mapDetailToValues(invoice, detail) {
         price: item.price ?? 0
       });
     } else if (item.kind === "sell") {
+      const hasSubFlag = item.hasSubProducts;
       sellItems.push({
         productId: item.productId ?? null,
         qty: item.qty ?? 1,
-        price: item.price ?? 0
+        price: item.price ?? 0,
+        initialQty: item.qty ?? 1,
+        unitId: item.unitId ?? null,
+        hasSubProducts: hasSubFlag != null ? Boolean(hasSubFlag) : (item.unitId ?? null) != null
       });
     } else if (item.kind === "buy") {
+      const units = item.units;
+      const hasUnits = Array.isArray(units) && units.length > 0;
+      const hasSubFlag = item.hasSubProducts;
       buyItems.push({
         productId: item.productId ?? null,
         qty: item.qty ?? 1,
-        price: item.price ?? 0
+        price: item.price ?? 0,
+        initialQty: item.qty ?? 1,
+        // If we have any attached units and product is marked as serial-based,
+        // treat this row as sub-product based.
+        hasSubProducts: hasSubFlag != null ? Boolean(hasSubFlag) : hasUnits,
+        unitsMeta: hasUnits ? units.map((u) => ({
+          serialNumber: u.serialNumber ?? null,
+          description: u.description ?? null
+        })) : void 0
       });
     }
   }
@@ -69549,8 +69564,15 @@ function InvoiceHeaderFields({ banks, isSubmitting, isEdit }) {
                   {
                     value: field.value,
                     onValueChange: (v) => {
-                      field.onChange(v);
-                      reset();
+                      const newType = v;
+                      reset({
+                        ...values,
+                        type: newType,
+                        serviceItems: newType === "service" ? values.serviceItems?.length ? values.serviceItems : [{ name: "", price: null }] : [],
+                        repairItems: newType === "repair" ? values.repairItems?.length ? values.repairItems : [{ name: "", description: "", price: null }] : [],
+                        sellItems: newType === "sell" ? values.sellItems?.length ? values.sellItems : [{ productId: null, qty: 1, price: null }] : [],
+                        buyItems: newType === "buy" ? values.buyItems?.length ? values.buyItems : [{ productId: null, qty: 1, price: null }] : []
+                      });
                     },
                     children: [
                       /* @__PURE__ */ jsxRuntimeExports.jsx(SelectTrigger, { className: "w-full text-right", children: /* @__PURE__ */ jsxRuntimeExports.jsx(SelectValue, { placeholder: "انتخاب نوع فاکتور" }) }),
@@ -69800,7 +69822,7 @@ function InvoiceHeaderFields({ banks, isSubmitting, isEdit }) {
     /* @__PURE__ */ jsxRuntimeExports.jsx(Field, { orientation: "horizontal", className: "mt-4 gap-2", children: /* @__PURE__ */ jsxRuntimeExports.jsx(Button$1, { type: "submit", disabled: isSubmitting, children: isEdit ? "ثبت تغییرات" : "ثبت فاکتور" }) })
   ] });
 }
-function FieldArrayTable({
+function InvoiceItemsList({
   title,
   description,
   namePrefix,
@@ -69814,45 +69836,54 @@ function FieldArrayTable({
   removeRowLabel = "حذف آخرین ردیف"
 }) {
   const hasRows = fields.length > 0;
-  return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "border border-border bg-background", dir: "rtl", children: [
-    /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "border-b border-border px-4 py-3", children: [
+  return /* @__PURE__ */ jsxRuntimeExports.jsxs("section", { className: "rounded-lg border border-border bg-card shadow-sm", dir: "rtl", "aria-label": title, children: [
+    /* @__PURE__ */ jsxRuntimeExports.jsx("header", { className: "flex items-center justify-between gap-3 border-b border-border px-4 py-3", children: /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { children: [
       /* @__PURE__ */ jsxRuntimeExports.jsx("h3", { className: "text-sm font-semibold text-foreground", children: title }),
-      description && /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "mt-1 text-xs text-muted-foreground", children: description })
-    ] }),
+      description && /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "mt-1 text-xs text-muted-foreground leading-relaxed", children: description })
+    ] }) }),
     !hasRows ? /* @__PURE__ */ jsxRuntimeExports.jsx(
       "div",
       {
-        className: "flex flex-col items-center justify-center border-b border-border border-dashed bg-muted/20 py-12 px-4 text-center",
+        className: "flex flex-col items-center justify-center border-b border-dashed border-border bg-muted/20 px-4 py-10 text-center",
         role: "status",
-        children: /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-sm text-muted-foreground", children: emptyMessage })
+        children: /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-xs text-muted-foreground", children: emptyMessage })
       }
-    ) : /* @__PURE__ */ jsxRuntimeExports.jsx("ul", { className: "divide-y divide-border", children: fields.map((field, index2) => {
+    ) : /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "divide-y divide-border", children: fields.map((field, index2) => {
       const rowInvalid = getRowInvalid?.(index2) ?? false;
-      return /* @__PURE__ */ jsxRuntimeExports.jsx(
-        "li",
+      return /* @__PURE__ */ jsxRuntimeExports.jsxs(
+        "article",
         {
           "data-invalid": rowInvalid || void 0,
           className: `px-4 py-4 transition-colors ${rowInvalid ? "bg-destructive/5" : "bg-background"}`,
-          children: /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "grid grid-cols-1 gap-4 min-w-0 sm:grid-cols-2 lg:grid-cols-3", children: columns.map((col) => /* @__PURE__ */ jsxRuntimeExports.jsxs(
-            "div",
-            {
-              className: "flex flex-col gap-1.5 min-w-0",
-              children: [
-                /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-xs font-medium text-muted-foreground", children: col.header }),
-                /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "min-w-0 [&:has(textarea)]:min-w-[200px]", children: col.render({
-                  index: index2,
-                  namePrefix,
-                  field
-                }) })
-              ]
-            },
-            col.header
-          )) })
+          children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "mb-3 flex items-center justify-between gap-2", children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "inline-flex items-center gap-2 rounded-full bg-muted px-2.5 py-1", children: [
+                /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-[11px] font-medium text-muted-foreground", children: "ردیف" }),
+                /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-[11px] font-semibold text-foreground", children: index2 + 1 })
+              ] }),
+              rowInvalid && /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-[11px] font-medium text-destructive", children: "لطفاً خطاهای این ردیف را برطرف کنید" })
+            ] }),
+            /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3", children: columns.map((col) => /* @__PURE__ */ jsxRuntimeExports.jsxs(
+              "div",
+              {
+                className: "flex min-w-0 flex-col gap-1.5",
+                children: [
+                  /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-[11px] font-medium text-muted-foreground", children: col.header }),
+                  /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "min-w-0 [&:has(textarea)]:min-w-[220px]", children: col.render({
+                    index: index2,
+                    namePrefix,
+                    field
+                  }) })
+                ]
+              },
+              col.header
+            )) })
+          ]
         },
         field.id
       );
     }) }),
-    /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-2 border-t border-border bg-muted/10 px-4 py-2", children: [
+    /* @__PURE__ */ jsxRuntimeExports.jsxs("footer", { className: "flex items-center justify-between gap-2 border-t border-border bg-muted/10 px-4 py-2.5", children: [
       /* @__PURE__ */ jsxRuntimeExports.jsxs(
         Button$1,
         {
@@ -69863,7 +69894,7 @@ function FieldArrayTable({
           className: "gap-1.5",
           children: [
             /* @__PURE__ */ jsxRuntimeExports.jsx(p, { className: "size-3.5", "aria-hidden": true }),
-            addRowLabel
+            /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-xs", children: addRowLabel })
           ]
         }
       ),
@@ -69874,10 +69905,10 @@ function FieldArrayTable({
           variant: "ghost",
           size: "sm",
           onClick: onRemoveLast,
-          className: "gap-1.5 text-muted-foreground hover:text-destructive hover:bg-destructive/10",
+          className: "gap-1.5 text-xs text-muted-foreground hover:bg-destructive/10 hover:text-destructive",
           children: [
             /* @__PURE__ */ jsxRuntimeExports.jsx(V6, { className: "size-3.5", "aria-hidden": true }),
-            removeRowLabel
+            /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: removeRowLabel })
           ]
         }
       )
@@ -69915,7 +69946,7 @@ function ProductPicker({ name, errorId, onProductSelect, onSelect }) {
           onChange: (id, product) => {
             field.onChange(id);
             if (product != null)
-              onProductSelect?.({ price: product.price });
+              onProductSelect?.(product);
             onSelect?.();
           },
           invalid: fieldState.invalid,
@@ -70222,11 +70253,19 @@ function useRepairColumns() {
 function SellQtyCell({ index: index2, namePrefix }) {
   const { control } = useFormContext();
   const productId = useWatch({ control, name: `${namePrefix}.${index2}.productId` });
+  const hasSubProducts = useWatch({
+    control,
+    name: `${namePrefix}.${index2}.hasSubProducts`
+  });
   const { data: productData } = useQuery({
     ...apiClient.products.getProduct.queryOptions({ input: { id: productId } }),
     enabled: productId != null && productId > 0
   });
   const product = productData?.product;
+  const initialQty = useWatch({
+    control,
+    name: `${namePrefix}.${index2}.initialQty`
+  });
   const qtyFieldName = `${namePrefix}.${index2}.qty`;
   const errorId = `sell-${index2}-qty-error`;
   return /* @__PURE__ */ jsxRuntimeExports.jsx(
@@ -70236,11 +70275,21 @@ function SellQtyCell({ index: index2, namePrefix }) {
       control,
       rules: {
         validate: (value2) => {
+          if (hasSubProducts) {
+            if (value2 == null || value2 === "")
+              return "برای زیرمحصول‌ها، تعداد هر ردیف باید ۱ باشد";
+            const qty2 = Number(value2);
+            if (qty2 !== 1)
+              return "برای زیرمحصول‌ها، تعداد هر ردیف باید ۱ باشد";
+            return true;
+          }
           if (!product)
             return true;
           if (value2 == null || value2 === "")
             return "تعداد را وارد کنید";
-          const maxQty = product.qty ?? 0;
+          const baseStock = product.qty ?? 0;
+          const reservedByThisInvoice = initialQty ?? 0;
+          const maxQty = baseStock + reservedByThisInvoice;
           const qty = Number(value2);
           if (qty <= 0)
             return "تعداد را وارد کنید";
@@ -70249,23 +70298,55 @@ function SellQtyCell({ index: index2, namePrefix }) {
           return true;
         }
       },
-      render: ({ field: f, fieldState }) => /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "space-y-1", children: [
-        /* @__PURE__ */ jsxRuntimeExports.jsx(
-          Input,
-          {
-            type: "number",
-            inputMode: "numeric",
-            placeholder: "تعداد",
-            value: f.value == null ? "" : typeof f.value === "number" ? f.value : Number(f.value),
-            onChange: (e) => f.onChange(e.target.value === "" ? null : Number(e.target.value)),
-            onBlur: f.onBlur,
-            className: "text-right w-16 md:w-20",
-            "aria-invalid": fieldState.invalid,
-            "aria-describedby": fieldState.error ? errorId : void 0
+      render: ({ field: f, fieldState }) => {
+        const baseStock = product?.qty ?? 0;
+        const reservedByThisInvoice = initialQty ?? 0;
+        const maxQty = baseStock + reservedByThisInvoice;
+        if (hasSubProducts) {
+          if (f.value !== 1) {
+            f.onChange(1);
           }
-        ),
-        fieldState.error?.message && /* @__PURE__ */ jsxRuntimeExports.jsx("p", { id: errorId, className: "text-destructive text-[11px]", role: "alert", children: fieldState.error.message })
-      ] })
+          return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "space-y-1", children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx(
+              Input,
+              {
+                type: "number",
+                inputMode: "numeric",
+                value: 1,
+                disabled: true,
+                className: "text-right w-16 md:w-20 bg-muted/50"
+              }
+            ),
+            /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-[11px] text-muted-foreground", children: "برای زیرمحصول‌ها، تعداد هر ردیف همیشه ۱ است." })
+          ] });
+        }
+        return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "space-y-1", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsx(
+            Input,
+            {
+              type: "number",
+              inputMode: "numeric",
+              placeholder: "تعداد",
+              value: f.value == null ? "" : typeof f.value === "number" ? f.value : Number(f.value),
+              onChange: (e) => f.onChange(e.target.value === "" ? null : Number(e.target.value)),
+              onBlur: f.onBlur,
+              className: "text-right w-16 md:w-20",
+              "aria-invalid": fieldState.invalid,
+              "aria-describedby": fieldState.error ? errorId : void 0
+            }
+          ),
+          product && /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { className: "text-[11px] text-muted-foreground", children: [
+            "موجودی فعلی:",
+            " ",
+            /* @__PURE__ */ jsxRuntimeExports.jsx("span", { dir: "ltr", children: baseStock.toLocaleString("fa-IR") }),
+            " ",
+            "| حداکثر قابل فروش در این فاکتور:",
+            " ",
+            /* @__PURE__ */ jsxRuntimeExports.jsx("span", { dir: "ltr", children: maxQty.toLocaleString("fa-IR") })
+          ] }),
+          fieldState.error?.message && /* @__PURE__ */ jsxRuntimeExports.jsx("p", { id: errorId, className: "text-destructive text-[11px]", role: "alert", children: fieldState.error.message })
+        ] });
+      }
     }
   );
 }
@@ -70320,20 +70401,11 @@ function SellPriceCell({ index: index2, namePrefix }) {
     }
   );
 }
-function useSellColumns() {
-  const { setValue, trigger } = useFormContext();
+function getSellColumns() {
   return [
     {
-      header: "محصول",
-      render: ({ index: index2, namePrefix }) => /* @__PURE__ */ jsxRuntimeExports.jsx(
-        ProductPicker,
-        {
-          name: `${namePrefix}.${index2}.productId`,
-          errorId: `sell-${index2}-productId-error`,
-          onProductSelect: (product) => setValue(`${namePrefix}.${index2}.price`, product.price),
-          onSelect: () => trigger(`${namePrefix}.${index2}.qty`)
-        }
-      )
+      header: "محصول / زیرمحصول",
+      render: ({ index: index2, namePrefix }) => /* @__PURE__ */ jsxRuntimeExports.jsx(SellProductCell, { index: index2, namePrefix })
     },
     {
       header: "تعداد",
@@ -70345,100 +70417,353 @@ function useSellColumns() {
     }
   ];
 }
-function useBuyColumns() {
-  const { control, setValue } = useFormContext();
+function SellProductCell({ index: index2, namePrefix }) {
+  const { setValue, trigger, control } = useFormContext();
+  const productFieldName = `${namePrefix}.${index2}.productId`;
+  const unitFieldName = `${namePrefix}.${index2}.unitId`;
+  const qtyFieldName = `${namePrefix}.${index2}.qty`;
+  const hasSubFieldName = `${namePrefix}.${index2}.hasSubProducts`;
+  const productId = useWatch({
+    control,
+    name: productFieldName
+  });
+  const requiresUnit = useWatch({
+    control,
+    name: hasSubFieldName
+  });
+  const hasSubProducts = Boolean(requiresUnit);
+  const { data: unitsData } = useQuery({
+    ...apiClient.products.getProductUnits.queryOptions({
+      input: {
+        productId: productId ?? 0
+      }
+    }),
+    enabled: productId != null && productId > 0
+  });
+  const units = unitsData?.items ?? [];
+  const selectedUnitId = useWatch({
+    control,
+    name: unitFieldName
+  });
+  const selectableUnits = units.filter((u) => !u.invoiceItemId || u.id === selectedUnitId);
+  return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "space-y-2", children: [
+    /* @__PURE__ */ jsxRuntimeExports.jsx(
+      ProductPicker,
+      {
+        name: productFieldName,
+        errorId: `sell-${index2}-productId-error`,
+        onProductSelect: (p2) => {
+          setValue(`${namePrefix}.${index2}.price`, p2.price);
+          setValue(hasSubFieldName, p2.hasSubProducts);
+          setValue(unitFieldName, null);
+          setValue(qtyFieldName, 1);
+        },
+        onSelect: () => trigger(qtyFieldName)
+      }
+    ),
+    hasSubProducts && productId && /* @__PURE__ */ jsxRuntimeExports.jsx(
+      Controller,
+      {
+        name: unitFieldName,
+        rules: {
+          validate: (v) => {
+            if (!hasSubProducts)
+              return true;
+            if (v == null || v === "")
+              return "برای این محصول باید یک زیرمحصول / سریال انتخاب کنید";
+            return true;
+          }
+        },
+        render: ({ field, fieldState }) => /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "space-y-1", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex flex-wrap items-center gap-2", children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsxs(Dialog, { children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx(DialogTrigger, { asChild: true, children: /* @__PURE__ */ jsxRuntimeExports.jsx(
+                Button$1,
+                {
+                  type: "button",
+                  variant: "outline",
+                  size: "sm",
+                  disabled: !units.length,
+                  children: field.value ? "تغییر زیرمحصول" : "انتخاب زیرمحصول / سریال"
+                }
+              ) }),
+              /* @__PURE__ */ jsxRuntimeExports.jsxs(DialogContent, { dir: "rtl", className: "max-w-md", children: [
+                /* @__PURE__ */ jsxRuntimeExports.jsx(DialogHeader, { children: /* @__PURE__ */ jsxRuntimeExports.jsx(DialogTitle, { children: "انتخاب زیرمحصول / سریال" }) }),
+                /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "space-y-2 text-xs", children: [
+                  !selectableUnits.length && /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-muted-foreground", children: "زیرمحصول آزاد برای این محصول یافت نشد." }),
+                  selectableUnits.length > 0 && /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "max-h-72 overflow-auto border border-border", children: /* @__PURE__ */ jsxRuntimeExports.jsx("ul", { className: "divide-y divide-border", children: selectableUnits.map((u) => /* @__PURE__ */ jsxRuntimeExports.jsxs(
+                    "li",
+                    {
+                      className: "cursor-pointer bg-background px-3 py-2 text-[11px] transition-colors hover:bg-muted",
+                      onClick: () => {
+                        field.onChange(u.id);
+                        setValue(qtyFieldName, 1);
+                        setValue(`${namePrefix}.${index2}.price`, u.price);
+                      },
+                      children: [
+                        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex flex-wrap items-baseline justify-between gap-2", children: [
+                          /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "font-medium font-arad-en", children: u.serialNumber ?? `#${u.id}` }),
+                          /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "text-xs", children: [
+                            u.price.toLocaleString("fa-IR"),
+                            " ",
+                            "تومان"
+                          ] })
+                        ] }),
+                        u.description && /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "mt-1 text-[11px] text-muted-foreground", children: u.description })
+                      ]
+                    },
+                    u.id
+                  )) }) })
+                ] })
+              ] })
+            ] }),
+            /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-[11px] text-muted-foreground", children: "برای محصولات سریال‌دار، هر ردیف فقط یک زیرمحصول و تعداد ۱ دارد." })
+          ] }),
+          field.value && selectableUnits.length > 0 && /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "rounded-none border border-dashed border-border bg-muted/40 px-2 py-1.5 text-[11px] leading-relaxed", children: (() => {
+            const selected = selectableUnits.find((u) => u.id === field.value);
+            if (!selected)
+              return null;
+            return /* @__PURE__ */ jsxRuntimeExports.jsxs(jsxRuntimeExports.Fragment, { children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex flex-wrap items-baseline justify-between gap-1", children: [
+                /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "font-arad-en font-medium", children: [
+                  "سریال:",
+                  " ",
+                  selected.serialNumber ?? `#${selected.id}`
+                ] }),
+                /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { children: [
+                  "قیمت:",
+                  " ",
+                  selected.price.toLocaleString("fa-IR"),
+                  " ",
+                  "تومان"
+                ] })
+              ] }),
+              selected.description && /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "mt-0.5 text-[11px] text-muted-foreground", children: selected.description })
+            ] });
+          })() }),
+          fieldState.error?.message && /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-destructive text-[11px]", role: "alert", children: fieldState.error.message })
+        ] })
+      }
+    )
+  ] });
+}
+function getBuyColumns() {
   return [
     {
       header: "محصول",
-      render: ({ index: index2, namePrefix }) => /* @__PURE__ */ jsxRuntimeExports.jsx(
-        ProductPicker,
-        {
-          name: `${namePrefix}.${index2}.productId`,
-          errorId: `buy-${index2}-productId-error`,
-          onProductSelect: (product) => setValue(`${namePrefix}.${index2}.price`, product.price)
-        }
-      )
+      render: ({ index: index2, namePrefix }) => /* @__PURE__ */ jsxRuntimeExports.jsx(BuyProductCell, { index: index2, namePrefix })
     },
     {
       header: "تعداد",
-      render: ({ index: index2, namePrefix }) => {
-        const errorId = `buy-${index2}-qty-error`;
-        return /* @__PURE__ */ jsxRuntimeExports.jsx(
-          Controller,
-          {
-            name: `${namePrefix}.${index2}.qty`,
-            control,
-            rules: {
-              validate: (v) => {
-                if (v == null || v === "")
-                  return "تعداد را وارد کنید";
-                const qty = Number(v);
-                if (Number.isNaN(qty) || qty <= 0)
-                  return "تعداد را وارد کنید";
-                return true;
-              }
-            },
-            render: ({ field: f, fieldState }) => /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "space-y-1", children: [
-              /* @__PURE__ */ jsxRuntimeExports.jsx(
-                Input,
-                {
-                  type: "number",
-                  inputMode: "numeric",
-                  placeholder: "تعداد",
-                  value: f.value == null ? "" : typeof f.value === "number" ? f.value : Number(f.value),
-                  onChange: (e) => f.onChange(e.target.value === "" ? null : Number(e.target.value)),
-                  className: "text-right w-16 md:w-20",
-                  "aria-invalid": fieldState.invalid,
-                  "aria-describedby": fieldState.error ? errorId : void 0
-                }
-              ),
-              fieldState.error?.message && /* @__PURE__ */ jsxRuntimeExports.jsx("p", { id: errorId, className: "text-destructive text-[11px]", role: "alert", children: fieldState.error.message })
-            ] })
-          }
-        );
-      }
+      render: ({ index: index2, namePrefix }) => /* @__PURE__ */ jsxRuntimeExports.jsx(BuyQtyCell, { index: index2, namePrefix })
     },
     {
       header: "قیمت واحد (تومان)",
-      render: ({ index: index2, namePrefix }) => {
-        const errorId = `buy-${index2}-price-error`;
-        return /* @__PURE__ */ jsxRuntimeExports.jsx(
-          Controller,
-          {
-            name: `${namePrefix}.${index2}.price`,
-            control,
-            rules: {
-              validate: (v) => v != null && v !== "" ? true : "قیمت واحد را وارد کنید"
-            },
-            render: ({ field: f, fieldState }) => {
-              const priceNum = f.value != null && f.value !== "" ? Number(f.value) : Number.NaN;
-              const hasPrice = !Number.isNaN(priceNum) && priceNum > 0;
-              return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "space-y-1", children: [
-                /* @__PURE__ */ jsxRuntimeExports.jsx(
-                  Input,
-                  {
-                    type: "number",
-                    inputMode: "numeric",
-                    placeholder: "قیمت واحد",
-                    value: f.value == null ? "" : typeof f.value === "number" ? f.value : Number(f.value),
-                    onChange: (e) => f.onChange(e.target.value === "" ? null : Number(e.target.value)),
-                    className: "text-right w-full",
-                    "aria-invalid": fieldState.invalid,
-                    "aria-describedby": fieldState.error ? errorId : void 0
-                  }
-                ),
-                hasPrice && /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { className: "text-[11px] text-muted-foreground text-right", dir: "ltr", children: [
-                  priceNum.toLocaleString("fa"),
-                  /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: "تومان" })
-                ] }),
-                fieldState.error?.message && /* @__PURE__ */ jsxRuntimeExports.jsx("p", { id: errorId, className: "text-destructive text-[11px]", role: "alert", children: fieldState.error.message })
-              ] });
-            }
-          }
-        );
-      }
+      render: ({ index: index2, namePrefix }) => /* @__PURE__ */ jsxRuntimeExports.jsx(BuyPriceCell, { index: index2, namePrefix })
     }
   ];
+}
+function BuyProductCell({ index: index2, namePrefix }) {
+  const { setValue, control } = useFormContext();
+  const productFieldName = `${namePrefix}.${index2}.productId`;
+  const hasSubFieldName = `${namePrefix}.${index2}.hasSubProducts`;
+  const unitsMetaFieldName = `${namePrefix}.${index2}.unitsMeta`;
+  const qtyFieldName = `${namePrefix}.${index2}.qty`;
+  const hasSubProducts = Boolean(useWatch({
+    control,
+    name: hasSubFieldName
+  }));
+  const qty = useWatch({
+    control,
+    name: qtyFieldName
+  });
+  const unitsMeta = useWatch({
+    control,
+    name: unitsMetaFieldName
+  });
+  const effectiveUnits = reactExports.useMemo(() => {
+    if (!hasSubProducts || !qty || qty <= 0)
+      return [];
+    const base = unitsMeta ?? [];
+    const next = [];
+    for (let i = 0; i < qty; i++) {
+      next.push(base[i] ?? { serialNumber: null, description: null });
+    }
+    return next;
+  }, [hasSubProducts, qty, unitsMeta]);
+  return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "space-y-2", children: [
+    /* @__PURE__ */ jsxRuntimeExports.jsx(
+      ProductPicker,
+      {
+        name: productFieldName,
+        errorId: `buy-${index2}-productId-error`,
+        onProductSelect: (product) => {
+          setValue(`${namePrefix}.${index2}.price`, product.price);
+          setValue(hasSubFieldName, product.hasSubProducts);
+          setValue(unitsMetaFieldName, void 0);
+        }
+      }
+    ),
+    hasSubProducts && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rounded-none border border-dashed border-border bg-muted/30 px-3 py-2 text-[11px] space-y-2", children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-[11px] text-muted-foreground", children: "برای این خرید می‌توانید برای هر واحد، شماره سریال و توضیحات را وارد کنید. تعداد ردیف‌ها بر اساس تعداد خرید (تعداد) تعیین می‌شود." }),
+      (!qty || qty <= 0) && /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-[11px] text-destructive", children: "ابتدا تعداد خرید را مشخص کنید تا بتوانید زیرمحصول‌ها را وارد کنید." }),
+      qty && qty > 0 && /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "space-y-1", children: effectiveUnits.map((unit2, i) => /* @__PURE__ */ jsxRuntimeExports.jsxs(
+        "div",
+        {
+          className: "flex flex-col gap-1 border border-border/60 bg-background px-2 py-1.5",
+          children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "flex items-center justify-between gap-2", children: /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "text-[11px] font-medium", children: [
+              "واحد",
+              " ",
+              i + 1
+            ] }) }),
+            /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex flex-col gap-1 sm:flex-row", children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx(
+                Input,
+                {
+                  placeholder: "شماره سریال (اختیاری)",
+                  className: "text-right font-arad-en text-[11px]",
+                  value: unit2.serialNumber ?? "",
+                  onChange: (e) => {
+                    const next = [...effectiveUnits];
+                    next[i] = {
+                      ...next[i],
+                      serialNumber: e.target.value || null
+                    };
+                    setValue(unitsMetaFieldName, next);
+                  }
+                }
+              ),
+              /* @__PURE__ */ jsxRuntimeExports.jsx(
+                Input,
+                {
+                  placeholder: "توضیحات (اختیاری)",
+                  className: "text-right text-[11px]",
+                  value: unit2.description ?? "",
+                  onChange: (e) => {
+                    const next = [...effectiveUnits];
+                    next[i] = {
+                      ...next[i],
+                      description: e.target.value || null
+                    };
+                    setValue(unitsMetaFieldName, next);
+                  }
+                }
+              )
+            ] })
+          ]
+        },
+        `${namePrefix}-${index2}-${i}`
+      )) })
+    ] })
+  ] });
+}
+function BuyQtyCell({ index: index2, namePrefix }) {
+  const { control } = useFormContext();
+  const errorId = `buy-${index2}-qty-error`;
+  const hasSubProducts = useWatch({
+    control,
+    name: `${namePrefix}.${index2}.hasSubProducts`
+  });
+  return /* @__PURE__ */ jsxRuntimeExports.jsx(
+    Controller,
+    {
+      name: `${namePrefix}.${index2}.qty`,
+      control,
+      rules: {
+        validate: (v) => {
+          if (hasSubProducts) {
+            if (v == null || v === "")
+              return "برای زیرمحصول‌ها، تعداد هر ردیف باید ۱ باشد";
+            const qty2 = Number(v);
+            if (qty2 !== 1)
+              return "برای زیرمحصول‌ها، تعداد هر ردیف باید ۱ باشد";
+            return true;
+          }
+          if (v == null || v === "")
+            return "تعداد را وارد کنید";
+          const qty = Number(v);
+          if (Number.isNaN(qty) || qty <= 0)
+            return "تعداد را وارد کنید";
+          return true;
+        }
+      },
+      render: ({ field: f, fieldState }) => {
+        if (hasSubProducts) {
+          if (f.value !== 1) {
+            f.onChange(1);
+          }
+          return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "space-y-1", children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx(
+              Input,
+              {
+                type: "number",
+                inputMode: "numeric",
+                value: 1,
+                disabled: true,
+                className: "text-right w-16 md:w-20 bg-muted/50"
+              }
+            ),
+            /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-[11px] text-muted-foreground", children: "برای زیرمحصول‌ها، تعداد هر ردیف همیشه ۱ است." })
+          ] });
+        }
+        return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "space-y-1", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsx(
+            Input,
+            {
+              type: "number",
+              inputMode: "numeric",
+              placeholder: "تعداد",
+              value: f.value == null ? "" : typeof f.value === "number" ? f.value : Number(f.value),
+              onChange: (e) => f.onChange(e.target.value === "" ? null : Number(e.target.value)),
+              className: "text-right w-16 md:w-20",
+              "aria-invalid": fieldState.invalid,
+              "aria-describedby": fieldState.error ? errorId : void 0
+            }
+          ),
+          fieldState.error?.message && /* @__PURE__ */ jsxRuntimeExports.jsx("p", { id: errorId, className: "text-destructive text-[11px]", role: "alert", children: fieldState.error.message })
+        ] });
+      }
+    }
+  );
+}
+function BuyPriceCell({ index: index2, namePrefix }) {
+  const { control } = useFormContext();
+  const errorId = `buy-${index2}-price-error`;
+  return /* @__PURE__ */ jsxRuntimeExports.jsx(
+    Controller,
+    {
+      name: `${namePrefix}.${index2}.price`,
+      control,
+      rules: {
+        validate: (v) => v != null && v !== "" ? true : "قیمت واحد را وارد کنید"
+      },
+      render: ({ field: f, fieldState }) => {
+        const priceNum = f.value != null && f.value !== "" ? Number(f.value) : Number.NaN;
+        const hasPrice = !Number.isNaN(priceNum) && priceNum > 0;
+        return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "space-y-1", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsx(
+            Input,
+            {
+              type: "number",
+              inputMode: "numeric",
+              placeholder: "قیمت واحد",
+              value: f.value == null ? "" : typeof f.value === "number" ? f.value : Number(f.value),
+              onChange: (e) => f.onChange(e.target.value === "" ? null : Number(e.target.value)),
+              className: "text-right w-full",
+              "aria-invalid": fieldState.invalid,
+              "aria-describedby": fieldState.error ? errorId : void 0
+            }
+          ),
+          hasPrice && /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { className: "text-[11px] text-muted-foreground text-right", dir: "ltr", children: [
+            priceNum.toLocaleString("fa"),
+            /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: "تومان" })
+          ] }),
+          fieldState.error?.message && /* @__PURE__ */ jsxRuntimeExports.jsx("p", { id: errorId, className: "text-destructive text-[11px]", role: "alert", children: fieldState.error.message })
+        ] });
+      }
+    }
+  );
 }
 function InvoiceItemsSection() {
   const { control, watch, formState: { errors } } = useFormContext();
@@ -70449,11 +70774,11 @@ function InvoiceItemsSection() {
   const buyArray = useFieldArray({ control, name: "buyItems" });
   const serviceColumns = useServiceColumns();
   const repairColumns = useRepairColumns();
-  const sellColumns = useSellColumns();
-  const buyColumns = useBuyColumns();
-  return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "w-full space-y-4 border p-3", children: [
+  const sellColumns = getSellColumns();
+  const buyColumns = getBuyColumns();
+  return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "w-full space-y-4", children: [
     type === "service" && /* @__PURE__ */ jsxRuntimeExports.jsx(
-      FieldArrayTable,
+      InvoiceItemsList,
       {
         title: "آیتم‌های سرویس",
         description: "برای هر سرویس نام و مبلغ آن را وارد کنید.",
@@ -70466,7 +70791,7 @@ function InvoiceItemsSection() {
       }
     ),
     type === "repair" && /* @__PURE__ */ jsxRuntimeExports.jsx(
-      FieldArrayTable,
+      InvoiceItemsList,
       {
         title: "آیتم‌های تعمیر",
         description: "نوع تعمیر، توضیح کوتاه و مبلغ را مشخص کنید.",
@@ -70479,7 +70804,7 @@ function InvoiceItemsSection() {
       }
     ),
     type === "sell" && /* @__PURE__ */ jsxRuntimeExports.jsx(
-      FieldArrayTable,
+      InvoiceItemsList,
       {
         title: "آیتم‌های فروش",
         description: "محصول را انتخاب کنید، تعداد و قیمت واحد را وارد کنید. تعداد نباید بیشتر از موجودی باشد.",
@@ -70492,7 +70817,7 @@ function InvoiceItemsSection() {
       }
     ),
     type === "buy" && /* @__PURE__ */ jsxRuntimeExports.jsx(
-      FieldArrayTable,
+      InvoiceItemsList,
       {
         title: "آیتم‌های خرید",
         description: "محصول خریداری‌شده، تعداد و قیمت واحد را وارد کنید تا موجودی افزایش یابد.",
@@ -70583,14 +70908,47 @@ function InvoiceForm({ invoice, onSuccess }) {
       payload.sellItems = values.sellItems.filter((i) => i.productId && (i.qty ?? 0) > 0).map((i) => ({
         productId: i.productId,
         qty: sanitizeNumber(i.qty) ?? 1,
-        price: sanitizeNumber(i.price) ?? 0
+        price: sanitizeNumber(i.price) ?? 0,
+        ...i.hasSubProducts ? { unitId: i.unitId ?? void 0 } : {}
       }));
     } else if (values.type === "buy") {
-      payload.buyItems = values.buyItems.filter((i) => i.productId && (i.qty ?? 0) > 0).map((i) => ({
-        productId: i.productId,
-        qty: sanitizeNumber(i.qty) ?? 1,
-        price: sanitizeNumber(i.price) ?? 0
-      }));
+      payload.buyItems = values.buyItems.filter((i) => i.productId && (i.qty ?? 0) > 0).map((i) => {
+        const qty = sanitizeNumber(i.qty) ?? 1;
+        const price = sanitizeNumber(i.price) ?? 0;
+        let units;
+        const hasUnitsMeta = Array.isArray(i.unitsMeta) && i.unitsMeta.length > 0;
+        if ((i.hasSubProducts || hasUnitsMeta) && qty > 0) {
+          const rawUnits = i.unitsMeta ?? [];
+          const normalized = [];
+          for (let idx = 0; idx < qty; idx++) {
+            const meta = rawUnits[idx];
+            if (!meta) {
+              normalized.push({});
+              continue;
+            }
+            const serial = meta.serialNumber?.trim();
+            const desc = meta.description?.trim();
+            if (serial || desc) {
+              normalized.push({
+                // zod schema allows these fields to be optional/nullable
+                serialNumber: serial ?? null,
+                description: desc ?? null
+              });
+            } else {
+              normalized.push({});
+            }
+          }
+          if (normalized.some((u) => u.serialNumber != null || u.price != null || u.description != null)) {
+            units = normalized;
+          }
+        }
+        return {
+          productId: i.productId,
+          qty,
+          price,
+          ...units ? { units } : {}
+        };
+      });
     }
     mutation.mutate(payload);
   });
@@ -70673,7 +71031,7 @@ function formatCurrency(value2) {
     return "-";
   return new Intl.NumberFormat("fa-IR").format(value2);
 }
-function getColumns$2(customers, banks) {
+function getColumns$2(banks) {
   return [
     {
       accessorKey: "id",
@@ -70690,14 +71048,13 @@ function getColumns$2(customers, banks) {
       }
     },
     {
-      accessorKey: "customerId",
+      accessorKey: "customer",
       header: "مشتری",
       cell: ({ row }) => {
-        const customerId = row.getValue("customerId");
-        const customer = customers.find((c2) => c2.id === customerId);
+        const customer = row.original.customer;
         return /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "text-right text-xs", children: customer ? /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { children: [
           /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "font-bold", children: customer.name }),
-          /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-muted-foreground", children: customer.phone })
+          /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-muted-foreground", children: customer.phone ?? "-" })
         ] }) : "-" });
       }
     },
@@ -70848,7 +71205,8 @@ function Invoices() {
           sellItems.push({
             productId: item.productId,
             qty: item.qty ?? 1,
-            price: item.price ?? 0
+            price: item.price ?? 0,
+            unitId: item.unitId ?? void 0
           });
         } else if (item.kind === "buy" && item.productId) {
           buyItems.push({
@@ -70884,8 +71242,8 @@ function Invoices() {
     }
   };
   const columns = reactExports.useMemo(
-    () => getColumns$2(customers, banks),
-    [customers, banks]
+    () => getColumns$2(banks),
+    [banks]
   );
   const table = useReactTable({
     columns,
@@ -71757,6 +72115,139 @@ DashboardLayout.loader = ({ context }) => {
   const user = context.get(userContext);
   return { user };
 };
+function ProductUnitForm({
+  productId,
+  unit: unit2,
+  onSuccess,
+  onCancel
+}) {
+  const form = useForm({
+    defaultValues: {
+      serialNumber: unit2?.serialNumber ?? "",
+      price: unit2 ? String(unit2.price ?? 0) : "",
+      description: unit2?.description ?? ""
+    }
+  });
+  const mutation = useMutation(
+    apiClient.products.createOrUpdateProductUnit.mutationOptions({
+      onSuccess() {
+        toast.success(unit2 ? "زیرمحصول با موفقیت ویرایش شد" : "زیرمحصول جدید اضافه شد");
+        onSuccess();
+      },
+      onError(err) {
+        form.setError("root", { message: err.message ?? "خطا در ذخیره زیرمحصول" });
+      },
+      meta: { form }
+    })
+  );
+  const handleSubmit = form.handleSubmit((values) => {
+    const priceNum = Number(values.price);
+    if (Number.isNaN(priceNum) || priceNum < 0) {
+      form.setError("price", { message: "قیمت معتبر وارد کنید" });
+      return;
+    }
+    mutation.mutate({
+      id: unit2?.id,
+      productId,
+      serialNumber: values.serialNumber.trim() || null,
+      price: priceNum,
+      description: values.description.trim() || null
+    });
+  });
+  const rootError = form.formState.errors.root;
+  return /* @__PURE__ */ jsxRuntimeExports.jsxs("form", { onSubmit: handleSubmit, className: "space-y-3 text-right", children: [
+    /* @__PURE__ */ jsxRuntimeExports.jsx(
+      Controller,
+      {
+        name: "serialNumber",
+        control: form.control,
+        render: ({ field }) => /* @__PURE__ */ jsxRuntimeExports.jsxs(Field, { children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsx(FieldLabel, { htmlFor: "unit-serial", children: "شماره سریال (اختیاری)" }),
+          /* @__PURE__ */ jsxRuntimeExports.jsx(FieldContent, { children: /* @__PURE__ */ jsxRuntimeExports.jsx(
+            Input,
+            {
+              ...field,
+              id: "unit-serial",
+              dir: "ltr",
+              className: "font-arad-en placeholder:text-right",
+              placeholder: "S/N-123456"
+            }
+          ) })
+        ] })
+      }
+    ),
+    /* @__PURE__ */ jsxRuntimeExports.jsx(
+      Controller,
+      {
+        name: "price",
+        control: form.control,
+        rules: {
+          validate: (v) => {
+            const n = Number(v);
+            if (v === "" || Number.isNaN(n) || n < 0)
+              return "قیمت معتبر وارد کنید";
+            return true;
+          }
+        },
+        render: ({ field, fieldState }) => /* @__PURE__ */ jsxRuntimeExports.jsxs(Field, { "data-invalid": fieldState.invalid, children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsx(FieldLabel, { htmlFor: "unit-price", children: "قیمت (تومان)" }),
+          /* @__PURE__ */ jsxRuntimeExports.jsxs(FieldContent, { children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx(
+              Input,
+              {
+                ...field,
+                id: "unit-price",
+                type: "number",
+                inputMode: "numeric",
+                dir: "ltr",
+                className: "",
+                placeholder: "مثلاً 12000000"
+              }
+            ),
+            !!field.value && /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "text-xs text-muted-foreground mt-1 text-left", dir: "ltr", children: [
+              Number(field.value).toLocaleString("fa"),
+              " ",
+              "تومان"
+            ] }),
+            /* @__PURE__ */ jsxRuntimeExports.jsx(FieldError, { errors: fieldState.error ? [fieldState.error] : void 0 })
+          ] })
+        ] })
+      }
+    ),
+    /* @__PURE__ */ jsxRuntimeExports.jsx(
+      Controller,
+      {
+        name: "description",
+        control: form.control,
+        render: ({ field }) => /* @__PURE__ */ jsxRuntimeExports.jsxs(Field, { children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsx(FieldLabel, { htmlFor: "unit-description", children: "توضیحات (اختیاری)" }),
+          /* @__PURE__ */ jsxRuntimeExports.jsx(FieldContent, { children: /* @__PURE__ */ jsxRuntimeExports.jsx(
+            Textarea,
+            {
+              ...field,
+              id: "unit-description",
+              className: "text-right",
+              placeholder: "مثلاً رنگ، وضعیت فیزیکی، لوازم همراه ..."
+            }
+          ) })
+        ] })
+      }
+    ),
+    rootError && /* @__PURE__ */ jsxRuntimeExports.jsx(FieldError, { id: "unit-error", errors: [{ message: rootError.message }] }),
+    /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex justify-end gap-2 pt-2", children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsx(
+        Button$1,
+        {
+          type: "button",
+          variant: "outline",
+          onClick: onCancel,
+          children: "انصراف"
+        }
+      ),
+      /* @__PURE__ */ jsxRuntimeExports.jsx(Button$1, { type: "submit", disabled: mutation.isPending, children: "ذخیره" })
+    ] })
+  ] });
+}
 function ProductDetailPage() {
   const params = useParams();
   const productId = params.productId ? Number(params.productId) : void 0;
@@ -71771,7 +72262,35 @@ function ProductDetailPage() {
   );
   const product = statsData?.product;
   const totals = statsData?.totals;
-  const customers = statsData?.customers ?? [];
+  const {
+    data: unitsData,
+    isLoading: isLoadingUnits,
+    refetch: refetchUnits
+  } = useQuery(
+    productId ? apiClient.products.getProductUnits.queryOptions({
+      input: { productId }
+    }) : {
+      queryKey: ["products", "units", "invalid"],
+      queryFn: async () => void 0,
+      enabled: false
+    }
+  );
+  const units = unitsData?.items ?? [];
+  const unitCountInStock = units.length;
+  const inventoryValue = units.reduce((sum2, u) => sum2 + (u.price ?? 0), 0);
+  const [unitDialogOpen, setUnitDialogOpen] = reactExports.useState(false);
+  const [editingUnit, setEditingUnit] = reactExports.useState(null);
+  const deleteUnitMutation = useMutation(
+    apiClient.products.deleteProductUnit.mutationOptions({
+      onSuccess() {
+        toast.success("زیرمحصول با موفقیت حذف شد");
+        refetchUnits();
+      },
+      onError(err) {
+        toast.error(err.message ?? "خطا در حذف زیرمحصول");
+      }
+    })
+  );
   return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "space-y-4", children: [
     /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center justify-between gap-2", children: [
       /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { children: [
@@ -71800,12 +72319,12 @@ function ProductDetailPage() {
             /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: getProductCategoryLabel(product.category) })
           ] }),
           /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { children: [
-            /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "font-semibold", children: "موجودی فعلی:" }),
+            /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "font-semibold", children: "موجودی فعلی (کلی):" }),
             " ",
             /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: product.qty.toLocaleString("fa-IR") })
           ] }),
           /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { children: [
-            /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "font-semibold", children: "قیمت فروش:" }),
+            /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "font-semibold", children: "قیمت پیشنهادی فروش:" }),
             " ",
             /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { children: [
               formatRial(product.price),
@@ -71814,10 +72333,15 @@ function ProductDetailPage() {
             ] })
           ] }),
           /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { children: [
-            /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "font-semibold", children: "ارزش کل موجودی :" }),
+            /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "font-semibold", children: "تعداد واحدهای در انبار (بر اساس سریال):" }),
+            " ",
+            /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: unitCountInStock.toLocaleString("fa-IR") })
+          ] }),
+          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "font-semibold", children: "ارزش واقعی موجودی (بر اساس زیرمحصول‌ها):" }),
             " ",
             /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { children: [
-              formatRial(product.qty * product.price),
+              formatRial(inventoryValue),
               " ",
               "تومان"
             ] })
@@ -71868,31 +72392,316 @@ function ProductDetailPage() {
       ] })
     ] }),
     /* @__PURE__ */ jsxRuntimeExports.jsxs(Card, { className: "text-right", children: [
-      /* @__PURE__ */ jsxRuntimeExports.jsx(CardHeader, { children: /* @__PURE__ */ jsxRuntimeExports.jsx(CardTitle, { children: "مشتریانی که این محصول را خریده‌اند" }) }),
+      /* @__PURE__ */ jsxRuntimeExports.jsx(CardHeader, { children: /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center justify-between gap-2", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx(CardTitle, { children: "زیرمحصول‌ها / سریال‌ها" }),
+        product && product.hasSubProducts && productId && /* @__PURE__ */ jsxRuntimeExports.jsxs(
+          Dialog,
+          {
+            open: unitDialogOpen,
+            onOpenChange: (open) => {
+              setUnitDialogOpen(open);
+              if (!open)
+                setEditingUnit(null);
+            },
+            children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx(DialogTrigger, { asChild: true, children: /* @__PURE__ */ jsxRuntimeExports.jsx(
+                Button$1,
+                {
+                  type: "button",
+                  size: "sm",
+                  variant: "outline",
+                  onClick: () => {
+                    setEditingUnit(null);
+                  },
+                  children: "افزودن زیرمحصول"
+                }
+              ) }),
+              /* @__PURE__ */ jsxRuntimeExports.jsxs(DialogContent, { dir: "rtl", className: "max-w-md", children: [
+                /* @__PURE__ */ jsxRuntimeExports.jsx(DialogHeader, { children: /* @__PURE__ */ jsxRuntimeExports.jsx(DialogTitle, { children: editingUnit ? "ویرایش زیرمحصول" : "افزودن زیرمحصول جدید" }) }),
+                /* @__PURE__ */ jsxRuntimeExports.jsx(
+                  ProductUnitForm,
+                  {
+                    productId,
+                    unit: editingUnit,
+                    onSuccess: () => {
+                      setUnitDialogOpen(false);
+                      setEditingUnit(null);
+                      refetchUnits();
+                    },
+                    onCancel: () => {
+                      setUnitDialogOpen(false);
+                      setEditingUnit(null);
+                    }
+                  }
+                )
+              ] })
+            ]
+          }
+        )
+      ] }) }),
       /* @__PURE__ */ jsxRuntimeExports.jsxs(CardContent, { children: [
-        isLoading && /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-xs text-muted-foreground", children: "در حال بارگذاری مشتریان..." }),
-        !isLoading && customers.length === 0 && /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-xs text-muted-foreground", children: "تا کنون فروشی برای این محصول ثبت نشده است." }),
-        customers.length > 0 && /* @__PURE__ */ jsxRuntimeExports.jsxs(Table, { className: "border", dir: "rtl", children: [
+        isLoadingUnits && /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-xs text-muted-foreground", children: "در حال بارگذاری زیرمحصول‌ها..." }),
+        !isLoadingUnits && units.length === 0 && /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-xs text-muted-foreground", children: "هنوز هیچ زیرمحصول/سریالی برای این محصول ثبت نشده است." }),
+        units.length > 0 && /* @__PURE__ */ jsxRuntimeExports.jsxs(Table, { className: "border", dir: "rtl", children: [
           /* @__PURE__ */ jsxRuntimeExports.jsx(TableHeader, { children: /* @__PURE__ */ jsxRuntimeExports.jsxs(TableRow, { children: [
-            /* @__PURE__ */ jsxRuntimeExports.jsx(TableHead, { className: "text-right text-[11px]", children: "مشتری" }),
-            /* @__PURE__ */ jsxRuntimeExports.jsx(TableHead, { className: "text-right text-[11px]", children: "شماره تماس" }),
-            /* @__PURE__ */ jsxRuntimeExports.jsx(TableHead, { className: "text-right text-[11px]", children: "تعداد فاکتور" }),
-            /* @__PURE__ */ jsxRuntimeExports.jsx(TableHead, { className: "text-right text-[11px]", children: "مبلغ کل" })
+            /* @__PURE__ */ jsxRuntimeExports.jsx(TableHead, { className: "text-right text-[11px]", children: "شماره سریال" }),
+            /* @__PURE__ */ jsxRuntimeExports.jsx(TableHead, { className: "text-right text-[11px]", children: "قیمت" }),
+            /* @__PURE__ */ jsxRuntimeExports.jsx(TableHead, { className: "text-right text-[11px]", children: "توضیحات" }),
+            /* @__PURE__ */ jsxRuntimeExports.jsx(TableHead, { className: "text-right text-[11px]", children: "عملیات" })
           ] }) }),
-          /* @__PURE__ */ jsxRuntimeExports.jsx(TableBody, { children: customers.map((c2) => /* @__PURE__ */ jsxRuntimeExports.jsxs(TableRow, { children: [
-            /* @__PURE__ */ jsxRuntimeExports.jsx(TableCell, { className: "text-right text-xs", children: c2.name }),
-            /* @__PURE__ */ jsxRuntimeExports.jsx(TableCell, { className: "text-right text-xs", children: c2.phone ?? "-" }),
-            /* @__PURE__ */ jsxRuntimeExports.jsx(TableCell, { className: "text-right text-xs", children: c2.invoiceCount.toLocaleString("fa-IR") }),
+          /* @__PURE__ */ jsxRuntimeExports.jsx(TableBody, { children: units.map((u) => /* @__PURE__ */ jsxRuntimeExports.jsxs(TableRow, { children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx(TableCell, { className: "text-right text-xs font-arad-en", children: u.serialNumber ?? "-" }),
             /* @__PURE__ */ jsxRuntimeExports.jsxs(TableCell, { className: "text-right text-xs", children: [
-              formatRial(c2.totalAmount),
+              formatRial(u.price),
               " ",
               /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-[11px] text-muted-foreground", children: "تومان" })
-            ] })
-          ] }, c2.id)) })
+            ] }),
+            /* @__PURE__ */ jsxRuntimeExports.jsx(TableCell, { className: "text-right text-xs", children: u.description ?? "-" }),
+            /* @__PURE__ */ jsxRuntimeExports.jsx(TableCell, { className: "text-right text-xs", children: /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-2", children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx(
+                Button$1,
+                {
+                  type: "button",
+                  size: "xs",
+                  variant: "outline",
+                  onClick: () => {
+                    setEditingUnit(u);
+                    setUnitDialogOpen(true);
+                  },
+                  children: "ویرایش"
+                }
+              ),
+              /* @__PURE__ */ jsxRuntimeExports.jsx(
+                DeleteDialog,
+                {
+                  title: "حذف زیرمحصول",
+                  description: () => /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { children: [
+                    "آیا از حذف این زیرمحصول",
+                    " ",
+                    /* @__PURE__ */ jsxRuntimeExports.jsx("strong", { children: u.serialNumber ?? `#${u.id}` }),
+                    " ",
+                    "مطمئن هستید؟"
+                  ] }),
+                  isPending: deleteUnitMutation.isPending,
+                  onConfirm: () => {
+                    deleteUnitMutation.mutate({ id: u.id });
+                  }
+                }
+              )
+            ] }) })
+          ] }, u.id)) })
         ] })
       ] })
     ] })
   ] });
+}
+function BulkPriceDialog(props) {
+  const {
+    open,
+    onOpenChange,
+    selectedProductIds,
+    onSuccess
+  } = props;
+  const form = useForm({
+    defaultValues: {
+      scope: "all",
+      category: "secondHand",
+      mode: "percent",
+      direction: "increase",
+      value: ""
+    }
+  });
+  const scope = form.watch("scope");
+  const mode = form.watch("mode");
+  const bulkPriceMutation = useMutation(
+    apiClient.products.bulkUpdatePrices.mutationOptions({
+      onSuccess(data) {
+        toast.success(`${data.updatedCount.toLocaleString("fa-IR")} محصول به‌روزرسانی شد`);
+        onSuccess();
+        onOpenChange(false);
+        form.reset();
+      },
+      onError(err) {
+        toast.error(err.message ?? "خطا در به‌روزرسانی گروهی قیمت");
+      }
+    })
+  );
+  const handleSubmit = form.handleSubmit((values) => {
+    const valueNum = values.mode === "percent" ? Number(values.value) : Math.round(Number(values.value));
+    if (Number.isNaN(valueNum) || valueNum < 0) {
+      toast.error("مقدار معتبر وارد کنید");
+      return;
+    }
+    if (values.scope === "selected" && selectedProductIds.length === 0) {
+      toast.error("حداقل یک محصول را در جدول انتخاب کنید");
+      return;
+    }
+    bulkPriceMutation.mutate({
+      scope: values.scope,
+      productIds: values.scope === "selected" ? selectedProductIds : void 0,
+      category: values.scope === "category" ? values.category : void 0,
+      mode: values.mode,
+      direction: values.direction,
+      value: valueNum
+    });
+  });
+  return /* @__PURE__ */ jsxRuntimeExports.jsx(
+    Dialog,
+    {
+      open,
+      onOpenChange: (next) => {
+        onOpenChange(next);
+        if (!next)
+          form.reset();
+      },
+      children: /* @__PURE__ */ jsxRuntimeExports.jsxs(DialogContent, { className: "sm:max-w-md", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsxs(DialogHeader, { children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsx(DialogTitle, { children: "قیمت‌گذاری گروهی" }),
+          /* @__PURE__ */ jsxRuntimeExports.jsx(DialogDescription, { children: "قیمت همه محصولات، محصولات انتخاب‌شده در جدول، یا محصولات یک دسته را به‌صورت درصد یا مبلغ ثابت افزایش یا کاهش دهید." })
+        ] }),
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("form", { onSubmit: handleSubmit, className: "space-y-4", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsxs(FieldGroup, { children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsxs(Field, { children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx(FieldLabel, { children: "اعمال روی" }),
+              /* @__PURE__ */ jsxRuntimeExports.jsx(FieldContent, { children: /* @__PURE__ */ jsxRuntimeExports.jsx(
+                Controller,
+                {
+                  name: "scope",
+                  control: form.control,
+                  render: ({ field }) => /* @__PURE__ */ jsxRuntimeExports.jsxs(
+                    Select,
+                    {
+                      value: field.value,
+                      onValueChange: field.onChange,
+                      children: [
+                        /* @__PURE__ */ jsxRuntimeExports.jsx(SelectTrigger, { className: "text-right w-full", children: /* @__PURE__ */ jsxRuntimeExports.jsx(SelectValue, {}) }),
+                        /* @__PURE__ */ jsxRuntimeExports.jsxs(SelectContent, { children: [
+                          /* @__PURE__ */ jsxRuntimeExports.jsx(SelectItem, { value: "all", children: "همه محصولات" }),
+                          /* @__PURE__ */ jsxRuntimeExports.jsxs(SelectItem, { value: "selected", children: [
+                            "محصولات انتخاب‌شده",
+                            selectedProductIds.length > 0 && ` (${selectedProductIds.length})`
+                          ] }),
+                          /* @__PURE__ */ jsxRuntimeExports.jsx(SelectItem, { value: "category", children: "بر اساس دسته" })
+                        ] })
+                      ]
+                    }
+                  )
+                }
+              ) })
+            ] }),
+            scope === "category" && /* @__PURE__ */ jsxRuntimeExports.jsxs(Field, { children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx(FieldLabel, { children: "دسته" }),
+              /* @__PURE__ */ jsxRuntimeExports.jsx(FieldContent, { children: /* @__PURE__ */ jsxRuntimeExports.jsx(
+                Controller,
+                {
+                  name: "category",
+                  control: form.control,
+                  render: ({ field }) => /* @__PURE__ */ jsxRuntimeExports.jsxs(
+                    Select,
+                    {
+                      value: field.value,
+                      onValueChange: field.onChange,
+                      children: [
+                        /* @__PURE__ */ jsxRuntimeExports.jsx(SelectTrigger, { className: "text-right w-full", children: /* @__PURE__ */ jsxRuntimeExports.jsx(SelectValue, {}) }),
+                        /* @__PURE__ */ jsxRuntimeExports.jsxs(SelectContent, { children: [
+                          /* @__PURE__ */ jsxRuntimeExports.jsx(SelectItem, { value: "secondHand", children: "دست دوم" }),
+                          /* @__PURE__ */ jsxRuntimeExports.jsx(SelectItem, { value: "new", children: "نو" }),
+                          /* @__PURE__ */ jsxRuntimeExports.jsx(SelectItem, { value: "accessory", children: "لوازم جانبی" })
+                        ] })
+                      ]
+                    }
+                  )
+                }
+              ) })
+            ] }),
+            /* @__PURE__ */ jsxRuntimeExports.jsxs(Field, { children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx(FieldLabel, { children: "نوع تغییر" }),
+              /* @__PURE__ */ jsxRuntimeExports.jsx(FieldContent, { children: /* @__PURE__ */ jsxRuntimeExports.jsx(
+                Controller,
+                {
+                  name: "mode",
+                  control: form.control,
+                  render: ({ field }) => /* @__PURE__ */ jsxRuntimeExports.jsxs(
+                    Select,
+                    {
+                      value: field.value,
+                      onValueChange: field.onChange,
+                      children: [
+                        /* @__PURE__ */ jsxRuntimeExports.jsx(SelectTrigger, { className: "text-right w-full", children: /* @__PURE__ */ jsxRuntimeExports.jsx(SelectValue, {}) }),
+                        /* @__PURE__ */ jsxRuntimeExports.jsxs(SelectContent, { children: [
+                          /* @__PURE__ */ jsxRuntimeExports.jsx(SelectItem, { value: "percent", children: "درصد" }),
+                          /* @__PURE__ */ jsxRuntimeExports.jsx(SelectItem, { value: "fixed", children: "مبلغ ثابت (تومان)" })
+                        ] })
+                      ]
+                    }
+                  )
+                }
+              ) })
+            ] }),
+            /* @__PURE__ */ jsxRuntimeExports.jsxs(Field, { children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx(FieldLabel, { children: "افزایش یا کاهش" }),
+              /* @__PURE__ */ jsxRuntimeExports.jsx(FieldContent, { children: /* @__PURE__ */ jsxRuntimeExports.jsx(
+                Controller,
+                {
+                  name: "direction",
+                  control: form.control,
+                  render: ({ field }) => /* @__PURE__ */ jsxRuntimeExports.jsxs(
+                    Select,
+                    {
+                      value: field.value,
+                      onValueChange: field.onChange,
+                      children: [
+                        /* @__PURE__ */ jsxRuntimeExports.jsx(SelectTrigger, { className: "text-right w-full", children: /* @__PURE__ */ jsxRuntimeExports.jsx(SelectValue, {}) }),
+                        /* @__PURE__ */ jsxRuntimeExports.jsxs(SelectContent, { children: [
+                          /* @__PURE__ */ jsxRuntimeExports.jsx(SelectItem, { value: "increase", children: "افزایش" }),
+                          /* @__PURE__ */ jsxRuntimeExports.jsx(SelectItem, { value: "decrease", children: "کاهش" })
+                        ] })
+                      ]
+                    }
+                  )
+                }
+              ) })
+            ] }),
+            /* @__PURE__ */ jsxRuntimeExports.jsxs(Field, { children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx(FieldLabel, { children: mode === "percent" ? "درصد" : "مبلغ (تومان)" }),
+              /* @__PURE__ */ jsxRuntimeExports.jsx(FieldContent, { children: /* @__PURE__ */ jsxRuntimeExports.jsx(
+                Controller,
+                {
+                  name: "value",
+                  control: form.control,
+                  render: ({ field }) => /* @__PURE__ */ jsxRuntimeExports.jsx(
+                    Input,
+                    {
+                      ...field,
+                      type: "number",
+                      inputMode: "numeric",
+                      min: 0,
+                      step: mode === "percent" ? 1 : 1e3,
+                      placeholder: mode === "percent" ? "مثلاً 10" : "مثلاً 50000",
+                      className: "text-right",
+                      required: true
+                    }
+                  )
+                }
+              ) })
+            ] })
+          ] }),
+          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex justify-end gap-2", children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx(
+              Button$1,
+              {
+                type: "button",
+                variant: "outline",
+                onClick: () => onOpenChange(false),
+                children: "انصراف"
+              }
+            ),
+            /* @__PURE__ */ jsxRuntimeExports.jsx(Button$1, { type: "submit", disabled: bulkPriceMutation.isPending, children: bulkPriceMutation.isPending ? "در حال اعمال..." : "اعمال تغییر" })
+          ] })
+        ] })
+      ] })
+    }
+  );
 }
 const categoryOptions = [
   { value: "secondHand", label: "دسته دوم" },
@@ -71905,6 +72714,7 @@ function ProductForm({ product, onSuccess }) {
       id: product?.id,
       name: product?.name ?? "",
       category: product?.category ?? "secondHand",
+      hasSubProducts: !!product?.hasSubProducts,
       qty: product?.qty ?? 0,
       price: product?.price ?? 0
     }
@@ -71926,6 +72736,7 @@ function ProductForm({ product, onSuccess }) {
       id: values.id,
       name: values.name.trim(),
       category: values.category,
+      hasSubProducts: values.hasSubProducts ?? false,
       qty: Number(values.qty) || 0,
       price: Number(values.price) || 0
     });
@@ -71953,7 +72764,7 @@ function ProductForm({ product, onSuccess }) {
                     id: "product-form-name",
                     "aria-invalid": fieldState.invalid,
                     placeholder: "نام محصول",
-                    className: "text-right"
+                    className: "text-right font-arad-en"
                   }
                 ),
                 /* @__PURE__ */ jsxRuntimeExports.jsx(FieldError, { errors: fieldState.error ? [fieldState.error] : void 0 })
@@ -71997,6 +72808,28 @@ function ProductForm({ product, onSuccess }) {
         /* @__PURE__ */ jsxRuntimeExports.jsx(
           Controller,
           {
+            name: "hasSubProducts",
+            control: form.control,
+            render: ({ field }) => /* @__PURE__ */ jsxRuntimeExports.jsxs(Field, { children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx(FieldLabel, { children: "این محصول زیرمحصول / سریال دارد؟" }),
+              /* @__PURE__ */ jsxRuntimeExports.jsx(FieldContent, { children: /* @__PURE__ */ jsxRuntimeExports.jsxs("label", { className: "inline-flex items-center gap-2 text-xs cursor-pointer", children: [
+                /* @__PURE__ */ jsxRuntimeExports.jsx(
+                  "input",
+                  {
+                    type: "checkbox",
+                    checked: field.value,
+                    onChange: (e) => field.onChange(e.target.checked),
+                    className: "h-4 w-4 rounded border-input"
+                  }
+                ),
+                /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-xs text-muted-foreground", children: "در صورت فعال بودن، موجودی و ارزش واقعی بر اساس زیرمحصول‌ها (سریال‌ها) مدیریت می‌شود." })
+              ] }) })
+            ] })
+          }
+        ),
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          Controller,
+          {
             name: "qty",
             control: form.control,
             render: ({ field, fieldState }) => /* @__PURE__ */ jsxRuntimeExports.jsxs(Field, { "data-invalid": fieldState.invalid, children: [
@@ -72010,10 +72843,12 @@ function ProductForm({ product, onSuccess }) {
                     inputMode: "numeric",
                     value: field.value ?? 0,
                     onChange: (e) => field.onChange(Number(e.target.value) || 0),
+                    disabled: form.watch("hasSubProducts"),
                     "aria-invalid": fieldState.invalid,
                     className: "text-right"
                   }
                 ),
+                form.watch("hasSubProducts") && /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "mt-1 text-[11px] text-muted-foreground", children: "برای این محصول، موجودی واقعی از تعداد زیرمحصول‌های «در انبار» محاسبه می‌شود." }),
                 /* @__PURE__ */ jsxRuntimeExports.jsx(FieldError, { errors: fieldState.error ? [fieldState.error] : void 0 })
               ] })
             ] })
@@ -72035,11 +72870,18 @@ function ProductForm({ product, onSuccess }) {
                     inputMode: "numeric",
                     value: field.value ?? 0,
                     onChange: (e) => field.onChange(Number(e.target.value) || 0),
+                    disabled: form.watch("hasSubProducts"),
                     "aria-invalid": fieldState.invalid,
                     className: "text-right",
                     placeholder: "قیمت فروش"
                   }
                 ),
+                !form.watch("hasSubProducts") && !!field.value && /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "text-xs text-muted-foreground mt-1", dir: "ltr", children: [
+                  field.value.toLocaleString("fa"),
+                  " ",
+                  "تومان"
+                ] }),
+                form.watch("hasSubProducts") && /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "mt-1 text-[11px] text-muted-foreground", children: "برای این محصول، قیمت هر زیرمحصول در تب «زیرمحصول‌ها / سریال‌ها» تنظیم می‌شود." }),
                 /* @__PURE__ */ jsxRuntimeExports.jsx(FieldError, { errors: fieldState.error ? [fieldState.error] : void 0 })
               ] })
             ] })
@@ -72107,7 +72949,7 @@ function getColumns$1() {
     {
       accessorKey: "name",
       header: "نام محصول",
-      cell: ({ row }) => /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "text-right text-xs", children: row.getValue("name") })
+      cell: ({ row }) => /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "text-right font-arad-en text-xs", children: row.getValue("name") })
     },
     {
       accessorKey: "category",
@@ -72126,17 +72968,20 @@ function getColumns$1() {
       accessorKey: "price",
       header: "قیمت",
       cell: ({ row }) => {
+        const hasSubProducts = row.original.hasSubProducts;
         const price = row.getValue("price");
-        return /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "text-right text-xs", children: price != null ? new Intl.NumberFormat("fa-IR").format(price) : "-" });
+        return /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "text-right text-xs", children: hasSubProducts ? "۰" : price != null ? new Intl.NumberFormat("fa-IR").format(price) : "-" });
       }
     },
     {
       id: "totalPrice",
       header: "ارزش کل",
       cell: ({ row }) => {
+        const hasSubProducts = row.original.hasSubProducts;
+        const inventoryValue = row.original.inventoryValue ?? 0;
         const qty = row.original.qty ?? 0;
         const price = row.original.price ?? 0;
-        const total = qty * price;
+        const total = hasSubProducts ? inventoryValue : qty * price;
         return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "text-right text-xs", children: [
           new Intl.NumberFormat("fa-IR").format(total),
           " ",
@@ -72194,11 +73039,6 @@ function Products() {
   const [dialogOpen, setDialogOpen] = reactExports.useState(false);
   const [editProduct, setEditProduct] = reactExports.useState(void 0);
   const [bulkPriceOpen, setBulkPriceOpen] = reactExports.useState(false);
-  const [bulkScope, setBulkScope] = reactExports.useState("all");
-  const [bulkCategory, setBulkCategory] = reactExports.useState("secondHand");
-  const [bulkMode, setBulkMode] = reactExports.useState("percent");
-  const [bulkDirection, setBulkDirection] = reactExports.useState("increase");
-  const [bulkValue, setBulkValue] = reactExports.useState("");
   const [pagination, setPagination] = reactExports.useState({
     pageIndex: 0,
     pageSize: 10
@@ -72245,52 +73085,27 @@ function Products() {
     meta: { setEditProduct }
   });
   const totalsByCategory = reactExports.useMemo(() => {
-    const totals = {
+    const base = {
       secondHand: 0,
       new: 0,
       accessory: 0
     };
+    const apiTotals = productsData?.totalsByCategory;
+    if (apiTotals) {
+      return {
+        secondHand: apiTotals.secondHand ?? 0,
+        new: apiTotals.new ?? 0,
+        accessory: apiTotals.accessory ?? 0
+      };
+    }
     for (const p2 of productsData?.data ?? []) {
-      if (p2.category in totals) {
-        totals[p2.category] += 1;
+      if (p2.category in base) {
+        base[p2.category] += 1;
       }
     }
-    return totals;
+    return base;
   }, [productsData]);
-  const bulkPriceMutation = useMutation(
-    apiClient.products.bulkUpdatePrices.mutationOptions({
-      onSuccess(data) {
-        toast.success(`${data.updatedCount.toLocaleString("fa-IR")} محصول به‌روزرسانی شد`);
-        refetch();
-        setBulkPriceOpen(false);
-        setBulkValue("");
-      },
-      onError(err) {
-        toast.error(err.message ?? "خطا در به‌روزرسانی گروهی قیمت");
-      }
-    })
-  );
   const selectedProductIds = table.getSelectedRowModel().rows.map((r3) => r3.original.id);
-  const handleBulkPriceSubmit = (e) => {
-    e.preventDefault();
-    const valueNum = bulkMode === "percent" ? Number(bulkValue) : Math.round(Number(bulkValue));
-    if (Number.isNaN(valueNum) || valueNum < 0) {
-      toast.error("مقدار معتبر وارد کنید");
-      return;
-    }
-    if (bulkScope === "selected" && selectedProductIds.length === 0) {
-      toast.error("حداقل یک محصول را در جدول انتخاب کنید");
-      return;
-    }
-    bulkPriceMutation.mutate({
-      scope: bulkScope,
-      productIds: bulkScope === "selected" ? selectedProductIds : void 0,
-      category: bulkScope === "category" ? bulkCategory : void 0,
-      mode: bulkMode,
-      direction: bulkDirection,
-      value: valueNum
-    });
-  };
   return /* @__PURE__ */ jsxRuntimeExports.jsxs(jsxRuntimeExports.Fragment, { children: [
     /* @__PURE__ */ jsxRuntimeExports.jsx(
       Dialog,
@@ -72417,118 +73232,17 @@ function Products() {
         ] })
       }
     ),
-    /* @__PURE__ */ jsxRuntimeExports.jsx(Dialog, { open: bulkPriceOpen, onOpenChange: setBulkPriceOpen, children: /* @__PURE__ */ jsxRuntimeExports.jsxs(DialogContent, { className: "sm:max-w-md", children: [
-      /* @__PURE__ */ jsxRuntimeExports.jsxs(DialogHeader, { children: [
-        /* @__PURE__ */ jsxRuntimeExports.jsx(DialogTitle, { children: "قیمت‌گذاری گروهی" }),
-        /* @__PURE__ */ jsxRuntimeExports.jsx(DialogDescription, { children: "قیمت همه محصولات، محصولات انتخاب‌شده در جدول، یا محصولات یک دسته را به‌صورت درصد یا مبلغ ثابت افزایش یا کاهش دهید." })
-      ] }),
-      /* @__PURE__ */ jsxRuntimeExports.jsxs("form", { onSubmit: handleBulkPriceSubmit, className: "space-y-4", children: [
-        /* @__PURE__ */ jsxRuntimeExports.jsxs(FieldGroup, { children: [
-          /* @__PURE__ */ jsxRuntimeExports.jsxs(Field, { children: [
-            /* @__PURE__ */ jsxRuntimeExports.jsx(FieldLabel, { children: "اعمال روی" }),
-            /* @__PURE__ */ jsxRuntimeExports.jsx(FieldContent, { children: /* @__PURE__ */ jsxRuntimeExports.jsxs(
-              Select,
-              {
-                value: bulkScope,
-                onValueChange: (v) => setBulkScope(v),
-                children: [
-                  /* @__PURE__ */ jsxRuntimeExports.jsx(SelectTrigger, { className: "text-right w-full", children: /* @__PURE__ */ jsxRuntimeExports.jsx(SelectValue, {}) }),
-                  /* @__PURE__ */ jsxRuntimeExports.jsxs(SelectContent, { children: [
-                    /* @__PURE__ */ jsxRuntimeExports.jsx(SelectItem, { value: "all", children: "همه محصولات" }),
-                    /* @__PURE__ */ jsxRuntimeExports.jsxs(SelectItem, { value: "selected", children: [
-                      "محصولات انتخاب‌شده",
-                      selectedProductIds.length > 0 && ` (${selectedProductIds.length})`
-                    ] }),
-                    /* @__PURE__ */ jsxRuntimeExports.jsx(SelectItem, { value: "category", children: "بر اساس دسته" })
-                  ] })
-                ]
-              }
-            ) })
-          ] }),
-          bulkScope === "category" && /* @__PURE__ */ jsxRuntimeExports.jsxs(Field, { children: [
-            /* @__PURE__ */ jsxRuntimeExports.jsx(FieldLabel, { children: "دسته" }),
-            /* @__PURE__ */ jsxRuntimeExports.jsx(FieldContent, { children: /* @__PURE__ */ jsxRuntimeExports.jsxs(
-              Select,
-              {
-                value: bulkCategory,
-                onValueChange: (v) => setBulkCategory(v),
-                children: [
-                  /* @__PURE__ */ jsxRuntimeExports.jsx(SelectTrigger, { className: "text-right w-full", children: /* @__PURE__ */ jsxRuntimeExports.jsx(SelectValue, {}) }),
-                  /* @__PURE__ */ jsxRuntimeExports.jsxs(SelectContent, { children: [
-                    /* @__PURE__ */ jsxRuntimeExports.jsx(SelectItem, { value: "secondHand", children: "دست دوم" }),
-                    /* @__PURE__ */ jsxRuntimeExports.jsx(SelectItem, { value: "new", children: "نو" }),
-                    /* @__PURE__ */ jsxRuntimeExports.jsx(SelectItem, { value: "accessory", children: "لوازم جانبی" })
-                  ] })
-                ]
-              }
-            ) })
-          ] }),
-          /* @__PURE__ */ jsxRuntimeExports.jsxs(Field, { children: [
-            /* @__PURE__ */ jsxRuntimeExports.jsx(FieldLabel, { children: "نوع تغییر" }),
-            /* @__PURE__ */ jsxRuntimeExports.jsx(FieldContent, { children: /* @__PURE__ */ jsxRuntimeExports.jsxs(
-              Select,
-              {
-                value: bulkMode,
-                onValueChange: (v) => setBulkMode(v),
-                children: [
-                  /* @__PURE__ */ jsxRuntimeExports.jsx(SelectTrigger, { className: "text-right w-full", children: /* @__PURE__ */ jsxRuntimeExports.jsx(SelectValue, {}) }),
-                  /* @__PURE__ */ jsxRuntimeExports.jsxs(SelectContent, { children: [
-                    /* @__PURE__ */ jsxRuntimeExports.jsx(SelectItem, { value: "percent", children: "درصد" }),
-                    /* @__PURE__ */ jsxRuntimeExports.jsx(SelectItem, { value: "fixed", children: "مبلغ ثابت (تومان)" })
-                  ] })
-                ]
-              }
-            ) })
-          ] }),
-          /* @__PURE__ */ jsxRuntimeExports.jsxs(Field, { children: [
-            /* @__PURE__ */ jsxRuntimeExports.jsx(FieldLabel, { children: "افزایش یا کاهش" }),
-            /* @__PURE__ */ jsxRuntimeExports.jsx(FieldContent, { children: /* @__PURE__ */ jsxRuntimeExports.jsxs(
-              Select,
-              {
-                value: bulkDirection,
-                onValueChange: (v) => setBulkDirection(v),
-                children: [
-                  /* @__PURE__ */ jsxRuntimeExports.jsx(SelectTrigger, { className: "text-right w-full", children: /* @__PURE__ */ jsxRuntimeExports.jsx(SelectValue, {}) }),
-                  /* @__PURE__ */ jsxRuntimeExports.jsxs(SelectContent, { children: [
-                    /* @__PURE__ */ jsxRuntimeExports.jsx(SelectItem, { value: "increase", children: "افزایش" }),
-                    /* @__PURE__ */ jsxRuntimeExports.jsx(SelectItem, { value: "decrease", children: "کاهش" })
-                  ] })
-                ]
-              }
-            ) })
-          ] }),
-          /* @__PURE__ */ jsxRuntimeExports.jsxs(Field, { children: [
-            /* @__PURE__ */ jsxRuntimeExports.jsx(FieldLabel, { children: bulkMode === "percent" ? "درصد" : "مبلغ (تومان)" }),
-            /* @__PURE__ */ jsxRuntimeExports.jsx(FieldContent, { children: /* @__PURE__ */ jsxRuntimeExports.jsx(
-              Input,
-              {
-                type: "number",
-                inputMode: "numeric",
-                min: 0,
-                step: bulkMode === "percent" ? 1 : 1e3,
-                value: bulkValue,
-                onChange: (e) => setBulkValue(e.target.value),
-                placeholder: bulkMode === "percent" ? "مثلاً 10" : "مثلاً 50000",
-                className: "text-right",
-                required: true
-              }
-            ) })
-          ] })
-        ] }),
-        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex justify-end gap-2", children: [
-          /* @__PURE__ */ jsxRuntimeExports.jsx(
-            Button$1,
-            {
-              type: "button",
-              variant: "outline",
-              onClick: () => setBulkPriceOpen(false),
-              children: "انصراف"
-            }
-          ),
-          /* @__PURE__ */ jsxRuntimeExports.jsx(Button$1, { type: "submit", disabled: bulkPriceMutation.isPending, children: bulkPriceMutation.isPending ? "در حال اعمال..." : "اعمال تغییر" })
-        ] })
-      ] })
-    ] }) })
+    /* @__PURE__ */ jsxRuntimeExports.jsx(
+      BulkPriceDialog,
+      {
+        open: bulkPriceOpen,
+        onOpenChange: setBulkPriceOpen,
+        selectedProductIds,
+        onSuccess: () => {
+          refetch();
+        }
+      }
+    )
   ] });
 }
 function ProductsPage() {

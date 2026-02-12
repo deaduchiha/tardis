@@ -108,6 +108,15 @@ const buyItemSchema = z.object({
   productId: z.coerce.number().int().min(1),
   qty: z.coerce.number().int().min(1),
   price: z.coerce.number().int().min(0),
+  /**
+   * Optional details for each physical unit when buying products that have sub-products.
+   * When provided, units.length must equal qty.
+   */
+  units: z.array(z.object({
+    serialNumber: z.string().trim().min(1).optional().nullable(),
+    price: z.coerce.number().int().min(0).optional(),
+    description: z.string().trim().optional().nullable(),
+  })).optional(),
 })
 
 const createOrUpdateInvoiceInput = z.object({
@@ -197,8 +206,18 @@ const createOrUpdateInvoice = authMiddleware
         throw new ORPCError('BAD_REQUEST', { message: 'Repair invoice must have at least one repair item' })
       if (input.type === 'sell' && !sellItems.length)
         throw new ORPCError('BAD_REQUEST', { message: 'Sell invoice must have at least one sell item' })
-      if (input.type === 'buy' && !buyItems.length)
-        throw new ORPCError('BAD_REQUEST', { message: 'Buy invoice must have at least one buy item' })
+      if (input.type === 'buy') {
+        if (!buyItems.length) {
+          throw new ORPCError('BAD_REQUEST', { message: 'Buy invoice must have at least one buy item' })
+        }
+        for (const item of buyItems) {
+          if (item.units && item.units.length !== item.qty) {
+            throw new ORPCError('BAD_REQUEST', {
+              message: 'تعداد زیرمحصول‌های واردشده باید با تعداد خرید برابر باشد',
+            })
+          }
+        }
+      }
 
       // Enforce stock rules for sell
       // On create: requested qty must be <= current stock.
@@ -478,7 +497,7 @@ const createOrUpdateInvoice = authMiddleware
       }
 
       // When buying, create physical units (productItems) for each bought quantity.
-      // Initial implementation: one unit per qty with nullable serialNumber and price = item.price.
+      // If item.units is provided, use its serial/description/price for each row.
       if (buyItems.length) {
         const buyInvoiceItems = insertedItems.filter(i => i.kind === 'buy')
         const unitsToInsert: (typeof productItems.$inferInsert)[] = []
@@ -489,17 +508,34 @@ const createOrUpdateInvoice = authMiddleware
             continue
 
           const qty = matchingBuy.qty ?? 0
-          for (let i = 0; i < qty; i++) {
-            unitsToInsert.push({
-              productId: invItem.productId!,
-              serialNumber: null,
-              price: matchingBuy.price,
-              description: null,
-              status: 'in_stock',
-              invoiceItemId: null,
-              createdAt: new Date(),
-              updatedAt: new Date(),
-            } as any)
+
+          if (matchingBuy.units && matchingBuy.units.length) {
+            for (const u of matchingBuy.units) {
+              unitsToInsert.push({
+                productId: invItem.productId!,
+                serialNumber: u.serialNumber ?? null,
+                price: (u.price ?? matchingBuy.price),
+                description: u.description ?? null,
+                status: 'in_stock',
+                invoiceItemId: null,
+                createdAt: new Date(),
+                updatedAt: new Date(),
+              } as any)
+            }
+          }
+          else {
+            for (let i = 0; i < qty; i++) {
+              unitsToInsert.push({
+                productId: invItem.productId!,
+                serialNumber: null,
+                price: matchingBuy.price,
+                description: null,
+                status: 'in_stock',
+                invoiceItemId: null,
+                createdAt: new Date(),
+                updatedAt: new Date(),
+              } as any)
+            }
           }
         }
 

@@ -41,6 +41,16 @@ export interface TradeItemValue {
    * so validation does not depend on async product fetches.
    */
   hasSubProducts?: boolean | null
+  /**
+   * For buy invoices with products that have sub-products:
+   * optional array of per-unit metadata (serial, price, description) to create
+   * physical units with richer details.
+   */
+  unitsMeta?: {
+    serialNumber: string | null
+    price: number | null
+    description: string | null
+  }[]
 }
 
 export interface InvoiceFormValues {

@@ -1,0 +1,378 @@
+import type { Path } from 'react-hook-form'
+import type { InvoiceFormValues } from './types'
+import type { FieldArrayTableColumn } from '@/components/field-array-table'
+import { useQuery } from '@tanstack/react-query'
+import { Controller, useFormContext, useWatch } from 'react-hook-form'
+import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { apiClient } from '@/server/api/client'
+import { ProductPicker } from './product-picker'
+
+export function getSellColumns(): FieldArrayTableColumn[] {
+  return [
+    {
+      header: 'محصول / زیرمحصول',
+      render: ({ index, namePrefix }) => (
+        <SellProductCell index={index} namePrefix={namePrefix} />
+      ),
+    },
+    {
+      header: 'تعداد',
+      render: ({ index, namePrefix }) => (
+        <SellQtyCell index={index} namePrefix={namePrefix} />
+      ),
+    },
+    {
+      header: 'قیمت واحد (تومان)',
+      render: ({ index, namePrefix }) => (
+        <SellPriceCell index={index} namePrefix={namePrefix} />
+      ),
+    },
+  ]
+}
+
+function SellQtyCell({ index, namePrefix }: { index: number, namePrefix: string }) {
+  const { control } = useFormContext<InvoiceFormValues>()
+  const productId = useWatch({ control, name: `${namePrefix}.${index}.productId` as Path<InvoiceFormValues> }) as number | null
+  const hasSubProducts = useWatch({
+    control,
+    name: `${namePrefix}.${index}.hasSubProducts` as Path<InvoiceFormValues>,
+  }) as boolean | null
+  const { data: productData } = useQuery({
+    ...apiClient.products.getProduct.queryOptions({ input: { id: productId! } }),
+    enabled: productId != null && productId > 0,
+  })
+  const product = productData?.product
+  const initialQty = useWatch({
+    control,
+    name: `${namePrefix}.${index}.initialQty` as Path<InvoiceFormValues>,
+  }) as number | null
+  const qtyFieldName = `${namePrefix}.${index}.qty` as Path<InvoiceFormValues>
+  const errorId = `sell-${index}-qty-error`
+  return (
+    <Controller
+      name={qtyFieldName}
+      control={control}
+      rules={{
+        validate: (value) => {
+          if (hasSubProducts) {
+            // For serial-based products, each row is always quantity 1
+            if (value == null || value === '')
+              return 'برای زیرمحصول‌ها، تعداد هر ردیف باید ۱ باشد'
+            const qty = Number(value)
+            if (qty !== 1)
+              return 'برای زیرمحصول‌ها، تعداد هر ردیف باید ۱ باشد'
+            return true
+          }
+          if (!product)
+            return true
+          if (value == null || value === '')
+            return 'تعداد را وارد کنید'
+          const baseStock = product.qty ?? 0
+          const reservedByThisInvoice = initialQty ?? 0
+          const maxQty = baseStock + reservedByThisInvoice
+          const qty = Number(value)
+          if (qty <= 0)
+            return 'تعداد را وارد کنید'
+          if (qty > maxQty)
+            return `حداکثر موجودی ${maxQty} است`
+          return true
+        },
+      }}
+      render={({ field: f, fieldState }) => {
+        const baseStock = product?.qty ?? 0
+        const reservedByThisInvoice = initialQty ?? 0
+        const maxQty = baseStock + reservedByThisInvoice
+        if (hasSubProducts) {
+          // Force value to 1 in the form state for serial-based products
+          if (f.value !== 1) {
+            f.onChange(1)
+          }
+          return (
+            <div className="space-y-1">
+              <Input
+                type="number"
+                inputMode="numeric"
+                value={1}
+                disabled
+                className="text-right w-16 md:w-20 bg-muted/50"
+              />
+              <p className="text-[11px] text-muted-foreground">
+                برای زیرمحصول‌ها، تعداد هر ردیف همیشه ۱ است.
+              </p>
+            </div>
+          )
+        }
+        return (
+          <div className="space-y-1">
+            <Input
+              type="number"
+              inputMode="numeric"
+              placeholder="تعداد"
+              value={f.value == null ? '' : (typeof f.value === 'number' ? f.value : Number(f.value))}
+              onChange={e => f.onChange(e.target.value === '' ? null : Number(e.target.value))}
+              onBlur={f.onBlur}
+              className="text-right w-16 md:w-20"
+              aria-invalid={fieldState.invalid}
+              aria-describedby={fieldState.error ? errorId : undefined}
+            />
+            {product && (
+              <p className="text-[11px] text-muted-foreground">
+                موجودی فعلی:
+                {' '}
+                <span dir="ltr">{baseStock.toLocaleString('fa-IR')}</span>
+                {' '}
+                | حداکثر قابل فروش در این فاکتور:
+                {' '}
+                <span dir="ltr">{maxQty.toLocaleString('fa-IR')}</span>
+              </p>
+            )}
+            {fieldState.error?.message && (
+              <p id={errorId} className="text-destructive text-[11px]" role="alert">
+                {fieldState.error.message}
+              </p>
+            )}
+          </div>
+        )
+      }}
+    />
+  )
+}
+
+function SellPriceCell({ index, namePrefix }: { index: number, namePrefix: string }) {
+  const { control } = useFormContext<InvoiceFormValues>()
+  const productId = useWatch({ control, name: `${namePrefix}.${index}.productId` as Path<InvoiceFormValues> }) as number | null
+  const { data: productData } = useQuery({
+    ...apiClient.products.getProduct.queryOptions({ input: { id: productId! } }),
+    enabled: productId != null && productId > 0,
+  })
+  const currentProduct = productData?.product
+  const errorId = `sell-${index}-price-error`
+  return (
+    <Controller
+      name={`${namePrefix}.${index}.price` as Path<InvoiceFormValues>}
+      control={control}
+      rules={{
+        validate: v => (v != null && v !== '') ? true : 'قیمت واحد را وارد کنید',
+      }}
+      render={({ field: f, fieldState }) => {
+        const priceNum = f.value != null && f.value !== '' ? Number(f.value) : Number.NaN
+        const hasPrice = !Number.isNaN(priceNum) && priceNum > 0
+        return (
+          <div className="space-y-1">
+            <div className="flex items-center gap-1">
+              <Input
+                type="number"
+                inputMode="numeric"
+                placeholder="قیمت واحد"
+                value={f.value == null ? '' : (typeof f.value === 'number' ? f.value : Number(f.value))}
+                onChange={e => f.onChange(e.target.value === '' ? null : Number(e.target.value))}
+                className="text-right w-full"
+                aria-invalid={fieldState.invalid}
+                aria-describedby={fieldState.error ? errorId : undefined}
+              />
+              {currentProduct != null && (
+                <span className="text-[11px] text-muted-foreground whitespace-nowrap">
+                  حداکثر:
+                  {' '}
+                  {currentProduct.qty ?? 0}
+                </span>
+              )}
+            </div>
+            {hasPrice && (
+              <p className="text-[11px] text-muted-foreground text-right" dir="ltr">
+                {priceNum.toLocaleString('fa')}
+                <span>تومان</span>
+              </p>
+            )}
+            {fieldState.error?.message && (
+              <p id={errorId} className="text-destructive text-[11px]" role="alert">
+                {fieldState.error.message}
+              </p>
+            )}
+          </div>
+        )
+      }}
+    />
+  )
+}
+
+function SellProductCell({ index, namePrefix }: { index: number, namePrefix: string }) {
+  const { setValue, trigger, control } = useFormContext<InvoiceFormValues>()
+
+  const productFieldName = `${namePrefix}.${index}.productId` as Path<InvoiceFormValues>
+  const unitFieldName = `${namePrefix}.${index}.unitId` as Path<InvoiceFormValues>
+  const qtyFieldName = `${namePrefix}.${index}.qty` as Path<InvoiceFormValues>
+  const hasSubFieldName = `${namePrefix}.${index}.hasSubProducts` as Path<InvoiceFormValues>
+
+  const productId = useWatch({
+    control,
+    name: productFieldName,
+  }) as number | null
+  const requiresUnit = useWatch({
+    control,
+    name: hasSubFieldName,
+  }) as boolean | null
+  const hasSubProducts = Boolean(requiresUnit)
+
+  const { data: unitsData } = useQuery({
+    ...apiClient.products.getProductUnits.queryOptions({
+      input: {
+        productId: productId ?? 0,
+      },
+    }),
+    enabled: productId != null && productId > 0,
+  })
+  const units = unitsData?.items ?? []
+  const selectedUnitId = useWatch({
+    control,
+    name: unitFieldName,
+  }) as number | null
+  const selectableUnits = units.filter(u => !u.invoiceItemId || u.id === selectedUnitId)
+
+  return (
+    <div className="space-y-2">
+      <ProductPicker
+        name={productFieldName}
+        errorId={`sell-${index}-productId-error`}
+        onProductSelect={(p) => {
+          setValue(`${namePrefix}.${index}.price` as Path<InvoiceFormValues>, p.price)
+          setValue(hasSubFieldName, (p as any).hasSubProducts as any)
+          // Reset unit and qty when switching product
+          setValue(unitFieldName, null as any)
+          setValue(qtyFieldName, 1 as any)
+        }}
+        onSelect={() => trigger(qtyFieldName)}
+      />
+
+      {hasSubProducts && productId && (
+        <Controller
+          name={unitFieldName}
+          rules={{
+            validate: (v) => {
+              if (!hasSubProducts)
+                return true
+              if (v == null || v === '')
+                return 'برای این محصول باید یک زیرمحصول / سریال انتخاب کنید'
+              return true
+            },
+          }}
+          render={({ field, fieldState }) => (
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <Dialog>
+                  <DialogTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={!units.length}
+                    >
+                      {field.value
+                        ? 'تغییر زیرمحصول'
+                        : 'انتخاب زیرمحصول / سریال'}
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent dir="rtl" className="max-w-md">
+                    <DialogHeader>
+                      <DialogTitle>انتخاب زیرمحصول / سریال</DialogTitle>
+                    </DialogHeader>
+                    <div className="space-y-2 text-xs">
+                      {!selectableUnits.length && (
+                        <p className="text-muted-foreground">
+                          زیرمحصول آزاد برای این محصول یافت نشد.
+                        </p>
+                      )}
+                      {selectableUnits.length > 0 && (
+                        <div className="max-h-72 overflow-auto border border-border">
+                          <ul className="divide-y divide-border">
+                            {selectableUnits.map(u => (
+                              <li
+                                key={u.id}
+                                className="cursor-pointer bg-background px-3 py-2 text-[11px] transition-colors hover:bg-muted"
+                                onClick={() => {
+                                  field.onChange(u.id)
+                                  // For serial-based products, force qty=1 and set price from unit
+                                  setValue(qtyFieldName, 1 as any)
+                                  setValue(`${namePrefix}.${index}.price` as Path<InvoiceFormValues>, u.price as any)
+                                }}
+                              >
+                                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                                  <span className="font-medium font-arad-en">
+                                    {u.serialNumber ?? `#${u.id}`}
+                                  </span>
+                                  <span className="text-xs">
+                                    {u.price.toLocaleString('fa-IR')}
+                                    {' '}
+                                    تومان
+                                  </span>
+                                </div>
+                                {u.description && (
+                                  <p className="mt-1 text-[11px] text-muted-foreground">
+                                    {u.description}
+                                  </p>
+                                )}
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                    </div>
+                  </DialogContent>
+                </Dialog>
+
+                <span className="text-[11px] text-muted-foreground">
+                  برای محصولات سریال‌دار، هر ردیف فقط یک زیرمحصول و تعداد ۱ دارد.
+                </span>
+              </div>
+              {field.value && selectableUnits.length > 0 && (
+                <div className="rounded-none border border-dashed border-border bg-muted/40 px-2 py-1.5 text-[11px] leading-relaxed">
+                  {(() => {
+                    const selected = selectableUnits.find(u => u.id === field.value)
+                    if (!selected)
+                      return null
+                    return (
+                      <>
+                        <div className="flex flex-wrap items-baseline justify-between gap-1">
+                          <span className="font-arad-en font-medium">
+                            سریال:
+                            {' '}
+                            {selected.serialNumber ?? `#${selected.id}`}
+                          </span>
+                          <span>
+                            قیمت:
+                            {' '}
+                            {selected.price.toLocaleString('fa-IR')}
+                            {' '}
+                            تومان
+                          </span>
+                        </div>
+                        {selected.description && (
+                          <p className="mt-0.5 text-[11px] text-muted-foreground">
+                            {selected.description}
+                          </p>
+                        )}
+                      </>
+                    )
+                  })()}
+                </div>
+              )}
+              {fieldState.error?.message && (
+                <p className="text-destructive text-[11px]" role="alert">
+                  {fieldState.error.message}
+                </p>
+              )}
+            </div>
+          )}
+        />
+      )}
+    </div>
+  )
+}

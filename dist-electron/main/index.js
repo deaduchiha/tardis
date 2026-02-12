@@ -1174,7 +1174,16 @@ const sellItemSchema = z.object({
 const buyItemSchema = z.object({
   productId: z.coerce.number().int().min(1),
   qty: z.coerce.number().int().min(1),
-  price: z.coerce.number().int().min(0)
+  price: z.coerce.number().int().min(0),
+  /**
+   * Optional details for each physical unit when buying products that have sub-products.
+   * When provided, units.length must equal qty.
+   */
+  units: z.array(z.object({
+    serialNumber: z.string().trim().min(1).optional().nullable(),
+    price: z.coerce.number().int().min(0).optional(),
+    description: z.string().trim().optional().nullable()
+  })).optional()
 });
 const createOrUpdateInvoiceInput = z.object({
   id: z.coerce.number().int().min(1).optional(),
@@ -1236,8 +1245,18 @@ const createOrUpdateInvoice = authMiddleware.input(createOrUpdateInvoiceInput).h
       throw new ORPCError("BAD_REQUEST", { message: "Repair invoice must have at least one repair item" });
     if (input.type === "sell" && !sellItems.length)
       throw new ORPCError("BAD_REQUEST", { message: "Sell invoice must have at least one sell item" });
-    if (input.type === "buy" && !buyItems.length)
-      throw new ORPCError("BAD_REQUEST", { message: "Buy invoice must have at least one buy item" });
+    if (input.type === "buy") {
+      if (!buyItems.length) {
+        throw new ORPCError("BAD_REQUEST", { message: "Buy invoice must have at least one buy item" });
+      }
+      for (const item of buyItems) {
+        if (item.units && item.units.length !== item.qty) {
+          throw new ORPCError("BAD_REQUEST", {
+            message: "تعداد زیرمحصول‌های واردشده باید با تعداد خرید برابر باشد"
+          });
+        }
+      }
+    }
     if (input.type === "sell") {
       const productIds = Array.from(new Set(sellItems.map((i) => i.productId)));
       const existingProducts = await tx.select().from(products$1).where(inArray(products$1.id, productIds));
@@ -1441,17 +1460,32 @@ const createOrUpdateInvoice = authMiddleware.input(createOrUpdateInvoiceInput).h
         if (!matchingBuy)
           continue;
         const qty = matchingBuy.qty ?? 0;
-        for (let i = 0; i < qty; i++) {
-          unitsToInsert.push({
-            productId: invItem.productId,
-            serialNumber: null,
-            price: matchingBuy.price,
-            description: null,
-            status: "in_stock",
-            invoiceItemId: null,
-            createdAt: /* @__PURE__ */ new Date(),
-            updatedAt: /* @__PURE__ */ new Date()
-          });
+        if (matchingBuy.units && matchingBuy.units.length) {
+          for (const u of matchingBuy.units) {
+            unitsToInsert.push({
+              productId: invItem.productId,
+              serialNumber: u.serialNumber ?? null,
+              price: u.price ?? matchingBuy.price,
+              description: u.description ?? null,
+              status: "in_stock",
+              invoiceItemId: null,
+              createdAt: /* @__PURE__ */ new Date(),
+              updatedAt: /* @__PURE__ */ new Date()
+            });
+          }
+        } else {
+          for (let i = 0; i < qty; i++) {
+            unitsToInsert.push({
+              productId: invItem.productId,
+              serialNumber: null,
+              price: matchingBuy.price,
+              description: null,
+              status: "in_stock",
+              invoiceItemId: null,
+              createdAt: /* @__PURE__ */ new Date(),
+              updatedAt: /* @__PURE__ */ new Date()
+            });
+          }
         }
       }
       if (unitsToInsert.length) {

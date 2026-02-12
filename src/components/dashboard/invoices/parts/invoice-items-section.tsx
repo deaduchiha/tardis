@@ -3,8 +3,8 @@ import { useFieldArray, useFormContext } from 'react-hook-form'
 import { FieldArrayTable } from '@/components/field-array-table'
 import { FieldError } from '@/components/ui/field'
 import {
+  getBuyColumns,
   getSellColumns,
-  useBuyColumns,
   useRepairColumns,
   useServiceColumns,
 } from './item-columns'
@@ -21,7 +21,7 @@ export function InvoiceItemsSection() {
   const serviceColumns = useServiceColumns()
   const repairColumns = useRepairColumns()
   const sellColumns = getSellColumns()
-  const buyColumns = useBuyColumns()
+  const buyColumns = getBuyColumns()
 
   return (
     <div className="w-full space-y-4 border p-3">

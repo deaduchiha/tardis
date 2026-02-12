@@ -82,6 +82,26 @@ function getColumns(): ColumnDef<IProduct>[] {
       },
     },
     {
+      accessorKey: 'hasSubProducts',
+      header: 'زیرمحصول / سریال',
+      cell: ({ row }) => {
+        const hasSubProducts = Boolean((row.original as { hasSubProducts?: boolean | number }).hasSubProducts)
+        return (
+          <div className="text-right text-xs">
+            {hasSubProducts
+              ? (
+                  <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
+                    بله
+                  </span>
+                )
+              : (
+                  <span className="text-muted-foreground">خیر</span>
+                )}
+          </div>
+        )
+      },
+    },
+    {
       accessorKey: 'qty',
       header: 'موجودی',
       cell: ({ row }) => (
@@ -187,7 +207,7 @@ function Products() {
   const [bulkPriceOpen, setBulkPriceOpen] = useState(false)
   const [pagination, setPagination] = useState<PaginationState>({
     pageIndex: 0,
-    pageSize: 10,
+    pageSize: 50,
   })
   const [searchTerm, setSearchTerm] = useState('')
   const [categoryFilter, setCategoryFilter] = useState<'all' | 'secondHand' | 'new' | 'accessory'>('all')

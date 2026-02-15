@@ -1,4 +1,5 @@
 export * from './banks-section'
+export * from './category-totals'
 export * from './filters'
 export * from './kpis'
 export * from './summary-charts'

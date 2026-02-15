@@ -2,7 +2,7 @@ import { and, desc, eq, gte, lte, ne, sql } from 'drizzle-orm'
 import z from 'zod'
 import { authMiddleware } from '@/server/api/middleware'
 import { db } from '@/server/db'
-import { banks, customers, invoiceItems, invoices, products } from '@/server/db/schema'
+import { banks, customers, invoiceItems, invoices, productItems, products } from '@/server/db/schema'
 
 const analyticsFilterInput = z.object({
   fromDate: z.coerce.number().optional(),
@@ -248,9 +248,119 @@ const getBankAnalytics = authMiddleware
     }
   })
 
+const getCategoryTotals = authMiddleware
+  .input(analyticsFilterInput)
+  .handler(async ({ input }) => {
+    const invoiceConds = buildInvoiceConditions(input)
+    const invoiceWhere = invoiceConds.length ? and(...invoiceConds) : undefined
+
+    const baseCond = eq(invoiceItems.kind, 'sell')
+    const joinWhere = invoiceWhere
+      ? and(baseCond, invoiceWhere)
+      : baseCond
+
+    const totalByCategory = sql<number>`coalesce(sum(${invoiceItems.totalPrice}), 0)`.as('total')
+
+    const rows = await db
+      .select({
+        category: products.category,
+        total: totalByCategory,
+      })
+      .from(invoiceItems)
+      .innerJoin(invoices, eq(invoices.id, invoiceItems.invoiceId))
+      .innerJoin(products, eq(products.id, invoiceItems.productId))
+      .where(joinWhere)
+      .groupBy(products.category)
+
+    const byCategory = {
+      secondHand: 0,
+      new: 0,
+      accessory: 0,
+    }
+    let total = 0
+    for (const row of rows) {
+      const t = Number(row.total) || 0
+      total += t
+      if (row.category === 'secondHand')
+        byCategory.secondHand = t
+      else if (row.category === 'new')
+        byCategory.new = t
+      else if (row.category === 'accessory')
+        byCategory.accessory = t
+    }
+
+    return {
+      success: true,
+      byCategory,
+      total,
+    }
+  })
+
+/** Current inventory value per category (stock value, not sales). */
+const getInventoryValueByCategory = authMiddleware
+  .input(z.object({}))
+  .handler(async () => {
+    // 1) Products without sub-products: value = qty * price
+    const simpleRows = await db
+      .select({
+        category: products.category,
+        value: sql<number>`(${products.qty} * ${products.price})`.as('value'),
+      })
+      .from(products)
+      .where(eq(products.hasSubProducts, false))
+
+    // 2) Products with sub-products: value = sum of in_stock product_items.price
+    const subRows = await db
+      .select({
+        category: products.category,
+        value: sql<number>`coalesce(sum(${productItems.price}), 0)`.as('value'),
+      })
+      .from(products)
+      .innerJoin(productItems, eq(productItems.productId, products.id))
+      .where(
+        and(
+          eq(products.hasSubProducts, true),
+          eq(productItems.status, 'in_stock'),
+          sql`${productItems.invoiceItemId} IS NULL`,
+        ),
+      )
+      .groupBy(products.id, products.category)
+
+    const byCategory = {
+      secondHand: 0,
+      new: 0,
+      accessory: 0,
+    }
+    let total = 0
+
+    const add = (category: string | null, v: number) => {
+      const n = Number(v) || 0
+      total += n
+      if (category === 'secondHand')
+        byCategory.secondHand += n
+      else if (category === 'new')
+        byCategory.new += n
+      else if (category === 'accessory')
+        byCategory.accessory += n
+    }
+
+    for (const row of simpleRows)
+      add(row.category, row.value)
+    for (const row of subRows)
+      add(row.category, row.value)
+
+    return {
+      success: true,
+      byCategory,
+      total,
+    }
+  })
+
 export default {
   getSummary,
   getCustomerAnalytics,
   getProductAnalytics,
   getBankAnalytics,
+  getCategoryTotals,
+  getInventoryValueByCategory,
 }

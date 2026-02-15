@@ -8,6 +8,7 @@ import { useState } from 'react'
 import { apiClient } from '@/server/api/client'
 import {
   AnalyticsBanksSection,
+  AnalyticsCategoryTotals,
   AnalyticsFilters,
   AnalyticsKpiCards,
   AnalyticsSummaryCharts,
@@ -71,6 +72,10 @@ export default function Analytics() {
         limit: 20,
       },
     }),
+  )
+
+  const { data: inventoryByCategoryData, isLoading: inventoryByCategoryLoading } = useQuery(
+    apiClient.analytics.getInventoryValueByCategory.queryOptions({ input: {} }),
   )
 
   const { data: filterCustomersData } = useQuery(
@@ -155,6 +160,11 @@ export default function Analytics() {
         totalDiscount={totalDiscount}
         totalPaid={totalPaid}
         totalOutstanding={totalOutstanding}
+      />
+
+      <AnalyticsCategoryTotals
+        loading={inventoryByCategoryLoading}
+        byCategory={inventoryByCategoryData?.byCategory ? { ...inventoryByCategoryData.byCategory, total: inventoryByCategoryData.total } : null}
       />
 
       <AnalyticsSummaryCharts

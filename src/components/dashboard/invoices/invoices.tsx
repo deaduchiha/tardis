@@ -42,7 +42,7 @@ function getColumns(banks: IBank[]): ColumnDef<IInvoice>[] {
       accessorKey: 'id',
       header: '#',
       cell: ({ row }) => (
-        <div className="text-center text-xs">
+        <div className="text-right text-xs">
           {row.getValue('id')}
         </div>
       ),

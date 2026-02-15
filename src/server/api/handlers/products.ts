@@ -571,7 +571,11 @@ const bulkUpdatePrices = authMiddleware
     const where = conditions.length > 0 ? and(...conditions) : undefined
 
     const list = await db
-      .select({ id: products.id, price: products.price })
+      .select({
+        id: products.id,
+        price: products.price,
+        hasSubProducts: products.hasSubProducts,
+      })
       .from(products)
       .where(where)
 
@@ -579,21 +583,39 @@ const bulkUpdatePrices = authMiddleware
       throw new ORPCError('BAD_REQUEST', { message: 'هیچ محصولی برای به‌روزرسانی یافت نشد.' })
     }
 
-    let updated = 0
-    for (const row of list) {
-      const currentPrice = row.price ?? 0
+    const computeNewPrice = (currentPrice: number) => {
       const delta = input.mode === 'percent'
         ? Math.round((currentPrice * input.value) / 100)
         : input.value
-      const newPrice = Math.max(
+      return Math.max(
         0,
         input.direction === 'increase' ? currentPrice + delta : currentPrice - delta,
       )
+    }
+
+    let updated = 0
+    for (const row of list) {
+      const newProductPrice = computeNewPrice(row.price ?? 0)
       await db
         .update(products)
-        .set({ price: newPrice })
+        .set({ price: newProductPrice })
         .where(eq(products.id, row.id))
       updated += 1
+
+      // For products with sub-products, also update each unit's price (sub-products table).
+      if (row.hasSubProducts) {
+        const units = await db
+          .select({ id: productItems.id, price: productItems.price })
+          .from(productItems)
+          .where(eq(productItems.productId, row.id))
+        for (const unit of units) {
+          const newUnitPrice = computeNewPrice(unit.price ?? 0)
+          await db
+            .update(productItems)
+            .set({ price: newUnitPrice })
+            .where(eq(productItems.id, unit.id))
+        }
+      }
     }
 
     return {

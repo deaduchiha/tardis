@@ -227,18 +227,29 @@ export function BulkPriceDialog(props: BulkPriceDialogProps) {
                   name="value"
                   control={form.control}
                   render={({ field }) => (
-                    <Input
-                      {...field}
-                      type="number"
-                      inputMode="numeric"
-                      min={0}
-                      step={mode === 'percent' ? 1 : 1000}
-                      placeholder={mode === 'percent' ? 'مثلاً 10' : 'مثلاً 50000'}
-                      className="text-right"
-                      required
-                    />
+                    <div>
+                      <Input
+                        {...field}
+                        type="number"
+                        inputMode="numeric"
+                        min={0}
+                        step={mode === 'percent' ? 1 : 1000}
+                        placeholder={mode === 'percent' ? 'مثلاً 10' : 'مثلاً 50000'}
+                        className="text-right"
+                        required
+                      />
+
+                      {!!field.value && mode !== 'percent' && (
+                        <span className="text-xs text-muted-foreground mt-1">
+                          {Number(field.value).toLocaleString('fa')}
+                          {' '}
+                          تومان
+                        </span>
+                      )}
+                    </div>
                   )}
                 />
+
               </FieldContent>
             </Field>
           </FieldGroup>

@@ -415,16 +415,17 @@ function SellProductCell({ index, namePrefix }: { index: number, namePrefix: str
     ...apiClient.products.getProductUnits.queryOptions({
       input: {
         productId: productId ?? 0,
+        onlyAvailable: true,
       },
     }),
     enabled: productId != null && productId > 0,
   })
   const units = unitsData?.items ?? []
-  const selectedUnitId = useWatch({
-    control,
-    name: unitFieldName,
-  }) as number | null
-  const selectableUnits = units.filter(u => !u.invoiceItemId || u.id === selectedUnitId)
+  // const selectedUnitId = useWatch({
+  //   control,
+  //   name: unitFieldName,
+  // }) as number | null
+  const selectableUnits = units
 
   return (
     <div className="space-y-2">

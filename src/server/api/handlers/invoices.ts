@@ -552,10 +552,18 @@ const createOrUpdateInvoice = authMiddleware
             })
           }
 
+          // Reject only if already sold (linked to a sell invoice item). Units from buy invoices are allowed.
           if (unit.invoiceItemId != null) {
-            throw new ORPCError('BAD_REQUEST', {
-              message: 'این زیرمحصول قبلاً در یک فاکتور دیگر استفاده شده است',
-            })
+            const linkedItem = await tx
+              .select({ kind: invoiceItems.kind })
+              .from(invoiceItems)
+              .where(eq(invoiceItems.id, unit.invoiceItemId))
+              .get()
+            if (linkedItem?.kind === 'sell') {
+              throw new ORPCError('BAD_REQUEST', {
+                message: 'این زیرمحصول قبلاً در یک فاکتور دیگر استفاده شده است',
+              })
+            }
           }
 
           await tx

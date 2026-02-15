@@ -58,8 +58,8 @@ function ProductDetailPage() {
         },
   )
 
-  const units = (unitsData?.items ?? []) as ProductUnit[]
-  const inStockUnits = units.filter(u => u.invoiceItemId == null)
+  const units = (unitsData?.items ?? []) as (ProductUnit & { isSold?: boolean })[]
+  const inStockUnits = units.filter(u => !u.isSold)
   const unitCountInStock = inStockUnits.length
   const inventoryValue = inStockUnits.reduce((sum, u) => sum + (u.price ?? 0), 0)
 
@@ -275,7 +275,7 @@ function ProductDetailPage() {
               </TableHeader>
               <TableBody>
                 {units.map((u) => {
-                  const isSold = u.invoiceItemId != null
+                  const isSold = u.isSold === true
                   return (
                     <TableRow
                       key={u.id}

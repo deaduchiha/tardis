@@ -1,5 +1,5 @@
 import { ORPCError } from '@orpc/server'
-import { and, desc, eq, inArray, like, ne, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, like, ne, or, sql } from 'drizzle-orm'
 import z from 'zod'
 import { authMiddleware } from '@/server/api/middleware'
 import { db } from '@/server/db'
@@ -300,21 +300,24 @@ const getProductUnits = authMiddleware
     /**
      * When true, only return units that are currently available for sale/use:
      * - status = 'in_stock'
-     * - invoiceItemId IS NULL (not attached to any invoice item)
+     * - not sold: either invoiceItemId IS NULL (e.g. manually added) or linked to a *buy* invoice item (came from buy)
      */
     onlyAvailable: z.boolean().optional().default(false),
   }))
   .handler(async ({ input }) => {
-    let condition: any = eq(productItems.productId, input.productId)
-    if (input.onlyAvailable) {
-      condition = and(
-        condition,
-        eq(productItems.status, 'in_stock'),
-        sql`${productItems.invoiceItemId} IS NULL`,
-      )
-    }
+    const baseCondition = eq(productItems.productId, input.productId)
+    const withAvailability = input.onlyAvailable
+      ? and(
+          baseCondition,
+          eq(productItems.status, 'in_stock'),
+          or(
+            sql`${productItems.invoiceItemId} IS NULL`,
+            ne(invoiceItems.kind, 'sell'),
+          ),
+        )
+      : baseCondition
 
-    const items = await db
+    const rows = await db
       .select({
         id: productItems.id,
         productId: productItems.productId,
@@ -324,10 +327,20 @@ const getProductUnits = authMiddleware
         invoiceItemId: productItems.invoiceItemId,
         createdAt: productItems.createdAt,
         updatedAt: productItems.updatedAt,
+        linkedItemKind: invoiceItems.kind,
       })
       .from(productItems)
-      .where(condition)
+      .leftJoin(invoiceItems, eq(productItems.invoiceItemId, invoiceItems.id))
+      .where(withAvailability)
       .orderBy(desc(productItems.id))
+
+    const items = rows.map((row) => {
+      const { linkedItemKind, ...rest } = row
+      return {
+        ...rest,
+        isSold: linkedItemKind === 'sell',
+      }
+    })
 
     return {
       success: true,

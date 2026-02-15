@@ -6,7 +6,7 @@ import { RequestHeadersPlugin } from "@orpc/server/plugins";
 import { app, ipcMain, BrowserWindow, shell } from "electron";
 import z from "zod";
 import require$$0, { join } from "path";
-import { relations, eq, getTableColumns, and, sql, desc, gte, lte, ne, like, or, asc, inArray } from "drizzle-orm";
+import { relations, eq, getTableColumns, and, sql, desc, or, gte, lte, ne, like, asc, inArray } from "drizzle-orm";
 import jwt from "jsonwebtoken";
 import process$1 from "node:process";
 import { migrate } from "drizzle-orm/libsql/migrator";
@@ -735,11 +735,14 @@ const getInventoryValueByCategory = authMiddleware.input(z.object({})).handler(a
   const subRows = await db.select({
     category: products$1.category,
     value: sql`coalesce(sum(${productItems.price}), 0)`.as("value")
-  }).from(products$1).innerJoin(productItems, eq(productItems.productId, products$1.id)).where(
+  }).from(products$1).innerJoin(productItems, eq(productItems.productId, products$1.id)).leftJoin(invoiceItems, eq(productItems.invoiceItemId, invoiceItems.id)).where(
     and(
       eq(products$1.hasSubProducts, true),
       eq(productItems.status, "in_stock"),
-      sql`${productItems.invoiceItemId} IS NULL`
+      or(
+        sql`${productItems.invoiceItemId} IS NULL`,
+        eq(invoiceItems.kind, "buy")
+      )
     )
   ).groupBy(products$1.id, products$1.category);
   const byCategory = {
@@ -1623,9 +1626,12 @@ const createOrUpdateInvoice = authMiddleware.input(createOrUpdateInvoiceInput).h
           });
         }
         if (unit.invoiceItemId != null) {
-          throw new ORPCError("BAD_REQUEST", {
-            message: "این زیرمحصول قبلاً در یک فاکتور دیگر استفاده شده است"
-          });
+          const linkedItem = await tx.select({ kind: invoiceItems.kind }).from(invoiceItems).where(eq(invoiceItems.id, unit.invoiceItemId)).get();
+          if (linkedItem?.kind === "sell") {
+            throw new ORPCError("BAD_REQUEST", {
+              message: "این زیرمحصول قبلاً در یک فاکتور دیگر استفاده شده است"
+            });
+          }
         }
         await tx.update(productItems).set({
           invoiceItemId: invItem.id,
@@ -2046,19 +2052,20 @@ const getProductUnits = authMiddleware.input(z.object({
   /**
    * When true, only return units that are currently available for sale/use:
    * - status = 'in_stock'
-   * - invoiceItemId IS NULL (not attached to any invoice item)
+   * - not sold: either invoiceItemId IS NULL (e.g. manually added) or linked to a *buy* invoice item (came from buy)
    */
   onlyAvailable: z.boolean().optional().default(false)
 })).handler(async ({ input }) => {
-  let condition = eq(productItems.productId, input.productId);
-  if (input.onlyAvailable) {
-    condition = and(
-      condition,
-      eq(productItems.status, "in_stock"),
-      sql`${productItems.invoiceItemId} IS NULL`
-    );
-  }
-  const items = await db.select({
+  const baseCondition = eq(productItems.productId, input.productId);
+  const withAvailability = input.onlyAvailable ? and(
+    baseCondition,
+    eq(productItems.status, "in_stock"),
+    or(
+      sql`${productItems.invoiceItemId} IS NULL`,
+      ne(invoiceItems.kind, "sell")
+    )
+  ) : baseCondition;
+  const rows = await db.select({
     id: productItems.id,
     productId: productItems.productId,
     serialNumber: productItems.serialNumber,
@@ -2066,8 +2073,16 @@ const getProductUnits = authMiddleware.input(z.object({
     description: productItems.description,
     invoiceItemId: productItems.invoiceItemId,
     createdAt: productItems.createdAt,
-    updatedAt: productItems.updatedAt
-  }).from(productItems).where(condition).orderBy(desc(productItems.id));
+    updatedAt: productItems.updatedAt,
+    linkedItemKind: invoiceItems.kind
+  }).from(productItems).leftJoin(invoiceItems, eq(productItems.invoiceItemId, invoiceItems.id)).where(withAvailability).orderBy(desc(productItems.id));
+  const items = rows.map((row) => {
+    const { linkedItemKind, ...rest } = row;
+    return {
+      ...rest,
+      isSold: linkedItemKind === "sell"
+    };
+  });
   return {
     success: true,
     items

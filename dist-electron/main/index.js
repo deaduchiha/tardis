@@ -608,17 +608,24 @@ const getSummary = authMiddleware.input(analyticsFilterInput).handler(async ({ i
 });
 const getCustomerAnalytics = authMiddleware.input(
   analyticsFilterInput.extend({
-    limit: z.coerce.number().int().min(1).max(200).optional()
+    limit: z.coerce.number().int().min(1).max(200).optional(),
+    /** When true, only partners; when false, only non-partners; when undefined, all. */
+    isPartner: z.boolean().optional()
   })
 ).handler(async ({ input }) => {
   const limit = input.limit ?? 50;
   const conds = buildInvoiceConditions(input);
   const baseCond = eq(invoices$1.customerId, customers$1.id);
   const allConds = conds.length ? and(baseCond, ...conds) : baseCond;
+  const customerConds = [];
+  if (input.isPartner === true)
+    customerConds.push(eq(customers$1.isPartner, true));
+  else if (input.isPartner === false)
+    customerConds.push(eq(customers$1.isPartner, false));
   const invoiceCount = sql`count(${invoices$1.id})`.as("invoiceCount");
   const totalAmount = sql`coalesce(sum(${invoices$1.totalPrice}), 0)`.as("totalAmount");
   const lastInvoiceDate = sql`max(${invoices$1.createdDate})`.as("lastInvoiceDate");
-  const rows = await db.select({
+  const baseQuery = db.select({
     id: customers$1.id,
     name: customers$1.name,
     phone: customers$1.phone,
@@ -626,7 +633,14 @@ const getCustomerAnalytics = authMiddleware.input(
     invoiceCount,
     totalAmount,
     lastInvoiceDate
-  }).from(customers$1).leftJoin(invoices$1, allConds).groupBy(customers$1.id).orderBy(desc(totalAmount)).limit(limit);
+  }).from(customers$1).leftJoin(invoices$1, allConds).$dynamic();
+  const withWhere = customerConds.length ? baseQuery.where(and(...customerConds)) : baseQuery;
+  const rows = await withWhere.groupBy(customers$1.id).having(
+    and(
+      sql`count(${invoices$1.id}) > 0`,
+      sql`coalesce(sum(${invoices$1.totalPrice}), 0) > 0`
+    )
+  ).orderBy(desc(totalAmount)).limit(limit);
   return {
     success: true,
     data: rows

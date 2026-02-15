@@ -6,7 +6,6 @@ import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { apiClient } from '@/server/api/client'
 import {
-
   AnalyticsCategoryTotals,
   AnalyticsFilters,
   AnalyticsKpiCards,
@@ -38,17 +37,27 @@ export default function Analytics() {
     }),
   )
 
-  const { data: customersData, isLoading: customersLoading } = useQuery(
+  const baseCustomerInput = {
+    fromDate: fromDateValue,
+    toDate: toDateValue,
+    type: typeFilter === 'all' ? undefined : typeFilter,
+    customerId: customerFilter === 'all' ? undefined : customerFilter,
+    bankId: bankFilter === 'all' ? undefined : bankFilter,
+    limit: 5,
+  }
+  const { data: partnerCustomersData, isLoading: partnerCustomersLoading } = useQuery(
     apiClient.analytics.getCustomerAnalytics.queryOptions({
-      input: {
-        fromDate: fromDateValue,
-        toDate: toDateValue,
-        customerId: customerFilter === 'all' ? undefined : customerFilter,
-        bankId: bankFilter === 'all' ? undefined : bankFilter,
-        limit: 20,
-      },
+      input: { ...baseCustomerInput, isPartner: true },
     }),
   )
+  const { data: regularCustomersData, isLoading: regularCustomersLoading } = useQuery(
+    apiClient.analytics.getCustomerAnalytics.queryOptions({
+      input: { ...baseCustomerInput, isPartner: false },
+    }),
+  )
+  const customersLoading = partnerCustomersLoading || regularCustomersLoading
+  const partnerCustomers = (partnerCustomersData?.data ?? []) as CustomerAnalyticsRow[]
+  const regularCustomers = (regularCustomersData?.data ?? []) as CustomerAnalyticsRow[]
 
   const { data: productsData, isLoading: productsLoading } = useQuery(
     apiClient.analytics.getProductAnalytics.queryOptions({
@@ -93,13 +102,6 @@ export default function Analytics() {
   const byType = summaryData?.byType ?? []
   const byDay = summaryData?.byDay ?? []
 
-  const customerRows = (customersData?.data ?? []) as CustomerAnalyticsRow[]
-  const meaningfulCustomers = customerRows.filter(
-    c => (c.invoiceCount ?? 0) > 0 && (c.totalAmount ?? 0) > 0,
-  )
-  const partnerCustomers = meaningfulCustomers.filter(c => c.isPartner).slice(0, 15)
-  const regularCustomers = meaningfulCustomers.filter(c => !c.isPartner).slice(0, 15)
-
   const productRows = (productsData?.data ?? []) as ProductAnalyticsRow[]
   const topProducts = productRows
     .filter(p => (p.soldQty ?? 0) > 0 || (p.soldAmount ?? 0) > 0)
@@ -107,68 +109,80 @@ export default function Analytics() {
     .slice(0, 15)
 
   return (
-    <div className="flex min-h-svh flex-col gap-6 bg-background p-6">
-      <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
-        <div className="space-y-1">
-          <h1 className="text-xl font-semibold tracking-tight">داشبورد تحلیل فروش</h1>
-          <p className="text-xs text-muted-foreground">
-            نمای کلی عملکرد فروش، مشتریان، محصولات و بانک‌ها در بازه انتخابی.
-          </p>
-        </div>
-      </div>
+    <div className="flex min-h-svh flex-col gap-8 bg-background p-6" dir="rtl">
+      <header className="space-y-1">
+        <h1 className="text-2xl font-bold tracking-tight">داشبورد تحلیل فروش</h1>
+        <p className="text-sm text-muted-foreground">
+          نمای کلی عملکرد فروش، مشتریان، محصولات و بانک‌ها در بازه انتخابی.
+        </p>
+      </header>
 
-      <AnalyticsFilters
-        fromDate={fromDate}
-        toDate={toDate}
-        typeFilter={typeFilter}
-        customerFilter={customerFilter}
-        bankFilter={bankFilter}
-        productCategoryFilter={productCategoryFilter}
-        onFromDateChange={setFromDate}
-        onToDateChange={setToDate}
-        onTypeFilterChange={setTypeFilter}
-        onCustomerFilterChange={setCustomerFilter}
-        onBankFilterChange={setBankFilter}
-        onProductCategoryFilterChange={setProductCategoryFilter}
-        onResetFilters={() => {
-          const { from, to } = getDefaultDateRange()
-          setFromDate(from)
-          setToDate(to)
-          setTypeFilter('all')
-          setCustomerFilter('all')
-          setBankFilter('all')
-          setProductCategoryFilter('all')
-        }}
-        customersOptions={(filterCustomersData?.data ?? [])}
-        banksOptions={(filterBanksData?.data ?? [])}
-      />
+      <section className="space-y-3">
+        <h2 className="text-sm font-semibold text-muted-foreground">فیلترها</h2>
+        <AnalyticsFilters
+          fromDate={fromDate}
+          toDate={toDate}
+          typeFilter={typeFilter}
+          customerFilter={customerFilter}
+          bankFilter={bankFilter}
+          productCategoryFilter={productCategoryFilter}
+          onFromDateChange={setFromDate}
+          onToDateChange={setToDate}
+          onTypeFilterChange={setTypeFilter}
+          onCustomerFilterChange={setCustomerFilter}
+          onBankFilterChange={setBankFilter}
+          onProductCategoryFilterChange={setProductCategoryFilter}
+          onResetFilters={() => {
+            const { from, to } = getDefaultDateRange()
+            setFromDate(from)
+            setToDate(to)
+            setTypeFilter('all')
+            setCustomerFilter('all')
+            setBankFilter('all')
+            setProductCategoryFilter('all')
+          }}
+          customersOptions={(filterCustomersData?.data ?? [])}
+          banksOptions={(filterBanksData?.data ?? [])}
+        />
+      </section>
 
-      <AnalyticsKpiCards
-        totalAmount={totalAmount}
-        totalDiscount={totalDiscount}
-        totalPaid={totalPaid}
-        totalOutstanding={totalOutstanding}
-      />
+      <section className="space-y-3">
+        <h2 className="text-sm font-semibold text-muted-foreground">خلاصه بازه</h2>
+        <AnalyticsKpiCards
+          totalAmount={totalAmount}
+          totalDiscount={totalDiscount}
+          totalPaid={totalPaid}
+          totalOutstanding={totalOutstanding}
+        />
+      </section>
 
-      <AnalyticsCategoryTotals
-        loading={inventoryByCategoryLoading}
-        byCategory={inventoryByCategoryData?.byCategory ? { ...inventoryByCategoryData.byCategory, total: inventoryByCategoryData.total } : null}
-      />
+      <section className="space-y-3">
+        <h2 className="text-sm font-semibold text-muted-foreground">روند و نمودارها</h2>
+        <AnalyticsSummaryCharts
+          summaryLoading={summaryLoading}
+          byDay={byDay}
+          byType={byType}
+        />
+      </section>
 
-      <AnalyticsSummaryCharts
-        summaryLoading={summaryLoading}
-        byDay={byDay}
-        byType={byType}
-      />
+      <section className="space-y-3">
+        <h2 className="text-sm font-semibold text-muted-foreground">ارزش موجودی به تفکیک دسته</h2>
+        <AnalyticsCategoryTotals
+          loading={inventoryByCategoryLoading}
+          byCategory={inventoryByCategoryData?.byCategory ? { ...inventoryByCategoryData.byCategory, total: inventoryByCategoryData.total } : null}
+        />
+      </section>
 
-      <AnalyticsTopCustomersAndProducts
-        customersLoading={customersLoading}
-        partnerCustomers={partnerCustomers}
-        regularCustomers={regularCustomers}
-        productsLoading={productsLoading}
-        topProducts={topProducts}
-      />
-
+      <section className="space-y-3">
+        <h2 className="text-sm font-semibold text-muted-foreground">مشتریان و محصولات برتر</h2>
+        <AnalyticsTopCustomersAndProducts
+          customersLoading={customersLoading}
+          partnerCustomers={partnerCustomers}
+          regularCustomers={regularCustomers}
+          productsLoading={productsLoading}
+          topProducts={topProducts}
+        />
+      </section>
     </div>
   )
 }

@@ -26,7 +26,7 @@ export function AnalyticsTopCustomersAndProducts(
     <div className="grid gap-4 md:grid-cols-2">
       <Card className="shadow-sm">
         <CardHeader>
-          <CardTitle>مشتریان همکار برتر (۱۵ نفر)</CardTitle>
+          <CardTitle>مشتریان همکار برتر (۵ نفر)</CardTitle>
         </CardHeader>
         <CardContent>
           {customersLoading
@@ -91,7 +91,7 @@ export function AnalyticsTopCustomersAndProducts(
 
       <Card className="shadow-sm">
         <CardHeader>
-          <CardTitle>مشتریان عادی برتر (۱۵ نفر)</CardTitle>
+          <CardTitle>مشتریان عادی برتر (۵ نفر)</CardTitle>
         </CardHeader>
         <CardContent>
           {customersLoading

@@ -119,21 +119,28 @@ const getCustomerAnalytics = authMiddleware
   .input(
     analyticsFilterInput.extend({
       limit: z.coerce.number().int().min(1).max(200).optional(),
+      /** When true, only partners; when false, only non-partners; when undefined, all. */
+      isPartner: z.boolean().optional(),
     }),
   )
   .handler(async ({ input }) => {
     const limit = input.limit ?? 50
 
     const conds = buildInvoiceConditions(input)
-    // Always join on customerId when aggregating
     const baseCond = eq(invoices.customerId, customers.id)
     const allConds = conds.length ? and(baseCond, ...conds) : baseCond
+
+    const customerConds: any[] = []
+    if (input.isPartner === true)
+      customerConds.push(eq(customers.isPartner, true))
+    else if (input.isPartner === false)
+      customerConds.push(eq(customers.isPartner, false))
 
     const invoiceCount = sql<number>`count(${invoices.id})`.as('invoiceCount')
     const totalAmount = sql<number>`coalesce(sum(${invoices.totalPrice}), 0)`.as('totalAmount')
     const lastInvoiceDate = sql<Date | null>`max(${invoices.createdDate})`.as('lastInvoiceDate')
 
-    const rows = await db
+    const baseQuery = db
       .select({
         id: customers.id,
         name: customers.name,
@@ -145,7 +152,20 @@ const getCustomerAnalytics = authMiddleware
       })
       .from(customers)
       .leftJoin(invoices, allConds)
+      .$dynamic()
+
+    const withWhere = customerConds.length
+      ? baseQuery.where(and(...customerConds))
+      : baseQuery
+
+    const rows = await withWhere
       .groupBy(customers.id)
+      .having(
+        and(
+          sql`count(${invoices.id}) > 0`,
+          sql`coalesce(sum(${invoices.totalPrice}), 0) > 0`,
+        ),
+      )
       .orderBy(desc(totalAmount))
       .limit(limit)
 

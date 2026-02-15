@@ -695,11 +695,86 @@ const getBankAnalytics = authMiddleware.input(
     data: rows
   };
 });
+const getCategoryTotals = authMiddleware.input(analyticsFilterInput).handler(async ({ input }) => {
+  const invoiceConds = buildInvoiceConditions(input);
+  const invoiceWhere = invoiceConds.length ? and(...invoiceConds) : void 0;
+  const baseCond = eq(invoiceItems.kind, "sell");
+  const joinWhere = invoiceWhere ? and(baseCond, invoiceWhere) : baseCond;
+  const totalByCategory = sql`coalesce(sum(${invoiceItems.totalPrice}), 0)`.as("total");
+  const rows = await db.select({
+    category: products$1.category,
+    total: totalByCategory
+  }).from(invoiceItems).innerJoin(invoices$1, eq(invoices$1.id, invoiceItems.invoiceId)).innerJoin(products$1, eq(products$1.id, invoiceItems.productId)).where(joinWhere).groupBy(products$1.category);
+  const byCategory = {
+    secondHand: 0,
+    new: 0,
+    accessory: 0
+  };
+  let total = 0;
+  for (const row of rows) {
+    const t = Number(row.total) || 0;
+    total += t;
+    if (row.category === "secondHand")
+      byCategory.secondHand = t;
+    else if (row.category === "new")
+      byCategory.new = t;
+    else if (row.category === "accessory")
+      byCategory.accessory = t;
+  }
+  return {
+    success: true,
+    byCategory,
+    total
+  };
+});
+const getInventoryValueByCategory = authMiddleware.input(z.object({})).handler(async () => {
+  const simpleRows = await db.select({
+    category: products$1.category,
+    value: sql`(${products$1.qty} * ${products$1.price})`.as("value")
+  }).from(products$1).where(eq(products$1.hasSubProducts, false));
+  const subRows = await db.select({
+    category: products$1.category,
+    value: sql`coalesce(sum(${productItems.price}), 0)`.as("value")
+  }).from(products$1).innerJoin(productItems, eq(productItems.productId, products$1.id)).where(
+    and(
+      eq(products$1.hasSubProducts, true),
+      eq(productItems.status, "in_stock"),
+      sql`${productItems.invoiceItemId} IS NULL`
+    )
+  ).groupBy(products$1.id, products$1.category);
+  const byCategory = {
+    secondHand: 0,
+    new: 0,
+    accessory: 0
+  };
+  let total = 0;
+  const add = (category, v) => {
+    const n = Number(v) || 0;
+    total += n;
+    if (category === "secondHand")
+      byCategory.secondHand += n;
+    else if (category === "new")
+      byCategory.new += n;
+    else if (category === "accessory")
+      byCategory.accessory += n;
+  };
+  for (const row of simpleRows)
+    add(row.category, row.value);
+  for (const row of subRows)
+    add(row.category, row.value);
+  return {
+    success: true,
+    byCategory,
+    total
+  };
+});
 const analytics = {
   getSummary,
   getCustomerAnalytics,
   getProductAnalytics,
-  getBankAnalytics
+  getBankAnalytics,
+  getCategoryTotals,
+  getInventoryValueByCategory
 };
 const filterValueSchema = z.union([
   z.string(),
@@ -768,9 +843,14 @@ async function runListQuery(params) {
         whereParts.push(condition);
     }
   }
-  if (input.search && params.searchColumns?.length) {
-    const q = input.search;
-    const searchParts = params.searchColumns.map((key) => columns[key]).filter(Boolean).map((col) => like(col, `%${q}%`));
+  if (input.search) {
+    const searchParts = [];
+    if (params.searchColumns?.length) {
+      const q = input.search;
+      params.searchColumns.map((key) => columns[key]).filter(Boolean).forEach((col) => searchParts.push(like(col, `%${q}%`)));
+    }
+    if (params.extraSearchConditions?.length)
+      searchParts.push(...params.extraSearchConditions);
     if (searchParts.length)
       whereParts.push(or(...searchParts));
   }
@@ -1156,10 +1236,22 @@ const customers = {
   deleteCustomer
 };
 const getInvoices = authMiddleware.input(listQueryInputSchema(invoices$1)).handler(async ({ input }) => {
+  let extraSearchConditions = [];
+  if (input.search?.trim()) {
+    const q = `%${input.search.trim()}%`;
+    const customerRows = await db.select({ id: customers$1.id }).from(customers$1).where(or(
+      like(customers$1.name, q),
+      like(customers$1.phone, q)
+    ));
+    const customerIds2 = customerRows.map((c) => c.id);
+    if (customerIds2.length)
+      extraSearchConditions = [inArray(invoices$1.customerId, customerIds2)];
+  }
   const { items, pagination } = await runListQuery({
     table: invoices$1,
     input,
     searchColumns: ["description"],
+    extraSearchConditions: extraSearchConditions.length ? extraSearchConditions : void 0,
     defaultSort: { field: "id", direction: "desc" }
   });
   const customerIds = Array.from(

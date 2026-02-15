@@ -37,17 +37,27 @@ export default function Analytics() {
     }),
   )
 
-  const { data: customersData, isLoading: customersLoading } = useQuery(
+  const baseCustomerInput = {
+    fromDate: fromDateValue,
+    toDate: toDateValue,
+    type: typeFilter === 'all' ? undefined : typeFilter,
+    customerId: customerFilter === 'all' ? undefined : customerFilter,
+    bankId: bankFilter === 'all' ? undefined : bankFilter,
+    limit: 5,
+  }
+  const { data: partnerCustomersData, isLoading: partnerCustomersLoading } = useQuery(
     apiClient.analytics.getCustomerAnalytics.queryOptions({
-      input: {
-        fromDate: fromDateValue,
-        toDate: toDateValue,
-        customerId: customerFilter === 'all' ? undefined : customerFilter,
-        bankId: bankFilter === 'all' ? undefined : bankFilter,
-        limit: 20,
-      },
+      input: { ...baseCustomerInput, isPartner: true },
     }),
   )
+  const { data: regularCustomersData, isLoading: regularCustomersLoading } = useQuery(
+    apiClient.analytics.getCustomerAnalytics.queryOptions({
+      input: { ...baseCustomerInput, isPartner: false },
+    }),
+  )
+  const customersLoading = partnerCustomersLoading || regularCustomersLoading
+  const partnerCustomers = (partnerCustomersData?.data ?? []) as CustomerAnalyticsRow[]
+  const regularCustomers = (regularCustomersData?.data ?? []) as CustomerAnalyticsRow[]
 
   const { data: productsData, isLoading: productsLoading } = useQuery(
     apiClient.analytics.getProductAnalytics.queryOptions({
@@ -91,13 +101,6 @@ export default function Analytics() {
   const totalOutstanding = summaryData?.summary.totalOutstanding ?? 0
   const byType = summaryData?.byType ?? []
   const byDay = summaryData?.byDay ?? []
-
-  const customerRows = (customersData?.data ?? []) as CustomerAnalyticsRow[]
-  const meaningfulCustomers = customerRows.filter(
-    c => (c.invoiceCount ?? 0) > 0 && (c.totalAmount ?? 0) > 0,
-  )
-  const partnerCustomers = meaningfulCustomers.filter(c => c.isPartner).slice(0, 15)
-  const regularCustomers = meaningfulCustomers.filter(c => !c.isPartner).slice(0, 15)
 
   const productRows = (productsData?.data ?? []) as ProductAnalyticsRow[]
   const topProducts = productRows

@@ -25,7 +25,7 @@ export function AnalyticsKpiCards(props: AnalyticsKpiCardsProps) {
               {title}
             </CardTitle>
           </CardHeader>
-          <CardContent className="text-2xl font-bold tabular-nums text-right">
+          <CardContent className="text-2xl font-bold text-right">
             {formatRial(props[key])}
             {' '}
             <span className="text-xs font-normal text-muted-foreground">تومان</span>

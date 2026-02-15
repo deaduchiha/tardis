@@ -83,6 +83,17 @@ const getInvoice = authMiddleware
       })
     }
 
+    let customer: { name: string, phone: string | null } | null = null
+    if (invoice.customerId != null) {
+      const row = await db
+        .select({ name: customers.name, phone: customers.phone })
+        .from(customers)
+        .where(eq(customers.id, invoice.customerId))
+        .get()
+      if (row)
+        customer = { name: row.name, phone: row.phone ?? null }
+    }
+
     const items = await db
       .select()
       .from(invoiceItems)
@@ -149,7 +160,7 @@ const getInvoice = authMiddleware
 
     return {
       success: true,
-      invoice,
+      invoice: { ...invoice, customer },
       items: itemsWithUnit,
     }
   })
@@ -374,6 +385,7 @@ const createOrUpdateInvoice = authMiddleware
           .update(invoices)
           .set({
             deliveryDate: input.deliveryDate ?? null,
+            createdDate: input.createdDate ?? originalInvoice!.createdDate,
             discount,
             paidAmount: input.paidAmount ?? 0,
             description: input.description,

@@ -1,4 +1,4 @@
-import type { CreateOrUpdateInvoiceInput, InvoiceDetail, InvoiceFormValues, InvoiceListItem } from './types'
+import type { CreateOrUpdateInvoiceInput, InvoiceDetail, InvoiceDetailInvoice, InvoiceFormValues, InvoiceListItem } from './types'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { FormProvider, useForm } from 'react-hook-form'
@@ -11,7 +11,8 @@ import { InvoiceItemsSection } from './invoice-items-section'
 import { mapDetailToValues, sanitizeNumber } from './types'
 
 interface InvoiceFormProps {
-  invoice?: InvoiceListItem
+  /** From getInvoices list (has customer) or getInvoice response (has customer when loaded). */
+  invoice?: InvoiceListItem | InvoiceDetailInvoice
   onSuccess?: () => void
 }
 

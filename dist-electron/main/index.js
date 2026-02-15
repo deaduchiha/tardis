@@ -1255,7 +1255,7 @@ const getInvoices = authMiddleware.input(listQueryInputSchema(invoices$1)).handl
     input,
     searchColumns: ["description"],
     extraSearchConditions: extraSearchConditions.length ? extraSearchConditions : void 0,
-    defaultSort: { field: "id", direction: "desc" }
+    defaultSort: { field: "createdDate", direction: "desc" }
   });
   const customerIds = Array.from(
     new Set(

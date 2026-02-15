@@ -172,19 +172,8 @@ function Invoices() {
   const [searchTerm, setSearchTerm] = useState('')
   const [typeFilter, setTypeFilter] = useState<'all' | 'sell' | 'service' | 'repair' | 'buy'>('all')
   const [statusFilter, setStatusFilter] = useState<'all' | 'draft' | 'paid' | 'canceled'>('all')
-  const [customerFilter, setCustomerFilter] = useState<number | 'all'>('all')
+  const [customerFilter] = useState<number | 'all'>('all')
   const [bankFilter, setBankFilter] = useState<number | 'all'>('all')
-
-  // Load related data for labels & filters
-  const { data: customersData } = useQuery(
-    apiClient.customers.getCustomers.queryOptions({
-      input: {
-        page: 1,
-        pageSize: 200,
-        sort: { field: 'id', direction: 'desc' },
-      },
-    }),
-  )
 
   const { data: banksData } = useQuery(
     apiClient.banks.getBanks.queryOptions({
@@ -196,10 +185,6 @@ function Invoices() {
     }),
   )
 
-  const customers = useMemo(
-    () => customersData?.data ?? [],
-    [customersData],
-  )
   const banks = useMemo(
     () => banksData?.data ?? [],
     [banksData],
@@ -365,7 +350,7 @@ function Invoices() {
         <div className="flex flex-wrap items-center gap-2">
           <Input
             type="search"
-            placeholder="جستجو توضیحات فاکتور..."
+            placeholder="جستجو توضیحات یا نام/شماره مشتری..."
             value={searchTerm}
             onChange={e => handleSearchChange(e.target.value)}
             className="max-w-xs text-right"
@@ -406,26 +391,6 @@ function Invoices() {
               <SelectItem value="draft">پیش‌نویس</SelectItem>
               <SelectItem value="paid">تسویه شده</SelectItem>
               <SelectItem value="canceled">لغو شده</SelectItem>
-            </SelectContent>
-          </Select>
-
-          <Select
-            value={customerFilter === 'all' ? 'all' : String(customerFilter)}
-            onValueChange={(value) => {
-              setCustomerFilter(value === 'all' ? 'all' : Number(value))
-              setPagination(prev => ({ ...prev, pageIndex: 0 }))
-            }}
-          >
-            <SelectTrigger className="w-44 text-right">
-              <SelectValue placeholder="مشتری" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">همه مشتریان</SelectItem>
-              {customers.map(c => (
-                <SelectItem key={c.id} value={String(c.id)}>
-                  {c.name}
-                </SelectItem>
-              ))}
             </SelectContent>
           </Select>
 

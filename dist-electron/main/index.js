@@ -843,9 +843,14 @@ async function runListQuery(params) {
         whereParts.push(condition);
     }
   }
-  if (input.search && params.searchColumns?.length) {
-    const q = input.search;
-    const searchParts = params.searchColumns.map((key) => columns[key]).filter(Boolean).map((col) => like(col, `%${q}%`));
+  if (input.search) {
+    const searchParts = [];
+    if (params.searchColumns?.length) {
+      const q = input.search;
+      params.searchColumns.map((key) => columns[key]).filter(Boolean).forEach((col) => searchParts.push(like(col, `%${q}%`)));
+    }
+    if (params.extraSearchConditions?.length)
+      searchParts.push(...params.extraSearchConditions);
     if (searchParts.length)
       whereParts.push(or(...searchParts));
   }
@@ -1231,10 +1236,22 @@ const customers = {
   deleteCustomer
 };
 const getInvoices = authMiddleware.input(listQueryInputSchema(invoices$1)).handler(async ({ input }) => {
+  let extraSearchConditions = [];
+  if (input.search?.trim()) {
+    const q = `%${input.search.trim()}%`;
+    const customerRows = await db.select({ id: customers$1.id }).from(customers$1).where(or(
+      like(customers$1.name, q),
+      like(customers$1.phone, q)
+    ));
+    const customerIds2 = customerRows.map((c) => c.id);
+    if (customerIds2.length)
+      extraSearchConditions = [inArray(invoices$1.customerId, customerIds2)];
+  }
   const { items, pagination } = await runListQuery({
     table: invoices$1,
     input,
     searchColumns: ["description"],
+    extraSearchConditions: extraSearchConditions.length ? extraSearchConditions : void 0,
     defaultSort: { field: "id", direction: "desc" }
   });
   const customerIds = Array.from(

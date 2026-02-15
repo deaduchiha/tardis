@@ -97,6 +97,8 @@ export async function runListQuery<T extends Table>(params: {
   table: T
   input: ListQueryInput<T>
   searchColumns?: (keyof T['_']['columns'])[]
+  /** When search is present, these conditions are ORed with searchColumn likes (e.g. related table match). */
+  extraSearchConditions?: any[]
   defaultSort?: { field: (keyof T['_']['columns']), direction?: 'asc' | 'desc' }
 }) {
   const { table, input } = params
@@ -117,15 +119,19 @@ export async function runListQuery<T extends Table>(params: {
     }
   }
 
-  if (input.search && params.searchColumns?.length) {
-    const q = input.search
-    const searchParts = params.searchColumns
-      .map(key => columns[key])
-      .filter(Boolean)
-      .map(col => like(col as any, `%${q}%`))
-
+  if (input.search) {
+    const searchParts: any[] = []
+    if (params.searchColumns?.length) {
+      const q = input.search
+      params.searchColumns
+        .map(key => columns[key])
+        .filter(Boolean)
+        .forEach(col => searchParts.push(like(col as any, `%${q}%`)))
+    }
+    if (params.extraSearchConditions?.length)
+      searchParts.push(...params.extraSearchConditions)
     if (searchParts.length)
-      whereParts.push(or(...(searchParts as any)))
+      whereParts.push(or(...searchParts))
   }
 
   const whereClause = whereParts.length ? and(...whereParts) : undefined

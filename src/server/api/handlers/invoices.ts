@@ -1,6 +1,6 @@
 /* eslint-disable prefer-const */
 import { ORPCError } from '@orpc/server'
-import { eq, inArray } from 'drizzle-orm'
+import { eq, inArray, like, or } from 'drizzle-orm'
 import z from 'zod'
 import { authMiddleware } from '@/server/api/middleware'
 import { db } from '@/server/db'
@@ -10,10 +10,26 @@ import { banks, customers, invoiceItems, invoices, productItems, products } from
 const getInvoices = authMiddleware
   .input(listQueryInputSchema(invoices))
   .handler(async ({ input }) => {
+    let extraSearchConditions: any[] = []
+    if (input.search?.trim()) {
+      const q = `%${input.search.trim()}%`
+      const customerRows = await db
+        .select({ id: customers.id })
+        .from(customers)
+        .where(or(
+          like(customers.name, q),
+          like(customers.phone, q),
+        ))
+      const customerIds = customerRows.map(c => c.id)
+      if (customerIds.length)
+        extraSearchConditions = [inArray(invoices.customerId, customerIds)]
+    }
+
     const { items, pagination } = await runListQuery({
       table: invoices,
       input,
       searchColumns: ['description'],
+      extraSearchConditions: extraSearchConditions.length ? extraSearchConditions : undefined,
       defaultSort: { field: 'id', direction: 'desc' },
     })
 

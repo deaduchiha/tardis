@@ -281,6 +281,31 @@ const getProductStats = authMiddleware
       .groupBy(customers.id)
       .orderBy(desc(totalAmount))
 
+    let unitCountInStock = 0
+    let inventoryValue = 0
+    if ((product as any).hasSubProducts) {
+      const unitAgg = await db
+        .select({
+          count: sql<number>`count(*)`.as('count'),
+          value: sql<number>`coalesce(sum(${productItems.price}), 0)`.as('value'),
+        })
+        .from(productItems)
+        .leftJoin(invoiceItems, eq(productItems.invoiceItemId, invoiceItems.id))
+        .where(
+          and(
+            eq(productItems.productId, input.id),
+            eq(productItems.status, 'in_stock'),
+            or(
+              sql`${productItems.invoiceItemId} IS NULL`,
+              ne(invoiceItems.kind, 'sell'),
+            ),
+          ),
+        )
+        .get()
+      unitCountInStock = Number(unitAgg?.count ?? 0)
+      inventoryValue = Number(unitAgg?.value ?? 0)
+    }
+
     return {
       success: true,
       product,
@@ -289,6 +314,8 @@ const getProductStats = authMiddleware
         soldAmount: sellAgg?.soldAmount ?? 0,
         boughtQty: buyAgg?.boughtQty ?? 0,
         boughtAmount: buyAgg?.boughtAmount ?? 0,
+        unitCountInStock,
+        inventoryValue,
       },
       customers: customerRows,
     }
@@ -303,6 +330,10 @@ const getProductUnits = authMiddleware
      * - not sold: either invoiceItemId IS NULL (e.g. manually added) or linked to a *buy* invoice item (came from buy)
      */
     onlyAvailable: z.boolean().optional().default(false),
+    /** Search in serialNumber and description (API-side, use with debounce on client). */
+    search: z.string().trim().min(1).optional(),
+    page: z.coerce.number().int().min(1).default(1),
+    pageSize: z.coerce.number().int().min(1).max(100).default(10),
   }))
   .handler(async ({ input }) => {
     const baseCondition = eq(productItems.productId, input.productId)
@@ -317,7 +348,18 @@ const getProductUnits = authMiddleware
         )
       : baseCondition
 
-    const rows = await db
+    const searchTerm = input.search?.trim()
+    const searchCondition = searchTerm
+      ? or(
+          like(productItems.serialNumber, `%${searchTerm}%`),
+          like(productItems.description, `%${searchTerm}%`),
+        )
+      : undefined
+    const whereClause = searchCondition
+      ? and(withAvailability, searchCondition)
+      : withAvailability
+
+    const baseQuery = db
       .select({
         id: productItems.id,
         productId: productItems.productId,
@@ -331,8 +373,27 @@ const getProductUnits = authMiddleware
       })
       .from(productItems)
       .leftJoin(invoiceItems, eq(productItems.invoiceItemId, invoiceItems.id))
-      .where(withAvailability)
+      .where(whereClause)
       .orderBy(desc(productItems.id))
+
+    // When onlyAvailable (e.g. sell form dropdown), return all matching units without pagination.
+    const usePagination = !input.onlyAvailable
+    const [rows, countResult] = await Promise.all([
+      usePagination
+        ? baseQuery.limit(input.pageSize).offset((input.page - 1) * input.pageSize)
+        : baseQuery,
+      usePagination
+        ? db
+            .select({ total: sql<number>`count(*)` })
+            .from(productItems)
+            .leftJoin(invoiceItems, eq(productItems.invoiceItemId, invoiceItems.id))
+            .where(whereClause)
+            .get()
+        : Promise.resolve(null),
+    ])
+
+    const total = usePagination ? Number(countResult?.total ?? 0) : rows.length
+    const totalPages = usePagination ? Math.max(1, Math.ceil(total / input.pageSize)) : 1
 
     const items = rows.map((row) => {
       const { linkedItemKind, ...rest } = row
@@ -345,6 +406,12 @@ const getProductUnits = authMiddleware
     return {
       success: true,
       items,
+      pagination: {
+        page: input.page,
+        pageSize: input.pageSize,
+        total,
+        totalPages,
+      },
     }
   })
 

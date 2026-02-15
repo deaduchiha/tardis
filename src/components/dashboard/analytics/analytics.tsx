@@ -1,5 +1,4 @@
 import type {
-  BankAnalyticsRow,
   CustomerAnalyticsRow,
   ProductAnalyticsRow,
 } from './parts'
@@ -7,7 +6,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { apiClient } from '@/server/api/client'
 import {
-  AnalyticsBanksSection,
+
   AnalyticsCategoryTotals,
   AnalyticsFilters,
   AnalyticsKpiCards,
@@ -58,17 +57,6 @@ export default function Analytics() {
         toDate: toDateValue,
         customerId: customerFilter === 'all' ? undefined : customerFilter,
         bankId: bankFilter === 'all' ? undefined : bankFilter,
-        limit: 20,
-      },
-    }),
-  )
-
-  const { data: banksData, isLoading: banksLoading } = useQuery(
-    apiClient.analytics.getBankAnalytics.queryOptions({
-      input: {
-        fromDate: fromDateValue,
-        toDate: toDateValue,
-        customerId: customerFilter === 'all' ? undefined : customerFilter,
         limit: 20,
       },
     }),
@@ -181,10 +169,6 @@ export default function Analytics() {
         topProducts={topProducts}
       />
 
-      <AnalyticsBanksSection
-        banksLoading={banksLoading}
-        banks={(banksData?.data ?? []) as BankAnalyticsRow[]}
-      />
     </div>
   )
 }

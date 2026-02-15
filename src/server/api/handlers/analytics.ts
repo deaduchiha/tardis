@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, lte, ne, sql } from 'drizzle-orm'
+import { and, desc, eq, gte, lte, ne, or, sql } from 'drizzle-orm'
 import z from 'zod'
 import { authMiddleware } from '@/server/api/middleware'
 import { db } from '@/server/db'
@@ -309,7 +309,7 @@ const getInventoryValueByCategory = authMiddleware
       .from(products)
       .where(eq(products.hasSubProducts, false))
 
-    // 2) Products with sub-products: value = sum of in_stock product_items.price
+    // 2) Products with sub-products: value = sum of in_stock product_items (including units from buy invoices)
     const subRows = await db
       .select({
         category: products.category,
@@ -317,11 +317,15 @@ const getInventoryValueByCategory = authMiddleware
       })
       .from(products)
       .innerJoin(productItems, eq(productItems.productId, products.id))
+      .leftJoin(invoiceItems, eq(productItems.invoiceItemId, invoiceItems.id))
       .where(
         and(
           eq(products.hasSubProducts, true),
           eq(productItems.status, 'in_stock'),
-          sql`${productItems.invoiceItemId} IS NULL`,
+          or(
+            sql`${productItems.invoiceItemId} IS NULL`,
+            eq(invoiceItems.kind, 'buy'),
+          ),
         ),
       )
       .groupBy(products.id, products.category)

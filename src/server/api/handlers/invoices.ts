@@ -30,7 +30,7 @@ const getInvoices = authMiddleware
       input,
       searchColumns: ['description'],
       extraSearchConditions: extraSearchConditions.length ? extraSearchConditions : undefined,
-      defaultSort: { field: 'id', direction: 'desc' },
+      defaultSort: { field: 'createdDate', direction: 'desc' },
     })
 
     const customerIds = Array.from(
@@ -552,10 +552,18 @@ const createOrUpdateInvoice = authMiddleware
             })
           }
 
+          // Reject only if already sold (linked to a sell invoice item). Units from buy invoices are allowed.
           if (unit.invoiceItemId != null) {
-            throw new ORPCError('BAD_REQUEST', {
-              message: 'این زیرمحصول قبلاً در یک فاکتور دیگر استفاده شده است',
-            })
+            const linkedItem = await tx
+              .select({ kind: invoiceItems.kind })
+              .from(invoiceItems)
+              .where(eq(invoiceItems.id, unit.invoiceItemId))
+              .get()
+            if (linkedItem?.kind === 'sell') {
+              throw new ORPCError('BAD_REQUEST', {
+                message: 'این زیرمحصول قبلاً در یک فاکتور دیگر استفاده شده است',
+              })
+            }
           }
 
           await tx
@@ -706,8 +714,9 @@ const createOrUpdateInvoice = authMiddleware
         return 0
       }
 
-      // Reverse previous invoice effect when updating (use Boolean so DB 0/1 is correct)
-      if (originalInvoice && originalInvoice.bankId != null) {
+      // Only paid invoices affect bank balance. Draft/canceled never applied to the bank.
+      // Reverse previous invoice effect when updating (only if it was actually applied = status was 'paid').
+      if (originalInvoice && originalInvoice.status === 'paid' && originalInvoice.bankId != null) {
         const previousRepairConsumable = originalInvoice.type === 'repair'
           ? Boolean(originalInvoice.repairIsConsumable)
           : false
@@ -724,9 +733,9 @@ const createOrUpdateInvoice = authMiddleware
         }
       }
 
-      // Apply new invoice effect. For repair, use input.repairIsConsumable first (same request that just saved it).
-      // repairIsConsumable true = expense → decrease balance; false = income → increase balance.
-      if (savedInvoice.bankId != null) {
+      // Apply new invoice effect only when status is 'paid' (draft/canceled must not change bank).
+      // For repair, use input.repairIsConsumable first (same request that just saved it).
+      if (savedInvoice.status === 'paid' && savedInvoice.bankId != null) {
         const repairConsumable = savedInvoice.type === 'repair'
           ? (input.repairIsConsumable !== undefined ? input.repairIsConsumable : Boolean(savedInvoice.repairIsConsumable))
           : false
@@ -852,9 +861,10 @@ const cancelInvoice = authMiddleware
         }
       }
 
-      // Reverse bank balance when canceling: reverse the effect (income was +, so cancel = -; expense was -, so cancel = +)
+      // Reverse bank balance when canceling only if this invoice was actually applied to the bank (status was 'paid').
+      // Draft invoices never affected the bank, so we must not reverse for them.
       const paidAmount = invoice.paidAmount ?? 0
-      if (paidAmount > 0 && invoice.bankId != null) {
+      if (invoice.status === 'paid' && paidAmount > 0 && invoice.bankId != null) {
         const bank = await tx
           .select()
           .from(banks)

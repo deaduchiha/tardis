@@ -6,7 +6,7 @@ import { RequestHeadersPlugin } from "@orpc/server/plugins";
 import { app, ipcMain, BrowserWindow, shell } from "electron";
 import z from "zod";
 import require$$0, { join } from "path";
-import { relations, eq, getTableColumns, and, sql, desc, gte, lte, ne, like, or, asc, inArray } from "drizzle-orm";
+import { relations, eq, getTableColumns, and, sql, desc, or, gte, lte, ne, like, asc, inArray } from "drizzle-orm";
 import jwt from "jsonwebtoken";
 import process$1 from "node:process";
 import { migrate } from "drizzle-orm/libsql/migrator";
@@ -735,11 +735,14 @@ const getInventoryValueByCategory = authMiddleware.input(z.object({})).handler(a
   const subRows = await db.select({
     category: products$1.category,
     value: sql`coalesce(sum(${productItems.price}), 0)`.as("value")
-  }).from(products$1).innerJoin(productItems, eq(productItems.productId, products$1.id)).where(
+  }).from(products$1).innerJoin(productItems, eq(productItems.productId, products$1.id)).leftJoin(invoiceItems, eq(productItems.invoiceItemId, invoiceItems.id)).where(
     and(
       eq(products$1.hasSubProducts, true),
       eq(productItems.status, "in_stock"),
-      sql`${productItems.invoiceItemId} IS NULL`
+      or(
+        sql`${productItems.invoiceItemId} IS NULL`,
+        eq(invoiceItems.kind, "buy")
+      )
     )
   ).groupBy(products$1.id, products$1.category);
   const byCategory = {
@@ -1252,7 +1255,7 @@ const getInvoices = authMiddleware.input(listQueryInputSchema(invoices$1)).handl
     input,
     searchColumns: ["description"],
     extraSearchConditions: extraSearchConditions.length ? extraSearchConditions : void 0,
-    defaultSort: { field: "id", direction: "desc" }
+    defaultSort: { field: "createdDate", direction: "desc" }
   });
   const customerIds = Array.from(
     new Set(
@@ -1623,9 +1626,12 @@ const createOrUpdateInvoice = authMiddleware.input(createOrUpdateInvoiceInput).h
           });
         }
         if (unit.invoiceItemId != null) {
-          throw new ORPCError("BAD_REQUEST", {
-            message: "این زیرمحصول قبلاً در یک فاکتور دیگر استفاده شده است"
-          });
+          const linkedItem = await tx.select({ kind: invoiceItems.kind }).from(invoiceItems).where(eq(invoiceItems.id, unit.invoiceItemId)).get();
+          if (linkedItem?.kind === "sell") {
+            throw new ORPCError("BAD_REQUEST", {
+              message: "این زیرمحصول قبلاً در یک فاکتور دیگر استفاده شده است"
+            });
+          }
         }
         await tx.update(productItems).set({
           invoiceItemId: invItem.id,
@@ -1732,7 +1738,7 @@ const createOrUpdateInvoice = authMiddleware.input(createOrUpdateInvoiceInput).h
         return -paid2;
       return 0;
     };
-    if (originalInvoice && originalInvoice.bankId != null) {
+    if (originalInvoice && originalInvoice.status === "paid" && originalInvoice.bankId != null) {
       const previousRepairConsumable = originalInvoice.type === "repair" ? Boolean(originalInvoice.repairIsConsumable) : false;
       const previousSigned = computeSignedAmount(
         originalInvoice.type,
@@ -1746,7 +1752,7 @@ const createOrUpdateInvoice = authMiddleware.input(createOrUpdateInvoiceInput).h
         );
       }
     }
-    if (savedInvoice.bankId != null) {
+    if (savedInvoice.status === "paid" && savedInvoice.bankId != null) {
       const repairConsumable = savedInvoice.type === "repair" ? input.repairIsConsumable !== void 0 ? input.repairIsConsumable : Boolean(savedInvoice.repairIsConsumable) : false;
       const newSigned = computeSignedAmount(
         savedInvoice.type,
@@ -1826,7 +1832,7 @@ const cancelInvoice = authMiddleware.input(z.object({
       }
     }
     const paidAmount = invoice.paidAmount ?? 0;
-    if (paidAmount > 0 && invoice.bankId != null) {
+    if (invoice.status === "paid" && paidAmount > 0 && invoice.bankId != null) {
       const bank = await tx.select().from(banks$1).where(eq(banks$1.id, invoice.bankId)).get();
       if (bank) {
         const wasExpense = invoice.type === "buy" || invoice.type === "repair" && Boolean(invoice.repairIsConsumable);
@@ -2029,6 +2035,25 @@ const getProductStats = authMiddleware.input(z.object({
     eq(invoiceItems.productId, input.id),
     eq(invoiceItems.kind, "sell")
   )).groupBy(customers$1.id).orderBy(desc(totalAmount));
+  let unitCountInStock = 0;
+  let inventoryValue = 0;
+  if (product.hasSubProducts) {
+    const unitAgg = await db.select({
+      count: sql`count(*)`.as("count"),
+      value: sql`coalesce(sum(${productItems.price}), 0)`.as("value")
+    }).from(productItems).leftJoin(invoiceItems, eq(productItems.invoiceItemId, invoiceItems.id)).where(
+      and(
+        eq(productItems.productId, input.id),
+        eq(productItems.status, "in_stock"),
+        or(
+          sql`${productItems.invoiceItemId} IS NULL`,
+          ne(invoiceItems.kind, "sell")
+        )
+      )
+    ).get();
+    unitCountInStock = Number(unitAgg?.count ?? 0);
+    inventoryValue = Number(unitAgg?.value ?? 0);
+  }
   return {
     success: true,
     product,
@@ -2036,7 +2061,9 @@ const getProductStats = authMiddleware.input(z.object({
       soldQty: sellAgg?.soldQty ?? 0,
       soldAmount: sellAgg?.soldAmount ?? 0,
       boughtQty: buyAgg?.boughtQty ?? 0,
-      boughtAmount: buyAgg?.boughtAmount ?? 0
+      boughtAmount: buyAgg?.boughtAmount ?? 0,
+      unitCountInStock,
+      inventoryValue
     },
     customers: customerRows
   };
@@ -2046,19 +2073,30 @@ const getProductUnits = authMiddleware.input(z.object({
   /**
    * When true, only return units that are currently available for sale/use:
    * - status = 'in_stock'
-   * - invoiceItemId IS NULL (not attached to any invoice item)
+   * - not sold: either invoiceItemId IS NULL (e.g. manually added) or linked to a *buy* invoice item (came from buy)
    */
-  onlyAvailable: z.boolean().optional().default(false)
+  onlyAvailable: z.boolean().optional().default(false),
+  /** Search in serialNumber and description (API-side, use with debounce on client). */
+  search: z.string().trim().min(1).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(10)
 })).handler(async ({ input }) => {
-  let condition = eq(productItems.productId, input.productId);
-  if (input.onlyAvailable) {
-    condition = and(
-      condition,
-      eq(productItems.status, "in_stock"),
-      sql`${productItems.invoiceItemId} IS NULL`
-    );
-  }
-  const items = await db.select({
+  const baseCondition = eq(productItems.productId, input.productId);
+  const withAvailability = input.onlyAvailable ? and(
+    baseCondition,
+    eq(productItems.status, "in_stock"),
+    or(
+      sql`${productItems.invoiceItemId} IS NULL`,
+      ne(invoiceItems.kind, "sell")
+    )
+  ) : baseCondition;
+  const searchTerm = input.search?.trim();
+  const searchCondition = searchTerm ? or(
+    like(productItems.serialNumber, `%${searchTerm}%`),
+    like(productItems.description, `%${searchTerm}%`)
+  ) : void 0;
+  const whereClause = searchCondition ? and(withAvailability, searchCondition) : withAvailability;
+  const baseQuery = db.select({
     id: productItems.id,
     productId: productItems.productId,
     serialNumber: productItems.serialNumber,
@@ -2066,11 +2104,32 @@ const getProductUnits = authMiddleware.input(z.object({
     description: productItems.description,
     invoiceItemId: productItems.invoiceItemId,
     createdAt: productItems.createdAt,
-    updatedAt: productItems.updatedAt
-  }).from(productItems).where(condition).orderBy(desc(productItems.id));
+    updatedAt: productItems.updatedAt,
+    linkedItemKind: invoiceItems.kind
+  }).from(productItems).leftJoin(invoiceItems, eq(productItems.invoiceItemId, invoiceItems.id)).where(whereClause).orderBy(desc(productItems.id));
+  const usePagination = !input.onlyAvailable;
+  const [rows, countResult] = await Promise.all([
+    usePagination ? baseQuery.limit(input.pageSize).offset((input.page - 1) * input.pageSize) : baseQuery,
+    usePagination ? db.select({ total: sql`count(*)` }).from(productItems).leftJoin(invoiceItems, eq(productItems.invoiceItemId, invoiceItems.id)).where(whereClause).get() : Promise.resolve(null)
+  ]);
+  const total = usePagination ? Number(countResult?.total ?? 0) : rows.length;
+  const totalPages = usePagination ? Math.max(1, Math.ceil(total / input.pageSize)) : 1;
+  const items = rows.map((row) => {
+    const { linkedItemKind, ...rest } = row;
+    return {
+      ...rest,
+      isSold: linkedItemKind === "sell"
+    };
+  });
   return {
     success: true,
-    items
+    items,
+    pagination: {
+      page: input.page,
+      pageSize: input.pageSize,
+      total,
+      totalPages
+    }
   };
 });
 const createOrUpdateProductUnit = authMiddleware.input(z.object({
@@ -2170,20 +2229,33 @@ const bulkUpdatePrices = authMiddleware.input(z.object({
     conditions.push(eq(products$1.category, input.category));
   }
   const where = conditions.length > 0 ? and(...conditions) : void 0;
-  const list = await db.select({ id: products$1.id, price: products$1.price }).from(products$1).where(where);
+  const list = await db.select({
+    id: products$1.id,
+    price: products$1.price,
+    hasSubProducts: products$1.hasSubProducts
+  }).from(products$1).where(where);
   if (list.length === 0) {
     throw new ORPCError("BAD_REQUEST", { message: "هیچ محصولی برای به‌روزرسانی یافت نشد." });
   }
-  let updated = 0;
-  for (const row of list) {
-    const currentPrice = row.price ?? 0;
+  const computeNewPrice = (currentPrice) => {
     const delta = input.mode === "percent" ? Math.round(currentPrice * input.value / 100) : input.value;
-    const newPrice = Math.max(
+    return Math.max(
       0,
       input.direction === "increase" ? currentPrice + delta : currentPrice - delta
     );
-    await db.update(products$1).set({ price: newPrice }).where(eq(products$1.id, row.id));
+  };
+  let updated = 0;
+  for (const row of list) {
+    const newProductPrice = computeNewPrice(row.price ?? 0);
+    await db.update(products$1).set({ price: newProductPrice }).where(eq(products$1.id, row.id));
     updated += 1;
+    if (row.hasSubProducts) {
+      const units = await db.select({ id: productItems.id, price: productItems.price }).from(productItems).where(eq(productItems.productId, row.id));
+      for (const unit of units) {
+        const newUnitPrice = computeNewPrice(unit.price ?? 0);
+        await db.update(productItems).set({ price: newUnitPrice }).where(eq(productItems.id, unit.id));
+      }
+    }
   }
   return {
     success: true,

@@ -1,5 +1,5 @@
 import { ORPCError } from '@orpc/server'
-import { and, desc, eq, inArray, like, ne, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, like, ne, or, sql } from 'drizzle-orm'
 import z from 'zod'
 import { authMiddleware } from '@/server/api/middleware'
 import { db } from '@/server/db'
@@ -281,6 +281,31 @@ const getProductStats = authMiddleware
       .groupBy(customers.id)
       .orderBy(desc(totalAmount))
 
+    let unitCountInStock = 0
+    let inventoryValue = 0
+    if ((product as any).hasSubProducts) {
+      const unitAgg = await db
+        .select({
+          count: sql<number>`count(*)`.as('count'),
+          value: sql<number>`coalesce(sum(${productItems.price}), 0)`.as('value'),
+        })
+        .from(productItems)
+        .leftJoin(invoiceItems, eq(productItems.invoiceItemId, invoiceItems.id))
+        .where(
+          and(
+            eq(productItems.productId, input.id),
+            eq(productItems.status, 'in_stock'),
+            or(
+              sql`${productItems.invoiceItemId} IS NULL`,
+              ne(invoiceItems.kind, 'sell'),
+            ),
+          ),
+        )
+        .get()
+      unitCountInStock = Number(unitAgg?.count ?? 0)
+      inventoryValue = Number(unitAgg?.value ?? 0)
+    }
+
     return {
       success: true,
       product,
@@ -289,6 +314,8 @@ const getProductStats = authMiddleware
         soldAmount: sellAgg?.soldAmount ?? 0,
         boughtQty: buyAgg?.boughtQty ?? 0,
         boughtAmount: buyAgg?.boughtAmount ?? 0,
+        unitCountInStock,
+        inventoryValue,
       },
       customers: customerRows,
     }
@@ -300,21 +327,39 @@ const getProductUnits = authMiddleware
     /**
      * When true, only return units that are currently available for sale/use:
      * - status = 'in_stock'
-     * - invoiceItemId IS NULL (not attached to any invoice item)
+     * - not sold: either invoiceItemId IS NULL (e.g. manually added) or linked to a *buy* invoice item (came from buy)
      */
     onlyAvailable: z.boolean().optional().default(false),
+    /** Search in serialNumber and description (API-side, use with debounce on client). */
+    search: z.string().trim().min(1).optional(),
+    page: z.coerce.number().int().min(1).default(1),
+    pageSize: z.coerce.number().int().min(1).max(100).default(10),
   }))
   .handler(async ({ input }) => {
-    let condition: any = eq(productItems.productId, input.productId)
-    if (input.onlyAvailable) {
-      condition = and(
-        condition,
-        eq(productItems.status, 'in_stock'),
-        sql`${productItems.invoiceItemId} IS NULL`,
-      )
-    }
+    const baseCondition = eq(productItems.productId, input.productId)
+    const withAvailability = input.onlyAvailable
+      ? and(
+          baseCondition,
+          eq(productItems.status, 'in_stock'),
+          or(
+            sql`${productItems.invoiceItemId} IS NULL`,
+            ne(invoiceItems.kind, 'sell'),
+          ),
+        )
+      : baseCondition
 
-    const items = await db
+    const searchTerm = input.search?.trim()
+    const searchCondition = searchTerm
+      ? or(
+          like(productItems.serialNumber, `%${searchTerm}%`),
+          like(productItems.description, `%${searchTerm}%`),
+        )
+      : undefined
+    const whereClause = searchCondition
+      ? and(withAvailability, searchCondition)
+      : withAvailability
+
+    const baseQuery = db
       .select({
         id: productItems.id,
         productId: productItems.productId,
@@ -324,14 +369,49 @@ const getProductUnits = authMiddleware
         invoiceItemId: productItems.invoiceItemId,
         createdAt: productItems.createdAt,
         updatedAt: productItems.updatedAt,
+        linkedItemKind: invoiceItems.kind,
       })
       .from(productItems)
-      .where(condition)
+      .leftJoin(invoiceItems, eq(productItems.invoiceItemId, invoiceItems.id))
+      .where(whereClause)
       .orderBy(desc(productItems.id))
+
+    // When onlyAvailable (e.g. sell form dropdown), return all matching units without pagination.
+    const usePagination = !input.onlyAvailable
+    const [rows, countResult] = await Promise.all([
+      usePagination
+        ? baseQuery.limit(input.pageSize).offset((input.page - 1) * input.pageSize)
+        : baseQuery,
+      usePagination
+        ? db
+            .select({ total: sql<number>`count(*)` })
+            .from(productItems)
+            .leftJoin(invoiceItems, eq(productItems.invoiceItemId, invoiceItems.id))
+            .where(whereClause)
+            .get()
+        : Promise.resolve(null),
+    ])
+
+    const total = usePagination ? Number(countResult?.total ?? 0) : rows.length
+    const totalPages = usePagination ? Math.max(1, Math.ceil(total / input.pageSize)) : 1
+
+    const items = rows.map((row) => {
+      const { linkedItemKind, ...rest } = row
+      return {
+        ...rest,
+        isSold: linkedItemKind === 'sell',
+      }
+    })
 
     return {
       success: true,
       items,
+      pagination: {
+        page: input.page,
+        pageSize: input.pageSize,
+        total,
+        totalPages,
+      },
     }
   })
 
@@ -491,7 +571,11 @@ const bulkUpdatePrices = authMiddleware
     const where = conditions.length > 0 ? and(...conditions) : undefined
 
     const list = await db
-      .select({ id: products.id, price: products.price })
+      .select({
+        id: products.id,
+        price: products.price,
+        hasSubProducts: products.hasSubProducts,
+      })
       .from(products)
       .where(where)
 
@@ -499,21 +583,39 @@ const bulkUpdatePrices = authMiddleware
       throw new ORPCError('BAD_REQUEST', { message: 'هیچ محصولی برای به‌روزرسانی یافت نشد.' })
     }
 
-    let updated = 0
-    for (const row of list) {
-      const currentPrice = row.price ?? 0
+    const computeNewPrice = (currentPrice: number) => {
       const delta = input.mode === 'percent'
         ? Math.round((currentPrice * input.value) / 100)
         : input.value
-      const newPrice = Math.max(
+      return Math.max(
         0,
         input.direction === 'increase' ? currentPrice + delta : currentPrice - delta,
       )
+    }
+
+    let updated = 0
+    for (const row of list) {
+      const newProductPrice = computeNewPrice(row.price ?? 0)
       await db
         .update(products)
-        .set({ price: newPrice })
+        .set({ price: newProductPrice })
         .where(eq(products.id, row.id))
       updated += 1
+
+      // For products with sub-products, also update each unit's price (sub-products table).
+      if (row.hasSubProducts) {
+        const units = await db
+          .select({ id: productItems.id, price: productItems.price })
+          .from(productItems)
+          .where(eq(productItems.productId, row.id))
+        for (const unit of units) {
+          const newUnitPrice = computeNewPrice(unit.price ?? 0)
+          await db
+            .update(productItems)
+            .set({ price: newUnitPrice })
+            .where(eq(productItems.id, unit.id))
+        }
+      }
     }
 
     return {

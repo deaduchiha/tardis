@@ -42,7 +42,7 @@ function getColumns(banks: IBank[]): ColumnDef<IInvoice>[] {
       accessorKey: 'id',
       header: '#',
       cell: ({ row }) => (
-        <div className="text-center text-xs">
+        <div className="text-right text-xs">
           {row.getValue('id')}
         </div>
       ),
@@ -208,7 +208,7 @@ function Invoices() {
       input: {
         page: pagination.pageIndex + 1,
         pageSize: pagination.pageSize,
-        sort: { field: 'id', direction: 'desc' },
+        sort: { field: 'createdDate', direction: 'desc' },
         search: searchTerm.trim() || undefined,
         filters,
       },

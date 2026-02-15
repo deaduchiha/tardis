@@ -1,10 +1,11 @@
+import type { OnChangeFn, PaginationState } from '@tanstack/react-table'
+import type { ProductUnitRow } from './product-units-table'
 import type { ApiClientOutputs } from '@/server/api/client'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { toast } from 'sonner'
 import { formatRial, getProductCategoryLabel } from '@/components/dashboard/analytics/parts/utils'
-import DeleteDialog from '@/components/delete-dialog'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import {
@@ -14,9 +15,10 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { Input } from '@/components/ui/input'
 import { apiClient } from '@/server/api/client'
 import { ProductUnitForm } from './product-unit-form'
+import { ProductUnitsTable } from './product-units-table'
 
 type ProductStats = ApiClientOutputs['products']['getProductStats']
 type Product = ProductStats['product']
@@ -42,6 +44,16 @@ function ProductDetailPage() {
   const product = statsData?.product as Product | undefined
   const totals = statsData?.totals
 
+  const [unitsSearch, setUnitsSearch] = useState('')
+  const [debouncedUnitsSearch, setDebouncedUnitsSearch] = useState('')
+  const [unitsPage, setUnitsPage] = useState(1)
+  const [unitsPageSize, setUnitsPageSize] = useState(10)
+
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedUnitsSearch(unitsSearch.trim()), 300)
+    return () => clearTimeout(t)
+  }, [unitsSearch])
+
   const {
     data: unitsData,
     isLoading: isLoadingUnits,
@@ -49,7 +61,12 @@ function ProductDetailPage() {
   } = useQuery(
     productId
       ? apiClient.products.getProductUnits.queryOptions({
-          input: { productId },
+          input: {
+            productId,
+            search: debouncedUnitsSearch || undefined,
+            page: unitsPage,
+            pageSize: unitsPageSize,
+          },
         })
       : {
           queryKey: ['products', 'units', 'invalid'],
@@ -58,13 +75,27 @@ function ProductDetailPage() {
         },
   )
 
-  const units = (unitsData?.items ?? []) as ProductUnit[]
-  const inStockUnits = units.filter(u => u.invoiceItemId == null)
-  const unitCountInStock = inStockUnits.length
-  const inventoryValue = inStockUnits.reduce((sum, u) => sum + (u.price ?? 0), 0)
+  const units = (unitsData?.items ?? []) as (ProductUnit & { isSold?: boolean })[]
+  const unitsPagination = unitsData?.pagination
+  const unitCountInStock = totals?.unitCountInStock ?? 0
+  const inventoryValue = totals?.inventoryValue ?? 0
+
+  const tablePagination: PaginationState = {
+    pageIndex: unitsPage - 1,
+    pageSize: unitsPageSize,
+  }
+  const handleTablePaginationChange: OnChangeFn<PaginationState> = (updaterOrValue) => {
+    const next = typeof updaterOrValue === 'function'
+      ? updaterOrValue(tablePagination)
+      : updaterOrValue
+    if (next) {
+      setUnitsPage(next.pageIndex + 1)
+      setUnitsPageSize(next.pageSize)
+    }
+  }
 
   const [unitDialogOpen, setUnitDialogOpen] = useState(false)
-  const [editingUnit, setEditingUnit] = useState<ProductUnit | null>(null)
+  const [editingUnit, setEditingUnit] = useState<ProductUnitRow | null>(null)
 
   const deleteUnitMutation = useMutation(
     apiClient.products.deleteProductUnit.mutationOptions({
@@ -237,7 +268,7 @@ function ProductDetailPage() {
                   </DialogHeader>
                   <ProductUnitForm
                     productId={productId}
-                    unit={editingUnit}
+                    unit={editingUnit as ProductUnit}
                     onSuccess={() => {
                       setUnitDialogOpen(false)
                       setEditingUnit(null)
@@ -253,102 +284,38 @@ function ProductDetailPage() {
             )}
           </div>
         </CardHeader>
-        <CardContent>
-          {isLoadingUnits && (
-            <p className="text-xs text-muted-foreground">در حال بارگذاری زیرمحصول‌ها...</p>
+        <CardContent className="space-y-3">
+          {product && product.hasSubProducts && productId && (
+            <div className="flex flex-wrap items-center gap-2">
+              <Input
+                type="search"
+                placeholder="جستجو بر اساس سریال یا توضیحات..."
+                value={unitsSearch}
+                onChange={(e) => {
+                  setUnitsSearch(e.target.value)
+                  setUnitsPage(1)
+                }}
+                className="max-w-xs text-right"
+                aria-label="جستجو زیرمحصول‌ها"
+              />
+            </div>
           )}
-          {!isLoadingUnits && units.length === 0 && (
-            <p className="text-xs text-muted-foreground">
-              هنوز هیچ زیرمحصول/سریالی برای این محصول ثبت نشده است.
-            </p>
-          )}
-          {units.length > 0 && (
-            <Table className="border" dir="rtl">
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="text-right text-[11px]">شماره سریال</TableHead>
-                  <TableHead className="text-right text-[11px]">وضعیت</TableHead>
-                  <TableHead className="text-right text-[11px]">قیمت</TableHead>
-                  <TableHead className="text-right text-[11px]">توضیحات</TableHead>
-                  <TableHead className="text-right text-[11px]">عملیات</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {units.map((u) => {
-                  const isSold = u.invoiceItemId != null
-                  return (
-                    <TableRow
-                      key={u.id}
-                      className={isSold ? 'bg-muted/30 text-muted-foreground' : undefined}
-                    >
-                      <TableCell className="text-right text-xs font-arad-en">
-                        {u.serialNumber ?? '-'}
-                      </TableCell>
-                      <TableCell className="text-right text-xs">
-                        {isSold
-                          ? (
-                              <span className="inline-flex items-center rounded-md bg-destructive/10 px-2 py-0.5 text-[11px] font-medium text-destructive">
-                                فروخته شده
-                              </span>
-                            )
-                          : (
-                              <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
-                                در انبار
-                              </span>
-                            )}
-                      </TableCell>
-                      <TableCell className="text-right text-xs">
-                        {formatRial(u.price)}
-                        {' '}
-                        <span className="text-[11px] text-muted-foreground">تومان</span>
-                      </TableCell>
-                      <TableCell className="text-right text-xs">
-                        {u.description ?? '-'}
-                      </TableCell>
-                      <TableCell className="text-right text-xs">
-                        <div className="flex items-center gap-2">
-                          {isSold
-                            ? (
-                                <span className="text-[11px] text-muted-foreground">—</span>
-                              )
-                            : (
-                                <>
-                                  <Button
-                                    type="button"
-                                    size="xs"
-                                    variant="outline"
-                                    onClick={() => {
-                                      setEditingUnit(u)
-                                      setUnitDialogOpen(true)
-                                    }}
-                                  >
-                                    ویرایش
-                                  </Button>
-                                  <DeleteDialog
-                                    title="حذف زیرمحصول"
-                                    description={() => (
-                                      <span>
-                                        آیا از حذف این زیرمحصول
-                                        {' '}
-                                        <strong>{u.serialNumber ?? `#${u.id}`}</strong>
-                                        {' '}
-                                        مطمئن هستید؟
-                                      </span>
-                                    )}
-                                    isPending={deleteUnitMutation.isPending}
-                                    onConfirm={() => {
-                                      deleteUnitMutation.mutate({ id: u.id })
-                                    }}
-                                  />
-                                </>
-                              )}
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  )
-                })}
-              </TableBody>
-            </Table>
+          {product && product.hasSubProducts && productId && (
+            <ProductUnitsTable
+              units={units as ProductUnitRow[]}
+              isLoading={isLoadingUnits}
+              pageCount={unitsPagination?.totalPages ?? 1}
+              rowCount={unitsPagination?.total ?? 0}
+              pagination={tablePagination}
+              onPaginationChange={handleTablePaginationChange}
+              onEditUnit={(u) => {
+                setEditingUnit(u)
+                setUnitDialogOpen(true)
+              }}
+              onDeleteUnit={id => deleteUnitMutation.mutate({ id })}
+              deleteMutationIsPending={deleteUnitMutation.isPending}
+              emptyMessage={debouncedUnitsSearch ? 'نتیجه‌ای یافت نشد.' : undefined}
+            />
           )}
         </CardContent>
       </Card>

@@ -8,57 +8,30 @@ interface AnalyticsKpiCardsProps {
   totalOutstanding: number
 }
 
-export function AnalyticsKpiCards(props: AnalyticsKpiCardsProps) {
-  const {
-    totalAmount,
-    totalDiscount,
-    totalPaid,
-    totalOutstanding,
-  } = props
+const kpiCards = [
+  { key: 'totalAmount' as const, title: 'مجموع مبلغ فاکتورها', className: 'border-primary/20' },
+  { key: 'totalDiscount' as const, title: 'مجموع تخفیف', className: '' },
+  { key: 'totalPaid' as const, title: 'مجموع دریافت‌شده', className: 'border-emerald-500/20' },
+  { key: 'totalOutstanding' as const, title: 'مجموع مانده پرداخت', className: 'border-amber-500/20' },
+]
 
+export function AnalyticsKpiCards(props: AnalyticsKpiCardsProps) {
   return (
-    <div className="grid gap-3 md:grid-cols-4">
-      <Card size="sm" className="shadow-sm">
-        <CardHeader>
-          <CardTitle>مجموع مبلغ فاکتورها</CardTitle>
-        </CardHeader>
-        <CardContent className="text-xl font-bold text-right">
-          {formatRial(totalAmount)}
-          {' '}
-          <span className="text-[10px] text-muted-foreground">تومان</span>
-        </CardContent>
-      </Card>
-      <Card size="sm" className="shadow-sm">
-        <CardHeader>
-          <CardTitle>مجموع تخفیف</CardTitle>
-        </CardHeader>
-        <CardContent className="text-xl font-bold text-right">
-          {formatRial(totalDiscount)}
-          {' '}
-          <span className="text-[10px] text-muted-foreground">تومان</span>
-        </CardContent>
-      </Card>
-      <Card size="sm" className="shadow-sm">
-        <CardHeader>
-          <CardTitle>مجموع دریافت‌شده</CardTitle>
-        </CardHeader>
-        <CardContent className="text-xl font-bold text-right">
-          {formatRial(totalPaid)}
-          {' '}
-          <span className="text-[10px] text-muted-foreground">تومان</span>
-        </CardContent>
-      </Card>
-      <Card size="sm" className="shadow-sm">
-        <CardHeader>
-          <CardTitle>مجموع مانده پرداخت</CardTitle>
-        </CardHeader>
-        <CardContent className="text-xl font-bold text-right">
-          {formatRial(totalOutstanding)}
-          {' '}
-          <span className="text-[10px] text-muted-foreground">تومان</span>
-        </CardContent>
-      </Card>
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {kpiCards.map(({ key, title, className }) => (
+        <Card key={key} className={`shadow-sm transition-shadow hover:shadow-md ${className}`}>
+          <CardHeader className="pb-1">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              {title}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="text-2xl font-bold tabular-nums text-right">
+            {formatRial(props[key])}
+            {' '}
+            <span className="text-xs font-normal text-muted-foreground">تومان</span>
+          </CardContent>
+        </Card>
+      ))}
     </div>
   )
 }
-

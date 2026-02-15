@@ -1,4 +1,7 @@
+import type { ChartConfig } from '@/components/ui/chart'
+import { Bar, BarChart, XAxis, YAxis } from 'recharts'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart'
 import { formatRial, getProductCategoryLabel } from './utils'
 
 export interface CategoryTotalsData {
@@ -15,31 +18,46 @@ interface AnalyticsCategoryTotalsProps {
 
 const CATEGORY_KEYS = ['secondHand', 'new', 'accessory'] as const
 
+const categoryChartConfig = {
+  value: { label: 'ارزش موجودی', color: 'var(--chart-1)' },
+  secondHand: { label: 'دست دوم', color: 'var(--chart-1)' },
+  new: { label: 'نو', color: 'var(--chart-2)' },
+  accessory: { label: 'لوازم جانبی', color: 'var(--chart-3)' },
+} satisfies ChartConfig
+
 export function AnalyticsCategoryTotals({ loading, byCategory }: AnalyticsCategoryTotalsProps) {
+  const data = byCategory ?? { secondHand: 0, new: 0, accessory: 0, total: 0 }
+  const chartData = CATEGORY_KEYS.map(cat => ({
+    name: getProductCategoryLabel(cat),
+    value: data[cat],
+    key: cat,
+  }))
+  const hasAnyValue = chartData.some(d => d.value > 0)
+
   if (loading) {
     return (
-      <Card size="sm" className="shadow-sm">
+      <Card className="shadow-sm">
         <CardHeader>
-          <CardTitle>ارزش موجودی به تفکیک دسته محصول</CardTitle>
+          <CardTitle className="text-base">ارزش موجودی به تفکیک دسته محصول</CardTitle>
         </CardHeader>
         <CardContent>
-          <p className="text-sm text-muted-foreground">در حال بارگذاری...</p>
+          <div className="flex h-[220px] items-center justify-center rounded-lg border border-dashed bg-muted/20">
+            <p className="text-sm text-muted-foreground">در حال بارگذاری...</p>
+          </div>
         </CardContent>
       </Card>
     )
   }
 
-  const data = byCategory ?? { secondHand: 0, new: 0, accessory: 0, total: 0 }
-
   return (
-    <Card size="sm" className="shadow-sm">
+    <Card className="shadow-sm">
       <CardHeader>
-        <CardTitle>ارزش موجودی به تفکیک دسته محصول</CardTitle>
+        <CardTitle className="text-base">ارزش موجودی به تفکیک دسته محصول</CardTitle>
         <p className="text-xs text-muted-foreground">
           مجموع ارزش فعلی موجودی انبار (قیمت × تعداد یا جمع واحدهای در انبار)
         </p>
       </CardHeader>
-      <CardContent>
+      <CardContent className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-3">
           {CATEGORY_KEYS.map(cat => (
             <div
@@ -57,7 +75,25 @@ export function AnalyticsCategoryTotals({ loading, byCategory }: AnalyticsCatego
             </div>
           ))}
         </div>
-        <div className="mt-3 border-t pt-3 text-right">
+        {hasAnyValue
+          ? (
+              <ChartContainer config={categoryChartConfig} className="h-[200px] w-full">
+                <BarChart data={chartData} margin={{ left: 8, right: 8 }}>
+                  <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+                  <YAxis tickFormatter={v => formatRial(v)} tick={{ fontSize: 11 }} width={72} />
+                  <ChartTooltip
+                    content={(
+                      <ChartTooltipContent
+                        formatter={value => `${formatRial(Number(value))} تومان`}
+                      />
+                    )}
+                  />
+                  <Bar dataKey="value" fill="var(--color-value)" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ChartContainer>
+            )
+          : null}
+        <div className="border-t pt-3 text-right">
           <p className="text-xs text-muted-foreground">جمع کل</p>
           <p className="text-xl font-bold">
             {formatRial(data.total)}

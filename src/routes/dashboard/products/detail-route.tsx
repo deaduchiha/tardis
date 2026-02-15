@@ -59,8 +59,9 @@ function ProductDetailPage() {
   )
 
   const units = (unitsData?.items ?? []) as ProductUnit[]
-  const unitCountInStock = units.length
-  const inventoryValue = units.reduce((sum, u) => sum + (u.price ?? 0), 0)
+  const inStockUnits = units.filter(u => u.invoiceItemId == null)
+  const unitCountInStock = inStockUnits.length
+  const inventoryValue = inStockUnits.reduce((sum, u) => sum + (u.price ?? 0), 0)
 
   const [unitDialogOpen, setUnitDialogOpen] = useState(false)
   const [editingUnit, setEditingUnit] = useState<ProductUnit | null>(null)
@@ -266,58 +267,86 @@ function ProductDetailPage() {
               <TableHeader>
                 <TableRow>
                   <TableHead className="text-right text-[11px]">شماره سریال</TableHead>
+                  <TableHead className="text-right text-[11px]">وضعیت</TableHead>
                   <TableHead className="text-right text-[11px]">قیمت</TableHead>
                   <TableHead className="text-right text-[11px]">توضیحات</TableHead>
                   <TableHead className="text-right text-[11px]">عملیات</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {units.map(u => (
-                  <TableRow key={u.id}>
-                    <TableCell className="text-right text-xs font-arad-en">
-                      {u.serialNumber ?? '-'}
-                    </TableCell>
-                    <TableCell className="text-right text-xs">
-                      {formatRial(u.price)}
-                      {' '}
-                      <span className="text-[11px] text-muted-foreground">تومان</span>
-                    </TableCell>
-                    <TableCell className="text-right text-xs">
-                      {u.description ?? '-'}
-                    </TableCell>
-                    <TableCell className="text-right text-xs">
-                      <div className="flex items-center gap-2">
-                        <Button
-                          type="button"
-                          size="xs"
-                          variant="outline"
-                          onClick={() => {
-                            setEditingUnit(u)
-                            setUnitDialogOpen(true)
-                          }}
-                        >
-                          ویرایش
-                        </Button>
-                        <DeleteDialog
-                          title="حذف زیرمحصول"
-                          description={() => (
-                            <span>
-                              آیا از حذف این زیرمحصول
-                              {' '}
-                              <strong>{u.serialNumber ?? `#${u.id}`}</strong>
-                              {' '}
-                              مطمئن هستید؟
-                            </span>
-                          )}
-                          isPending={deleteUnitMutation.isPending}
-                          onConfirm={() => {
-                            deleteUnitMutation.mutate({ id: u.id })
-                          }}
-                        />
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
+                {units.map((u) => {
+                  const isSold = u.invoiceItemId != null
+                  return (
+                    <TableRow
+                      key={u.id}
+                      className={isSold ? 'bg-muted/30 text-muted-foreground' : undefined}
+                    >
+                      <TableCell className="text-right text-xs font-arad-en">
+                        {u.serialNumber ?? '-'}
+                      </TableCell>
+                      <TableCell className="text-right text-xs">
+                        {isSold
+                          ? (
+                              <span className="inline-flex items-center rounded-md bg-destructive/10 px-2 py-0.5 text-[11px] font-medium text-destructive">
+                                فروخته شده
+                              </span>
+                            )
+                          : (
+                              <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
+                                در انبار
+                              </span>
+                            )}
+                      </TableCell>
+                      <TableCell className="text-right text-xs">
+                        {formatRial(u.price)}
+                        {' '}
+                        <span className="text-[11px] text-muted-foreground">تومان</span>
+                      </TableCell>
+                      <TableCell className="text-right text-xs">
+                        {u.description ?? '-'}
+                      </TableCell>
+                      <TableCell className="text-right text-xs">
+                        <div className="flex items-center gap-2">
+                          {isSold
+                            ? (
+                                <span className="text-[11px] text-muted-foreground">—</span>
+                              )
+                            : (
+                                <>
+                                  <Button
+                                    type="button"
+                                    size="xs"
+                                    variant="outline"
+                                    onClick={() => {
+                                      setEditingUnit(u)
+                                      setUnitDialogOpen(true)
+                                    }}
+                                  >
+                                    ویرایش
+                                  </Button>
+                                  <DeleteDialog
+                                    title="حذف زیرمحصول"
+                                    description={() => (
+                                      <span>
+                                        آیا از حذف این زیرمحصول
+                                        {' '}
+                                        <strong>{u.serialNumber ?? `#${u.id}`}</strong>
+                                        {' '}
+                                        مطمئن هستید؟
+                                      </span>
+                                    )}
+                                    isPending={deleteUnitMutation.isPending}
+                                    onConfirm={() => {
+                                      deleteUnitMutation.mutate({ id: u.id })
+                                    }}
+                                  />
+                                </>
+                              )}
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  )
+                })}
               </TableBody>
             </Table>
           )}

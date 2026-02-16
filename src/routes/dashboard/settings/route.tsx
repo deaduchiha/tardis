@@ -1,4 +1,5 @@
 import DashboardTitle from '@/components/dashboard-title'
+import Backup from '@/components/dashboard/settings/backup'
 import Currency from '@/components/dashboard/settings/currency'
 
 function Settings() {
@@ -10,6 +11,7 @@ function Settings() {
       />
 
       <Currency />
+      <Backup />
     </>
   )
 }

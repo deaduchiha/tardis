@@ -1,9 +1,9 @@
-import path, { join as join$1 } from "node:path";
+import path, { join as join$1, basename } from "node:path";
 import { electronApp, optimizer, is } from "@electron-toolkit/utils";
 import { os, ORPCError, onError, ValidationError } from "@orpc/server";
 import { RPCHandler } from "@orpc/server/message-port";
 import { RequestHeadersPlugin } from "@orpc/server/plugins";
-import { app, ipcMain, BrowserWindow, shell } from "electron";
+import { dialog, app, ipcMain, BrowserWindow, shell } from "electron";
 import z from "zod";
 import require$$0, { join } from "path";
 import { relations, eq, getTableColumns, and, sql, desc, or, gte, lte, ne, like, asc, inArray } from "drizzle-orm";
@@ -15,6 +15,7 @@ import { customType, sqliteTable, integer, text } from "drizzle-orm/sqlite-core"
 import { randomBytes, scryptSync } from "node:crypto";
 import fs from "node:fs";
 import require$$1 from "os";
+import fs$1 from "node:fs/promises";
 import * as cheerio from "cheerio";
 import __cjs_mod__ from "node:module";
 const __filename = import.meta.filename;
@@ -792,6 +793,117 @@ const analytics = {
   getBankAnalytics,
   getCategoryTotals,
   getInventoryValueByCategory
+};
+function formatTimestamp() {
+  const now = /* @__PURE__ */ new Date();
+  const pad = (value) => value.toString().padStart(2, "0");
+  const year = now.getFullYear();
+  const month = pad(now.getMonth() + 1);
+  const day = pad(now.getDate());
+  const hour = pad(now.getHours());
+  const minute = pad(now.getMinutes());
+  const second = pad(now.getSeconds());
+  return `${year}-${month}-${day}_${hour}-${minute}-${second}`;
+}
+const pickBackupDirectory = authMiddleware.handler(async () => {
+  try {
+    const result = await dialog.showOpenDialog({
+      title: "انتخاب پوشه برای ذخیره پشتیبان‌ها",
+      properties: ["openDirectory", "createDirectory"]
+    });
+    if (result.canceled || !result.filePaths[0]) {
+      return {
+        success: false,
+        canceled: true
+      };
+    }
+    const baseDir = result.filePaths[0];
+    return {
+      success: true,
+      canceled: false,
+      baseDir
+    };
+  } catch (err) {
+    logError("Pick backup directory failed", err);
+    throw new ORPCError("INTERNAL_SERVER_ERROR", {
+      message: "انتخاب پوشهٔ پشتیبان‌گیری با خطا مواجه شد"
+    });
+  }
+});
+const backupDatabase = authMiddleware.input(z.object({
+  baseDir: z.string().min(1)
+})).handler(async ({ input }) => {
+  const dbPath = getDbPaths();
+  try {
+    const timestamp = formatTimestamp();
+    const backupDirName = `stock-store-backup-${timestamp}`;
+    const backupDir = join$1(input.baseDir, backupDirName);
+    await fs$1.mkdir(backupDir, { recursive: true });
+    const dbFileName = basename(dbPath);
+    const backupFile = join$1(backupDir, dbFileName);
+    await fs$1.copyFile(dbPath, backupFile);
+    logInfo("Database backup created", {
+      dbPath,
+      backupFile
+    });
+    return {
+      success: true,
+      canceled: false,
+      backupDir,
+      backupFile
+    };
+  } catch (err) {
+    logError("Database backup failed", err);
+    throw new ORPCError("INTERNAL_SERVER_ERROR", {
+      message: "ساخت پشتیبان دیتابیس با خطا مواجه شد"
+    });
+  }
+});
+const restoreDatabase = authMiddleware.handler(async () => {
+  const dbPath = getDbPaths();
+  try {
+    const result = await dialog.showOpenDialog({
+      title: "انتخاب فایل پشتیبان دیتابیس",
+      properties: ["openFile"],
+      filters: [
+        { name: "SQLite / libSQL database", extensions: ["db"] },
+        { name: "All files", extensions: ["*"] }
+      ]
+    });
+    if (result.canceled || !result.filePaths[0]) {
+      return {
+        success: false,
+        canceled: true
+      };
+    }
+    const sourcePath = result.filePaths[0];
+    if (sourcePath === dbPath) {
+      throw new ORPCError("BAD_REQUEST", {
+        message: "نمی‌توانید همان فایل دیتابیس جاری را به‌عنوان پشتیبان انتخاب کنید."
+      });
+    }
+    await fs$1.copyFile(sourcePath, dbPath);
+    logInfo("Database restored from backup", {
+      dbPath,
+      sourcePath
+    });
+    return {
+      success: true,
+      canceled: false
+    };
+  } catch (err) {
+    logError("Restore database from backup failed", err);
+    if (err instanceof ORPCError)
+      throw err;
+    throw new ORPCError("INTERNAL_SERVER_ERROR", {
+      message: "بازیابی پشتیبان دیتابیس با خطا مواجه شد"
+    });
+  }
+});
+const backup = {
+  pickBackupDirectory,
+  backupDatabase,
+  restoreDatabase
 };
 const filterValueSchema = z.union([
   z.string(),
@@ -2335,7 +2447,8 @@ const router = {
   products,
   banks,
   invoices,
-  analytics
+  analytics,
+  backup
 };
 const handler = new RPCHandler(router, {
   plugins: [

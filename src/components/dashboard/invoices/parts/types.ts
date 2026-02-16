@@ -3,6 +3,8 @@ import { formatDateForInput } from '@/lib/utils'
 
 export type InvoiceListItem = ApiClientOutputs['invoices']['getInvoices']['data'][number]
 export type InvoiceDetail = ApiClientOutputs['invoices']['getInvoice']
+/** Invoice as returned by getInvoice (same shape as list item when API includes customer). */
+export type InvoiceDetailInvoice = InvoiceDetail['invoice']
 export type CreateOrUpdateInvoiceInput = ApiClientInputs['invoices']['createOrUpdateInvoice']
 
 export type InvoiceType = CreateOrUpdateInvoiceInput['type']

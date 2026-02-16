@@ -65,7 +65,7 @@ export function AnalyticsSummaryCharts(props: AnalyticsSummaryChartsProps) {
 
   return (
     <div className="grid gap-4 lg:grid-cols-2">
-      <Card className="shadow-sm">
+      <Card className="shadow-sm col-span-2">
         <CardHeader>
           <CardTitle className="text-base">روند مبلغ فاکتورها در زمان</CardTitle>
           <p className="text-xs text-muted-foreground">مجموع مبلغ فاکتورها به تفکیک تاریخ</p>
@@ -115,7 +115,7 @@ export function AnalyticsSummaryCharts(props: AnalyticsSummaryChartsProps) {
         </CardContent>
       </Card>
 
-      <Card className="shadow-sm">
+      <Card className="shadow-sm col-span-2">
         <CardHeader>
           <CardTitle className="text-base">تعداد فاکتورها در زمان</CardTitle>
           <p className="text-xs text-muted-foreground">تعداد فاکتورهای ثبت‌شده به تفکیک تاریخ</p>

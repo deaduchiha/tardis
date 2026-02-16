@@ -1305,6 +1305,12 @@ const getInvoice = authMiddleware.input(z.object({
       message: "Invoice not found"
     });
   }
+  let customer = null;
+  if (invoice.customerId != null) {
+    const row = await db.select({ name: customers$1.name, phone: customers$1.phone }).from(customers$1).where(eq(customers$1.id, invoice.customerId)).get();
+    if (row)
+      customer = { name: row.name, phone: row.phone ?? null };
+  }
   const items = await db.select().from(invoiceItems).where(eq(invoiceItems.invoiceId, invoice.id));
   let itemsWithUnit = items;
   if (items.length) {
@@ -1346,7 +1352,7 @@ const getInvoice = authMiddleware.input(z.object({
   }
   return {
     success: true,
-    invoice,
+    invoice: { ...invoice, customer },
     items: itemsWithUnit
   };
 });
@@ -1509,6 +1515,7 @@ const createOrUpdateInvoice = authMiddleware.input(createOrUpdateInvoiceInput).h
       const repairIsConsumableValue = input.type === "repair" && input.repairIsConsumable !== void 0 ? input.repairIsConsumable : originalInvoice?.repairIsConsumable ?? false;
       const [existing] = await tx.update(invoices$1).set({
         deliveryDate: input.deliveryDate ?? null,
+        createdDate: input.createdDate ?? originalInvoice.createdDate,
         discount,
         paidAmount: input.paidAmount ?? 0,
         description: input.description,

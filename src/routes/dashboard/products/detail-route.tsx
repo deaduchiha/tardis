@@ -77,8 +77,14 @@ function ProductDetailPage() {
 
   const units = (unitsData?.items ?? []) as (ProductUnit & { isSold?: boolean })[]
   const unitsPagination = unitsData?.pagination
-  const unitCountInStock = totals?.unitCountInStock ?? 0
-  const inventoryValue = totals?.inventoryValue ?? 0
+
+  const unitCountInStock = product?.hasSubProducts
+    ? totals?.unitCountInStock ?? 0
+    : product?.qty ?? 0
+
+  const inventoryValue = product?.hasSubProducts
+    ? totals?.inventoryValue ?? 0
+    : (product ? product.qty * product.price : 0)
 
   const tablePagination: PaginationState = {
     pageIndex: unitsPage - 1,
@@ -154,7 +160,7 @@ function ProductDetailPage() {
               <div>
                 <span className="font-semibold">موجودی فعلی (کلی):</span>
                 {' '}
-                <span>{product.qty.toLocaleString('fa-IR')}</span>
+                <span>{unitCountInStock.toLocaleString('fa-IR')}</span>
               </div>
               <div>
                 <span className="font-semibold">قیمت پیشنهادی فروش:</span>

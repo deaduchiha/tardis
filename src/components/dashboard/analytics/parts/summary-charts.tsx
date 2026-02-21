@@ -110,7 +110,7 @@ export function AnalyticsSummaryCharts(props: AnalyticsSummaryChartsProps) {
                       <ChartTooltip
                         content={(
                           <ChartTooltipContent
-                            formatter={value => `${formatRial(Number(value))} تومان`}
+                            formatter={(value, name) => `${name || 'مبلغ'}: ${formatRial(Number(value))} تومان`}
                             labelFormatter={label => `تاریخ: ${label}`}
                           />
                         )}
@@ -118,6 +118,7 @@ export function AnalyticsSummaryCharts(props: AnalyticsSummaryChartsProps) {
                       <Area
                         type="monotone"
                         dataKey="total"
+                        name="مبلغ"
                         stroke="var(--color-total)"
                         fill="var(--color-total)"
                         fillOpacity={0.3}
@@ -156,7 +157,7 @@ export function AnalyticsSummaryCharts(props: AnalyticsSummaryChartsProps) {
                       <ChartTooltip
                         content={(
                           <ChartTooltipContent
-                            formatter={value => `${value} فاکتور`}
+                            formatter={(value, name) => `${name || 'تعداد فاکتور'}: ${value} فاکتور`}
                             labelFormatter={label => `تاریخ: ${label}`}
                           />
                         )}
@@ -164,6 +165,7 @@ export function AnalyticsSummaryCharts(props: AnalyticsSummaryChartsProps) {
                       <Area
                         type="monotone"
                         dataKey="count"
+                        name="تعداد فاکتور"
                         stroke="var(--color-count)"
                         fill="var(--color-count)"
                         fillOpacity={0.3}
@@ -201,12 +203,12 @@ export function AnalyticsSummaryCharts(props: AnalyticsSummaryChartsProps) {
                       <ChartTooltip
                         content={(
                           <ChartTooltipContent
-                            formatter={value => `${formatRial(Number(value))} تومان`}
+                            formatter={(value, name) => `${name || 'مبلغ'}: ${formatRial(Number(value))} تومان`}
                             labelFormatter={label => `تاریخ: ${label}`}
                           />
                         )}
                       />
-                      <Bar dataKey="cost" fill="var(--color-cost)" name="هزینه" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="cost" fill="var(--color-cost)" name="هزینه (مبلغ تمام‌شده)" radius={[4, 4, 0, 0]} />
                       <Bar dataKey="profit" fill="var(--color-profit)" name="سود" radius={[4, 4, 0, 0]} />
                     </BarChart>
                   </ChartContainer>
@@ -242,17 +244,17 @@ export function AnalyticsSummaryCharts(props: AnalyticsSummaryChartsProps) {
                       <ChartTooltip
                         content={(
                           <ChartTooltipContent
-                            formatter={value => `${formatRial(Number(value))} تومان`}
+                            formatter={(value, name) => `${name || 'مبلغ'}: ${formatRial(Number(value))} تومان`}
                             labelFormatter={label => `نوع: ${label}`}
                           />
                         )}
                       />
-                      <Bar dataKey="total" fill="var(--color-total)" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="total" fill="var(--color-total)" name="مبلغ" radius={[4, 4, 0, 0]} />
                       {(typeChartData.some(t => (t.cost ?? 0) > 0)) && (
-                        <Bar dataKey="cost" fill="var(--color-cost)" radius={[4, 4, 0, 0]} />
+                        <Bar dataKey="cost" fill="var(--color-cost)" name="هزینه" radius={[4, 4, 0, 0]} />
                       )}
                       {(typeChartData.some(t => (t.profit ?? 0) !== 0)) && (
-                        <Bar dataKey="profit" fill="var(--color-profit)" radius={[4, 4, 0, 0]} />
+                        <Bar dataKey="profit" fill="var(--color-profit)" name="سود" radius={[4, 4, 0, 0]} />
                       )}
                     </BarChart>
                   </ChartContainer>

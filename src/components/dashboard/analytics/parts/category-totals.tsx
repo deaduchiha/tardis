@@ -84,11 +84,12 @@ export function AnalyticsCategoryTotals({ loading, byCategory }: AnalyticsCatego
                   <ChartTooltip
                     content={(
                       <ChartTooltipContent
-                        formatter={value => `${formatRial(Number(value))} تومان`}
+                        formatter={(value, name) => `${name || 'ارزش موجودی'}: ${formatRial(Number(value))} تومان`}
+                        labelFormatter={label => `دسته: ${label}`}
                       />
                     )}
                   />
-                  <Bar dataKey="value" fill="var(--color-value)" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="value" fill="var(--color-value)" name="ارزش موجودی" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ChartContainer>
             )

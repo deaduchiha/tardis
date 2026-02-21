@@ -243,10 +243,10 @@ function Invoices() {
 
   const [isMarking, setIsMarking] = useState(false)
 
-  const handleMarkPaidAndDelivered = async (invoice: IInvoice) => {
+  const handleMarkPaidAndDelivered = async (_invoice: IInvoice) => {
     try {
       setIsMarking(true)
-      const detail = await api.invoices.getInvoice({ id: invoice.id })
+      const detail = await api.invoices.getInvoice({ id: _invoice.id })
 
       const serviceItems: { name: string, price: number }[] = []
       const repairItems: { name: string, description: string, price: number }[] = []

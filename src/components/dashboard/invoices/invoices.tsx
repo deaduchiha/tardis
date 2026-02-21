@@ -138,7 +138,7 @@ function getColumns(banks: IBank[]): ColumnDef<IInvoice>[] {
     },
     {
       accessorKey: 'costAmount',
-      header: 'مبلغ تمام‌شده',
+      header: 'مبلغ هزینه‌شده',
       cell: ({ row }) => {
         const type = row.original.type
         const show = type === 'sell' || type === 'service' || type === 'repair'

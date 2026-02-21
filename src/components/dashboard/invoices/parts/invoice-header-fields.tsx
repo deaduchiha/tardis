@@ -270,7 +270,7 @@ export function InvoiceHeaderFields({ banks, isSubmitting, isEdit }: InvoiceHead
               control={control}
               render={({ field }) => (
                 <Field>
-                  <FieldLabel>مبلغ تمام‌شده (اختیاری)</FieldLabel>
+                  <FieldLabel>مبلغ هزینه‌شده (اختیاری)</FieldLabel>
                   <FieldContent>
                     <Input
                       type="number"

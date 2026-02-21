@@ -78,6 +78,13 @@ export function useServiceColumns(): FieldArrayTableColumn[] {
                   aria-invalid={fieldState.invalid}
                   aria-describedby={fieldState.error ? errorId : undefined}
                 />
+                {f.value && (
+                  <p className="text-[11px] text-muted-foreground text-right">
+                    {f.value.toLocaleString('fa')}
+                    {' '}
+                    <span>تومان</span>
+                  </p>
+                )}
                 {fieldState.error?.message && (
                   <p id={errorId} className="text-destructive text-[11px]" role="alert">
                     {fieldState.error.message}
@@ -189,6 +196,13 @@ export function useRepairColumns(): FieldArrayTableColumn[] {
                   aria-invalid={fieldState.invalid}
                   aria-describedby={fieldState.error ? errorId : undefined}
                 />
+                {f.value && (
+                  <p className="text-[11px] text-muted-foreground text-right">
+                    {f.value.toLocaleString('fa')}
+                    {' '}
+                    <span>تومان</span>
+                  </p>
+                )}
                 {fieldState.error?.message && (
                   <p id={errorId} className="text-destructive text-[11px]" role="alert">
                     {fieldState.error.message}

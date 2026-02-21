@@ -259,6 +259,13 @@ export function InvoiceHeaderFields({ banks, isSubmitting, isEdit }: InvoiceHead
                     onChange={e => field.onChange(e.target.value === '' ? null : Number(e.target.value))}
                     className="text-right"
                   />
+                  {field.value && (
+                    <p className="text-[11px] text-muted-foreground text-right">
+                      {field.value.toLocaleString('fa')}
+                      {' '}
+                      <span>تومان</span>
+                    </p>
+                  )}
                 </FieldContent>
               </Field>
             )}
@@ -281,6 +288,13 @@ export function InvoiceHeaderFields({ banks, isSubmitting, isEdit }: InvoiceHead
                       className="text-right"
                       placeholder="مثلاً هزینه خرید یا تعمیر"
                     />
+                    {field.value && (
+                      <p className="text-[11px] text-muted-foreground text-right">
+                        {field.value.toLocaleString('fa')}
+                        {' '}
+                        <span>تومان</span>
+                      </p>
+                    )}
                   </FieldContent>
                 </Field>
               )}
@@ -316,6 +330,13 @@ export function InvoiceHeaderFields({ banks, isSubmitting, isEdit }: InvoiceHead
                     aria-invalid={fieldState.invalid}
                     aria-describedby={fieldState.error ? 'invoice-paidAmount-error' : undefined}
                   />
+                  {field.value && (
+                    <p className="text-[11px] text-muted-foreground text-right">
+                      {field.value.toLocaleString('fa')}
+                      {' '}
+                      <span>تومان</span>
+                    </p>
+                  )}
                   <p className="mt-1 text-[11px] text-muted-foreground">
                     حداکثر:
                     {' '}

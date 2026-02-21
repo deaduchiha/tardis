@@ -137,6 +137,20 @@ function getColumns(banks: IBank[]): ColumnDef<IInvoice>[] {
       ),
     },
     {
+      accessorKey: 'costAmount',
+      header: 'مبلغ تمام‌شده',
+      cell: ({ row }) => {
+        const type = row.original.type
+        const show = type === 'sell' || type === 'service' || type === 'repair'
+        const value = row.getValue<number | null>('costAmount')
+        return (
+          <div className="text-right text-xs">
+            {show ? formatCurrency(value) : '—'}
+          </div>
+        )
+      },
+    },
+    {
       accessorKey: 'status',
       header: 'وضعیت',
       cell: ({ row }) => {
@@ -272,6 +286,7 @@ function Invoices() {
 
       const now = new Date()
 
+      const invoice = detail.invoice as { costAmount?: number | null }
       await api.invoices.createOrUpdateInvoice({
         id: detail.invoice.id,
         type: detail.invoice.type as any,
@@ -283,6 +298,7 @@ function Invoices() {
         description: detail.invoice.description ?? undefined,
         status: 'paid',
         deliveryDate: now,
+        costAmount: (detail.invoice.type === 'sell' || detail.invoice.type === 'service' || detail.invoice.type === 'repair') ? (invoice.costAmount ?? undefined) : undefined,
         serviceItems: serviceItems.length ? serviceItems : undefined,
         repairItems: repairItems.length ? repairItems : undefined,
         sellItems: sellItems.length ? sellItems : undefined,

@@ -79,6 +79,8 @@ export const invoices = sqliteTable('invoices', {
   // When type is repair: true = consumable (expense, decreases bank), false = income
   repairIsConsumable: integer({ mode: 'boolean' }).default(false),
   status: text().notNull().default('draft'), // draft | paid | canceled
+  // Optional cost amount (for sell | service | repair only). Not used for buy.
+  costAmount: integer(),
   customerId: integer().references(() => customers.id),
   bankId: integer().references(() => banks.id),
   createdAt: integer({ mode: 'timestamp' }).notNull().$default(() => new Date()),

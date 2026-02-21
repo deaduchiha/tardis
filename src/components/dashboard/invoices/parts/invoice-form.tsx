@@ -88,6 +88,12 @@ export function InvoiceForm({ invoice, onSuccess }: InvoiceFormProps) {
       description: values.description.trim() || undefined,
     }
 
+    if (values.type === 'sell' || values.type === 'service' || values.type === 'repair') {
+      const cost = sanitizeNumber(values.costAmount)
+      if (cost != null && cost >= 0)
+        payload.costAmount = cost
+    }
+
     if (values.type === 'service') {
       payload.serviceItems = values.serviceItems
         .filter(i => i.name.trim())

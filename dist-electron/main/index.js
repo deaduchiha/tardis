@@ -108,6 +108,8 @@ const invoices$1 = sqliteTable("invoices", {
   repairIsConsumable: integer({ mode: "boolean" }).default(false),
   status: text().notNull().default("draft"),
   // draft | paid | canceled
+  // Optional cost amount (for sell | service | repair only). Not used for buy.
+  costAmount: integer(),
   customerId: integer().references(() => customers$1.id),
   bankId: integer().references(() => banks$1.id),
   createdAt: integer({ mode: "timestamp" }).notNull().$default(() => /* @__PURE__ */ new Date()),
@@ -1510,6 +1512,8 @@ const createOrUpdateInvoiceInput = z.object({
   description: z.string().trim().optional(),
   type: z.enum(["sell", "service", "repair", "buy"]),
   repairIsConsumable: z.boolean().optional(),
+  /** Optional cost amount; only for sell, service, repair. Ignored for buy. */
+  costAmount: z.coerce.number().int().min(0).optional(),
   customerId: z.coerce.number().int().min(1).optional(),
   bankId: z.coerce.number().int().min(1).optional(),
   status: z.enum(["draft", "paid", "canceled"]).optional(),
@@ -1625,6 +1629,7 @@ const createOrUpdateInvoice = authMiddleware.input(createOrUpdateInvoiceInput).h
     let savedInvoice;
     if (isUpdate) {
       const repairIsConsumableValue = input.type === "repair" && input.repairIsConsumable !== void 0 ? input.repairIsConsumable : originalInvoice?.repairIsConsumable ?? false;
+      const costAmountValue = input.type === "sell" || input.type === "service" || input.type === "repair" ? input.costAmount ?? null : null;
       const [existing] = await tx.update(invoices$1).set({
         deliveryDate: input.deliveryDate ?? null,
         createdDate: input.createdDate ?? originalInvoice.createdDate,
@@ -1634,6 +1639,7 @@ const createOrUpdateInvoice = authMiddleware.input(createOrUpdateInvoiceInput).h
         type: input.type,
         repairIsConsumable: repairIsConsumableValue,
         status: input.status ?? "draft",
+        costAmount: costAmountValue,
         customerId: input.customerId,
         bankId: input.bankId,
         totalPrice
@@ -1645,6 +1651,7 @@ const createOrUpdateInvoice = authMiddleware.input(createOrUpdateInvoiceInput).h
       savedInvoice = existing;
       await tx.delete(invoiceItems).where(eq(invoiceItems.invoiceId, invoiceId));
     } else {
+      const costAmountValue = input.type === "sell" || input.type === "service" || input.type === "repair" ? input.costAmount ?? null : null;
       const [created] = await tx.insert(invoices$1).values({
         deliveryDate: input.deliveryDate ?? null,
         createdDate,
@@ -1654,6 +1661,7 @@ const createOrUpdateInvoice = authMiddleware.input(createOrUpdateInvoiceInput).h
         type: input.type,
         repairIsConsumable: input.repairIsConsumable ?? false,
         status: input.status ?? "draft",
+        costAmount: costAmountValue,
         customerId: input.customerId,
         bankId: input.bankId,
         totalPrice

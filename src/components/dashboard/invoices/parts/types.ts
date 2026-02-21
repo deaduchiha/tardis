@@ -62,6 +62,8 @@ export interface InvoiceFormValues {
   createdDate: string
   discount: number | null
   paidAmount: number | null
+  /** Optional cost amount; only for sell, service, repair. */
+  costAmount: number | null
   description: string
   serviceItems: ServiceItemValue[]
   repairItems: RepairItemValue[]
@@ -83,6 +85,7 @@ export function mapDetailToValues(
     createdDate: formatDateForInput(invoice?.createdDate ?? new Date()),
     discount: invoice?.discount ?? 0,
     paidAmount: invoice?.paidAmount ?? 0,
+    costAmount: (invoice as { costAmount?: number | null })?.costAmount ?? null,
     description: invoice?.description ?? '',
     serviceItems: [],
     repairItems: [],
@@ -157,6 +160,7 @@ export function mapDetailToValues(
   return {
     ...base,
     repairIsConsumable: detail.invoice != null ? !!detail.invoice.repairIsConsumable : base.repairIsConsumable,
+    costAmount: detail.invoice != null ? (detail.invoice as { costAmount?: number | null }).costAmount ?? null : base.costAmount,
     serviceItems,
     repairItems,
     sellItems: sellItems.length ? sellItems : base.sellItems,

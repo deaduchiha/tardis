@@ -556,6 +556,8 @@ const getSummary = authMiddleware.input(analyticsFilterInput).handler(async ({ i
   let totalOutstanding = 0;
   let totalIncome = 0;
   let totalExpense = 0;
+  let totalCost = 0;
+  let totalIncomeAmount = 0;
   const byType = {};
   const byDay = {};
   for (const inv of list) {
@@ -563,9 +565,17 @@ const getSummary = authMiddleware.input(analyticsFilterInput).handler(async ({ i
     const discount = inv.discount ?? 0;
     const paid = inv.paidAmount ?? 0;
     const outstanding = total - paid;
+    const costAmount = inv.costAmount ?? 0;
+    const isIncomeType = inv.type === "sell" || inv.type === "service" || inv.type === "repair" && !inv.repairIsConsumable;
+    const hasCost = (inv.type === "sell" || inv.type === "service" || inv.type === "repair") && costAmount > 0;
+    const profit = isIncomeType && hasCost ? total - costAmount : 0;
     totalAmount += total;
     totalDiscount += discount;
     totalOutstanding += outstanding;
+    if (inv.type === "sell" || inv.type === "service" || inv.type === "repair")
+      totalCost += costAmount;
+    if (isIncomeType)
+      totalIncomeAmount += total;
     const isExpense = inv.type === "buy" || inv.type === "repair" && Boolean(inv.repairIsConsumable);
     if (isExpense)
       totalExpense += paid;
@@ -575,10 +585,16 @@ const getSummary = authMiddleware.input(analyticsFilterInput).handler(async ({ i
     if (!byType[tKey]) {
       byType[tKey] = {
         type: tKey,
-        total: 0
+        total: 0,
+        cost: 0,
+        profit: 0
       };
     }
     byType[tKey].total += total;
+    if (hasCost) {
+      byType[tKey].cost += costAmount;
+      byType[tKey].profit += profit;
+    }
     const created = inv.createdDate;
     if (created) {
       const d = new Date(created);
@@ -587,14 +603,21 @@ const getSummary = authMiddleware.input(analyticsFilterInput).handler(async ({ i
         byDay[dayKey] = {
           date: dayKey,
           total: 0,
-          count: 0
+          count: 0,
+          cost: 0,
+          profit: 0
         };
       }
       byDay[dayKey].total += total;
       byDay[dayKey].count += 1;
+      if (hasCost) {
+        byDay[dayKey].cost += costAmount;
+        byDay[dayKey].profit += profit;
+      }
     }
   }
   const netPaid = totalIncome - totalExpense;
+  const totalProfit = totalIncomeAmount - totalCost;
   return {
     success: true,
     summary: {
@@ -603,7 +626,9 @@ const getSummary = authMiddleware.input(analyticsFilterInput).handler(async ({ i
       totalPaid: netPaid,
       totalOutstanding,
       totalIncome,
-      totalExpense
+      totalExpense,
+      totalCost,
+      totalProfit
     },
     byType: Object.values(byType),
     byDay: Object.values(byDay).sort((a, b) => a.date.localeCompare(b.date))

@@ -51,19 +51,32 @@ const getSummary = authMiddleware
     let totalOutstanding = 0
     let totalIncome = 0
     let totalExpense = 0
+    /** Sum of costAmount for sell/service/repair (optional field). */
+    let totalCost = 0
+    /** Sum of totalPrice for income types (sell, service, repair non-consumable). */
+    let totalIncomeAmount = 0
 
-    const byType: Record<string, { type: string, total: number }> = {}
-    const byDay: Record<string, { date: string, total: number, count: number }> = {}
+    const byType: Record<string, { type: string, total: number, cost: number, profit: number }> = {}
+    const byDay: Record<string, { date: string, total: number, count: number, cost: number, profit: number }> = {}
 
     for (const inv of list) {
       const total = inv.totalPrice ?? 0
       const discount = inv.discount ?? 0
       const paid = inv.paidAmount ?? 0
       const outstanding = total - paid
+      const costAmount = inv.costAmount ?? 0
+      const isIncomeType = inv.type === 'sell' || inv.type === 'service' || (inv.type === 'repair' && !inv.repairIsConsumable)
+      const hasCost = (inv.type === 'sell' || inv.type === 'service' || inv.type === 'repair') && costAmount > 0
+      const profit = isIncomeType && hasCost ? total - costAmount : 0
 
       totalAmount += total
       totalDiscount += discount
       totalOutstanding += outstanding
+
+      if (inv.type === 'sell' || inv.type === 'service' || inv.type === 'repair')
+        totalCost += costAmount
+      if (isIncomeType)
+        totalIncomeAmount += total
 
       // Income vs expense: consumable repair and buy = expense (decrease bank/analytics)
       const isExpense = inv.type === 'buy' || (inv.type === 'repair' && Boolean(inv.repairIsConsumable))
@@ -77,9 +90,15 @@ const getSummary = authMiddleware
         byType[tKey] = {
           type: tKey,
           total: 0,
+          cost: 0,
+          profit: 0,
         }
       }
       byType[tKey].total += total
+      if (hasCost) {
+        byType[tKey].cost += costAmount
+        byType[tKey].profit += profit
+      }
 
       const created = inv.createdDate
       if (created) {
@@ -90,15 +109,22 @@ const getSummary = authMiddleware
             date: dayKey,
             total: 0,
             count: 0,
+            cost: 0,
+            profit: 0,
           }
         }
         byDay[dayKey].total += total
         byDay[dayKey].count += 1
+        if (hasCost) {
+          byDay[dayKey].cost += costAmount
+          byDay[dayKey].profit += profit
+        }
       }
     }
 
     // totalPaid as net cash flow (income - expense) so consumable repair and buy reduce it
     const netPaid = totalIncome - totalExpense
+    const totalProfit = totalIncomeAmount - totalCost
 
     return {
       success: true,
@@ -109,6 +135,8 @@ const getSummary = authMiddleware
         totalOutstanding,
         totalIncome,
         totalExpense,
+        totalCost,
+        totalProfit,
       },
       byType: Object.values(byType),
       byDay: Object.values(byDay).sort((a, b) => a.date.localeCompare(b.date)),

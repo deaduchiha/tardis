@@ -18,8 +18,8 @@ import { formatChartDateKey, formatRial, getInvoiceTypeLabel } from './utils'
 
 interface AnalyticsSummaryChartsProps {
   summaryLoading: boolean
-  byDay: { date: string, total: number, count: number }[]
-  byType: { type: string, total: number }[]
+  byDay: { date: string, total: number, count: number, cost?: number, profit?: number }[]
+  byType: { type: string, total: number, cost?: number, profit?: number }[]
 }
 
 const dayAmountChartConfig = {
@@ -41,10 +41,23 @@ const typeChartConfig = {
     label: 'مبلغ',
     color: 'var(--chart-3)',
   },
+  cost: {
+    label: 'هزینه',
+    color: 'var(--chart-5)',
+  },
+  profit: {
+    label: 'سود',
+    color: 'var(--chart-2)',
+  },
   sell: { label: 'فروش', color: 'var(--chart-1)' },
   service: { label: 'خدمات', color: 'var(--chart-2)' },
   repair: { label: 'تعمیر', color: 'var(--chart-3)' },
   buy: { label: 'خرید', color: 'var(--chart-4)' },
+} satisfies ChartConfig
+
+const dayCostProfitChartConfig = {
+  cost: { label: 'هزینه (مبلغ تمام‌شده)', color: 'var(--chart-5)' },
+  profit: { label: 'سود', color: 'var(--chart-2)' },
 } satisfies ChartConfig
 
 export function AnalyticsSummaryCharts(props: AnalyticsSummaryChartsProps) {
@@ -62,6 +75,7 @@ export function AnalyticsSummaryCharts(props: AnalyticsSummaryChartsProps) {
 
   const emptyDay = dayChartData.length === 0
   const emptyType = typeChartData.length === 0
+  const hasCostProfitByDay = byDay.some(d => (d.cost ?? 0) > 0 || (d.profit ?? 0) !== 0)
 
   return (
     <div className="grid gap-4 lg:grid-cols-2">
@@ -161,10 +175,50 @@ export function AnalyticsSummaryCharts(props: AnalyticsSummaryChartsProps) {
         </CardContent>
       </Card>
 
+      {hasCostProfitByDay && (
+        <Card className="shadow-sm col-span-2">
+          <CardHeader>
+            <CardTitle className="text-base">روند هزینه و سود در زمان</CardTitle>
+            <p className="text-xs text-muted-foreground">مجموع مبلغ تمام‌شده و سود تخمینی به تفکیک تاریخ (فقط فاکتورهای دارای مبلغ تمام‌شده)</p>
+          </CardHeader>
+          <CardContent>
+            {summaryLoading
+              ? (
+                  <div className="flex h-[280px] items-center justify-center rounded-lg border border-dashed bg-muted/20">
+                    <p className="text-sm text-muted-foreground">در حال بارگذاری...</p>
+                  </div>
+                )
+              : (
+                  <ChartContainer config={dayCostProfitChartConfig} className="h-[280px] w-full">
+                    <BarChart data={dayChartData} margin={{ left: 8, right: 8 }}>
+                      <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+                      <XAxis dataKey="label" tick={{ fontSize: 11 }} />
+                      <YAxis
+                        tickFormatter={v => formatRial(v as number)}
+                        tick={{ fontSize: 11 }}
+                        width={72}
+                      />
+                      <ChartTooltip
+                        content={(
+                          <ChartTooltipContent
+                            formatter={value => `${formatRial(Number(value))} تومان`}
+                            labelFormatter={label => `تاریخ: ${label}`}
+                          />
+                        )}
+                      />
+                      <Bar dataKey="cost" fill="var(--color-cost)" name="هزینه" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="profit" fill="var(--color-profit)" name="سود" radius={[4, 4, 0, 0]} />
+                    </BarChart>
+                  </ChartContainer>
+                )}
+          </CardContent>
+        </Card>
+      )}
+
       <Card className="shadow-sm lg:col-span-2">
         <CardHeader>
           <CardTitle className="text-base">مبلغ فاکتورها بر اساس نوع</CardTitle>
-          <p className="text-xs text-muted-foreground">مجموع مبلغ هر نوع فاکتور در بازه انتخابی</p>
+          <p className="text-xs text-muted-foreground">مجموع مبلغ هر نوع فاکتور در بازه انتخابی (هزینه و سود در صورت ثبت مبلغ تمام‌شده)</p>
         </CardHeader>
         <CardContent>
           {summaryLoading
@@ -194,6 +248,12 @@ export function AnalyticsSummaryCharts(props: AnalyticsSummaryChartsProps) {
                         )}
                       />
                       <Bar dataKey="total" fill="var(--color-total)" radius={[4, 4, 0, 0]} />
+                      {(typeChartData.some(t => (t.cost ?? 0) > 0)) && (
+                        <Bar dataKey="cost" fill="var(--color-cost)" radius={[4, 4, 0, 0]} />
+                      )}
+                      {(typeChartData.some(t => (t.profit ?? 0) !== 0)) && (
+                        <Bar dataKey="profit" fill="var(--color-profit)" radius={[4, 4, 0, 0]} />
+                      )}
                     </BarChart>
                   </ChartContainer>
                 )}

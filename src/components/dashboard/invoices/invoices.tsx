@@ -1,6 +1,6 @@
 import type { ColumnDef, PaginationState, RowData } from '@tanstack/react-table'
 import type { ApiClientOutputs } from '@/server/api/client'
-import { RiAddLine, RiCheckLine, RiPencilLine } from '@remixicon/react'
+import { RiAddLine, RiCheckLine, RiEyeLine, RiEyeOffLine, RiPencilLine } from '@remixicon/react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import {
   flexRender,
@@ -36,7 +36,11 @@ function formatCurrency(value: number | null | undefined) {
   return new Intl.NumberFormat('fa-IR').format(value)
 }
 
-function getColumns(banks: IBank[]): ColumnDef<IInvoice>[] {
+function getColumns(
+  banks: IBank[],
+  showCostAmount: boolean,
+  onToggleShowCostAmount: () => void,
+): ColumnDef<IInvoice>[] {
   return [
     {
       accessorKey: 'id',
@@ -138,14 +142,33 @@ function getColumns(banks: IBank[]): ColumnDef<IInvoice>[] {
     },
     {
       accessorKey: 'costAmount',
-      header: 'مبلغ هزینه‌شده',
+      header: () => (
+        <div className="flex items-center gap-1.5">
+          <span>مبلغ هزینه‌شده</span>
+          <Button
+            type="button"
+            variant="destructive"
+            size="icon-sm"
+            className="size-7"
+            onClick={onToggleShowCostAmount}
+            title={showCostAmount ? 'مخفی کردن مبلغ' : 'نمایش مبلغ'}
+            aria-label={showCostAmount ? 'مخفی کردن مبلغ هزینه‌شده' : 'نمایش مبلغ هزینه‌شده'}
+          >
+            {showCostAmount
+              ? <RiEyeOffLine className="size-4" />
+              : <RiEyeLine className="size-4" />}
+          </Button>
+        </div>
+      ),
       cell: ({ row }) => {
         const type = row.original.type
-        const show = type === 'sell' || type === 'service' || type === 'repair'
+        const showType = type === 'sell' || type === 'service' || type === 'repair'
         const value = row.getValue<number | null>('costAmount')
+        if (!showType)
+          return <div className="text-right text-xs">—</div>
         return (
           <div className="text-right text-xs">
-            {show ? formatCurrency(value) : '—'}
+            {showCostAmount ? formatCurrency(value) : '******'}
           </div>
         )
       },
@@ -242,6 +265,7 @@ function Invoices() {
   )
 
   const [isMarking, setIsMarking] = useState(false)
+  const [showCostAmount, setShowCostAmount] = useState(false)
 
   const handleMarkPaidAndDelivered = async (_invoice: IInvoice) => {
     try {
@@ -317,8 +341,8 @@ function Invoices() {
   }
 
   const columns = useMemo(
-    () => getColumns(banks),
-    [banks],
+    () => getColumns(banks, showCostAmount, () => setShowCostAmount(prev => !prev)),
+    [banks, showCostAmount],
   )
 
   const table = useReactTable({

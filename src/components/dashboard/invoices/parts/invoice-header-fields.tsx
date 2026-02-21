@@ -48,6 +48,8 @@ export function InvoiceHeaderFields({ banks, isSubmitting, isEdit }: InvoiceHead
     paidAmount,
   } = values
 
+  const showCostAmount = values.type === 'sell' || values.type === 'service' || values.type === 'repair'
+
   const itemsTotal = useMemo(() => {
     const sTotal = serviceItems.reduce(
       (sum, i) => sum + (sanitizeNumber(i.price) ?? 0),
@@ -94,6 +96,7 @@ export function InvoiceHeaderFields({ banks, isSubmitting, isEdit }: InvoiceHead
                         reset({
                           ...values,
                           type: newType,
+                          costAmount: (newType === 'sell' || newType === 'service' || newType === 'repair') ? values.costAmount : null,
                           serviceItems: newType === 'service' ? (values.serviceItems?.length ? values.serviceItems : [{ name: '', price: null }]) : [],
                           repairItems: newType === 'repair' ? (values.repairItems?.length ? values.repairItems : [{ name: '', description: '', price: null }]) : [],
                           sellItems: newType === 'sell' ? (values.sellItems?.length ? values.sellItems : [{ productId: null, qty: 1, price: null }]) : [],
@@ -256,10 +259,47 @@ export function InvoiceHeaderFields({ banks, isSubmitting, isEdit }: InvoiceHead
                     onChange={e => field.onChange(e.target.value === '' ? null : Number(e.target.value))}
                     className="text-right"
                   />
+                  {field.value && (
+                    <p className="text-[11px] text-muted-foreground text-right">
+                      {field.value.toLocaleString('fa')}
+                      {' '}
+                      <span>تومان</span>
+                    </p>
+                  )}
                 </FieldContent>
               </Field>
             )}
           />
+
+          {showCostAmount && (
+            <Controller
+              name="costAmount"
+              control={control}
+              render={({ field }) => (
+                <Field>
+                  <FieldLabel>مبلغ هزینه‌شده (اختیاری)</FieldLabel>
+                  <FieldContent>
+                    <Input
+                      type="number"
+                      inputMode="numeric"
+                      min={0}
+                      value={field.value ?? ''}
+                      onChange={e => field.onChange(e.target.value === '' ? null : Number(e.target.value))}
+                      className="text-right"
+                      placeholder="مثلاً هزینه خرید یا تعمیر"
+                    />
+                    {field.value && (
+                      <p className="text-[11px] text-muted-foreground text-right">
+                        {field.value.toLocaleString('fa')}
+                        {' '}
+                        <span>تومان</span>
+                      </p>
+                    )}
+                  </FieldContent>
+                </Field>
+              )}
+            />
+          )}
 
           <Controller
             name="paidAmount"
@@ -290,6 +330,13 @@ export function InvoiceHeaderFields({ banks, isSubmitting, isEdit }: InvoiceHead
                     aria-invalid={fieldState.invalid}
                     aria-describedby={fieldState.error ? 'invoice-paidAmount-error' : undefined}
                   />
+                  {field.value && (
+                    <p className="text-[11px] text-muted-foreground text-right">
+                      {field.value.toLocaleString('fa')}
+                      {' '}
+                      <span>تومان</span>
+                    </p>
+                  )}
                   <p className="mt-1 text-[11px] text-muted-foreground">
                     حداکثر:
                     {' '}

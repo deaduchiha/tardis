@@ -99,6 +99,8 @@ export default function Analytics() {
   const totalDiscount = summaryData?.summary.totalDiscount ?? 0
   const totalPaid = summaryData?.summary.totalPaid ?? 0
   const totalOutstanding = summaryData?.summary.totalOutstanding ?? 0
+  const totalCost = summaryData?.summary.totalCost ?? 0
+  const totalProfit = summaryData?.summary.totalProfit ?? 0
   const byType = summaryData?.byType ?? []
   const byDay = summaryData?.byDay ?? []
 
@@ -153,6 +155,8 @@ export default function Analytics() {
           totalDiscount={totalDiscount}
           totalPaid={totalPaid}
           totalOutstanding={totalOutstanding}
+          totalCost={totalCost}
+          totalProfit={totalProfit}
         />
       </section>
 

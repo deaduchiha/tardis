@@ -211,6 +211,8 @@ const createOrUpdateInvoiceInput = z.object({
   description: z.string().trim().optional(),
   type: z.enum(['sell', 'service', 'repair', 'buy']),
   repairIsConsumable: z.boolean().optional(),
+  /** Optional cost amount; only for sell, service, repair. Ignored for buy. */
+  costAmount: z.coerce.number().int().min(0).optional(),
   customerId: z.coerce.number().int().min(1).optional(),
   bankId: z.coerce.number().int().min(1).optional(),
   status: z.enum(['draft', 'paid', 'canceled']).optional(),
@@ -381,6 +383,10 @@ const createOrUpdateInvoice = authMiddleware
             ? input.repairIsConsumable
             : (originalInvoice?.repairIsConsumable ?? false)
 
+        const costAmountValue = (input.type === 'sell' || input.type === 'service' || input.type === 'repair')
+          ? (input.costAmount ?? null)
+          : null
+
         const [existing] = await tx
           .update(invoices)
           .set({
@@ -392,6 +398,7 @@ const createOrUpdateInvoice = authMiddleware
             type: input.type,
             repairIsConsumable: repairIsConsumableValue,
             status: input.status ?? 'draft',
+            costAmount: costAmountValue,
             customerId: input.customerId,
             bankId: input.bankId,
             totalPrice,
@@ -412,6 +419,10 @@ const createOrUpdateInvoice = authMiddleware
           .where(eq(invoiceItems.invoiceId, invoiceId))
       }
       else {
+        const costAmountValue = (input.type === 'sell' || input.type === 'service' || input.type === 'repair')
+          ? (input.costAmount ?? null)
+          : null
+
         const [created] = await tx
           .insert(invoices)
           .values({
@@ -423,6 +434,7 @@ const createOrUpdateInvoice = authMiddleware
             type: input.type,
             repairIsConsumable: input.repairIsConsumable ?? false,
             status: input.status ?? 'draft',
+            costAmount: costAmountValue,
             customerId: input.customerId,
             bankId: input.bankId,
             totalPrice,

@@ -6,51 +6,6 @@ on:
   workflow_dispatch: {}
 
 jobs:
-  build-mac:
-    name: Build macOS (using Bun)
-    environment: stock-store
-    runs-on: macos-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-
-      - name: Restore caches (bun + electron)
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.bun
-            ~/.cache/electron
-            ~/.cache/electron-builder
-          key: ${{ runner.os }}-deps-${{ hashFiles('package.json') }}
-          restore-keys: |
-            ${{ runner.os }}-deps-
-
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: latest
-
-      - name: Install dependencies (bun)
-        run: bun install
-
-      - name: Run mac build script
-        run: bun run build:mac
-        env:
-          VITE_APP_NAME: ${{ vars.VITE_APP_NAME }}
-          VITE_JWT_SECRET: ${{ secrets.VITE_JWT_SECRET }}
-          VITE_JWT_EXPIRES_IN: ${{ vars.VITE_JWT_EXPIRES_IN }}
-
-      - name: Upload mac artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: stock-store-macos
-          path: |
-            dist/*.dmg
-
   build-windows:
     name: Build Windows (using Bun)
     environment: stock-store

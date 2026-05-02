@@ -337,6 +337,11 @@ const getProductUnits = authMiddleware
     includeUnitIds: z.array(z.coerce.number().int().min(1)).max(50).optional(),
     /** Search in serialNumber and description (API-side, use with debounce on client). */
     search: z.string().trim().min(1).optional(),
+    /**
+     * When `onlyAvailable` is false: narrow listed units (e.g. product detail table).
+     * Ignored when `onlyAvailable` is true (invoice unit picker).
+     */
+    stockFilter: z.enum(['all', 'in_stock', 'sold']).optional().default('all'),
     page: z.coerce.number().int().min(1).default(1),
     pageSize: z.coerce.number().int().min(1).max(100).default(10),
   }))
@@ -350,6 +355,10 @@ const getProductUnits = authMiddleware
         ne(invoiceItems.kind, 'sell'),
       ),
     )
+    const soldOnlyCondition = and(
+      baseCondition,
+      eq(invoiceItems.kind, 'sell'),
+    )
     const includeIds = input.includeUnitIds?.filter(Boolean) ?? []
     const includeExtraCondition = includeIds.length
       ? and(baseCondition, inArray(productItems.id, includeIds))
@@ -359,7 +368,11 @@ const getProductUnits = authMiddleware
       ? (includeExtraCondition
           ? or(availableOnlyCondition, includeExtraCondition)
           : availableOnlyCondition)
-      : baseCondition
+      : input.stockFilter === 'in_stock'
+          ? availableOnlyCondition
+          : input.stockFilter === 'sold'
+              ? soldOnlyCondition
+              : baseCondition
 
     const searchTerm = input.search?.trim()
     const searchCondition = searchTerm
@@ -378,6 +391,8 @@ const getProductUnits = authMiddleware
         productId: productItems.productId,
         serialNumber: productItems.serialNumber,
         price: productItems.price,
+        boughtPrice: productItems.boughtPrice,
+        partnerPrice: productItems.partnerPrice,
         description: productItems.description,
         invoiceItemId: productItems.invoiceItemId,
         createdAt: productItems.createdAt,
@@ -434,6 +449,8 @@ const createOrUpdateProductUnit = authMiddleware
     productId: z.coerce.number().int().min(1),
     serialNumber: z.string().trim().min(1).optional().nullable(),
     price: z.coerce.number().int().min(0),
+    boughtPrice: z.coerce.number().int().min(0),
+    partnerPrice: z.coerce.number().int().min(0).optional().nullable(),
     description: z.string().trim().optional().nullable(),
   }))
   .handler(async ({ input }) => {
@@ -454,6 +471,8 @@ const createOrUpdateProductUnit = authMiddleware
           .set({
             serialNumber: input.serialNumber ?? null,
             price: input.price,
+            boughtPrice: input.boughtPrice,
+            partnerPrice: input.partnerPrice ?? null,
             description: input.description ?? null,
           })
           .where(eq(productItems.id, input.id))
@@ -475,6 +494,8 @@ const createOrUpdateProductUnit = authMiddleware
           productId: input.productId,
           serialNumber: input.serialNumber ?? null,
           price: input.price,
+          boughtPrice: input.boughtPrice,
+          partnerPrice: input.partnerPrice ?? null,
           description: input.description ?? null,
         })
         .returning()

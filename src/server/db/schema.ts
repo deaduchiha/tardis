@@ -117,7 +117,12 @@ export const productItems = sqliteTable('product_items', {
   productId: integer().notNull().references(() => products.id),
   // شماره سریال هر دستگاه (اختیاری، ولی در صورت استفاده باید یکتا باشد)
   serialNumber: text().unique(),
+  /** قیمت فروش / لیست برای این واحد */
   price: integer().notNull(),
+  /** بهای تمام‌شده / قیمت خریداری این واحد */
+  boughtPrice: integer().notNull().default(0),
+  /** قیمت پیشنهادی برای همکار (اختیاری) */
+  partnerPrice: integer(),
   description: text(),
   // in_stock | reserved | sold
   status: text().notNull().default('in_stock'),

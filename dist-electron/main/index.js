@@ -138,7 +138,12 @@ const productItems = sqliteTable("product_items", {
   productId: integer().notNull().references(() => products$1.id),
   // شماره سریال هر دستگاه (اختیاری، ولی در صورت استفاده باید یکتا باشد)
   serialNumber: text().unique(),
+  /** قیمت فروش / لیست برای این واحد */
   price: integer().notNull(),
+  /** بهای تمام‌شده / قیمت خریداری این واحد */
+  boughtPrice: integer().notNull().default(0),
+  /** قیمت پیشنهادی برای همکار (اختیاری) */
+  partnerPrice: integer(),
   description: text(),
   // in_stock | reserved | sold
   status: text().notNull().default("in_stock"),
@@ -419,7 +424,7 @@ async function runContactsImport(db2, vcfPath) {
 let db;
 function getMigrationsPath() {
   {
-    return join$1(process$1.resourcesPath, "migrations");
+    return join$1(import.meta.dirname, "../../src/server/db/migrations");
   }
 }
 async function initializeDb() {
@@ -1815,10 +1820,13 @@ const createOrUpdateInvoice = authMiddleware.input(createOrUpdateInvoiceInput).h
         const qty = matchingBuy.qty ?? 0;
         if (matchingBuy.units && matchingBuy.units.length) {
           for (const u of matchingBuy.units) {
+            const unitPrice = u.price ?? matchingBuy.price;
             unitsToInsert.push({
               productId: invItem.productId,
               serialNumber: u.serialNumber ?? null,
-              price: u.price ?? matchingBuy.price,
+              price: unitPrice,
+              boughtPrice: unitPrice,
+              partnerPrice: null,
               description: u.description ?? null,
               status: "in_stock",
               // Link created units to this invoice item so we can
@@ -1834,6 +1842,8 @@ const createOrUpdateInvoice = authMiddleware.input(createOrUpdateInvoiceInput).h
               productId: invItem.productId,
               serialNumber: null,
               price: matchingBuy.price,
+              boughtPrice: matchingBuy.price,
+              partnerPrice: null,
               description: null,
               status: "in_stock",
               invoiceItemId: invItem.id,
@@ -2249,6 +2259,11 @@ const getProductUnits = authMiddleware.input(z.object({
   includeUnitIds: z.array(z.coerce.number().int().min(1)).max(50).optional(),
   /** Search in serialNumber and description (API-side, use with debounce on client). */
   search: z.string().trim().min(1).optional(),
+  /**
+   * When `onlyAvailable` is false: narrow listed units (e.g. product detail table).
+   * Ignored when `onlyAvailable` is true (invoice unit picker).
+   */
+  stockFilter: z.enum(["all", "in_stock", "sold"]).optional().default("all"),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(10)
 })).handler(async ({ input }) => {
@@ -2261,9 +2276,13 @@ const getProductUnits = authMiddleware.input(z.object({
       ne(invoiceItems.kind, "sell")
     )
   );
+  const soldOnlyCondition = and(
+    baseCondition,
+    eq(invoiceItems.kind, "sell")
+  );
   const includeIds = input.includeUnitIds?.filter(Boolean) ?? [];
   const includeExtraCondition = includeIds.length ? and(baseCondition, inArray(productItems.id, includeIds)) : void 0;
-  const withAvailability = input.onlyAvailable ? includeExtraCondition ? or(availableOnlyCondition, includeExtraCondition) : availableOnlyCondition : baseCondition;
+  const withAvailability = input.onlyAvailable ? includeExtraCondition ? or(availableOnlyCondition, includeExtraCondition) : availableOnlyCondition : input.stockFilter === "in_stock" ? availableOnlyCondition : input.stockFilter === "sold" ? soldOnlyCondition : baseCondition;
   const searchTerm = input.search?.trim();
   const searchCondition = searchTerm ? or(
     like(productItems.serialNumber, `%${searchTerm}%`),
@@ -2275,6 +2294,8 @@ const getProductUnits = authMiddleware.input(z.object({
     productId: productItems.productId,
     serialNumber: productItems.serialNumber,
     price: productItems.price,
+    boughtPrice: productItems.boughtPrice,
+    partnerPrice: productItems.partnerPrice,
     description: productItems.description,
     invoiceItemId: productItems.invoiceItemId,
     createdAt: productItems.createdAt,
@@ -2311,6 +2332,8 @@ const createOrUpdateProductUnit = authMiddleware.input(z.object({
   productId: z.coerce.number().int().min(1),
   serialNumber: z.string().trim().min(1).optional().nullable(),
   price: z.coerce.number().int().min(0),
+  boughtPrice: z.coerce.number().int().min(0),
+  partnerPrice: z.coerce.number().int().min(0).optional().nullable(),
   description: z.string().trim().optional().nullable()
 })).handler(async ({ input }) => {
   return db.transaction(async (tx) => {
@@ -2322,6 +2345,8 @@ const createOrUpdateProductUnit = authMiddleware.input(z.object({
       const [updated] = await tx.update(productItems).set({
         serialNumber: input.serialNumber ?? null,
         price: input.price,
+        boughtPrice: input.boughtPrice,
+        partnerPrice: input.partnerPrice ?? null,
         description: input.description ?? null
       }).where(eq(productItems.id, input.id)).returning();
       if (!updated) {
@@ -2336,6 +2361,8 @@ const createOrUpdateProductUnit = authMiddleware.input(z.object({
       productId: input.productId,
       serialNumber: input.serialNumber ?? null,
       price: input.price,
+      boughtPrice: input.boughtPrice,
+      partnerPrice: input.partnerPrice ?? null,
       description: input.description ?? null
     }).returning();
     if (!created) {

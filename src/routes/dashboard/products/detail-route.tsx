@@ -16,6 +16,7 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { apiClient } from '@/server/api/client'
 import { ProductUnitForm } from './product-unit-form'
 import { ProductUnitsTable } from './product-units-table'
@@ -24,6 +25,8 @@ type ProductStats = ApiClientOutputs['products']['getProductStats']
 type Product = ProductStats['product']
 type ProductUnitsResponse = ApiClientOutputs['products']['getProductUnits']
 type ProductUnit = ProductUnitsResponse['items'][number]
+
+type UnitsStockFilter = 'all' | 'in_stock' | 'sold'
 
 function ProductDetailPage() {
   const params = useParams()
@@ -46,12 +49,14 @@ function ProductDetailPage() {
 
   const [unitsSearch, setUnitsSearch] = useState('')
   const [debouncedUnitsSearch, setDebouncedUnitsSearch] = useState('')
+  const [unitsStockFilter, setUnitsStockFilter] = useState<UnitsStockFilter>('all')
   const [unitsPage, setUnitsPage] = useState(1)
   const [unitsPageSize, setUnitsPageSize] = useState(10)
 
   useEffect(() => {
     const t = setTimeout(() => setDebouncedUnitsSearch(unitsSearch.trim()), 300)
     return () => clearTimeout(t)
+    // un clear timeout when component unmounts
   }, [unitsSearch])
 
   const {
@@ -64,6 +69,7 @@ function ProductDetailPage() {
           input: {
             productId,
             search: debouncedUnitsSearch || undefined,
+            stockFilter: unitsStockFilter,
             page: unitsPage,
             pageSize: unitsPageSize,
           },
@@ -268,7 +274,7 @@ function ProductDetailPage() {
                     افزودن زیرمحصول
                   </Button>
                 </DialogTrigger>
-                <DialogContent dir="rtl" className="max-w-md">
+                <DialogContent dir="rtl" className="max-w-lg">
                   <DialogHeader>
                     <DialogTitle>{editingUnit ? 'ویرایش زیرمحصول' : 'افزودن زیرمحصول جدید'}</DialogTitle>
                   </DialogHeader>
@@ -301,9 +307,28 @@ function ProductDetailPage() {
                   setUnitsSearch(e.target.value)
                   setUnitsPage(1)
                 }}
-                className="max-w-xs text-right"
+                className="max-w-xs min-w-48 flex-1 text-right sm:flex-none"
                 aria-label="جستجو زیرمحصول‌ها"
               />
+              <Select
+                value={unitsStockFilter}
+                onValueChange={(value) => {
+                  setUnitsStockFilter(value as UnitsStockFilter)
+                  setUnitsPage(1)
+                }}
+              >
+                <SelectTrigger
+                  className="w-full text-right sm:w-44"
+                  aria-label="فیلتر وضعیت زیرمحصول"
+                >
+                  <SelectValue placeholder="وضعیت" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">همه</SelectItem>
+                  <SelectItem value="in_stock">در انبار</SelectItem>
+                  <SelectItem value="sold">فروخته‌شده</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
           )}
           {product && product.hasSubProducts && productId && (
@@ -320,7 +345,15 @@ function ProductDetailPage() {
               }}
               onDeleteUnit={id => deleteUnitMutation.mutate({ id })}
               deleteMutationIsPending={deleteUnitMutation.isPending}
-              emptyMessage={debouncedUnitsSearch ? 'نتیجه‌ای یافت نشد.' : undefined}
+              emptyMessage={
+                debouncedUnitsSearch
+                  ? 'نتیجه‌ای یافت نشد.'
+                  : unitsStockFilter === 'sold'
+                    ? 'زیرمحصول فروخته‌شده‌ای یافت نشد.'
+                    : unitsStockFilter === 'in_stock'
+                      ? 'زیرمحصولی در انبار نیست.'
+                      : undefined
+              }
             />
           )}
         </CardContent>

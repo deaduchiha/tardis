@@ -23,6 +23,8 @@ export interface ProductUnitRow {
   productId: number
   serialNumber: string | null
   price: number
+  boughtPrice: number
+  partnerPrice: number | null
   description: string | null
   invoiceItemId: number | null
   isSold?: boolean
@@ -81,15 +83,46 @@ function getColumns(props: {
       },
     },
     {
-      accessorKey: 'price',
-      header: 'قیمت',
+      accessorKey: 'boughtPrice',
+      header: 'خرید',
       cell: ({ row }) => (
-        <div className="text-right text-xs">
+        <div className="text-right text-xs ">
+          {formatRial(row.original.boughtPrice)}
+          {' '}
+          <span className="text-[11px] text-muted-foreground">تومان</span>
+        </div>
+      ),
+    },
+    {
+      accessorKey: 'price',
+      header: 'فروش',
+      cell: ({ row }) => (
+        <div className="text-right text-xs ">
           {formatRial(row.original.price)}
           {' '}
           <span className="text-[11px] text-muted-foreground">تومان</span>
         </div>
       ),
+    },
+    {
+      accessorKey: 'partnerPrice',
+      header: 'همکار',
+      cell: ({ row }) => {
+        const p = row.original.partnerPrice
+        return (
+          <div className="text-right text-xs  text-muted-foreground">
+            {p != null
+              ? (
+                  <>
+                    {formatRial(p)}
+                    {' '}
+                    <span className="text-[11px]">تومان</span>
+                  </>
+                )
+              : '—'}
+          </div>
+        )
+      },
     },
     {
       accessorKey: 'description',

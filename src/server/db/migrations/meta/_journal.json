@@ -57,6 +57,13 @@
       "when": 1771663706359,
       "tag": "0007_flowery_dragon_man",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1777731629376,
+      "tag": "0008_organic_kabuki",
+      "breakpoints": true
     }
   ]
 }

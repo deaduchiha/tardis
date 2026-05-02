@@ -615,10 +615,13 @@ const createOrUpdateInvoice = authMiddleware
 
           if (matchingBuy.units && matchingBuy.units.length) {
             for (const u of matchingBuy.units) {
+              const unitPrice = u.price ?? matchingBuy.price
               unitsToInsert.push({
                 productId: invItem.productId!,
                 serialNumber: u.serialNumber ?? null,
-                price: (u.price ?? matchingBuy.price),
+                price: unitPrice,
+                boughtPrice: unitPrice,
+                partnerPrice: null,
                 description: u.description ?? null,
                 status: 'in_stock',
                 // Link created units to this invoice item so we can
@@ -635,6 +638,8 @@ const createOrUpdateInvoice = authMiddleware
                 productId: invItem.productId!,
                 serialNumber: null,
                 price: matchingBuy.price,
+                boughtPrice: matchingBuy.price,
+                partnerPrice: null,
                 description: null,
                 status: 'in_stock',
                 invoiceItemId: invItem.id,

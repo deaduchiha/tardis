@@ -1,8 +1,9 @@
 import type { Path } from 'react-hook-form'
 import type { InvoiceFormValues } from './types'
 import type { FieldArrayTableColumn } from '@/components/field-array-table'
+import { RiSearchLine } from '@remixicon/react'
 import { useQuery } from '@tanstack/react-query'
-import { useMemo } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Controller, useFormContext, useWatch } from 'react-hook-form'
 import { Button } from '@/components/ui/button'
 import {
@@ -16,6 +17,152 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { apiClient } from '@/server/api/client'
 import { ProductPicker } from './product-picker'
+
+type SellSubUnit = {
+  id: number
+  serialNumber: string | null
+  description: string | null
+  price: number
+}
+
+const FA_DIGITS = '۰۱۲۳۴۵۶۷۸۹'
+const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩'
+
+function foldDigits(s: string) {
+  return s
+    .replace(/[۰-۹]/g, ch => String(FA_DIGITS.indexOf(ch)))
+    .replace(/[٠-٩]/g, ch => String(AR_DIGITS.indexOf(ch)))
+}
+
+function SellSubProductSelectDialog({
+  units,
+  triggerDisabled,
+  hasValue,
+  onPick,
+}: {
+  units: SellSubUnit[]
+  triggerDisabled: boolean
+  hasValue: boolean
+  onPick: (u: SellSubUnit) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const [search, setSearch] = useState('')
+  const searchRef = useRef<HTMLInputElement>(null)
+
+  const filtered = useMemo(() => {
+    const q = foldDigits(search.trim()).toLowerCase()
+    if (!q)
+      return units
+    return units.filter((u) => {
+      const serial = foldDigits(u.serialNumber ?? '').toLowerCase()
+      const desc = foldDigits(u.description ?? '').toLowerCase()
+      const idStr = foldDigits(String(u.id))
+      const hashId = foldDigits(`#${u.id}`).toLowerCase()
+      return serial.includes(q) || desc.includes(q) || idStr.includes(q) || hashId.includes(q)
+    })
+  }, [units, search])
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next)
+        if (next) {
+          setSearch('')
+          requestAnimationFrame(() => searchRef.current?.focus())
+        }
+      }}
+    >
+      <DialogTrigger asChild>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={triggerDisabled}
+        >
+          {hasValue ? 'تغییر زیرمحصول' : 'انتخاب زیرمحصول / سریال'}
+        </Button>
+      </DialogTrigger>
+      <DialogContent dir="rtl" className="max-w-md gap-3">
+        <DialogHeader>
+          <DialogTitle>انتخاب زیرمحصول / سریال</DialogTitle>
+        </DialogHeader>
+        {!units.length
+          ? (
+              <p className="text-xs text-muted-foreground">
+                زیرمحصول آزاد برای این محصول یافت نشد.
+              </p>
+            )
+          : (
+              <>
+                <div className="relative">
+                  <RiSearchLine
+                    className="pointer-events-none absolute end-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                    aria-hidden
+                  />
+                  <Input
+                    ref={searchRef}
+                    value={search}
+                    onChange={e => setSearch(e.target.value)}
+                    placeholder="جستجو سریال، توضیح یا شناسه…"
+                    className="h-9 pe-9 text-right text-xs"
+                    dir="auto"
+                    aria-label="جستجوی زیرمحصول"
+                  />
+                </div>
+                <div className="max-h-72 overflow-auto rounded-none border border-border">
+                  {filtered.length === 0
+                    ? (
+                        <p className="px-3 py-6 text-center text-[11px] text-muted-foreground">
+                          موردی با این عبارت یافت نشد
+                        </p>
+                      )
+                    : (
+                        <ul className="divide-y divide-border">
+                          {filtered.map(u => (
+                            <li
+                              key={u.id}
+                              role="button"
+                              tabIndex={0}
+                              className="cursor-pointer bg-background px-3 py-2 text-[11px] outline-none transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                              onClick={() => {
+                                onPick(u)
+                                setOpen(false)
+                              }}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                  e.preventDefault()
+                                  onPick(u)
+                                  setOpen(false)
+                                }
+                              }}
+                            >
+                              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                                <span className="font-medium font-arad-en">
+                                  {u.serialNumber ?? `#${u.id}`}
+                                </span>
+                                <span className="text-xs">
+                                  {u.price.toLocaleString('fa-IR')}
+                                  {' '}
+                                  تومان
+                                </span>
+                              </div>
+                              {u.description && (
+                                <p className="mt-1 text-[11px] text-muted-foreground">
+                                  {u.description}
+                                </p>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                </div>
+              </>
+            )}
+      </DialogContent>
+    </Dialog>
+  )
+}
 
 export function useServiceColumns(): FieldArrayTableColumn[] {
   const { control } = useFormContext<InvoiceFormValues>()
@@ -490,68 +637,18 @@ function SellProductCell({ index, namePrefix }: { index: number, namePrefix: str
           render={({ field, fieldState }) => (
             <div className="space-y-1">
               <div className="flex flex-wrap items-center gap-2">
-                <Dialog>
-                  <DialogTrigger asChild>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={!units.length}
-                    >
-                      {field.value
-                        ? 'تغییر زیرمحصول'
-                        : 'انتخاب زیرمحصول / سریال'}
-                    </Button>
-                  </DialogTrigger>
-                  <DialogContent dir="rtl" className="max-w-md">
-                    <DialogHeader>
-                      <DialogTitle>انتخاب زیرمحصول / سریال</DialogTitle>
-                    </DialogHeader>
-                    <div className="space-y-2 text-xs">
-                      {!selectableUnits.length && (
-                        <p className="text-muted-foreground">
-                          زیرمحصول آزاد برای این محصول یافت نشد.
-                        </p>
-                      )}
-                      {selectableUnits.length > 0 && (
-                        <div className="max-h-72 overflow-auto border border-border">
-                          <ul className="divide-y divide-border">
-                            {selectableUnits.map(u => (
-                              <li
-                                key={u.id}
-                                className="cursor-pointer bg-background px-3 py-2 text-[11px] transition-colors hover:bg-muted"
-                                onClick={() => {
-                                  field.onChange(u.id)
-                                  // For serial-based products, force qty=1 and set price from unit
-                                  setValue(qtyFieldName, 1 as any)
-                                  setValue(`${namePrefix}.${index}.price` as Path<InvoiceFormValues>, u.price as any)
-                                  setValue(unitSerialSnapName, (u.serialNumber ?? null) as any)
-                                  setValue(unitDescSnapName, (u.description ?? null) as any)
-                                }}
-                              >
-                                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                                  <span className="font-medium font-arad-en">
-                                    {u.serialNumber ?? `#${u.id}`}
-                                  </span>
-                                  <span className="text-xs">
-                                    {u.price.toLocaleString('fa-IR')}
-                                    {' '}
-                                    تومان
-                                  </span>
-                                </div>
-                                {u.description && (
-                                  <p className="mt-1 text-[11px] text-muted-foreground">
-                                    {u.description}
-                                  </p>
-                                )}
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-                      )}
-                    </div>
-                  </DialogContent>
-                </Dialog>
+                <SellSubProductSelectDialog
+                  units={selectableUnits}
+                  triggerDisabled={!units.length}
+                  hasValue={field.value != null && field.value !== ''}
+                  onPick={(u) => {
+                    field.onChange(u.id)
+                    setValue(qtyFieldName, 1 as any)
+                    setValue(`${namePrefix}.${index}.price` as Path<InvoiceFormValues>, u.price as any)
+                    setValue(unitSerialSnapName, (u.serialNumber ?? null) as any)
+                    setValue(unitDescSnapName, (u.description ?? null) as any)
+                  }}
+                />
 
                 <span className="text-[11px] text-muted-foreground">
                   برای محصولات سریال‌دار، هر ردیف فقط یک زیرمحصول و تعداد ۱ دارد.

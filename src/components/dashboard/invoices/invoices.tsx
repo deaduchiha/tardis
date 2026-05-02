@@ -492,8 +492,19 @@ function Invoices() {
                                   asChild
                                   variant="outline"
                                   size="icon-sm"
+                                  title="مشاهده"
                                 >
                                   <Link to={`/dashboard/invoices/${inv.id}`}>
+                                    <RiEyeLine className="size-4" />
+                                  </Link>
+                                </Button>
+                                <Button
+                                  asChild
+                                  variant="outline"
+                                  size="icon-sm"
+                                  title="ویرایش"
+                                >
+                                  <Link to={`/dashboard/invoices/${inv.id}/edit`}>
                                     <RiPencilLine className="size-4" />
                                   </Link>
                                 </Button>

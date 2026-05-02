@@ -43,6 +43,9 @@ export interface TradeItemValue {
    * so validation does not depend on async product fetches.
    */
   hasSubProducts?: boolean | null
+  /** From getInvoice when editing; shown until getProductUnits resolves. */
+  unitSerialNumber?: string | null
+  unitDescription?: string | null
   /**
    * For buy invoices with products that have sub-products:
    * optional array of per-unit metadata (serial, description) to create
@@ -126,6 +129,8 @@ export function mapDetailToValues(
         hasSubProducts: hasSubFlag != null
           ? Boolean(hasSubFlag)
           : (((item as any).unitId ?? null) != null),
+        unitSerialNumber: (item as any).unitSerialNumber ?? null,
+        unitDescription: (item as any).unitDescription ?? null,
       })
     }
     else if (item.kind === 'buy') {

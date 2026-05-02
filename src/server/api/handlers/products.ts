@@ -330,6 +330,11 @@ const getProductUnits = authMiddleware
      * - not sold: either invoiceItemId IS NULL (e.g. manually added) or linked to a *buy* invoice item (came from buy)
      */
     onlyAvailable: z.boolean().optional().default(false),
+    /**
+     * Always include these unit ids (same product) even when onlyAvailable — e.g. the row's selected
+     * serial while editing a sell invoice (unit is linked to this invoice and otherwise excluded).
+     */
+    includeUnitIds: z.array(z.coerce.number().int().min(1)).max(50).optional(),
     /** Search in serialNumber and description (API-side, use with debounce on client). */
     search: z.string().trim().min(1).optional(),
     page: z.coerce.number().int().min(1).default(1),
@@ -337,15 +342,23 @@ const getProductUnits = authMiddleware
   }))
   .handler(async ({ input }) => {
     const baseCondition = eq(productItems.productId, input.productId)
+    const availableOnlyCondition = and(
+      baseCondition,
+      eq(productItems.status, 'in_stock'),
+      or(
+        sql`${productItems.invoiceItemId} IS NULL`,
+        ne(invoiceItems.kind, 'sell'),
+      ),
+    )
+    const includeIds = input.includeUnitIds?.filter(Boolean) ?? []
+    const includeExtraCondition = includeIds.length
+      ? and(baseCondition, inArray(productItems.id, includeIds))
+      : undefined
+
     const withAvailability = input.onlyAvailable
-      ? and(
-          baseCondition,
-          eq(productItems.status, 'in_stock'),
-          or(
-            sql`${productItems.invoiceItemId} IS NULL`,
-            ne(invoiceItems.kind, 'sell'),
-          ),
-        )
+      ? (includeExtraCondition
+          ? or(availableOnlyCondition, includeExtraCondition)
+          : availableOnlyCondition)
       : baseCondition
 
     const searchTerm = input.search?.trim()

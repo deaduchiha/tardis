@@ -419,7 +419,7 @@ async function runContactsImport(db2, vcfPath) {
 let db;
 function getMigrationsPath() {
   {
-    return join$1(import.meta.dirname, "../../src/server/db/migrations");
+    return join$1(process$1.resourcesPath, "migrations");
   }
 }
 async function initializeDb() {
@@ -2242,20 +2242,28 @@ const getProductUnits = authMiddleware.input(z.object({
    * - not sold: either invoiceItemId IS NULL (e.g. manually added) or linked to a *buy* invoice item (came from buy)
    */
   onlyAvailable: z.boolean().optional().default(false),
+  /**
+   * Always include these unit ids (same product) even when onlyAvailable — e.g. the row's selected
+   * serial while editing a sell invoice (unit is linked to this invoice and otherwise excluded).
+   */
+  includeUnitIds: z.array(z.coerce.number().int().min(1)).max(50).optional(),
   /** Search in serialNumber and description (API-side, use with debounce on client). */
   search: z.string().trim().min(1).optional(),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(10)
 })).handler(async ({ input }) => {
   const baseCondition = eq(productItems.productId, input.productId);
-  const withAvailability = input.onlyAvailable ? and(
+  const availableOnlyCondition = and(
     baseCondition,
     eq(productItems.status, "in_stock"),
     or(
       sql`${productItems.invoiceItemId} IS NULL`,
       ne(invoiceItems.kind, "sell")
     )
-  ) : baseCondition;
+  );
+  const includeIds = input.includeUnitIds?.filter(Boolean) ?? [];
+  const includeExtraCondition = includeIds.length ? and(baseCondition, inArray(productItems.id, includeIds)) : void 0;
+  const withAvailability = input.onlyAvailable ? includeExtraCondition ? or(availableOnlyCondition, includeExtraCondition) : availableOnlyCondition : baseCondition;
   const searchTerm = input.search?.trim();
   const searchCondition = searchTerm ? or(
     like(productItems.serialNumber, `%${searchTerm}%`),

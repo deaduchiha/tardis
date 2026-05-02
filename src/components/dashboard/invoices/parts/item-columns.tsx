@@ -414,6 +414,8 @@ function SellProductCell({ index, namePrefix }: { index: number, namePrefix: str
   const unitFieldName = `${namePrefix}.${index}.unitId` as Path<InvoiceFormValues>
   const qtyFieldName = `${namePrefix}.${index}.qty` as Path<InvoiceFormValues>
   const hasSubFieldName = `${namePrefix}.${index}.hasSubProducts` as Path<InvoiceFormValues>
+  const unitSerialSnapName = `${namePrefix}.${index}.unitSerialNumber` as Path<InvoiceFormValues>
+  const unitDescSnapName = `${namePrefix}.${index}.unitDescription` as Path<InvoiceFormValues>
 
   const productId = useWatch({
     control,
@@ -424,12 +426,27 @@ function SellProductCell({ index, namePrefix }: { index: number, namePrefix: str
     name: hasSubFieldName,
   }) as boolean | null
   const hasSubProducts = Boolean(requiresUnit)
+  const watchedUnitId = useWatch({
+    control,
+    name: unitFieldName,
+  }) as number | null | undefined
+  const snapshotSerial = useWatch({
+    control,
+    name: unitSerialSnapName,
+  }) as string | null | undefined
+  const snapshotDesc = useWatch({
+    control,
+    name: unitDescSnapName,
+  }) as string | null | undefined
 
   const { data: unitsData } = useQuery({
     ...apiClient.products.getProductUnits.queryOptions({
       input: {
         productId: productId ?? 0,
         onlyAvailable: true,
+        ...(watchedUnitId
+          ? { includeUnitIds: [watchedUnitId] }
+          : {}),
       },
     }),
     enabled: productId != null && productId > 0,
@@ -451,6 +468,8 @@ function SellProductCell({ index, namePrefix }: { index: number, namePrefix: str
           setValue(hasSubFieldName, (p as any).hasSubProducts as any)
           // Reset unit and qty when switching product
           setValue(unitFieldName, null as any)
+          setValue(unitSerialSnapName, null as any)
+          setValue(unitDescSnapName, null as any)
           setValue(qtyFieldName, 1 as any)
         }}
         onSelect={() => trigger(qtyFieldName)}
@@ -506,6 +525,8 @@ function SellProductCell({ index, namePrefix }: { index: number, namePrefix: str
                                   // For serial-based products, force qty=1 and set price from unit
                                   setValue(qtyFieldName, 1 as any)
                                   setValue(`${namePrefix}.${index}.price` as Path<InvoiceFormValues>, u.price as any)
+                                  setValue(unitSerialSnapName, (u.serialNumber ?? null) as any)
+                                  setValue(unitDescSnapName, (u.description ?? null) as any)
                                 }}
                               >
                                 <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -536,38 +557,60 @@ function SellProductCell({ index, namePrefix }: { index: number, namePrefix: str
                   برای محصولات سریال‌دار، هر ردیف فقط یک زیرمحصول و تعداد ۱ دارد.
                 </span>
               </div>
-              {field.value && selectableUnits.length > 0 && (
-                <div className="rounded-none border border-dashed border-border bg-muted/40 px-2 py-1.5 text-[11px] leading-relaxed">
-                  {(() => {
+              {field.value
+                ? (() => {
                     const selected = selectableUnits.find(u => u.id === field.value)
-                    if (!selected)
-                      return null
-                    return (
-                      <>
-                        <div className="flex flex-wrap items-baseline justify-between gap-1">
-                          <span className="font-arad-en font-medium">
-                            سریال:
-                            {' '}
-                            {selected.serialNumber ?? `#${selected.id}`}
-                          </span>
-                          <span>
-                            قیمت:
-                            {' '}
-                            {selected.price.toLocaleString('fa-IR')}
-                            {' '}
-                            تومان
-                          </span>
-                        </div>
-                        {selected.description && (
-                          <p className="mt-0.5 text-[11px] text-muted-foreground">
-                            {selected.description}
-                          </p>
-                        )}
-                      </>
-                    )
-                  })()}
-                </div>
-              )}
+                    const body = selected
+                      ? (
+                          <>
+                            <div className="flex flex-wrap items-baseline justify-between gap-1">
+                              <span className="font-arad-en font-medium">
+                                سریال:
+                                {' '}
+                                {selected.serialNumber ?? `#${selected.id}`}
+                              </span>
+                              <span>
+                                قیمت:
+                                {' '}
+                                {selected.price.toLocaleString('fa-IR')}
+                                {' '}
+                                تومان
+                              </span>
+                            </div>
+                            {selected.description && (
+                              <p className="mt-0.5 text-[11px] text-muted-foreground">
+                                {selected.description}
+                              </p>
+                            )}
+                          </>
+                        )
+                      : (snapshotSerial || snapshotDesc)
+                          ? (
+                              <>
+                                <div className="flex flex-wrap items-baseline justify-between gap-1">
+                                  <span className="font-arad-en font-medium">
+                                    سریال:
+                                    {' '}
+                                    {snapshotSerial ?? `#${field.value}`}
+                                  </span>
+                                </div>
+                                {snapshotDesc?.trim() && (
+                                  <p className="mt-0.5 text-[11px] text-muted-foreground">
+                                    {snapshotDesc}
+                                  </p>
+                                )}
+                              </>
+                            )
+                          : null
+                    return body
+                      ? (
+                          <div className="rounded-none border border-dashed border-border bg-muted/40 px-2 py-1.5 text-[11px] leading-relaxed">
+                            {body}
+                          </div>
+                        )
+                      : null
+                  })()
+                : null}
               {fieldState.error?.message && (
                 <p className="text-destructive text-[11px]" role="alert">
                   {fieldState.error.message}

@@ -216,6 +216,7 @@ export function InvoiceHeaderFields({ banks, isSubmitting, isEdit }: InvoiceHead
                           field.onChange(toLocalDateString(date))
                           document.getElementById('invoice-form-createdDate')?.click()
                         }}
+
                       />
                     </PopoverContent>
                   </Popover>

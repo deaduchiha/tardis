@@ -4,6 +4,7 @@ import AnalyticsPage from './routes/dashboard/analytics/route'
 import BanksPage from './routes/dashboard/banks/route'
 import CustomerDetailPage from './routes/dashboard/customers/detail-route'
 import CustomersPage from './routes/dashboard/customers/route'
+import InvoiceDetailPage from './routes/dashboard/invoices/detail-route'
 import InvoiceFormPage from './routes/dashboard/invoices/form-route'
 import InvoicesPage from './routes/dashboard/invoices/route'
 import DashboardLayout from './routes/dashboard/layout'
@@ -50,8 +51,12 @@ export const router = createHashRouter([
         Component: InvoiceFormPage,
       },
       {
-        path: '/dashboard/invoices/:invoiceId',
+        path: '/dashboard/invoices/:invoiceId/edit',
         Component: InvoiceFormPage,
+      },
+      {
+        path: '/dashboard/invoices/:invoiceId',
+        Component: InvoiceDetailPage,
       },
       {
         path: '/dashboard/products',

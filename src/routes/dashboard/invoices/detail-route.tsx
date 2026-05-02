@@ -1,0 +1,19 @@
+import { useParams } from 'react-router'
+import { InvoiceDetailView } from '@/components/dashboard/invoices/invoice-detail-view'
+
+function InvoiceDetailPage() {
+  const params = useParams()
+  const invoiceId = params.invoiceId ? Number(params.invoiceId) : NaN
+
+  if (!Number.isFinite(invoiceId) || invoiceId < 1) {
+    return (
+      <div className="p-6 text-right text-sm text-destructive" dir="rtl">
+        شناسه فاکتور نامعتبر است.
+      </div>
+    )
+  }
+
+  return <InvoiceDetailView invoiceId={invoiceId} />
+}
+
+export default InvoiceDetailPage

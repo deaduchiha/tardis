@@ -110,9 +110,50 @@ const createAccountant = requirePermission('api:users:write')
     }
   })
 
+const updatePassword = requirePermission('api:users:password')
+  .input(z.object({
+    currentPassword: z.string().min(1),
+    newPassword: z.string().min(8),
+  }))
+  .handler(async ({ input, context }) => {
+    const userId = context.user?.id
+    if (!userId) {
+      throw new ORPCError('UNAUTHORIZED', {
+        message: 'Authentication required',
+      })
+    }
+
+    const user = await db
+      .select()
+      .from(users)
+      .where(eq(users.id, userId))
+      .get()
+
+    if (!user?.password) {
+      throw new ORPCError('BAD_REQUEST', {
+        message: 'کاربر یافت نشد',
+      })
+    }
+
+    if (!verifyPassword(input.currentPassword, user.password)) {
+      throw new ORPCError('BAD_REQUEST', {
+        message: 'رمز عبور فعلی نادرست است',
+      })
+    }
+
+    await db
+      .update(users)
+      .set({ password: input.newPassword })
+      .where(eq(users.id, userId))
+      .run()
+
+    return { success: true }
+  })
+
 export default {
   login,
   me,
   listUsers,
   createAccountant,
+  updatePassword,
 }

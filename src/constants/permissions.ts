@@ -8,7 +8,7 @@ export const PERMISSIONS = {
   'page:products': ['admin', 'accountant'],
   'page:analytics': ['admin'],
   'page:banks': ['admin'],
-  'page:settings': ['admin'],
+  'page:settings': ['admin', 'accountant'],
   'api:analytics': ['admin'],
   /** Bank list/detail — needed by invoice forms for accountants */
   'api:banks:read': ['admin', 'accountant'],
@@ -16,6 +16,8 @@ export const PERMISSIONS = {
   'api:currencies': ['admin'],
   'api:backup': ['admin'],
   'api:users:write': ['admin'],
+  /** Any authenticated user may change their own password */
+  'api:users:password': ['admin', 'accountant'],
 } as const satisfies Record<string, readonly Role[]>
 
 export type Permission = keyof typeof PERMISSIONS

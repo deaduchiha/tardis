@@ -1,6 +1,8 @@
 import type { RequestHeadersPluginContext } from '@orpc/server/plugins'
+import type { Permission } from '@/constants/permissions'
 import type { AuthUser } from '@/server/utils/session'
 import { ORPCError } from '@orpc/server'
+import { hasPermission } from '@/constants/permissions'
 import { getUserByToken } from '@/server/utils/session'
 import { server } from './server'
 
@@ -33,3 +35,18 @@ export const authMiddleware = server
       },
     })
   })
+
+/**
+ * Requires auth + a specific permission from `src/constants/permissions.ts`.
+ * Use in place of `authMiddleware` on role-gated procedures.
+ */
+export function requirePermission(permission: Permission) {
+  return authMiddleware.use(async ({ context, next }) => {
+    if (!hasPermission(context.user?.role, permission)) {
+      throw new ORPCError('FORBIDDEN', {
+        message: 'شما دسترسی به این بخش را ندارید',
+      })
+    }
+    return next()
+  })
+}

@@ -1,6 +1,6 @@
 import { and, desc, eq, gte, lte, ne, or, sql } from 'drizzle-orm'
 import z from 'zod'
-import { authMiddleware } from '@/server/api/middleware'
+import { requirePermission } from '@/server/api/middleware'
 import { db } from '@/server/db'
 import { banks, customers, invoiceItems, invoices, productItems, products } from '@/server/db/schema'
 
@@ -35,7 +35,7 @@ function buildInvoiceConditions(input: z.infer<typeof analyticsFilterInput>) {
   return conds
 }
 
-const getSummary = authMiddleware
+const getSummary = requirePermission('api:analytics')
   .input(analyticsFilterInput)
   .handler(async ({ input }) => {
     const conds = buildInvoiceConditions(input)
@@ -143,7 +143,7 @@ const getSummary = authMiddleware
     }
   })
 
-const getCustomerAnalytics = authMiddleware
+const getCustomerAnalytics = requirePermission('api:analytics')
   .input(
     analyticsFilterInput.extend({
       limit: z.coerce.number().int().min(1).max(200).optional(),
@@ -203,7 +203,7 @@ const getCustomerAnalytics = authMiddleware
     }
   })
 
-const getProductAnalytics = authMiddleware
+const getProductAnalytics = requirePermission('api:analytics')
   .input(
     analyticsFilterInput.extend({
       limit: z.coerce.number().int().min(1).max(200).optional(),
@@ -249,7 +249,7 @@ const getProductAnalytics = authMiddleware
     }
   })
 
-const getBankAnalytics = authMiddleware
+const getBankAnalytics = requirePermission('api:analytics')
   .input(
     analyticsFilterInput.extend({
       limit: z.coerce.number().int().min(1).max(200).optional(),
@@ -296,7 +296,7 @@ const getBankAnalytics = authMiddleware
     }
   })
 
-const getCategoryTotals = authMiddleware
+const getCategoryTotals = requirePermission('api:analytics')
   .input(analyticsFilterInput)
   .handler(async ({ input }) => {
     const invoiceConds = buildInvoiceConditions(input)
@@ -345,7 +345,7 @@ const getCategoryTotals = authMiddleware
   })
 
 /** Current inventory value per category (stock value, not sales). */
-const getInventoryValueByCategory = authMiddleware
+const getInventoryValueByCategory = requirePermission('api:analytics')
   .input(z.object({}))
   .handler(async () => {
     // 1) Products without sub-products: value = qty * price

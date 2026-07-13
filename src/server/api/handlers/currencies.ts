@@ -3,17 +3,17 @@ import { and, eq } from 'drizzle-orm'
 import z from 'zod'
 import { allowedCurrencies } from '@/constants/currencies'
 import { getLatestPricesFromTJGU } from '@/lib/get-currencies-price'
-import { authMiddleware } from '@/server/api/middleware'
+import { requirePermission } from '@/server/api/middleware'
 import { db } from '@/server/db'
 import { listQueryInputSchema, runListQuery } from '@/server/db/list-query'
 import { currencies } from '@/server/db/schema'
 
-const getMainCurrency = authMiddleware.handler(async () => {
+const getMainCurrency = requirePermission('api:currencies').handler(async () => {
   const mainCurrency = await db.select().from(currencies).where(eq(currencies.isMainCurrency, true)).get()
   return mainCurrency!
 })
 
-const getCurrencies = authMiddleware
+const getCurrencies = requirePermission('api:currencies')
   .input(listQueryInputSchema(currencies))
   .handler(async ({ input }) => {
     const { items, pagination } = await runListQuery({
@@ -30,7 +30,7 @@ const getCurrencies = authMiddleware
     }
   })
 
-const getCurrency = authMiddleware
+const getCurrency = requirePermission('api:currencies')
   .input(z.object({
     id: z.coerce.number().int().min(1),
   }))
@@ -53,7 +53,7 @@ const getCurrency = authMiddleware
     }
   })
 
-const createOrUpdateCurrency = authMiddleware
+const createOrUpdateCurrency = requirePermission('api:currencies')
   .input(z.object({
     id: z.coerce.number().int().min(1).optional(),
     currencyId: z.enum(Object.keys(allowedCurrencies) as (keyof typeof allowedCurrencies)[]),
@@ -111,7 +111,7 @@ const createOrUpdateCurrency = authMiddleware
     }
   })
 
-const deleteCurrency = authMiddleware
+const deleteCurrency = requirePermission('api:currencies')
   .input(z.object({
     id: z.coerce.number().int().min(1),
   }))
@@ -137,11 +137,11 @@ async function fetchLatestCurrencies() {
   return getLatestPricesFromTJGU()
 }
 
-const getLatestCurrencies = authMiddleware.handler(async () => {
+const getLatestCurrencies = requirePermission('api:currencies').handler(async () => {
   return fetchLatestCurrencies()
 })
 
-const updateCurrenciesFromTGJU = authMiddleware.handler(async () => {
+const updateCurrenciesFromTGJU = requirePermission('api:currencies').handler(async () => {
   const prices = await fetchLatestCurrencies()
 
   // prices keys are USD, EUR, AED, IRT, matching allowedCurrencies keys

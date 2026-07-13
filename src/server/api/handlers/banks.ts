@@ -1,12 +1,12 @@
 import { ORPCError } from '@orpc/server'
 import { eq } from 'drizzle-orm'
 import z from 'zod'
-import { authMiddleware } from '@/server/api/middleware'
+import { requirePermission } from '@/server/api/middleware'
 import { db } from '@/server/db'
 import { listQueryInputSchema, runListQuery } from '@/server/db/list-query'
 import { banks } from '@/server/db/schema'
 
-const getBanks = authMiddleware
+const getBanks = requirePermission('api:banks:read')
   .input(listQueryInputSchema(banks))
   .handler(async ({ input }) => {
     const { items, pagination } = await runListQuery({
@@ -23,7 +23,7 @@ const getBanks = authMiddleware
     }
   })
 
-const getBank = authMiddleware
+const getBank = requirePermission('api:banks:read')
   .input(z.object({
     id: z.coerce.number().int().min(1),
   }))
@@ -46,7 +46,7 @@ const getBank = authMiddleware
     }
   })
 
-const createOrUpdateBank = authMiddleware
+const createOrUpdateBank = requirePermission('api:banks:write')
   .input(z.object({
     id: z.coerce.number().int().min(1).optional(),
     name: z.string().trim().min(1),
@@ -98,7 +98,7 @@ const createOrUpdateBank = authMiddleware
     }
   })
 
-const deleteBank = authMiddleware
+const deleteBank = requirePermission('api:banks:write')
   .input(z.object({
     id: z.coerce.number().int().min(1),
   }))

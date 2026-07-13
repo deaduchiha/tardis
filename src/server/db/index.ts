@@ -53,6 +53,7 @@ export async function initializeDb() {
         phoneNumber: '09120000000',
         birthDate: new Date('1990-01-01'),
         gender: 'male',
+        role: 'admin',
       }).onConflictDoNothing().run()
       logInfo('Default admin user ensured')
     }

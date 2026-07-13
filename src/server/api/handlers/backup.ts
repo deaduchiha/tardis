@@ -3,7 +3,7 @@ import { basename, join } from 'node:path'
 import { ORPCError } from '@orpc/server'
 import { dialog } from 'electron'
 import z from 'zod'
-import { authMiddleware } from '@/server/api/middleware'
+import { requirePermission } from '@/server/api/middleware'
 import { logError, logInfo } from '@/server/utils/logger'
 import { getDbPaths } from '@/server/utils/platform-dir'
 
@@ -21,7 +21,7 @@ function formatTimestamp() {
   return `${year}-${month}-${day}_${hour}-${minute}-${second}`
 }
 
-const pickBackupDirectory = authMiddleware
+const pickBackupDirectory = requirePermission('api:backup')
   .handler(async () => {
     try {
       const result = await dialog.showOpenDialog({
@@ -52,7 +52,7 @@ const pickBackupDirectory = authMiddleware
     }
   })
 
-const backupDatabase = authMiddleware
+const backupDatabase = requirePermission('api:backup')
   .input(z.object({
     baseDir: z.string().min(1),
   }))
@@ -91,7 +91,7 @@ const backupDatabase = authMiddleware
     }
   })
 
-const restoreDatabase = authMiddleware
+const restoreDatabase = requirePermission('api:backup')
   .handler(async () => {
     const dbPath = getDbPaths()
 

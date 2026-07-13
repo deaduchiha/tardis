@@ -21,6 +21,7 @@ export const router = createHashRouter([
     loader: LoginPage.loader,
   },
   {
+    id: 'dashboard',
     path: '/dashboard',
     Component: DashboardLayout,
     middleware: [authMiddleware],

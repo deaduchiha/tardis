@@ -1,22 +1,45 @@
+import type { MiddlewareFunction } from 'react-router'
 import type { AuthUser } from '@/server/utils/session'
 import { createContext, redirect } from 'react-router'
+import { canAccessPath, isRole } from '@/constants/permissions'
 import { getAuthToken } from '@/lib/auth'
 import { queryClient } from '@/query-client'
 import { apiClient } from '@/server/api/client'
 
 export const userContext = createContext<AuthUser | null>(null)
 
-export async function authMiddleware({ context }) {
+function pathnameFromRequest(request: Request): string {
+  const url = new URL(request.url)
+  if (url.hash.startsWith('#/'))
+    return url.hash.slice(1).split('?')[0] || '/'
+
+  // Hash router: client navigations may leave pathname as `/` with the real
+  // route in window.location.hash
+  if (typeof window !== 'undefined' && window.location.hash.startsWith('#/'))
+    return window.location.hash.slice(1).split('?')[0] || '/'
+
+  return url.pathname || '/'
+}
+
+export const authMiddleware: MiddlewareFunction = async ({ context, request }, next) => {
   const token = getAuthToken()
 
   if (!token)
     throw redirect('/login')
 
-  const userProfile = await queryClient.fetchQuery(apiClient.user.me.queryOptions({ staleTime: 60_000 })).catch((e) => {
-    console.log(e)
-    console.log('eee')
+  const userProfile = await queryClient.fetchQuery(
+    apiClient.user.me.queryOptions({ staleTime: 60_000 }),
+  ).catch(() => {
     throw redirect('/login')
   })
 
-  context.set(userContext, userProfile.user)
+  const user = userProfile.user
+  context.set(userContext, user)
+
+  const role = isRole(user.role) ? user.role : null
+  const pathname = pathnameFromRequest(request)
+  if (!canAccessPath(role, pathname))
+    throw redirect('/dashboard')
+
+  return next()
 }

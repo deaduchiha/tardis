@@ -1,5 +1,5 @@
 import { RiGamepadLine } from '@remixicon/react'
-import { Link } from 'react-router'
+import { Link, useRouteLoaderData } from 'react-router'
 import {
   Sidebar,
   SidebarContent,
@@ -13,10 +13,21 @@ import {
   SidebarMenuItem,
 } from '@/components/ui/sidebar'
 import { DASHBOARD_SECTIONS } from '@/constants/dashboard-pages'
+import { hasPermission, isRole } from '@/constants/permissions'
 import { ModeToggle } from '../mode-toggle'
 import Logout from './logout'
 
 export function AppSidebar() {
+  const data = useRouteLoaderData('dashboard') as { user?: { role?: string } } | undefined
+  const role = isRole(data?.user?.role) ? data.user.role : null
+
+  const sections = DASHBOARD_SECTIONS
+    .map(section => ({
+      ...section,
+      items: section.items.filter(page => hasPermission(role, page.permission)),
+    }))
+    .filter(section => section.items.length > 0)
+
   return (
     <Sidebar side="right">
       <SidebarHeader>
@@ -24,7 +35,7 @@ export function AppSidebar() {
       </SidebarHeader>
 
       <SidebarContent>
-        {DASHBOARD_SECTIONS.map(section => (
+        {sections.map(section => (
           <SidebarGroup key={section.id}>
             <SidebarGroupLabel>{section.label}</SidebarGroupLabel>
             <SidebarGroupContent>

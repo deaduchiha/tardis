@@ -15,6 +15,7 @@ export const PERMISSIONS = {
   'api:banks:write': ['admin'],
   'api:currencies': ['admin'],
   'api:backup': ['admin'],
+  'api:users:write': ['admin'],
 } as const satisfies Record<string, readonly Role[]>
 
 export type Permission = keyof typeof PERMISSIONS

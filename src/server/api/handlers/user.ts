@@ -1,7 +1,7 @@
 import { ORPCError } from '@orpc/server'
-import { eq } from 'drizzle-orm'
+import { asc, eq, getTableColumns } from 'drizzle-orm'
 import z from 'zod'
-import { authMiddleware } from '@/server/api/middleware'
+import { authMiddleware, requirePermission } from '@/server/api/middleware'
 import { server } from '@/server/api/server'
 import { db } from '@/server/db'
 import { users } from '@/server/db/schema'
@@ -54,7 +54,65 @@ const me = authMiddleware
     }
   })
 
+const { password: _passwordCol, ...userPublicColumns } = getTableColumns(users)
+
+const listUsers = requirePermission('api:users:write')
+  .handler(async () => {
+    const rows = await db
+      .select(userPublicColumns)
+      .from(users)
+      .orderBy(asc(users.id))
+      .all()
+
+    return {
+      success: true,
+      data: rows,
+    }
+  })
+
+const createAccountant = requirePermission('api:users:write')
+  .input(z.object({
+    name: z.string().min(1),
+    username: z.string().min(1),
+    password: z.string().min(8),
+    phoneNumber: z.string().min(1),
+  }))
+  .handler(async ({ input }) => {
+    const existing = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.username, input.username.trim()))
+      .get()
+
+    if (existing) {
+      throw new ORPCError('BAD_REQUEST', {
+        message: 'این نام کاربری قبلاً ثبت شده است',
+      })
+    }
+
+    await db.insert(users).values({
+      name: input.name.trim(),
+      username: input.username.trim(),
+      password: input.password,
+      phoneNumber: input.phoneNumber.trim(),
+      role: 'accountant',
+    }).run()
+
+    const created = await db
+      .select(userPublicColumns)
+      .from(users)
+      .where(eq(users.username, input.username.trim()))
+      .get()
+
+    return {
+      success: true,
+      user: created,
+    }
+  })
+
 export default {
   login,
   me,
+  listUsers,
+  createAccountant,
 }

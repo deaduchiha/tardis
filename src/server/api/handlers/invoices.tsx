@@ -978,17 +978,6 @@ const printInvoice = authMiddleware
       }
     }
 
-    let bankName = '—'
-    if (invoice.bankId != null) {
-      const bank = await db
-        .select({ name: banks.name })
-        .from(banks)
-        .where(eq(banks.id, invoice.bankId))
-        .get()
-      if (bank)
-        bankName = bank.name
-    }
-
     const items = await db
       .select()
       .from(invoiceItems)
@@ -1014,17 +1003,13 @@ const printInvoice = authMiddleware
     const totalPrice = invoice.totalPrice ?? Math.max(0, itemsTotal - discount)
     const paidAmount = invoice.paidAmount ?? 0
 
-    // Same structure as app `p` factors handlers: template + silent print + deviceName
     await printToPdf(
       <InvoicePrint
         id={invoice.id}
         typeLabel={TYPE_LABELS[invoice.type] ?? invoice.type}
-        statusLabel={STATUS_LABELS[invoice.status] ?? invoice.status}
         createdDate={formatPrintDate(invoice.createdDate)}
-        deliveryDate={formatPrintDate(invoice.deliveryDate)}
         customerName={customerName}
         customerPhone={customerPhone}
-        bankName={bankName}
         description={invoice.description?.trim() || ''}
         items={printItems}
         itemsTotal={itemsTotal}

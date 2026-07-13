@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { cn } from '@/lib/utils'
 
 export interface InvoicePrintItem {
   title: string
@@ -11,12 +12,9 @@ export interface InvoicePrintItem {
 export interface InvoicePrintProps {
   id: number
   typeLabel: string
-  statusLabel: string
   createdDate: string
-  deliveryDate: string
   customerName: string
   customerPhone: string
-  bankName: string
   description: string
   items: InvoicePrintItem[]
   itemsTotal: number
@@ -28,7 +26,11 @@ export interface InvoicePrintProps {
 }
 
 function formatMoney(n: number) {
-  return `${new Intl.NumberFormat('fa-IR').format(n)} تومان`
+  return new Intl.NumberFormat('fa-IR').format(n)
+}
+
+function formatQty(n: number) {
+  return new Intl.NumberFormat('fa-IR').format(n)
 }
 
 export function InvoicePrint(props: InvoicePrintProps): ReactNode {
@@ -40,154 +42,193 @@ export function InvoicePrint(props: InvoicePrintProps): ReactNode {
         <style>
           {`
             * { box-sizing: border-box; }
-            body {
-              margin: 0;
-              padding: 12px;
-              color: #111;
-              font-family: 'AradFD', Tahoma, sans-serif;
-              font-size: 11px;
-              line-height: 1.5;
-              -webkit-print-color-adjust: exact;
-              print-color-adjust: exact;
-            }
-            table { width: 100%; border-collapse: collapse; }
-            th, td { border: 1px solid #ccc; padding: 4px 6px; text-align: right; }
-            th { background: #f3f3f3; font-weight: 600; }
-            .muted { color: #666; }
-            .row { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
-            .totals td { border: none; padding: 2px 0; }
-            .totals .label { color: #555; }
-            .totals .strong { font-weight: 700; font-size: 12px; }
+            table { border-collapse: collapse; width: 100%; }
+            body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
           `}
         </style>
       </head>
-      <body>
-        <div className="row" style={{ alignItems: 'flex-start', marginBottom: 12 }}>
-          <div>
-            <div style={{ fontSize: 16, fontWeight: 700 }}>فروشگاه تاردیس</div>
-            <div className="muted">فاکتور فروش / خدمات</div>
-          </div>
-          <div style={{ textAlign: 'left' }}>
-            <div style={{ fontWeight: 700 }}>
-              شماره:
-              {' '}
-              {props.id}
-            </div>
-            <div>
-              نوع:
-              {' '}
-              {props.typeLabel}
-            </div>
-            <div>
-              وضعیت:
-              {' '}
-              {props.statusLabel}
-            </div>
-          </div>
-        </div>
+      <body className="bg-white m-0 p-0 flex flex-col text-[10px] leading-[1.45] text-black">
+        <div className="h-0.5 bg-black shrink-0" />
 
-        <div className="row">
-          <div>
+        <div className="flex flex-col gap-3 px-3 py-4">
+          <div className="flex justify-between items-start relative">
             <div>
-              مشتری:
-              {' '}
-              {props.customerName}
-            </div>
-            <div className="muted">
-              تماس:
-              {' '}
-              {props.customerPhone}
-            </div>
-          </div>
-          <div style={{ textAlign: 'left' }}>
-            <div>
-              تاریخ ثبت:
-              {' '}
-              {props.createdDate}
-            </div>
-            <div>
-              تاریخ تحویل:
-              {' '}
-              {props.deliveryDate}
-            </div>
-            <div>
-              حساب بانکی:
-              {' '}
-              {props.bankName}
-            </div>
-          </div>
-        </div>
-
-        {props.description
-          ? (
-              <div style={{ marginBottom: 10 }}>
-                توضیحات:
-                {' '}
-                {props.description}
+              <div className="absolute top-0 right-0 w-10 h-10 border-r-2 border-t-2 border-black rounded-tr" />
+              <div className="relative pr-2.5">
+                <h1 className="m-0 text-lg pt-1 font-bold tracking-tight text-black leading-tight">
+                  فروشگاه تاردیس
+                </h1>
+                <div className="inline-flex items-center mt-1 gap-1">
+                  <span className="text-[8px] font-semibold py-1 px-2 bg-black text-white rounded">
+                    فاکتور
+                    {' '}
+                    {props.typeLabel}
+                  </span>
+                  <span className="w-1 h-1 rounded-full border border-gray-200" />
+                </div>
               </div>
-            )
-          : null}
+            </div>
+            <div className="text-left py-2 px-3 rounded-sm border border-gray-200 flex items-center gap-6">
+              <div className="flex gap-1 flex-col">
+                <div className="text-[8px] font-semibold text-gray-600">شماره</div>
+                <div className="text-[10px] font-bold text-black" dir="ltr">
+                  #
+                  {props.id}
+                </div>
+              </div>
+              <div className="flex gap-1 flex-col">
+                <div className="text-[8px] font-semibold text-gray-600">تاریخ</div>
+                <div className="text-[10px] font-bold text-black">
+                  {props.createdDate}
+                </div>
+              </div>
+            </div>
+          </div>
 
-        <table>
-          <thead>
-            <tr>
-              <th>ردیف</th>
-              <th>شرح</th>
-              <th>تعداد</th>
-              <th>قیمت واحد</th>
-              <th>جمع</th>
-            </tr>
-          </thead>
-          <tbody>
-            {props.items.map((item, index) => (
-              <tr key={index}>
-                <td>{index + 1}</td>
-                <td>
-                  <div>{item.title}</div>
-                  {item.description
-                    ? <div className="muted">{item.description}</div>
-                    : null}
-                </td>
-                <td>{new Intl.NumberFormat('fa-IR').format(item.qty)}</td>
-                <td>{formatMoney(item.price)}</td>
-                <td>{formatMoney(item.total)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+          <div className="grid grid-cols-2 gap-4 py-2 px-3 rounded-sm border border-gray-200">
+            <div>
+              <div className="text-[8px] font-semibold text-gray-600 mb-0.5">مشتری</div>
+              <div className="text-[10px] font-semibold text-black">{props.customerName}</div>
+            </div>
+            <div>
+              <div className="text-[8px] font-semibold text-gray-600 mb-0.5">تماس</div>
+              <div className="text-[10px] font-semibold text-black" dir="ltr">
+                {props.customerPhone}
+              </div>
+            </div>
+          </div>
 
-        <table className="totals" style={{ marginTop: 12, width: '50%', marginRight: 'auto' }}>
-          <tbody>
-            <tr>
-              <td className="label">جمع اقلام</td>
-              <td>{formatMoney(props.itemsTotal)}</td>
-            </tr>
-            <tr>
-              <td className="label">تخفیف</td>
-              <td>{formatMoney(props.discount)}</td>
-            </tr>
-            {props.costAmount != null
+          {props.description
+            ? (
+                <div className="text-[9px] text-gray-600 px-1">
+                  <span className="font-semibold text-gray-500">توضیحات: </span>
+                  {props.description}
+                </div>
+              )
+            : null}
+
+          {props.items.length > 0
+            ? (
+                <div className="rounded-sm border border-gray-200">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th className="w-[46%] py-1.5 px-2 text-right text-[8px] font-semibold text-white bg-black border-b border-black">
+                          شرح
+                        </th>
+                        <th className="py-1.5 px-2 text-center text-[8px] font-semibold text-white bg-black border-b border-black">
+                          تعداد
+                        </th>
+                        <th className="py-1.5 px-2 text-left text-[8px] font-semibold text-white bg-black border-b border-black">
+                          فی
+                        </th>
+                        <th className="py-1.5 px-2 text-left text-[8px] font-semibold text-white bg-black border-b border-black">
+                          مبلغ
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {props.items.map((item, idx) => (
+                        <tr
+                          key={`${item.title}-${item.description ?? ''}-${item.price}-${item.qty}-${item.total}`}
+                          className={cn(
+                            idx % 2 === 0 ? 'bg-white' : 'bg-gray-100',
+                            idx < props.items.length - 1 && 'border-b border-gray-200',
+                          )}
+                        >
+                          <td className="w-[46%] py-1.5 px-2 text-[10px] text-black border-none">
+                            <span className="font-semibold text-black">{item.title}</span>
+                            {item.description
+                              ? (
+                                  <div className="text-[8px] text-gray-600 mt-0.5">
+                                    {item.description}
+                                  </div>
+                                )
+                              : null}
+                          </td>
+                          <td className="py-1.5 px-2 text-[9px] text-center font-semibold text-black border-none">
+                            {formatQty(item.qty)}
+                          </td>
+                          <td className="py-1.5 px-2 text-[9px] text-left font-semibold text-black border-none" dir="ltr">
+                            {formatMoney(item.price)}
+                          </td>
+                          <td className="py-1.5 px-2 text-[9px] text-left font-semibold text-black border-none" dir="ltr">
+                            {formatMoney(item.total)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )
+            : null}
+
+          <div className="py-2.5 px-3 bg-black rounded-sm border border-black">
+            <div className="flex justify-between items-center pb-1.5 mb-1.5 border-b border-white/20">
+              <span className="text-[9px] text-white/80 font-medium">جمع اقلام</span>
+              <span className="text-[9px] font-semibold text-white" dir="ltr">
+                {formatMoney(props.itemsTotal)}
+                {' '}
+                تومان
+              </span>
+            </div>
+            {props.discount > 0
               ? (
-                  <tr>
-                    <td className="label">هزینه</td>
-                    <td>{formatMoney(props.costAmount)}</td>
-                  </tr>
+                  <div className="flex justify-between items-center pb-1.5 mb-1.5 border-b border-white/20">
+                    <span className="text-[9px] text-white/80 font-medium">تخفیف</span>
+                    <span className="text-[9px] font-semibold text-white" dir="ltr">
+                      {formatMoney(props.discount)}
+                      {' '}
+                      تومان
+                    </span>
+                  </div>
                 )
               : null}
-            <tr>
-              <td className="strong">مبلغ نهایی</td>
-              <td className="strong">{formatMoney(props.totalPrice)}</td>
-            </tr>
-            <tr>
-              <td className="label">پرداخت‌شده</td>
-              <td>{formatMoney(props.paidAmount)}</td>
-            </tr>
-            <tr>
-              <td className="label">باقیمانده</td>
-              <td>{formatMoney(props.remaining)}</td>
-            </tr>
-          </tbody>
-        </table>
+            {props.costAmount != null && props.costAmount > 0
+              ? (
+                  <div className="flex justify-between items-center pb-1.5 mb-1.5 border-b border-white/20">
+                    <span className="text-[9px] text-white/80 font-medium">هزینه</span>
+                    <span className="text-[9px] font-semibold text-white" dir="ltr">
+                      {formatMoney(props.costAmount)}
+                      {' '}
+                      تومان
+                    </span>
+                  </div>
+                )
+              : null}
+            <div className="flex justify-between items-center pb-1.5 mb-1.5 border-b border-white/20">
+              <div className="flex items-center gap-1.5">
+                <span className="w-0.5 h-4 rounded-sm bg-white" />
+                <span className="text-[10px] font-bold text-white">مبلغ نهایی</span>
+              </div>
+              <span className="text-[10px] font-bold text-white" dir="ltr">
+                {formatMoney(props.totalPrice)}
+                {' '}
+                تومان
+              </span>
+            </div>
+            <div className="flex justify-between items-center pb-1.5 mb-1.5 border-b border-white/20">
+              <span className="text-[9px] text-white/80 font-medium">پرداخت‌شده</span>
+              <span className="text-[9px] font-semibold text-white" dir="ltr">
+                {formatMoney(props.paidAmount)}
+                {' '}
+                تومان
+              </span>
+            </div>
+            {props.remaining > 0
+              ? (
+                  <div className="flex justify-between items-center mt-0.5">
+                    <span className="text-[9px] text-white/80 font-medium">باقیمانده</span>
+                    <span className="text-[9px] font-semibold text-white" dir="ltr">
+                      {formatMoney(props.remaining)}
+                      {' '}
+                      تومان
+                    </span>
+                  </div>
+                )
+              : null}
+          </div>
+        </div>
       </body>
     </html>
   )

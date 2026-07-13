@@ -1,0 +1,16 @@
+import { useQuery } from '@tanstack/react-query'
+import { apiClient } from '@/server/api/client'
+
+export function usePrinters() {
+  const query = useQuery({
+    ...apiClient.printers.list.queryOptions(),
+    staleTime: 60_000,
+  })
+
+  return {
+    printers: query.data?.printers ?? [],
+    isLoading: query.isLoading,
+    isError: query.isError,
+    refetch: query.refetch,
+  }
+}

@@ -55,7 +55,7 @@ function DashboardLayout() {
               orientation="vertical"
               className="data-[orientation=vertical]:h-full"
             />
-            <h1 className="text-sm">داشبورد مدیریتی فروشگاه استوک استور</h1>
+            <h1 className="text-sm">داشبورد مدیریتی فروشگاه تاردیس</h1>
           </header>
 
           <main className="p-4">

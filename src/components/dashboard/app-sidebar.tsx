@@ -62,7 +62,7 @@ function SidebarHeaderContent() {
         <RiGamepadLine />
       </div>
       <div className="flex flex-col gap-0.5">
-        <h1 className="text-sm font-semibold leading-none">استوک استور</h1>
+        <h1 className="text-sm font-semibold leading-none">تاردیس</h1>
         <p className="text-[10px] text-muted-foreground leading-none">سیستم مدیریت</p>
       </div>
     </div>

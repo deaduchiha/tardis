@@ -3,13 +3,13 @@
   "compilerOptions": {
     "composite": true,
     "jsx": "react-jsx",
-    "baseUrl": ".",
     "paths": {
       "@/*": [
-        "src/*"
+        "./src/*"
       ]
     },
-    "types": ["electron-vite/node", "vite/client"]
+    "types": ["electron-vite/node", "vite/client"],
+    "noEmit": true
   },
   "include": [
     "drizzle.config.mts",

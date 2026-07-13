@@ -1,6 +1,10 @@
 /**
- * One-time import of customers from contacts.vcf during app setup.
- * Only runs if the flag contacts_vcf_imported is not set; never re-imports.
+ * One-time import of customers from contacts.txt during app setup.
+ * Only runs if the import flag is not set; never re-imports.
+ *
+ * File format (one contact per line):
+ *   name | phone
+ * Lines starting with # and blank lines are ignored.
  */
 
 import type { LibSQLDatabase } from 'drizzle-orm/libsql/driver-core'
@@ -13,7 +17,8 @@ import { logError, logInfo } from '@/server/utils/logger'
 import { getDbPaths } from '@/server/utils/platform-dir'
 import { customers, seedFlags } from './schema'
 
-const CONTACTS_IMPORT_FLAG = 'contacts_vcf_imported'
+const CONTACTS_IMPORT_FLAG = 'contacts_imported'
+const LEGACY_CONTACTS_IMPORT_FLAG = 'contacts_vcf_imported'
 
 /** Normalize to Iranian mobile 09xxxxxxxxx (11 chars). Returns null if not a valid Iran mobile. */
 export function normalizeIranMobile(raw: string): string | null {
@@ -35,32 +40,22 @@ export function normalizeIranMobile(raw: string): string | null {
   return null
 }
 
-/** Parse VCF content into name + phone entries. */
-export function parseVcf(content: string): { name: string, phone: string }[] {
-  const blocks = content.split(/\r?\nBEGIN:VCARD\r?\n/i).filter(Boolean)
+/** Parse contacts.txt content into name + phone entries. */
+export function parseContactsTxt(content: string): { name: string, phone: string }[] {
   const results: { name: string, phone: string }[] = []
 
-  for (const block of blocks) {
-    const lines = block.split(/\r?\n/)
-    let name = ''
-    let phone = ''
+  for (const rawLine of content.split(/\r?\n/)) {
+    const line = rawLine.trim()
+    if (!line || line.startsWith('#'))
+      continue
 
-    for (const line of lines) {
-      if (line.startsWith('FN:')) {
-        name = line.slice(3).trim()
-      }
-      else if (/^(?:item\d+\.)?TEL[^:]*:/i.test(line)) {
-        const value = line.replace(/^[^:]+:/, '').trim()
-        if (value && !phone)
-          phone = value
-      }
-      else if (line.startsWith('TEL;') || line.startsWith('TEL:')) {
-        const value = line.replace(/^[^:]+:/, '').trim()
-        if (value && !phone)
-          phone = value
-      }
-    }
+    const sep = line.includes('|') ? '|' : line.includes('\t') ? '\t' : null
+    if (!sep)
+      continue
 
+    const [namePart, ...phoneParts] = line.split(sep)
+    const name = namePart?.trim() ?? ''
+    const phone = phoneParts.join(sep).trim()
     if (name && phone)
       results.push({ name, phone })
   }
@@ -69,50 +64,51 @@ export function parseVcf(content: string): { name: string, phone: string }[] {
 }
 
 /**
- * Resolve path to contacts.vcf.
+ * Resolve path to contacts.txt.
  * Priority:
  * 1) Next to DB file (user-provided/overridden)
  * 2) Packaged app resources (for installed Windows/macOS/Linux builds)
  * 3) Current working directory (primarily for development)
  */
-export function getDefaultContactsVcfPath(): string {
+export function getDefaultContactsTxtPath(): string {
   const dbPath = getDbPaths()
-  const nextToDb = path.join(path.dirname(dbPath), 'contacts.vcf')
+  const nextToDb = path.join(path.dirname(dbPath), 'contacts.txt')
   if (fs.existsSync(nextToDb))
     return nextToDb
 
-  // In packaged Electron builds, contacts.vcf can be shipped in the resources folder
-  // (e.g. via electron-builder "extraResources"). This makes the one-time import
-  // work on Windows/macOS/Linux installers without needing a manual file.
-
-  const inResources = path.join(process.resourcesPath, 'contacts.vcf')
-  if (fs.existsSync(inResources))
+  const inResources = path.join(process.resourcesPath, 'contacts.txt')
+  if (typeof process.resourcesPath === 'string' && fs.existsSync(inResources))
     return inResources
 
-  // Fallback: look in the current working directory (handy for development)
-  return path.join(process.cwd(), 'contacts.vcf')
+  return path.join(process.cwd(), 'contacts.txt')
 }
 
 /**
- * If contacts_vcf_imported is not set and contacts.vcf exists, import once and set the flag.
+ * If contacts have not been imported yet and contacts.txt exists, import once and set the flag.
  * Safe to call on every app startup; runs only once per database (migration-style).
  * Never throws: logs errors and returns so install/startup never crashes.
  */
 export async function runContactsImport(
   db: LibSQLDatabase<typeof schema>,
-  vcfPath?: string,
+  contactsPath?: string,
 ): Promise<{ ran: boolean, inserted: number }> {
   try {
     const existing = await db.select().from(seedFlags).where(eq(seedFlags.flag, CONTACTS_IMPORT_FLAG)).get()
     if (existing)
       return { ran: false, inserted: 0 }
 
-    const filePath = vcfPath ?? getDefaultContactsVcfPath()
+    const legacy = await db.select().from(seedFlags).where(eq(seedFlags.flag, LEGACY_CONTACTS_IMPORT_FLAG)).get()
+    if (legacy) {
+      await db.insert(seedFlags).values({ flag: CONTACTS_IMPORT_FLAG }).onConflictDoNothing().run()
+      return { ran: false, inserted: 0 }
+    }
+
+    const filePath = contactsPath ?? getDefaultContactsTxtPath()
     if (!fs.existsSync(filePath))
       return { ran: false, inserted: 0 }
 
     const content = fs.readFileSync(filePath, 'utf-8')
-    const entries = parseVcf(content)
+    const entries = parseContactsTxt(content)
 
     const toInsert: { name: string, phone: string, isPartner: boolean }[] = []
     const seenPhones = new Set<string>()

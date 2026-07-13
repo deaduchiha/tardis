@@ -7,11 +7,30 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
+# Dependencies
 node_modules
+
+# Build / packaging outputs (electron-vite + electron-builder)
 dist
+dist-electron
 dist-ssr
-*.local
+out
+release
+
+# TypeScript incremental
+*.tsbuildinfo
+
+# Accidental tsc emit next to sources
+electron.vite.config.js
+electron.vite.config.d.ts
+
+# Env
 .env
+.env.*.local
+*.local
+
+# Caches
+.eslintcache
 
 # Editor directories and files
 .vscode/*
@@ -23,5 +42,3 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
-
-release

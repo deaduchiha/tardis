@@ -13,7 +13,7 @@ import { toast } from 'sonner'
 import DeleteDialog from '@/components/delete-dialog'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Dialog, DialogContent, DialogTrigger } from '@/components/ui/dialog'
+import { Dialog, DialogContent } from '@/components/ui/dialog'
 import {
   Field,
   FieldContent,
@@ -82,6 +82,7 @@ function getColumns(): ColumnDef<IBank>[] {
       header: 'عملیات',
       cell: function Cell({ row, table }) {
         const setEditBank = table.options.meta!.setEditBank!
+        const setDialogOpen = table.options.meta!.setDialogOpen!
 
         const { mutate, isPending } = useMutation(
           apiClient.banks.deleteBank.mutationOptions({
@@ -93,15 +94,16 @@ function getColumns(): ColumnDef<IBank>[] {
 
         return (
           <div className="flex items-center gap-2 text-xs">
-            <DialogTrigger asChild>
-              <Button
-                variant="outline"
-                size="icon-sm"
-                onClick={() => setEditBank(row.original)}
-              >
-                <RiPencilLine className="size-4" />
-              </Button>
-            </DialogTrigger>
+            <Button
+              variant="outline"
+              size="icon-sm"
+              onClick={() => {
+                setEditBank(row.original)
+                setDialogOpen(true)
+              }}
+            >
+              <RiPencilLine className="size-4" />
+            </Button>
 
             <DeleteDialog
               isPending={isPending}
@@ -188,6 +190,7 @@ function Banks() {
     },
     meta: {
       setEditBank,
+      setDialogOpen,
     },
   })
 
@@ -222,12 +225,16 @@ function Banks() {
             </p>
           </div>
 
-          <DialogTrigger asChild>
-            <Button size="sm">
-              <RiAddLine className="size-4" />
-              <span className="mr-2">افزودن حساب</span>
-            </Button>
-          </DialogTrigger>
+          <Button
+            size="sm"
+            onClick={() => {
+              setEditBank(undefined)
+              setDialogOpen(true)
+            }}
+          >
+            <RiAddLine className="size-4" />
+            <span className="mr-2">افزودن حساب</span>
+          </Button>
         </CardHeader>
 
         <CardContent className="space-y-4">
@@ -372,5 +379,6 @@ declare module '@tanstack/react-table' {
   export interface TableMeta<TData extends RowData> {
     // eslint-disable-next-line unused-imports/no-unused-vars
     setEditBank?: (bank: TData) => void
+    setDialogOpen?: (open: boolean) => void
   }
 }

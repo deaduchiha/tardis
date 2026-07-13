@@ -13,7 +13,7 @@ import { toast } from 'sonner'
 import DeleteDialog from '@/components/delete-dialog'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Dialog, DialogContent, DialogTrigger } from '@/components/ui/dialog'
+import { Dialog, DialogContent } from '@/components/ui/dialog'
 
 import {
   Table,
@@ -65,6 +65,7 @@ function getColumns(): ColumnDef<ICurrency>[] {
       header: 'عملیات',
       cell: function Cell({ row, table }) {
         const editCurrency = table.options.meta!.setEditCurrency!
+        const setDialogOpen = table.options.meta!.setDialogOpen!
 
         const { mutate, isPending } = useMutation(
 
@@ -77,15 +78,16 @@ function getColumns(): ColumnDef<ICurrency>[] {
 
         return (
           <div className="flex items-center gap-2 text-xs">
-            <DialogTrigger asChild>
-              <Button
-                variant="outline"
-                size="icon-sm"
-                onClick={() => editCurrency(row.original)}
-              >
-                <RiPencilLine className="size-4" />
-              </Button>
-            </DialogTrigger>
+            <Button
+              variant="outline"
+              size="icon-sm"
+              onClick={() => {
+                editCurrency(row.original)
+                setDialogOpen(true)
+              }}
+            >
+              <RiPencilLine className="size-4" />
+            </Button>
 
             <DeleteDialog
               isPending={isPending}
@@ -171,6 +173,7 @@ function Currency() {
     },
     meta: {
       setEditCurrency,
+      setDialogOpen,
     },
   })
 
@@ -193,12 +196,16 @@ function Currency() {
           </div>
 
           <div className="flex items-center gap-2">
-            <DialogTrigger asChild>
-              <Button size="sm">
-                <RiAddLine className="size-4" />
-                <span className="mr-2">افزودن ارز</span>
-              </Button>
-            </DialogTrigger>
+            <Button
+              size="sm"
+              onClick={() => {
+                setEditCurrency(undefined)
+                setDialogOpen(true)
+              }}
+            >
+              <RiAddLine className="size-4" />
+              <span className="mr-2">افزودن ارز</span>
+            </Button>
 
             <Button
               variant="outline"
@@ -289,5 +296,6 @@ export default Currency
 declare module '@tanstack/react-table' {
   export interface TableMeta<TData extends RowData> {
     setEditCurrency?: (_currency: TData) => void
+    setDialogOpen?: (open: boolean) => void
   }
 }

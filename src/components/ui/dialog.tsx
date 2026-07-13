@@ -45,6 +45,7 @@ function DialogContent({
   className,
   children,
   showCloseButton = true,
+  onCloseAutoFocus,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean
@@ -58,6 +59,12 @@ function DialogContent({
           'bg-background data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95 ring-foreground/10 grid max-w-[calc(100%-2rem)] gap-4 rounded-none p-4 text-xs/relaxed ring-1 duration-100 sm:max-w-sm fixed top-1/2 start-1/2 z-50 w-full -translate-x-1/2 rtl:translate-x-1/2 -translate-y-1/2 outline-none',
           className,
         )}
+        onCloseAutoFocus={(event) => {
+          // Prevent Radix from focusing the shared triggerRef (often the last
+          // row action), which scrolls the page to the bottom on close.
+          event.preventDefault()
+          onCloseAutoFocus?.(event)
+        }}
         {...props}
       >
         {children}

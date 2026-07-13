@@ -14,7 +14,7 @@ import DeleteDialog from '@/components/delete-dialog'
 import TablePagination from '@/components/table-pagination'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Dialog, DialogContent, DialogTrigger } from '@/components/ui/dialog'
+import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import {
@@ -93,6 +93,7 @@ function getColumns(): ColumnDef<ICustomer>[] {
       header: 'عملیات',
       cell: function Cell({ row, table }) {
         const setEditCustomer = table.options.meta!.setEditCustomer!
+        const setDialogOpen = table.options.meta!.setDialogOpen!
 
         const { mutate, isPending } = useMutation(
           apiClient.customers.deleteCustomer.mutationOptions({
@@ -104,15 +105,16 @@ function getColumns(): ColumnDef<ICustomer>[] {
 
         return (
           <div className="flex items-center gap-2 text-xs">
-            <DialogTrigger asChild>
-              <Button
-                variant="outline"
-                size="icon-sm"
-                onClick={() => setEditCustomer(row.original)}
-              >
-                <RiPencilLine className="size-4" />
-              </Button>
-            </DialogTrigger>
+            <Button
+              variant="outline"
+              size="icon-sm"
+              onClick={() => {
+                setEditCustomer(row.original)
+                setDialogOpen(true)
+              }}
+            >
+              <RiPencilLine className="size-4" />
+            </Button>
 
             <DeleteDialog
               isPending={isPending}
@@ -191,7 +193,7 @@ function Customers() {
       pagination,
     },
     onPaginationChange: setPagination,
-    meta: { setEditCustomer },
+    meta: { setEditCustomer, setDialogOpen },
   })
 
   return (
@@ -212,12 +214,16 @@ function Customers() {
             </p>
           </div>
 
-          <DialogTrigger asChild>
-            <Button size="sm">
-              <RiAddLine className="size-4" />
-              <span className="mr-2">افزودن مشتری</span>
-            </Button>
-          </DialogTrigger>
+          <Button
+            size="sm"
+            onClick={() => {
+              setEditCustomer(undefined)
+              setDialogOpen(true)
+            }}
+          >
+            <RiAddLine className="size-4" />
+            <span className="mr-2">افزودن مشتری</span>
+          </Button>
         </CardHeader>
 
         <CardContent className="space-y-4">
@@ -323,5 +329,6 @@ declare module '@tanstack/react-table' {
   export interface TableMeta<TData extends RowData> {
 
     setEditCustomer?: (_customer: TData) => void
+    setDialogOpen?: (open: boolean) => void
   }
 }

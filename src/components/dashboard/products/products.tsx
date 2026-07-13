@@ -15,7 +15,7 @@ import DeleteDialog from '@/components/delete-dialog'
 import TablePagination from '@/components/table-pagination'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Dialog, DialogContent, DialogTrigger } from '@/components/ui/dialog'
+import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import {
@@ -150,6 +150,7 @@ function getColumns(refetch: () => void): ColumnDef<IProduct>[] {
       header: 'عملیات',
       cell: function Cell({ row, table }) {
         const setEditProduct = table.options.meta!.setEditProduct!
+        const setDialogOpen = table.options.meta!.setDialogOpen!
 
         const { mutate, isPending } = useMutation(
           apiClient.products.deleteProduct.mutationOptions({
@@ -168,15 +169,16 @@ function getColumns(refetch: () => void): ColumnDef<IProduct>[] {
               </Link>
             </Button>
 
-            <DialogTrigger asChild>
-              <Button
-                variant="outline"
-                size="icon-sm"
-                onClick={() => setEditProduct(row.original)}
-              >
-                <RiPencilLine className="size-4" />
-              </Button>
-            </DialogTrigger>
+            <Button
+              variant="outline"
+              size="icon-sm"
+              onClick={() => {
+                setEditProduct(row.original)
+                setDialogOpen(true)
+              }}
+            >
+              <RiPencilLine className="size-4" />
+            </Button>
 
             <DeleteDialog
               isPending={isPending}
@@ -254,7 +256,7 @@ function Products() {
       pagination,
     },
     onPaginationChange: setPagination,
-    meta: { setEditProduct },
+    meta: { setEditProduct, setDialogOpen },
   })
 
   // Count products per category for quick overview (based on ALL matching products, not just current page)
@@ -314,12 +316,16 @@ function Products() {
                 <RiPriceTag3Line className="size-4" />
                 <span className="mr-2">قیمت‌گذاری گروهی</span>
               </Button>
-              <DialogTrigger asChild>
-                <Button size="sm">
-                  <RiAddLine className="size-4" />
-                  <span className="mr-2">افزودن محصول</span>
-                </Button>
-              </DialogTrigger>
+              <Button
+                size="sm"
+                onClick={() => {
+                  setEditProduct(undefined)
+                  setDialogOpen(true)
+                }}
+              >
+                <RiAddLine className="size-4" />
+                <span className="mr-2">افزودن محصول</span>
+              </Button>
             </div>
           </CardHeader>
 
@@ -452,5 +458,6 @@ declare module '@tanstack/react-table' {
   export interface TableMeta<TData extends RowData> {
     // eslint-disable-next-line unused-imports/no-unused-vars
     setEditProduct?: (product: TData) => void
+    setDialogOpen?: (open: boolean) => void
   }
 }

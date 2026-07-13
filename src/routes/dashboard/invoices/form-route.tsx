@@ -30,8 +30,8 @@ function InvoiceFormPage() {
 
       <InvoiceForm
         invoice={invoice}
-        onSuccess={() => {
-          navigate('/dashboard/invoices')
+        onSuccess={(invoiceId) => {
+          navigate(`/dashboard/invoices/${invoiceId}`)
         }}
       />
 

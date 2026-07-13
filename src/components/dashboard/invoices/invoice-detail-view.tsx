@@ -1,7 +1,8 @@
 import type { ApiClientOutputs } from '@/server/api/client'
-import { RiArrowRightLine, RiPencilLine } from '@remixicon/react'
-import { useQuery } from '@tanstack/react-query'
+import { RiArrowRightLine, RiPencilLine, RiPrinterLine } from '@remixicon/react'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
+import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -14,6 +15,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { printInvoiceArgs } from '@/lib/print-invoice'
 import { apiClient } from '@/server/api/client'
 
 type InvoiceDetail = ApiClientOutputs['invoices']['getInvoice']
@@ -131,6 +133,17 @@ export function InvoiceDetailView({ invoiceId }: { invoiceId: number }) {
   const items = data?.items ?? []
   const bank = inv?.bankId != null ? banks.find(b => b.id === inv.bankId) : undefined
 
+  const printMutation = useMutation(
+    apiClient.invoices.printInvoice.mutationOptions({
+      onSuccess() {
+        toast.success('فاکتور برای چاپ ارسال شد')
+      },
+      onError(err: { message?: string }) {
+        toast.error(err.message ?? 'خطا در چاپ فاکتور')
+      },
+    }),
+  )
+
   if (isLoading) {
     return (
       <div className="flex min-h-[40vh] items-center justify-center text-sm text-muted-foreground" dir="rtl">
@@ -184,6 +197,18 @@ export function InvoiceDetailView({ invoiceId }: { invoiceId: number }) {
               <RiArrowRightLine className="size-4" />
               لیست فاکتورها
             </Link>
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={printMutation.isPending}
+            onClick={() => printMutation.mutate(printInvoiceArgs(inv.id))}
+          >
+            <RiPrinterLine className="size-4" />
+            <span className="mr-1">
+              {printMutation.isPending ? 'در حال چاپ…' : 'چاپ فاکتور'}
+            </span>
           </Button>
           <Button asChild size="sm">
             <Link to={`/dashboard/invoices/${inv.id}/edit`} className="gap-2">

@@ -33,9 +33,10 @@ interface InvoiceHeaderFieldsProps {
   banks: ApiClientOutputs['banks']['getBanks']['data']
   isSubmitting: boolean
   isEdit: boolean
+  onSubmitIntent?: (intent: 'save' | 'saveAndPrint') => void
 }
 
-export function InvoiceHeaderFields({ banks, isSubmitting, isEdit }: InvoiceHeaderFieldsProps) {
+export function InvoiceHeaderFields({ banks, isSubmitting, isEdit, onSubmitIntent }: InvoiceHeaderFieldsProps) {
   const { control, reset } = useFormContext<InvoiceFormValues>()
   const values = useWatch({ control }) as InvoiceFormValues
 
@@ -394,8 +395,20 @@ export function InvoiceHeaderFields({ banks, isSubmitting, isEdit }: InvoiceHead
       </div>
 
       <Field orientation="horizontal" className="mt-4 gap-2">
-        <Button type="submit" disabled={isSubmitting}>
+        <Button
+          type="submit"
+          disabled={isSubmitting}
+          onClick={() => onSubmitIntent?.('save')}
+        >
           {isEdit ? 'ثبت تغییرات' : 'ثبت فاکتور'}
+        </Button>
+        <Button
+          type="submit"
+          variant="outline"
+          disabled={isSubmitting}
+          onClick={() => onSubmitIntent?.('saveAndPrint')}
+        >
+          {isEdit ? 'ثبت و پرینت' : 'ثبت فاکتور و پرینت'}
         </Button>
       </Field>
     </>

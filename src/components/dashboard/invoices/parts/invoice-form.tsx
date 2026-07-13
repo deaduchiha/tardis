@@ -1,11 +1,12 @@
 import type { CreateOrUpdateInvoiceInput, InvoiceDetail, InvoiceDetailInvoice, InvoiceFormValues, InvoiceListItem } from './types'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { FormProvider, useForm } from 'react-hook-form'
 import { toast } from 'sonner'
 import { FieldGroup } from '@/components/ui/field'
+import { printInvoiceArgs } from '@/lib/print-invoice'
 import { parseLocalDate, toLocalDateString } from '@/lib/utils'
-import { apiClient } from '@/server/api/client'
+import { api, apiClient } from '@/server/api/client'
 import { InvoiceHeaderFields } from './invoice-header-fields'
 import { InvoiceItemsSection } from './invoice-items-section'
 import { mapDetailToValues, sanitizeNumber } from './types'
@@ -13,10 +14,12 @@ import { mapDetailToValues, sanitizeNumber } from './types'
 interface InvoiceFormProps {
   /** From getInvoices list (has customer) or getInvoice response (has customer when loaded). */
   invoice?: InvoiceListItem | InvoiceDetailInvoice
-  onSuccess?: () => void
+  onSuccess?: (invoiceId: number) => void
 }
 
 export function InvoiceForm({ invoice, onSuccess }: InvoiceFormProps) {
+  const submitIntentRef = useRef<'save' | 'saveAndPrint'>('save')
+
   const { data: invoiceDetail } = useQuery(
     invoice
       ? apiClient.invoices.getInvoice.queryOptions({
@@ -55,9 +58,21 @@ export function InvoiceForm({ invoice, onSuccess }: InvoiceFormProps) {
 
   const mutation = useMutation(
     apiClient.invoices.createOrUpdateInvoice.mutationOptions({
-      onSuccess() {
+      async onSuccess(data) {
         toast.success(`فاکتور با موفقیت ${invoice ? 'به‌روزرسانی' : 'ایجاد'} شد`)
-        onSuccess?.()
+        const invoiceId = data.invoice.id
+
+        if (submitIntentRef.current === 'saveAndPrint') {
+          try {
+            await api.invoices.printInvoice(printInvoiceArgs(invoiceId))
+            toast.success('فاکتور برای چاپ ارسال شد')
+          }
+          catch (error: any) {
+            toast.error(error?.message ?? 'ثبت شد ولی چاپ ناموفق بود')
+          }
+        }
+
+        onSuccess?.(invoiceId)
       },
       onError(error: { message?: string }) {
         toast.error(error.message ?? 'خطا در ثبت فاکتور')
@@ -132,8 +147,6 @@ export function InvoiceForm({ invoice, onSuccess }: InvoiceFormProps) {
 
           let units: BuyItemInput['units'] | undefined
 
-          // When the product is managed via sub-products (serials) OR the user has entered
-          // any per-unit metadata, map unitsMeta into the API's buyItems.units array.
           const hasUnitsMeta = Array.isArray(i.unitsMeta) && i.unitsMeta.length > 0
 
           if ((i.hasSubProducts || hasUnitsMeta) && qty > 0) {
@@ -144,7 +157,6 @@ export function InvoiceForm({ invoice, onSuccess }: InvoiceFormProps) {
               const meta = rawUnits[idx]
 
               if (!meta) {
-                // No metadata entered for this unit; keep an empty object so length === qty
                 normalized.push({})
                 continue
               }
@@ -154,7 +166,6 @@ export function InvoiceForm({ invoice, onSuccess }: InvoiceFormProps) {
 
               if (serial || desc) {
                 normalized.push({
-                  // zod schema allows these fields to be optional/nullable
                   serialNumber: serial ?? null,
                   description: desc ?? null,
                 } as any)
@@ -189,6 +200,9 @@ export function InvoiceForm({ invoice, onSuccess }: InvoiceFormProps) {
             banks={banksList}
             isSubmitting={mutation.isPending}
             isEdit={!!invoice}
+            onSubmitIntent={(intent) => {
+              submitIntentRef.current = intent
+            }}
           />
         </FieldGroup>
 

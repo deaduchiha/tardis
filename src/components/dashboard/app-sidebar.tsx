@@ -1,4 +1,5 @@
 import type { DashboardPage } from '@/constants/dashboard-pages'
+import type { AuthUser } from '@/server/utils/session'
 import { RiGamepadLine } from '@remixicon/react'
 import { Link, useLocation, useRouteLoaderData } from 'react-router'
 import {
@@ -14,7 +15,7 @@ import {
   SidebarMenuItem,
 } from '@/components/ui/sidebar'
 import { DASHBOARD_SECTIONS } from '@/constants/dashboard-pages'
-import { hasPermission, isRole } from '@/constants/permissions'
+import { getRoleLabel, hasPermission, isRole } from '@/constants/permissions'
 import { cn } from '@/lib/utils'
 import { ModeToggle } from '../mode-toggle'
 import Logout from './logout'
@@ -69,8 +70,9 @@ function SidebarNavLink({ page }: { page: DashboardPage }) {
 }
 
 export function AppSidebar() {
-  const data = useRouteLoaderData('dashboard') as { user?: { role?: string } } | undefined
-  const role = isRole(data?.user?.role) ? data.user.role : null
+  const data = useRouteLoaderData('dashboard') as { user?: AuthUser | null } | undefined
+  const user = data?.user ?? null
+  const role = isRole(user?.role) ? user.role : null
 
   const sections = DASHBOARD_SECTIONS
     .map(section => ({
@@ -82,7 +84,7 @@ export function AppSidebar() {
   return (
     <Sidebar side="right">
       <SidebarHeader>
-        <SidebarHeaderContent />
+        <SidebarHeaderContent user={user} />
       </SidebarHeader>
 
       <SidebarContent className="gap-0.5 px-2 py-3">
@@ -114,7 +116,11 @@ export function AppSidebar() {
   )
 }
 
-function SidebarHeaderContent() {
+function SidebarHeaderContent({ user }: { user: AuthUser | null }) {
+  const userLine = user
+    ? `${user.name} · ${getRoleLabel(user.role)}`
+    : 'کاربر'
+
   return (
     <div className="flex items-center gap-3 px-2 py-2">
       <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary ring-1 ring-primary/15">
@@ -122,7 +128,7 @@ function SidebarHeaderContent() {
       </div>
       <div className="flex min-w-0 flex-col gap-0.5">
         <h1 className="truncate text-sm font-semibold leading-none">تاردیس</h1>
-        <p className="truncate text-[10px] text-muted-foreground leading-none">سیستم مدیریت</p>
+        <p className="truncate text-[10px] text-muted-foreground leading-none">{userLine}</p>
       </div>
     </div>
   )

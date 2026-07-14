@@ -40,6 +40,14 @@ export function isRole(value: unknown): value is Role {
   return typeof value === 'string' && (ROLES as readonly string[]).includes(value)
 }
 
+export function getRoleLabel(role: string | null | undefined): string {
+  if (role === 'admin')
+    return 'ادمین'
+  if (role === 'accountant')
+    return 'حسابدار'
+  return role ?? 'کاربر'
+}
+
 export function hasPermission(
   role: Role | null | undefined,
   permission: Permission,

@@ -46,7 +46,7 @@ export async function getUserByToken(token: string): Promise<AuthUser | null> {
     }
     return null
   }
-  catch (error) {
+  catch {
     return null
   }
 }

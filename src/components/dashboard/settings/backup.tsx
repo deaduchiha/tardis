@@ -1,6 +1,6 @@
 import { RiDownload2Line, RiFolder3Line, RiUpload2Line } from '@remixicon/react'
 import { useMutation } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -9,16 +9,11 @@ import { apiClient } from '@/server/api/client'
 const BACKUP_BASE_DIR_KEY = 'stock-store.backupBaseDir'
 
 function Backup() {
-  const [baseDir, setBaseDir] = useState<string | null>(null)
-
-  useEffect(() => {
+  const [baseDir, setBaseDir] = useState<string | null>(() => {
     if (typeof window === 'undefined')
-      return
-
-    const saved = window.localStorage.getItem(BACKUP_BASE_DIR_KEY)
-    if (saved)
-      setBaseDir(saved)
-  }, [])
+      return null
+    return window.localStorage.getItem(BACKUP_BASE_DIR_KEY)
+  })
 
   const pickDirMutation = useMutation(
     apiClient.backup.pickBackupDirectory.mutationOptions({

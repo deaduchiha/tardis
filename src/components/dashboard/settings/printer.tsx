@@ -1,5 +1,5 @@
 import { RiPrinterLine, RiRefreshLine } from '@remixicon/react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -20,12 +20,9 @@ const SYSTEM_DEFAULT_VALUE = '__system__'
 
 function PrinterSettings() {
   const { printers, isLoading, isError, refetch } = usePrinters()
-  const [selected, setSelected] = useState<string>(SYSTEM_DEFAULT_VALUE)
-
-  useEffect(() => {
-    const saved = getDefaultPrinterName()
-    setSelected(saved ?? SYSTEM_DEFAULT_VALUE)
-  }, [])
+  const [selected, setSelected] = useState<string>(
+    () => getDefaultPrinterName() ?? SYSTEM_DEFAULT_VALUE,
+  )
 
   const handleSave = () => {
     const name = selected === SYSTEM_DEFAULT_VALUE ? null : selected
@@ -67,12 +64,12 @@ function PrinterSettings() {
                 </SelectItem>
                 {selected !== SYSTEM_DEFAULT_VALUE
                   && !printers.some(p => p.name === selected) && (
-                    <SelectItem value={selected}>
-                      {selected}
-                      {' '}
-                      (ذخیره‌شده)
-                    </SelectItem>
-                  )}
+                  <SelectItem value={selected}>
+                    {selected}
+                    {' '}
+                    (ذخیره‌شده)
+                  </SelectItem>
+                )}
                 {printers.map(printer => (
                   <SelectItem key={printer.name} value={printer.name}>
                     {printer.name}

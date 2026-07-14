@@ -256,8 +256,8 @@ const createOrUpdateInvoice = authMiddleware
       const buyItems = input.buyItems ?? []
 
       // When editing, load original sell/buy items so we only apply stock delta (reverse original + apply new)
-      let originalSellMap = new Map<number, number>()
-      let originalBuyMap = new Map<number, number>()
+      const originalSellMap = new Map<number, number>()
+      const originalBuyMap = new Map<number, number>()
       let existingItems: (typeof invoiceItems.$inferSelect)[] = []
       if (isUpdate && input.id) {
         existingItems = await tx
@@ -930,12 +930,6 @@ const TYPE_LABELS: Record<string, string> = {
   service: 'سرویس',
   repair: 'تعمیر',
   buy: 'خرید',
-}
-
-const STATUS_LABELS: Record<string, string> = {
-  draft: 'پیش‌نویس',
-  paid: 'تسویه شده',
-  canceled: 'لغو شده',
 }
 
 function formatPrintDate(d: Date | null | undefined) {

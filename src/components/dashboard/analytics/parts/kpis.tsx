@@ -86,7 +86,7 @@ export function AnalyticsKpiCards(props: AnalyticsKpiCardsProps) {
           <Card
             key={key}
             className={cn(
-              'shadow-sm ring-1 ring-border/50 transition-shadow hover:shadow-md',
+              'shadow-sm border ring-1 ring-border/50 transition-shadow hover:shadow-md',
               borderClassName,
             )}
           >

@@ -7,7 +7,10 @@ function InvoiceDetailPage() {
 
   if (!Number.isFinite(invoiceId) || invoiceId < 1) {
     return (
-      <div className="p-6 text-right text-sm text-destructive" dir="rtl">
+      <div
+        className="rounded-xl border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive"
+        dir="rtl"
+      >
         شناسه فاکتور نامعتبر است.
       </div>
     )

@@ -272,7 +272,7 @@ function SidebarTrigger({
       }}
       {...props}
     >
-      <PanelLeftIcon className="rtl:rotate-180" />
+      <PanelLeftIcon className="rtl:rotate-180 size-4" />
       <span className="sr-only">Toggle Sidebar</span>
     </Button>
   )

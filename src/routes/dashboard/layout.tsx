@@ -1,20 +1,6 @@
 import type { LoaderFunctionArgs } from 'react-router'
-
-// import { useEffect, useState } from 'react'
-// import { Link, } from 'react-router'
 import { Outlet } from 'react-router'
-// import { toast } from 'sonner'
 import { AppSidebar } from '@/components/dashboard/app-sidebar'
-// import {
-//   AlertDialog,
-//   AlertDialogAction,
-//   AlertDialogCancel,
-//   AlertDialogContent,
-//   AlertDialogDescription,
-//   AlertDialogFooter,
-//   AlertDialogHeader,
-//   AlertDialogTitle,
-// } from '@/components/ui/alert-dialog'
 import { Separator } from '@/components/ui/separator'
 import {
   SidebarInset,
@@ -22,28 +8,8 @@ import {
   SidebarTrigger,
 } from '@/components/ui/sidebar'
 import { userContext } from '@/middlewares/auth-middleware'
-// import { api } from '@/server/api/client'
 
 function DashboardLayout() {
-  // const [showCurrenciesUpdatePrompt, setShowCurrenciesUpdatePrompt] = useState(false)
-
-  // useEffect(() => {
-  //   if (typeof window === 'undefined')
-  //     return
-
-  //   // Only ask once per app session
-  //   if (sessionStorage.getItem('askedCurrenciesUpdate') === 'true')
-  //     return
-
-  //   // Only when we appear to be online
-  //   if (!navigator.onLine)
-  //     return
-
-  //   sessionStorage.setItem('askedCurrenciesUpdate', 'true')
-  //   // eslint-disable-next-line react-hooks-extra/no-direct-set-state-in-use-effect
-  //   setShowCurrenciesUpdatePrompt(true)
-  // }, [])
-
   return (
     <>
       <SidebarProvider>
@@ -62,39 +28,6 @@ function DashboardLayout() {
             <Outlet />
           </main>
 
-          {/* <AlertDialog open={showCurrenciesUpdatePrompt} onOpenChange={setShowCurrenciesUpdatePrompt}>
-            <AlertDialogContent size="sm" dir="rtl">
-              <AlertDialogHeader>
-                <AlertDialogTitle>به‌روزرسانی قیمت ارزها</AlertDialogTitle>
-                <AlertDialogDescription>
-                  سیستم به اینترنت متصل است. آیا می‌خواهید قیمت ارزها (دلار، یورو، درهم و تومان) را به‌صورت خودکار از tgju به‌روزرسانی کنید؟
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogAction
-                  onClick={async () => {
-                    try {
-                      toast.loading('در حال به‌روزرسانی قیمت ارزها...', { id: 'currencies-update' })
-                      await api.currencies.updateCurrenciesFromTGJU({})
-                      toast.success('قیمت ارزها با موفقیت به‌روزرسانی شد', { id: 'currencies-update' })
-                      setShowCurrenciesUpdatePrompt(false)
-                    }
-                    catch (_error) {
-                      toast.error('خطا در دریافت قیمت ارزها')
-                    }
-                  }}
-                // disabled={isPending}
-                >
-                  بله، به‌روزرسانی کن
-                </AlertDialogAction>
-                <AlertDialogCancel
-                  // disabled={isPending}
-                >
-                  بعداً
-                </AlertDialogCancel>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog> */}
         </SidebarInset>
       </SidebarProvider>
     </>

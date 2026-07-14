@@ -1,5 +1,6 @@
+import type { DashboardPage } from '@/constants/dashboard-pages'
 import { RiGamepadLine } from '@remixicon/react'
-import { Link, useRouteLoaderData } from 'react-router'
+import { Link, useLocation, useRouteLoaderData } from 'react-router'
 import {
   Sidebar,
   SidebarContent,
@@ -14,8 +15,58 @@ import {
 } from '@/components/ui/sidebar'
 import { DASHBOARD_SECTIONS } from '@/constants/dashboard-pages'
 import { hasPermission, isRole } from '@/constants/permissions'
+import { cn } from '@/lib/utils'
 import { ModeToggle } from '../mode-toggle'
 import Logout from './logout'
+
+function isNavActive(pathname: string, path: string) {
+  if (path === '/dashboard')
+    return pathname === '/dashboard' || pathname === '/dashboard/'
+
+  return pathname === path || pathname.startsWith(`${path}/`)
+}
+
+function SidebarNavLink({ page }: { page: DashboardPage }) {
+  const { pathname } = useLocation()
+  const isActive = isNavActive(pathname, page.path)
+  const Icon = page.Icon
+
+  return (
+    <SidebarMenuItem className="relative">
+      {isActive && (
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-y-2 end-0 w-1 rounded-full bg-primary"
+        />
+      )}
+      <SidebarMenuButton
+        asChild
+        isActive={isActive}
+        // tooltip={page.label}
+        size="lg"
+        className={cn(
+          'group/nav relative rounded-xl px-2.5 transition-all duration-200',
+          'hover:bg-sidebar-accent/60',
+          isActive && 'bg-sidebar-accent font-medium shadow-sm',
+        )}
+      >
+        <Link to={page.path}>
+          <span
+            className={cn(
+              'flex size-8 shrink-0 items-center justify-center rounded-lg transition-colors duration-200',
+              isActive
+                ? 'bg-primary/15 text-primary'
+                : 'bg-sidebar-accent/40 text-sidebar-foreground/60 group-hover/nav:bg-sidebar-accent group-hover/nav:text-sidebar-accent-foreground',
+            )}
+          >
+            <Icon className="size-4" />
+          </span>
+          <span className="truncate text-[13px]">{page.label}</span>
+        </Link>
+      </SidebarMenuButton>
+    </SidebarMenuItem>
+  )
+}
 
 export function AppSidebar() {
   const data = useRouteLoaderData('dashboard') as { user?: { role?: string } } | undefined
@@ -34,21 +85,18 @@ export function AppSidebar() {
         <SidebarHeaderContent />
       </SidebarHeader>
 
-      <SidebarContent>
+      <SidebarContent className="gap-0.5 px-2 py-3">
         {sections.map(section => (
-          <SidebarGroup key={section.id}>
-            <SidebarGroupLabel>{section.label}</SidebarGroupLabel>
-            <SidebarGroupContent>
-              <SidebarMenu>
+          <SidebarGroup key={section.id} className="p-0">
+            {sections.length > 1 && (
+              <SidebarGroupLabel className="px-2.5 text-[10px] font-semibold tracking-widest text-sidebar-foreground/40 uppercase">
+                {section.label}
+              </SidebarGroupLabel>
+            )}
+            <SidebarGroupContent className="px-0">
+              <SidebarMenu className="gap-0.5">
                 {section.items.map(page => (
-                  <SidebarMenuItem key={page.path}>
-                    <SidebarMenuButton asChild>
-                      <Link to={page.path}>
-                        <page.Icon />
-                        <span>{page.label}</span>
-                      </Link>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
+                  <SidebarNavLink key={page.path} page={page} />
                 ))}
               </SidebarMenu>
             </SidebarGroupContent>
@@ -68,13 +116,13 @@ export function AppSidebar() {
 
 function SidebarHeaderContent() {
   return (
-    <div className="flex items-center gap-2 px-2 py-1.5">
-      <div className="flex items-center justify-center size-6 bg-muted text-primary">
-        <RiGamepadLine />
+    <div className="flex items-center gap-3 px-2 py-2">
+      <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary ring-1 ring-primary/15">
+        <RiGamepadLine className="size-4" />
       </div>
-      <div className="flex flex-col gap-0.5">
-        <h1 className="text-sm font-semibold leading-none">تاردیس</h1>
-        <p className="text-[10px] text-muted-foreground leading-none">سیستم مدیریت</p>
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <h1 className="truncate text-sm font-semibold leading-none">تاردیس</h1>
+        <p className="truncate text-[10px] text-muted-foreground leading-none">سیستم مدیریت</p>
       </div>
     </div>
   )

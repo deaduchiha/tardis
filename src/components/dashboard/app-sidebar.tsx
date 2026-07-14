@@ -36,7 +36,7 @@ function SidebarNavLink({ page }: { page: DashboardPage }) {
       {isActive && (
         <span
           aria-hidden
-          className="pointer-events-none absolute inset-y-2 end-0 w-1 rounded-full bg-primary"
+          className="pointer-events-none absolute inset-y-2 end-0 w-1 rounded-full"
         />
       )}
       <SidebarMenuButton

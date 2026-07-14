@@ -1,7 +1,10 @@
+import type { RemixiconComponentType } from '@remixicon/react'
 import type { ChartConfig } from '@/components/ui/chart'
-import { Bar, BarChart, XAxis, YAxis } from 'recharts'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { RiBox3Line, RiRecycleLine, RiSparklingLine } from '@remixicon/react'
+import { Bar, BarChart, Cell, XAxis, YAxis } from 'recharts'
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart'
+import { cn } from '@/lib/utils'
+import { AnalyticsEmptyState, AnalyticsPanel } from './shared'
 import { formatRial, getProductCategoryLabel } from './utils'
 
 export interface CategoryTotalsData {
@@ -17,6 +20,24 @@ interface AnalyticsCategoryTotalsProps {
 }
 
 const CATEGORY_KEYS = ['secondHand', 'new', 'accessory'] as const
+
+const categoryMeta: Record<
+  typeof CATEGORY_KEYS[number],
+  { icon: RemixiconComponentType, iconClassName: string }
+> = {
+  secondHand: {
+    icon: RiRecycleLine,
+    iconClassName: 'bg-chart-1/10 text-chart-1',
+  },
+  new: {
+    icon: RiSparklingLine,
+    iconClassName: 'bg-chart-2/10 text-chart-2',
+  },
+  accessory: {
+    icon: RiBox3Line,
+    iconClassName: 'bg-chart-3/10 text-chart-3',
+  },
+}
 
 const categoryChartConfig = {
   value: { label: 'ارزش موجودی', color: 'var(--chart-1)' },
@@ -36,45 +57,49 @@ export function AnalyticsCategoryTotals({ loading, byCategory }: AnalyticsCatego
 
   if (loading) {
     return (
-      <Card className="shadow-sm">
-        <CardHeader>
-          <CardTitle className="text-base">ارزش موجودی به تفکیک دسته محصول</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="flex h-[220px] items-center justify-center rounded-lg border border-dashed bg-muted/20">
-            <p className="text-sm text-muted-foreground">در حال بارگذاری...</p>
-          </div>
-        </CardContent>
-      </Card>
+      <AnalyticsPanel title="ارزش موجودی به تفکیک دسته محصول">
+        <AnalyticsEmptyState message="در حال بارگذاری..." className="h-[220px]" />
+      </AnalyticsPanel>
     )
   }
 
   return (
-    <Card className="shadow-sm">
-      <CardHeader>
-        <CardTitle className="text-base">ارزش موجودی به تفکیک دسته محصول</CardTitle>
-        <p className="text-xs text-muted-foreground">
-          مجموع ارزش فعلی موجودی انبار (قیمت × تعداد یا جمع واحدهای در انبار)
-        </p>
-      </CardHeader>
-      <CardContent className="space-y-4">
+    <AnalyticsPanel
+      title="ارزش موجودی به تفکیک دسته محصول"
+      description="مجموع ارزش فعلی موجودی انبار (قیمت × تعداد یا جمع واحدهای در انبار)"
+    >
+      <div className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-3">
-          {CATEGORY_KEYS.map(cat => (
-            <div
-              key={cat}
-              className="rounded-lg border bg-muted/30 p-3 text-right"
-            >
-              <p className="text-xs font-medium text-muted-foreground">
-                {getProductCategoryLabel(cat)}
-              </p>
-              <p className="mt-1 text-lg font-bold">
-                {formatRial(data[cat])}
-                {' '}
-                <span className="text-[10px] text-muted-foreground">تومان</span>
-              </p>
-            </div>
-          ))}
+          {CATEGORY_KEYS.map((cat) => {
+            const { icon: Icon, iconClassName } = categoryMeta[cat]
+            return (
+              <div
+                key={cat}
+                className="flex items-start gap-3 rounded-xl border bg-muted/30 p-3 text-right ring-1 ring-border/40"
+              >
+                <div
+                  className={cn(
+                    'flex size-8 shrink-0 items-center justify-center rounded-lg',
+                    iconClassName,
+                  )}
+                >
+                  <Icon className="size-4" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-medium text-muted-foreground">
+                    {getProductCategoryLabel(cat)}
+                  </p>
+                  <p className="mt-1 text-lg font-bold leading-tight">
+                    {formatRial(data[cat])}
+                    {' '}
+                    <span className="text-[10px] font-normal text-muted-foreground">تومان</span>
+                  </p>
+                </div>
+              </div>
+            )
+          })}
         </div>
+
         {hasAnyValue
           ? (
               <ChartContainer config={categoryChartConfig} className="h-[200px] w-full">
@@ -89,11 +114,18 @@ export function AnalyticsCategoryTotals({ loading, byCategory }: AnalyticsCatego
                       />
                     )}
                   />
-                  <Bar dataKey="value" fill="var(--color-value)" name="ارزش موجودی" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="value" name="ارزش موجودی" radius={[4, 4, 0, 0]}>
+                    {chartData.map(entry => (
+                      <Cell key={entry.key} fill={`var(--color-${entry.key})`} />
+                    ))}
+                  </Bar>
                 </BarChart>
               </ChartContainer>
             )
-          : null}
+          : (
+              <AnalyticsEmptyState message="موجودی ثبت‌شده‌ای وجود ندارد." className="h-[120px]" />
+            )}
+
         <div className="border-t pt-3 text-right">
           <p className="text-xs text-muted-foreground">جمع کل</p>
           <p className="text-xl font-bold">
@@ -102,7 +134,7 @@ export function AnalyticsCategoryTotals({ loading, byCategory }: AnalyticsCatego
             <span className="text-[10px] text-muted-foreground">تومان</span>
           </p>
         </div>
-      </CardContent>
-    </Card>
+      </div>
+    </AnalyticsPanel>
   )
 }

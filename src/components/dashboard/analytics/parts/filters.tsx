@@ -1,4 +1,4 @@
-import { RiArrowDownSLine } from '@remixicon/react'
+import { RiArrowDownSLine, RiRefreshLine } from '@remixicon/react'
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
@@ -11,7 +11,7 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { parseLocalDate, toLocalDateString } from '@/lib/utils'
+import { cn, parseLocalDate, toLocalDateString } from '@/lib/utils'
 import { apiClient } from '@/server/api/client'
 
 type InvoiceTypeFilter = 'all' | 'sell' | 'service' | 'repair' | 'buy'
@@ -95,13 +95,46 @@ export function AnalyticsFilters(props: AnalyticsFiltersProps) {
         ? `${currentCustomerFromOptions.name}${currentCustomerFromOptions.phone ? ` - ${currentCustomerFromOptions.phone}` : ''}`
         : 'در حال بارگذاری...')
 
+  const formatFilterDate = (date: string) =>
+    date ? parseLocalDate(date).toLocaleDateString('fa-IR') : null
+
+  const dateRangeLabel = (() => {
+    const from = formatFilterDate(fromDate)
+    const to = formatFilterDate(toDate)
+    if (from && to)
+      return `${from} — ${to}`
+    if (from)
+      return `از ${from}`
+    if (to)
+      return `تا ${to}`
+    return 'همه بازه‌ها'
+  })()
+
   return (
     <Card
       size="sm"
-      className="shadow-sm bg-linear-to-b from-background to-muted/40"
+      className={cn(
+        'sticky top-0 z-10 shadow-sm ring-1 ring-border/50',
+        'bg-background/80 backdrop-blur-sm',
+        'bg-linear-to-b from-background to-muted/40',
+      )}
     >
-      <CardHeader className="flex flex-row items-center justify-between gap-4">
-        <CardTitle>فیلترها</CardTitle>
+      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <CardTitle>فیلترها</CardTitle>
+          <span className="rounded-full bg-muted px-2.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+            {dateRangeLabel}
+          </span>
+        </div>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={onResetFilters}
+        >
+          <RiRefreshLine className="size-3.5" />
+          ریست فیلترها
+        </Button>
       </CardHeader>
       <CardContent className="flex flex-wrap items-end gap-3">
         <div className="flex flex-col gap-1 text-xs">
@@ -206,7 +239,7 @@ export function AnalyticsFilters(props: AnalyticsFiltersProps) {
                 <RiArrowDownSLine className="size-4 text-muted-foreground" />
               </Button>
             </PopoverTrigger>
-            <PopoverContent className=" p-0" align="start">
+            <PopoverContent className="p-0" align="start">
               <div className="border-b p-2">
                 <Input
                   type="search"
@@ -302,16 +335,6 @@ export function AnalyticsFilters(props: AnalyticsFiltersProps) {
               <SelectItem value="accessory">لوازم جانبی</SelectItem>
             </SelectContent>
           </Select>
-        </div>
-        <div className="ms-auto flex items-end">
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={onResetFilters}
-          >
-            ریست فیلترها
-          </Button>
         </div>
       </CardContent>
     </Card>

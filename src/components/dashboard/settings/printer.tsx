@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
   SelectTrigger,
   SelectValue,
@@ -59,22 +60,25 @@ function PrinterSettings() {
                 />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={SYSTEM_DEFAULT_VALUE}>
-                  پیش‌فرض سیستم
-                </SelectItem>
-                {selected !== SYSTEM_DEFAULT_VALUE
-                  && !printers.some(p => p.name === selected) && (
-                  <SelectItem value={selected}>
-                    {selected}
-                    {' '}
-                    (ذخیره‌شده)
+                <SelectGroup>
+                  <SelectItem value={SYSTEM_DEFAULT_VALUE}>
+                    پیش‌فرض سیستم
                   </SelectItem>
-                )}
-                {printers.map(printer => (
-                  <SelectItem key={printer.name} value={printer.name}>
-                    {printer.displayName || printer.name}
-                  </SelectItem>
-                ))}
+                  {selected !== SYSTEM_DEFAULT_VALUE
+                    && !printers.some(p => p.name === selected) && (
+                      <SelectItem value={selected}>
+                        {selected}
+                        {' '}
+                        (ذخیره‌شده)
+                      </SelectItem>
+                    )}
+                  {printers.map(printer => (
+                    <SelectItem key={printer.name} value={printer.name}>
+                      {printer.displayName || printer.name}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+
               </SelectContent>
             </Select>
             {isError && (

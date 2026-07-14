@@ -1,3 +1,4 @@
+/* eslint-disable node/prefer-global/buffer */
 /* eslint-disable node/prefer-global/process */
 import type { Rectangle, WebContentsPrintOptions } from 'electron'
 import type { ReactNode } from 'react'

@@ -10,6 +10,7 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog'
 import { removeAuthToken } from '@/lib/auth'
+import { resetAuthSessionCache } from '@/query-client'
 import { Button } from '../ui/button'
 
 function Logout() {
@@ -36,8 +37,9 @@ function Logout() {
         <DialogFooter>
           <Button
             variant="destructive"
-            onClick={async () => {
+            onClick={() => {
               removeAuthToken()
+              resetAuthSessionCache()
               navigate('/login')
             }}
           >

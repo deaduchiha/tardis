@@ -3,6 +3,7 @@ import type { UseFormReturn } from 'react-hook-form'
 import { ORPCError } from '@orpc/client'
 import { MutationCache, QueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
+import { apiClient } from '@/server/api/client'
 
 export const queryClient = new QueryClient({
   mutationCache: new MutationCache({
@@ -34,6 +35,11 @@ export const queryClient = new QueryClient({
     },
   }),
 })
+
+/** Drop cached user/session queries after login or logout. */
+export function resetAuthSessionCache() {
+  queryClient.removeQueries({ queryKey: apiClient.user.key() })
+}
 
 declare module '@tanstack/react-query' {
 

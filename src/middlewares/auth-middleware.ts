@@ -28,7 +28,7 @@ export const authMiddleware: MiddlewareFunction = async ({ context, request }, n
     throw redirect('/login')
 
   const userProfile = await queryClient.fetchQuery(
-    apiClient.user.me.queryOptions({ staleTime: 60_000 }),
+    apiClient.user.me.queryOptions({ staleTime: 0 }),
   ).catch(() => {
     throw redirect('/login')
   })

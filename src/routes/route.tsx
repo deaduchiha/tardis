@@ -13,6 +13,7 @@ import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field
 import { Input } from '@/components/ui/input'
 import { removeAuthToken, setAuthToken } from '@/lib/auth'
 import { cn } from '@/lib/utils'
+import { queryClient, resetAuthSessionCache } from '@/query-client'
 import { apiClient } from '@/server/api/client'
 
 function LoginPage() {
@@ -28,8 +29,10 @@ function LoginPage() {
     meta: {
       form,
     },
-    onSuccess(data) {
+    onSuccess: async (data) => {
       setAuthToken(data.token)
+      resetAuthSessionCache()
+      await queryClient.fetchQuery(apiClient.user.me.queryOptions())
       navigate('/dashboard')
     },
     onError(e) {
@@ -130,4 +133,5 @@ export default LoginPage
 
 LoginPage.loader = () => {
   removeAuthToken()
+  resetAuthSessionCache()
 }

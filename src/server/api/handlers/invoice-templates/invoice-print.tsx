@@ -100,67 +100,67 @@ export function InvoicePrint(props: InvoicePrintProps): ReactNode {
 
           {props.description
             ? (
-              <div className="text-[9px] text-gray-600 px-1">
-                <span className="font-semibold text-gray-500">توضیحات: </span>
-                {props.description}
-              </div>
-            )
+                <div className="text-[9px] text-gray-600 px-1">
+                  <span className="font-semibold text-gray-500">توضیحات: </span>
+                  {props.description}
+                </div>
+              )
             : null}
 
           {props.items.length > 0
             ? (
-              <div className="rounded-sm border border-gray-200">
-                <table>
-                  <thead>
-                    <tr>
-                      <th className="w-[46%] py-1.5 px-2 text-right text-[8px] font-semibold text-white bg-black border-b border-black">
-                        شرح
-                      </th>
-                      <th className="py-1.5 px-2 text-center text-[8px] font-semibold text-white bg-black border-b border-black">
-                        تعداد
-                      </th>
-                      <th className="py-1.5 px-2 text-left text-[8px] font-semibold text-white bg-black border-b border-black">
-                        فی
-                      </th>
-                      <th className="py-1.5 px-2 text-left text-[8px] font-semibold text-white bg-black border-b border-black">
-                        مبلغ
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {props.items.map((item, idx) => (
-                      <tr
-                        key={`${item.title}-${item.description ?? ''}-${item.price}-${item.qty}-${item.total}`}
-                        className={cn(
-                          idx % 2 === 0 ? 'bg-white' : 'bg-gray-100',
-                          idx < props.items.length - 1 && 'border-b border-gray-200',
-                        )}
-                      >
-                        <td className="w-[46%] py-1.5 px-2 text-[10px] text-black border-none">
-                          <span className="font-semibold text-black">{item.title}</span>
-                          {item.description
-                            ? (
-                              <div className="text-[8px] text-gray-600 mt-0.5">
-                                {item.description}
-                              </div>
-                            )
-                            : null}
-                        </td>
-                        <td className="py-1.5 px-2 text-[9px] text-center font-semibold text-black border-none">
-                          {formatQty(item.qty)}
-                        </td>
-                        <td className="py-1.5 px-2 text-[9px] text-left font-semibold text-black border-none" dir="ltr">
-                          {formatMoney(item.price)}
-                        </td>
-                        <td className="py-1.5 px-2 text-[9px] text-left font-semibold text-black border-none" dir="ltr">
-                          {formatMoney(item.total)}
-                        </td>
+                <div className="rounded-sm border border-gray-200">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th className="w-[46%] py-1.5 px-2 text-right text-[8px] font-semibold text-white bg-black border-b border-black">
+                          شرح
+                        </th>
+                        <th className="py-1.5 px-2 text-center text-[8px] font-semibold text-white bg-black border-b border-black">
+                          تعداد
+                        </th>
+                        <th className="py-1.5 px-2 text-left text-[8px] font-semibold text-white bg-black border-b border-black">
+                          فی
+                        </th>
+                        <th className="py-1.5 px-2 text-left text-[8px] font-semibold text-white bg-black border-b border-black">
+                          مبلغ
+                        </th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )
+                    </thead>
+                    <tbody>
+                      {props.items.map((item, idx) => (
+                        <tr
+                          key={`${item.title}-${item.description ?? ''}-${item.price}-${item.qty}-${item.total}`}
+                          className={cn(
+                            idx % 2 === 0 ? 'bg-white' : 'bg-gray-100',
+                            idx < props.items.length - 1 && 'border-b border-gray-200',
+                          )}
+                        >
+                          <td className="w-[46%] py-1.5 px-2 text-[10px] text-black border-none">
+                            <span className="font-semibold text-black">{item.title}</span>
+                            {item.description
+                              ? (
+                                  <div className="text-[8px] text-gray-600 mt-0.5">
+                                    {item.description}
+                                  </div>
+                                )
+                              : null}
+                          </td>
+                          <td className="py-1.5 px-2 text-[9px] text-center font-semibold text-black border-none">
+                            {formatQty(item.qty)}
+                          </td>
+                          <td className="py-1.5 px-2 text-[9px] text-left font-semibold text-black border-none" dir="ltr">
+                            {formatMoney(item.price)}
+                          </td>
+                          <td className="py-1.5 px-2 text-[9px] text-left font-semibold text-black border-none" dir="ltr">
+                            {formatMoney(item.total)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )
             : null}
 
           <div className="py-2.5 px-3 bg-black rounded-sm border border-black">
@@ -174,27 +174,27 @@ export function InvoicePrint(props: InvoicePrintProps): ReactNode {
             </div>
             {props.discount > 0
               ? (
-                <div className="flex justify-between items-center pb-1.5 mb-1.5 border-b border-white/20">
-                  <span className="text-[9px] text-white/80 font-medium">تخفیف</span>
-                  <span className="text-[9px] font-semibold text-white" dir="ltr">
-                    {formatMoney(props.discount)}
-                    {' '}
-                    تومان
-                  </span>
-                </div>
-              )
+                  <div className="flex justify-between items-center pb-1.5 mb-1.5 border-b border-white/20">
+                    <span className="text-[9px] text-white/80 font-medium">تخفیف</span>
+                    <span className="text-[9px] font-semibold text-white" dir="ltr">
+                      {formatMoney(props.discount)}
+                      {' '}
+                      تومان
+                    </span>
+                  </div>
+                )
               : null}
             {props.costAmount != null && props.costAmount > 0
               ? (
-                <div className="flex justify-between items-center pb-1.5 mb-1.5 border-b border-white/20">
-                  <span className="text-[9px] text-white/80 font-medium">هزینه</span>
-                  <span className="text-[9px] font-semibold text-white" dir="ltr">
-                    {formatMoney(props.costAmount)}
-                    {' '}
-                    تومان
-                  </span>
-                </div>
-              )
+                  <div className="flex justify-between items-center pb-1.5 mb-1.5 border-b border-white/20">
+                    <span className="text-[9px] text-white/80 font-medium">هزینه</span>
+                    <span className="text-[9px] font-semibold text-white" dir="ltr">
+                      {formatMoney(props.costAmount)}
+                      {' '}
+                      تومان
+                    </span>
+                  </div>
+                )
               : null}
             <div className="flex justify-between items-center pb-1.5 mb-1.5 border-b border-white/20">
               <div className="flex items-center gap-1.5">
@@ -217,15 +217,15 @@ export function InvoicePrint(props: InvoicePrintProps): ReactNode {
             </div>
             {props.remaining > 0
               ? (
-                <div className="flex justify-between items-center mt-0.5">
-                  <span className="text-[9px] text-white/80 font-medium">باقیمانده</span>
-                  <span className="text-[9px] font-semibold text-white" dir="ltr">
-                    {formatMoney(props.remaining)}
-                    {' '}
-                    تومان
-                  </span>
-                </div>
-              )
+                  <div className="flex justify-between items-center mt-0.5">
+                    <span className="text-[9px] text-white/80 font-medium">باقیمانده</span>
+                    <span className="text-[9px] font-semibold text-white" dir="ltr">
+                      {formatMoney(props.remaining)}
+                      {' '}
+                      تومان
+                    </span>
+                  </div>
+                )
               : null}
           </div>
         </div>

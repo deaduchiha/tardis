@@ -369,10 +369,10 @@ const getProductUnits = authMiddleware
           ? or(availableOnlyCondition, includeExtraCondition)
           : availableOnlyCondition)
       : input.stockFilter === 'in_stock'
-          ? availableOnlyCondition
-          : input.stockFilter === 'sold'
-              ? soldOnlyCondition
-              : baseCondition
+        ? availableOnlyCondition
+        : input.stockFilter === 'sold'
+          ? soldOnlyCondition
+          : baseCondition
 
     const searchTerm = input.search?.trim()
     const searchCondition = searchTerm

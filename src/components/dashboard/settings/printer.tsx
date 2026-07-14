@@ -67,12 +67,12 @@ function PrinterSettings() {
                 </SelectItem>
                 {selected !== SYSTEM_DEFAULT_VALUE
                   && !printers.some(p => p.name === selected) && (
-                  <SelectItem value={selected}>
-                    {selected}
-                    {' '}
-                    (ذخیره‌شده)
-                  </SelectItem>
-                )}
+                    <SelectItem value={selected}>
+                      {selected}
+                      {' '}
+                      (ذخیره‌شده)
+                    </SelectItem>
+                  )}
                 {printers.map(printer => (
                   <SelectItem key={printer.name} value={printer.name}>
                     {printer.name}

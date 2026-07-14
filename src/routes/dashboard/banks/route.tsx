@@ -5,4 +5,3 @@ function BanksPage() {
 }
 
 export default BanksPage
-

@@ -53,9 +53,9 @@ async function printViaSystemSpooler(
     }
 
     if (process.platform === 'win32') {
-      const safePath = filePath.replace(/'/g, "''")
+      const safePath = filePath.replace(/'/g, '\'\'')
       if (printerName) {
-        const safePrinter = printerName.replace(/'/g, "''")
+        const safePrinter = printerName.replace(/'/g, '\'\'')
         await execFileAsync('powershell.exe', [
           '-NoProfile',
           '-Command',

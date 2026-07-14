@@ -377,7 +377,7 @@ export default Banks
 
 declare module '@tanstack/react-table' {
   export interface TableMeta<TData extends RowData> {
-    // eslint-disable-next-line unused-imports/no-unused-vars
+
     setEditBank?: (bank: TData) => void
     setDialogOpen?: (open: boolean) => void
   }

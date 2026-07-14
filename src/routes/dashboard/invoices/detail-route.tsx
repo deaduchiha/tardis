@@ -3,7 +3,7 @@ import { InvoiceDetailView } from '@/components/dashboard/invoices/invoice-detai
 
 function InvoiceDetailPage() {
   const params = useParams()
-  const invoiceId = params.invoiceId ? Number(params.invoiceId) : NaN
+  const invoiceId = params.invoiceId ? Number(params.invoiceId) : Number.NaN
 
   if (!Number.isFinite(invoiceId) || invoiceId < 1) {
     return (

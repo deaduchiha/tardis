@@ -1,4 +1,3 @@
-/* eslint-disable prefer-const */
 import type { WebContentsPrintOptions } from 'electron'
 import { ORPCError } from '@orpc/server'
 import { defu } from 'defu'

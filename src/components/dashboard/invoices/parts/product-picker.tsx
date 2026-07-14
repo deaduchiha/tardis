@@ -127,8 +127,8 @@ function ProductPickerUI({
   const triggerLabel = value == null
     ? 'انتخاب محصول'
     : (product
-      ? `${product.name} (موجودی: ${product.qty ?? 0})`
-      : 'در حال بارگذاری...')
+        ? `${product.name} (موجودی: ${product.qty ?? 0})`
+        : 'در حال بارگذاری...')
 
   return (
     <div className="space-y-1">

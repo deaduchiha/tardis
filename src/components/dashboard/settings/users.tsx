@@ -202,28 +202,28 @@ function Users() {
             <TableBody>
               {isLoading
                 ? (
-                  <TableRow>
-                    <TableCell colSpan={4} className="h-16 text-center text-xs text-muted-foreground">
-                      در حال بارگذاری…
-                    </TableCell>
-                  </TableRow>
-                )
-                : users.length
-                  ? users.map(user => (
-                    <TableRow key={user.id}>
-                      <TableCell className="text-xs">{user.name}</TableCell>
-                      <TableCell className="text-xs">{user.username}</TableCell>
-                      <TableCell className="text-xs">{user.phoneNumber}</TableCell>
-                      <TableCell className="text-xs">{roleLabel(user.role)}</TableCell>
-                    </TableRow>
-                  ))
-                  : (
                     <TableRow>
                       <TableCell colSpan={4} className="h-16 text-center text-xs text-muted-foreground">
-                        کاربری یافت نشد
+                        در حال بارگذاری…
                       </TableCell>
                     </TableRow>
-                  )}
+                  )
+                : users.length
+                  ? users.map(user => (
+                      <TableRow key={user.id}>
+                        <TableCell className="text-xs">{user.name}</TableCell>
+                        <TableCell className="text-xs">{user.username}</TableCell>
+                        <TableCell className="text-xs">{user.phoneNumber}</TableCell>
+                        <TableCell className="text-xs">{roleLabel(user.role)}</TableCell>
+                      </TableRow>
+                    ))
+                  : (
+                      <TableRow>
+                        <TableCell colSpan={4} className="h-16 text-center text-xs text-muted-foreground">
+                          کاربری یافت نشد
+                        </TableCell>
+                      </TableRow>
+                    )}
             </TableBody>
           </Table>
         </div>

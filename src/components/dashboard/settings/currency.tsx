@@ -244,9 +244,9 @@ function Currency() {
                         {header.isPlaceholder
                           ? null
                           : flexRender(
-                            header.column.columnDef.header,
-                            header.getContext(),
-                          )}
+                              header.column.columnDef.header,
+                              header.getContext(),
+                            )}
                       </TableHead>
                     )
                   })}
@@ -256,32 +256,32 @@ function Currency() {
             <TableBody>
               {table.getRowModel().rows?.length
                 ? (
-                  table.getRowModel().rows.map(row => (
-                    <TableRow
-                      data-state={row.getIsSelected() && 'selected'}
-                      key={row.id}
-                    >
-                      {row.getVisibleCells().map(cell => (
-                        <TableCell key={cell.id}>
-                          {flexRender(
-                            cell.column.columnDef.cell,
-                            cell.getContext(),
-                          )}
-                        </TableCell>
-                      ))}
-                    </TableRow>
-                  ))
-                )
+                    table.getRowModel().rows.map(row => (
+                      <TableRow
+                        data-state={row.getIsSelected() && 'selected'}
+                        key={row.id}
+                      >
+                        {row.getVisibleCells().map(cell => (
+                          <TableCell key={cell.id}>
+                            {flexRender(
+                              cell.column.columnDef.cell,
+                              cell.getContext(),
+                            )}
+                          </TableCell>
+                        ))}
+                      </TableRow>
+                    ))
+                  )
                 : (
-                  <TableRow>
-                    <TableCell
-                      className="h-24 text-center text-xs text-muted-foreground"
-                      colSpan={columns.length}
-                    >
-                      ارزی یافت نشد
-                    </TableCell>
-                  </TableRow>
-                )}
+                    <TableRow>
+                      <TableCell
+                        className="h-24 text-center text-xs text-muted-foreground"
+                        colSpan={columns.length}
+                      >
+                        ارزی یافت نشد
+                      </TableCell>
+                    </TableRow>
+                  )}
             </TableBody>
           </Table>
 

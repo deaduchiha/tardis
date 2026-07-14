@@ -91,9 +91,9 @@ export function AnalyticsFilters(props: AnalyticsFiltersProps) {
   const customerLabel = customerFilter === 'all'
     ? 'همه مشتریان'
     : customerFilterLabel
-    ?? (currentCustomerFromOptions
-      ? `${currentCustomerFromOptions.name}${currentCustomerFromOptions.phone ? ` - ${currentCustomerFromOptions.phone}` : ''}`
-      : 'در حال بارگذاری...')
+      ?? (currentCustomerFromOptions
+        ? `${currentCustomerFromOptions.name}${currentCustomerFromOptions.phone ? ` - ${currentCustomerFromOptions.phone}` : ''}`
+        : 'در حال بارگذاری...')
 
   return (
     <Card

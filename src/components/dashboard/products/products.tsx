@@ -456,7 +456,7 @@ export default Products
 
 declare module '@tanstack/react-table' {
   export interface TableMeta<TData extends RowData> {
-    // eslint-disable-next-line unused-imports/no-unused-vars
+
     setEditProduct?: (product: TData) => void
     setDialogOpen?: (open: boolean) => void
   }

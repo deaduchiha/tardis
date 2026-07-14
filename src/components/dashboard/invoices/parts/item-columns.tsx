@@ -18,7 +18,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { apiClient } from '@/server/api/client'
 import { ProductPicker } from './product-picker'
 
-type SellSubUnit = {
+interface SellSubUnit {
   id: number
   serialNumber: string | null
   description: string | null
@@ -89,76 +89,76 @@ function SellSubProductSelectDialog({
         </DialogHeader>
         {!units.length
           ? (
-              <p className="text-xs text-muted-foreground">
-                زیرمحصول آزاد برای این محصول یافت نشد.
-              </p>
-            )
+            <p className="text-xs text-muted-foreground">
+              زیرمحصول آزاد برای این محصول یافت نشد.
+            </p>
+          )
           : (
-              <>
-                <div className="relative">
-                  <RiSearchLine
-                    className="pointer-events-none absolute end-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-                    aria-hidden
-                  />
-                  <Input
-                    ref={searchRef}
-                    value={search}
-                    onChange={e => setSearch(e.target.value)}
-                    placeholder="جستجو سریال، توضیح یا شناسه…"
-                    className="h-9 pe-9 text-right text-xs"
-                    dir="auto"
-                    aria-label="جستجوی زیرمحصول"
-                  />
-                </div>
-                <div className="max-h-72 overflow-auto rounded-none border border-border">
-                  {filtered.length === 0
-                    ? (
-                        <p className="px-3 py-6 text-center text-[11px] text-muted-foreground">
-                          موردی با این عبارت یافت نشد
-                        </p>
-                      )
-                    : (
-                        <ul className="divide-y divide-border">
-                          {filtered.map(u => (
-                            <li
-                              key={u.id}
-                              role="button"
-                              tabIndex={0}
-                              className="cursor-pointer bg-background px-3 py-2 text-[11px] outline-none transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                              onClick={() => {
-                                onPick(u)
-                                setOpen(false)
-                              }}
-                              onKeyDown={(e) => {
-                                if (e.key === 'Enter' || e.key === ' ') {
-                                  e.preventDefault()
-                                  onPick(u)
-                                  setOpen(false)
-                                }
-                              }}
-                            >
-                              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                                <span className="font-medium font-arad-en">
-                                  {u.serialNumber ?? `#${u.id}`}
-                                </span>
-                                <span className="text-xs">
-                                  {u.price.toLocaleString('fa-IR')}
-                                  {' '}
-                                  تومان
-                                </span>
-                              </div>
-                              {u.description && (
-                                <p className="mt-1 text-[11px] text-muted-foreground">
-                                  {u.description}
-                                </p>
-                              )}
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                </div>
-              </>
-            )}
+            <>
+              <div className="relative">
+                <RiSearchLine
+                  className="pointer-events-none absolute end-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                  aria-hidden
+                />
+                <Input
+                  ref={searchRef}
+                  value={search}
+                  onChange={e => setSearch(e.target.value)}
+                  placeholder="جستجو سریال، توضیح یا شناسه…"
+                  className="h-9 pe-9 text-right text-xs"
+                  dir="auto"
+                  aria-label="جستجوی زیرمحصول"
+                />
+              </div>
+              <div className="max-h-72 overflow-auto rounded-none border border-border">
+                {filtered.length === 0
+                  ? (
+                    <p className="px-3 py-6 text-center text-[11px] text-muted-foreground">
+                      موردی با این عبارت یافت نشد
+                    </p>
+                  )
+                  : (
+                    <ul className="divide-y divide-border">
+                      {filtered.map(u => (
+                        <li
+                          key={u.id}
+                          role="button"
+                          tabIndex={0}
+                          className="cursor-pointer bg-background px-3 py-2 text-[11px] outline-none transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                          onClick={() => {
+                            onPick(u)
+                            setOpen(false)
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault()
+                              onPick(u)
+                              setOpen(false)
+                            }
+                          }}
+                        >
+                          <div className="flex flex-wrap items-baseline justify-between gap-2">
+                            <span className="font-medium font-arad-en">
+                              {u.serialNumber ?? `#${u.id}`}
+                            </span>
+                            <span className="text-xs">
+                              {u.price.toLocaleString('fa-IR')}
+                              {' '}
+                              تومان
+                            </span>
+                          </div>
+                          {u.description && (
+                            <p className="mt-1 text-[11px] text-muted-foreground">
+                              {u.description}
+                            </p>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+              </div>
+            </>
+          )}
       </DialogContent>
     </Dialog>
   )
@@ -656,57 +656,57 @@ function SellProductCell({ index, namePrefix }: { index: number, namePrefix: str
               </div>
               {field.value
                 ? (() => {
-                    const selected = selectableUnits.find(u => u.id === field.value)
-                    const body = selected
+                  const selected = selectableUnits.find(u => u.id === field.value)
+                  const body = selected
+                    ? (
+                      <>
+                        <div className="flex flex-wrap items-baseline justify-between gap-1">
+                          <span className="font-arad-en font-medium">
+                            سریال:
+                            {' '}
+                            {selected.serialNumber ?? `#${selected.id}`}
+                          </span>
+                          <span>
+                            قیمت:
+                            {' '}
+                            {selected.price.toLocaleString('fa-IR')}
+                            {' '}
+                            تومان
+                          </span>
+                        </div>
+                        {selected.description && (
+                          <p className="mt-0.5 text-[11px] text-muted-foreground">
+                            {selected.description}
+                          </p>
+                        )}
+                      </>
+                    )
+                    : (snapshotSerial || snapshotDesc)
                       ? (
-                          <>
-                            <div className="flex flex-wrap items-baseline justify-between gap-1">
-                              <span className="font-arad-en font-medium">
-                                سریال:
-                                {' '}
-                                {selected.serialNumber ?? `#${selected.id}`}
-                              </span>
-                              <span>
-                                قیمت:
-                                {' '}
-                                {selected.price.toLocaleString('fa-IR')}
-                                {' '}
-                                تومان
-                              </span>
-                            </div>
-                            {selected.description && (
-                              <p className="mt-0.5 text-[11px] text-muted-foreground">
-                                {selected.description}
-                              </p>
-                            )}
-                          </>
-                        )
-                      : (snapshotSerial || snapshotDesc)
-                          ? (
-                              <>
-                                <div className="flex flex-wrap items-baseline justify-between gap-1">
-                                  <span className="font-arad-en font-medium">
-                                    سریال:
-                                    {' '}
-                                    {snapshotSerial ?? `#${field.value}`}
-                                  </span>
-                                </div>
-                                {snapshotDesc?.trim() && (
-                                  <p className="mt-0.5 text-[11px] text-muted-foreground">
-                                    {snapshotDesc}
-                                  </p>
-                                )}
-                              </>
-                            )
-                          : null
-                    return body
-                      ? (
-                          <div className="rounded-none border border-dashed border-border bg-muted/40 px-2 py-1.5 text-[11px] leading-relaxed">
-                            {body}
+                        <>
+                          <div className="flex flex-wrap items-baseline justify-between gap-1">
+                            <span className="font-arad-en font-medium">
+                              سریال:
+                              {' '}
+                              {snapshotSerial ?? `#${field.value}`}
+                            </span>
                           </div>
-                        )
+                          {snapshotDesc?.trim() && (
+                            <p className="mt-0.5 text-[11px] text-muted-foreground">
+                              {snapshotDesc}
+                            </p>
+                          )}
+                        </>
+                      )
                       : null
-                  })()
+                  return body
+                    ? (
+                      <div className="rounded-none border border-dashed border-border bg-muted/40 px-2 py-1.5 text-[11px] leading-relaxed">
+                        {body}
+                      </div>
+                    )
+                    : null
+                })()
                 : null}
               {fieldState.error?.message && (
                 <p className="text-destructive text-[11px]" role="alert">

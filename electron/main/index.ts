@@ -4,9 +4,9 @@ import { electronApp, is, optimizer } from '@electron-toolkit/utils'
 import { onError, ORPCError, ValidationError } from '@orpc/server'
 import { RPCHandler } from '@orpc/server/message-port'
 import { RequestHeadersPlugin } from '@orpc/server/plugins'
-import { app, BrowserWindow, ipcMain, shell } from 'electron'
+import { app, BrowserWindow, ipcMain, nativeImage, shell } from 'electron'
 import z from 'zod'
-import icon from '@/public/electron-vite.svg?asset'
+import icon from '@/public/icon.png?asset'
 import { router } from '@/server/api/router'
 import { initializeDb } from '@/server/db'
 import { logError, logInfo } from '@/server/utils/logger'
@@ -43,7 +43,18 @@ const handler = new RPCHandler(router, {
 
 let mainWindow: BrowserWindow | null
 
+function applyAppIcon() {
+  const image = nativeImage.createFromPath(icon)
+  if (image.isEmpty())
+    return
+
+  if (process.platform === 'darwin')
+    app.dock?.setIcon(image)
+}
+
 function createWindow() {
+  const image = nativeImage.createFromPath(icon)
+
   mainWindow = new BrowserWindow({
     width: 1200,
     height: 770,
@@ -51,7 +62,7 @@ function createWindow() {
     autoHideMenuBar: true,
 
     // titleBarStyle: 'hiddenInset',
-    ...(process.platform === 'linux' ? { icon } : {}),
+    ...(image.isEmpty() ? {} : { icon: image }),
     webPreferences: {
       preload: join(__dirname, '../preload/index.mjs'),
       sandbox: false,
@@ -96,6 +107,7 @@ app.whenReady().then(async () => {
   })
 
   createWindow()
+  applyAppIcon()
 
   ipcMain.on('start-orpc-server', async (event) => {
     const [serverPort] = event.ports
@@ -107,8 +119,10 @@ app.whenReady().then(async () => {
   app.on('activate', () => {
     // On macOS it's common to re-create a window in the app when the
     // dock icon is clicked and there are no other windows open.
-    if (BrowserWindow.getAllWindows().length === 0)
+    if (BrowserWindow.getAllWindows().length === 0) {
       createWindow()
+      applyAppIcon()
+    }
   })
 })
 

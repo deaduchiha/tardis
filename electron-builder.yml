@@ -1,5 +1,6 @@
 appId: com.nikzad-softwares.stock-store
 productName: stock-store
+icon: src/public/icon.png
 directories:
   buildResources: build
 files:

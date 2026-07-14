@@ -1,6 +1,5 @@
 import type { DashboardPage } from '@/constants/dashboard-pages'
 import type { AuthUser } from '@/server/utils/session'
-import { RiGamepadLine } from '@remixicon/react'
 import { Link, useLocation, useRouteLoaderData } from 'react-router'
 import {
   Sidebar,
@@ -123,8 +122,8 @@ function SidebarHeaderContent({ user }: { user: AuthUser | null }) {
 
   return (
     <div className="flex items-center gap-3 px-2 py-2">
-      <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary ring-1 ring-primary/15">
-        <RiGamepadLine className="size-4" />
+      <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 ring-1 ring-primary/15">
+        <img src="/logo.svg" alt="" className="size-5" aria-hidden />
       </div>
       <div className="flex min-w-0 flex-col gap-0.5">
         <h1 className="truncate text-sm font-semibold leading-none">تاردیس</h1>

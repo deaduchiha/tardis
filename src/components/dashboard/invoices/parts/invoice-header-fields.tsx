@@ -206,7 +206,7 @@ export function InvoiceHeaderFields({ banks, isSubmitting, isEdit, onSubmitInten
                         <RiArrowDownSLine className="size-4 text-muted-foreground" />
                       </Button>
                     </PopoverTrigger>
-                    <PopoverContent align="start" className="w-auto overflow-hidden p-0">
+                    <PopoverContent align="start" className="w-auto overflow-visible p-0">
                       <Calendar
                         mode="single"
                         captionLayout="dropdown"

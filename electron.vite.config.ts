@@ -2,9 +2,6 @@ import { resolve } from 'node:path'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'electron-vite'
-import tsconfigPaths from 'vite-tsconfig-paths'
-
-const tsconfigs = ['tsconfig.node.json', 'tsconfig.web.json']
 
 export default defineConfig({
   main: {
@@ -14,9 +11,9 @@ export default defineConfig({
         entry: resolve(__dirname, 'electron/main/index.ts'),
       },
     },
-    plugins: [
-      tsconfigPaths({ configNames: tsconfigs }),
-    ],
+    resolve: {
+      tsconfigPaths: true,
+    },
   },
   preload: {
     build: {
@@ -25,7 +22,9 @@ export default defineConfig({
         entry: resolve(__dirname, 'electron/preload/index.ts'),
       },
     },
-    plugins: [tsconfigPaths({ configNames: tsconfigs })],
+    resolve: {
+      tsconfigPaths: true,
+    },
   },
   renderer: {
     root: 'src',
@@ -35,10 +34,12 @@ export default defineConfig({
         input: './src/index.html',
       },
     },
+    resolve: {
+      tsconfigPaths: true,
+    },
     plugins: [
       react(),
       tailwindcss(),
-      tsconfigPaths({ configNames: tsconfigs }),
     ],
   },
 })

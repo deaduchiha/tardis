@@ -127,8 +127,8 @@ function ProductPickerUI({
   const triggerLabel = value == null
     ? 'انتخاب محصول'
     : (product
-        ? `${product.name} (موجودی: ${product.qty ?? 0})`
-        : 'در حال بارگذاری...')
+      ? `${product.name} (موجودی: ${product.qty ?? 0})`
+      : 'در حال بارگذاری...')
 
   return (
     <div className="space-y-1">
@@ -156,7 +156,7 @@ function ProductPickerUI({
             <RiArrowDownSLine className="size-4 shrink-0 opacity-50" />
           </Button>
         </PopoverTrigger>
-        <PopoverContent className="w-(--radix-popover-trigger-width) p-0" align="start">
+        <PopoverContent className=" p-0" align="start">
           <div className="border-b p-2">
             <Input
               ref={searchInputRef as React.RefObject<HTMLInputElement>}

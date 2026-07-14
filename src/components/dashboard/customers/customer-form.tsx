@@ -190,7 +190,7 @@ function CustomerForm({ customer, onSuccess }: CustomerFormProps) {
                       </PopoverTrigger>
                       <PopoverContent
                         align="start"
-                        className="w-auto overflow-hidden p-0"
+                        className="w-auto overflow-visible p-0"
                       >
                         <Calendar
                           mode="single"

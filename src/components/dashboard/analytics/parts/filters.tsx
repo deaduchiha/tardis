@@ -91,9 +91,9 @@ export function AnalyticsFilters(props: AnalyticsFiltersProps) {
   const customerLabel = customerFilter === 'all'
     ? 'همه مشتریان'
     : customerFilterLabel
-      ?? (currentCustomerFromOptions
-        ? `${currentCustomerFromOptions.name}${currentCustomerFromOptions.phone ? ` - ${currentCustomerFromOptions.phone}` : ''}`
-        : 'در حال بارگذاری...')
+    ?? (currentCustomerFromOptions
+      ? `${currentCustomerFromOptions.name}${currentCustomerFromOptions.phone ? ` - ${currentCustomerFromOptions.phone}` : ''}`
+      : 'در حال بارگذاری...')
 
   return (
     <Card
@@ -206,7 +206,7 @@ export function AnalyticsFilters(props: AnalyticsFiltersProps) {
                 <RiArrowDownSLine className="size-4 text-muted-foreground" />
               </Button>
             </PopoverTrigger>
-            <PopoverContent className="w-(--radix-popover-trigger-width) p-0" align="start">
+            <PopoverContent className=" p-0" align="start">
               <div className="border-b p-2">
                 <Input
                   type="search"

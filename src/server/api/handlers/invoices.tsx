@@ -1016,7 +1016,7 @@ const printInvoice = authMiddleware
         silent: true,
         ...(input.printerName ? { deviceName: input.printerName } : {}),
       } as WebContentsPrintOptions),
-      { useAradFont: true },
+      { useAradFont: true, pageFormat: 'thermal80' },
     )
 
     return { success: true }

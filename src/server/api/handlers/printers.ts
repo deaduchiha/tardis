@@ -6,7 +6,10 @@ const list = authMiddleware.handler(async () => {
   try {
     const printers = await win.webContents.getPrintersAsync()
     return {
-      printers: printers.map(p => ({ name: p.name })),
+      printers: printers.map(p => ({
+        name: p.name,
+        displayName: p.displayName,
+      })),
     }
   }
   finally {

@@ -39,7 +39,7 @@ function PrinterSettings() {
       <CardHeader>
         <CardTitle>چاپگر پیش‌فرض</CardTitle>
         <p className="mt-1 text-xs text-muted-foreground">
-          چاپگر پیش‌فرض برای چاپ فاکتور و رسید را انتخاب کنید. این مقدار در کارهای بعدی چاپ استفاده می‌شود.
+          چاپگر GAINSCHA (80mm) را انتخاب کنید. نام سیستمی چاپگر ذخیره می‌شود — پس از انتخاب حتماً «ذخیره» را بزنید.
         </p>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -72,7 +72,7 @@ function PrinterSettings() {
                 )}
                 {printers.map(printer => (
                   <SelectItem key={printer.name} value={printer.name}>
-                    {printer.name}
+                    {printer.displayName || printer.name}
                   </SelectItem>
                 ))}
               </SelectContent>

@@ -1,4 +1,4 @@
-const DEFAULT_PRINTER_KEY = 'stock-store.defaultPrinter'
+const DEFAULT_PRINTER_KEY = 'tardis.defaultPrinter'
 
 /**
  * Returns the saved default printer device name, or null for system default.

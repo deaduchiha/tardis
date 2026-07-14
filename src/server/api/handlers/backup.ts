@@ -61,7 +61,7 @@ const backupDatabase = requirePermission('api:backup')
 
     try {
       const timestamp = formatTimestamp()
-      const backupDirName = `stock-store-backup-${timestamp}`
+      const backupDirName = `tardis-backup-${timestamp}`
       const backupDir = join(input.baseDir, backupDirName)
 
       await fs.mkdir(backupDir, { recursive: true })

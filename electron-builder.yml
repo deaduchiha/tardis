@@ -1,5 +1,5 @@
-appId: com.nikzad-softwares.stock-store
-productName: stock-store
+appId: com.nikzad-softwares.tardis
+productName: tardis
 icon: src/public/icon.png
 directories:
   buildResources: build
@@ -19,7 +19,7 @@ extraResources:
 asarUnpack:
   - resources/**
 win:
-  executableName: stock-store
+  executableName: tardis
   target:
     - target: nsis
       arch:

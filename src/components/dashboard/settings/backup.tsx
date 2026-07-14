@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { apiClient } from '@/server/api/client'
 
-const BACKUP_BASE_DIR_KEY = 'stock-store.backupBaseDir'
+const BACKUP_BASE_DIR_KEY = 'tardis.backupBaseDir'
 
 function Backup() {
   const [baseDir, setBaseDir] = useState<string | null>(() => {

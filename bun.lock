@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "stock-store",
+      "name": "tardis",
       "dependencies": {
         "@daypicker/persian": "^10.0.1",
         "@electron-toolkit/preload": "^3.0.2",

@@ -55,7 +55,7 @@ async function prepareReceiptRenderFiles(
   pageFormat: PrintPageFormat,
   useAradFont: boolean,
 ) {
-  const dir = join(tmpdir(), 'stock-store-print', `job-${Date.now()}`)
+  const dir = join(tmpdir(), 'tardis-print', `job-${Date.now()}`)
   await mkdir(dir, { recursive: true })
 
   let template = renderToStaticMarkup(content)
@@ -295,7 +295,7 @@ async function printEscPosViaCups(png: Buffer, printerName: string) {
 
   const normalizedPng = normalizePngForThermal(png)
   const escpos = pngToEscPosRaster(normalizedPng)
-  const filePath = join(tmpdir(), `stock-store-receipt-${Date.now()}.bin`)
+  const filePath = join(tmpdir(), `tardis-receipt-${Date.now()}.bin`)
   await writeFile(filePath, escpos)
 
   try {

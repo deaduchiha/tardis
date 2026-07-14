@@ -20,6 +20,7 @@
     "import:contacts": "bun run scripts/import-contacts.ts"
   },
   "dependencies": {
+    "@daypicker/persian": "^10.0.1",
     "@electron-toolkit/preload": "^3.0.2",
     "@electron-toolkit/utils": "^4.0.0",
     "@fontsource-variable/geist": "^5.2.8",

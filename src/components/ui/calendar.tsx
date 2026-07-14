@@ -10,6 +10,8 @@ import {
 } from 'react-day-picker'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
+import { faIR } from 'date-fns/locale'
+
 
 function Calendar({
   className,
@@ -36,10 +38,10 @@ function Calendar({
         className,
       )}
       captionLayout={captionLayout}
-      locale={locale}
+      locale={faIR}
       formatters={{
         formatMonthDropdown: date =>
-          date.toLocaleString(locale?.code, { month: 'short' }),
+          date.toLocaleString(faIR?.code, { month: 'short' }),
         ...formatters,
       }}
       classNames={{
@@ -161,7 +163,7 @@ function Calendar({
           )
         },
         DayButton: ({ ...props }) => (
-          <CalendarDayButton locale={locale} {...props} />
+          <CalendarDayButton locale={faIR} {...props} />
         ),
         WeekNumber: ({ children, ...props }) => {
           return (
@@ -183,7 +185,7 @@ function CalendarDayButton({
   className,
   day,
   modifiers,
-  locale,
+  locale = faIR,
   ...props
 }: React.ComponentProps<typeof DayButton> & { locale?: Partial<Locale> }) {
   const defaultClassNames = getDefaultClassNames()
@@ -199,7 +201,7 @@ function CalendarDayButton({
       ref={ref}
       variant="ghost"
       size="icon"
-      data-day={day.date.toLocaleDateString(locale?.code)}
+      data-day={day.date.toLocaleDateString(faIR?.code)}
       data-selected-single={
         modifiers.selected
         && !modifiers.range_start

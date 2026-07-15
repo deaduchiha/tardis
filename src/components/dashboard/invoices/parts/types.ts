@@ -47,6 +47,11 @@ export interface TradeItemValue {
   unitSerialNumber?: string | null
   unitDescription?: string | null
   /**
+   * Bought / cost price of the selected sub-product unit.
+   * Used to fill invoice costAmount (قیمت هزینه‌شده). Not sent to the API.
+   */
+  unitBoughtPrice?: number | null
+  /**
    * For buy invoices with products that have sub-products:
    * optional array of per-unit metadata (serial, description) to create
    * physical units with richer details.

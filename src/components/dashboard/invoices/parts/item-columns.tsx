@@ -3,7 +3,7 @@ import type { InvoiceFormValues } from './types'
 import type { FieldArrayTableColumn } from '@/components/field-array-table'
 import { RiSearchLine } from '@remixicon/react'
 import { useQuery } from '@tanstack/react-query'
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Controller, useFormContext, useWatch } from 'react-hook-form'
 import { Button } from '@/components/ui/button'
 import {
@@ -23,6 +23,7 @@ interface SellSubUnit {
   serialNumber: string | null
   description: string | null
   price: number
+  boughtPrice?: number | null
 }
 
 const FA_DIGITS = '۰۱۲۳۴۵۶۷۸۹'
@@ -32,6 +33,30 @@ function foldDigits(s: string) {
   return s
     .replace(/[\u06F0-\u06F9]/g, ch => String(FA_DIGITS.indexOf(ch)))
     .replace(/[\u0660-\u0669]/g, ch => String(AR_DIGITS.indexOf(ch)))
+}
+
+/** Sum selected sell sub-product bought prices into invoice costAmount. */
+function syncSellCostAmountFromUnits(
+  getValues: () => InvoiceFormValues,
+  setValue: ReturnType<typeof useFormContext<InvoiceFormValues>>['setValue'],
+) {
+  const values = getValues()
+  if (values.type !== 'sell')
+    return
+
+  const sellItems = values.sellItems ?? []
+  const hasSubSelection = sellItems.some(i => i?.hasSubProducts && i.unitId != null)
+  if (!hasSubSelection)
+    return
+
+  const total = sellItems.reduce((sum, item) => {
+    if (!item?.hasSubProducts || item.unitId == null)
+      return sum
+    const bought = Number(item.unitBoughtPrice)
+    return sum + (Number.isFinite(bought) && bought > 0 ? bought : 0)
+  }, 0)
+
+  setValue('costAmount', total, { shouldDirty: true })
 }
 
 function SellSubProductSelectDialog({
@@ -142,11 +167,22 @@ function SellSubProductSelectDialog({
                                   {u.serialNumber ?? `#${u.id}`}
                                 </span>
                                 <span className="text-xs">
+                                  قیمت فروش:
+                                  {' '}
                                   {u.price.toLocaleString('fa-IR')}
                                   {' '}
                                   تومان
                                 </span>
                               </div>
+                              {(u.boughtPrice ?? 0) > 0 && (
+                                <p className="mt-0.5 text-[11px] text-muted-foreground">
+                                  بهای تمام‌شده:
+                                  {' '}
+                                  {(u.boughtPrice ?? 0).toLocaleString('fa-IR')}
+                                  {' '}
+                                  تومان
+                                </p>
+                              )}
                               {u.description && (
                                 <p className="mt-1 text-[11px] text-muted-foreground">
                                   {u.description}
@@ -555,7 +591,7 @@ export function getSellColumns(): FieldArrayTableColumn[] {
 }
 
 function SellProductCell({ index, namePrefix }: { index: number, namePrefix: string }) {
-  const { setValue, trigger, control } = useFormContext<InvoiceFormValues>()
+  const { setValue, trigger, control, getValues } = useFormContext<InvoiceFormValues>()
 
   const productFieldName = `${namePrefix}.${index}.productId` as Path<InvoiceFormValues>
   const unitFieldName = `${namePrefix}.${index}.unitId` as Path<InvoiceFormValues>
@@ -563,6 +599,7 @@ function SellProductCell({ index, namePrefix }: { index: number, namePrefix: str
   const hasSubFieldName = `${namePrefix}.${index}.hasSubProducts` as Path<InvoiceFormValues>
   const unitSerialSnapName = `${namePrefix}.${index}.unitSerialNumber` as Path<InvoiceFormValues>
   const unitDescSnapName = `${namePrefix}.${index}.unitDescription` as Path<InvoiceFormValues>
+  const unitBoughtFieldName = `${namePrefix}.${index}.unitBoughtPrice` as Path<InvoiceFormValues>
 
   const productId = useWatch({
     control,
@@ -599,11 +636,22 @@ function SellProductCell({ index, namePrefix }: { index: number, namePrefix: str
     enabled: productId != null && productId > 0,
   })
   const units = unitsData?.items ?? []
-  // const selectedUnitId = useWatch({
-  //   control,
-  //   name: unitFieldName,
-  // }) as number | null
   const selectableUnits = units
+
+  // When editing, hydrate boughtPrice from the loaded unit list.
+  useEffect(() => {
+    if (!watchedUnitId || !unitsData?.items?.length)
+      return
+    const selected = unitsData.items.find(u => u.id === watchedUnitId)
+    if (!selected)
+      return
+    const bought = Number(selected.boughtPrice ?? 0)
+    const current = Number(getValues(unitBoughtFieldName) ?? NaN)
+    if (current === bought)
+      return
+    setValue(unitBoughtFieldName, bought as any)
+    syncSellCostAmountFromUnits(getValues, setValue)
+  }, [watchedUnitId, unitsData?.items, setValue, getValues, unitBoughtFieldName])
 
   return (
     <div className="space-y-2">
@@ -617,7 +665,9 @@ function SellProductCell({ index, namePrefix }: { index: number, namePrefix: str
           setValue(unitFieldName, null as any)
           setValue(unitSerialSnapName, null as any)
           setValue(unitDescSnapName, null as any)
+          setValue(unitBoughtFieldName, null as any)
           setValue(qtyFieldName, 1 as any)
+          syncSellCostAmountFromUnits(getValues, setValue)
         }}
         onSelect={() => trigger(qtyFieldName)}
       />
@@ -647,6 +697,8 @@ function SellProductCell({ index, namePrefix }: { index: number, namePrefix: str
                     setValue(`${namePrefix}.${index}.price` as Path<InvoiceFormValues>, u.price as any)
                     setValue(unitSerialSnapName, (u.serialNumber ?? null) as any)
                     setValue(unitDescSnapName, (u.description ?? null) as any)
+                    setValue(unitBoughtFieldName, (u.boughtPrice ?? 0) as any)
+                    syncSellCostAmountFromUnits(getValues, setValue)
                   }}
                 />
 
@@ -674,6 +726,15 @@ function SellProductCell({ index, namePrefix }: { index: number, namePrefix: str
                                 تومان
                               </span>
                             </div>
+                            {(selected.boughtPrice ?? 0) > 0 && (
+                              <p className="mt-0.5 text-[11px] text-muted-foreground">
+                                بهای تمام‌شده:
+                                {' '}
+                                {(selected.boughtPrice ?? 0).toLocaleString('fa-IR')}
+                                {' '}
+                                تومان
+                              </p>
+                            )}
                             {selected.description && (
                               <p className="mt-0.5 text-[11px] text-muted-foreground">
                                 {selected.description}

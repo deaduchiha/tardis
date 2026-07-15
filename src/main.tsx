@@ -23,7 +23,8 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
           richColors
           theme="light"
           style={{ fontFamily: 'unset' }}
-          position="bottom-center"
+          position="bottom-right"
+          closeButton
         />
       </DirectionProvider>
     </QueryClientProvider>

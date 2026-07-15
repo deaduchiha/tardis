@@ -3,13 +3,30 @@ import { and, asc, desc, eq, getTableColumns, gte, like, lte, or, sql } from 'dr
 import z from 'zod'
 import { db } from '@/server/db'
 
+/** Operators kept on one object so range keys (from/to + gte/lte) are not stripped by Zod. */
+const filterOpSchema = z.object({
+  eq: z.union([z.string(), z.number(), z.boolean()]).optional(),
+  like: z.string().optional(),
+  from: z.any().optional(),
+  to: z.any().optional(),
+  gte: z.any().optional(),
+  lte: z.any().optional(),
+}).refine(
+  obj =>
+    obj.eq !== undefined
+    || obj.like !== undefined
+    || obj.from !== undefined
+    || obj.to !== undefined
+    || obj.gte !== undefined
+    || obj.lte !== undefined,
+  { message: 'Filter object must include at least one operator' },
+)
+
 const filterValueSchema = z.union([
   z.string(),
   z.number(),
-  z.object({ eq: z.union([z.string(), z.number()]) }),
-  z.object({ like: z.string() }),
-  z.object({ from: z.any() }),
-  z.object({ to: z.any() }),
+  z.boolean(),
+  filterOpSchema,
 ])
 
 export function listQueryInputSchema<T extends Table>(table: T) {
@@ -56,6 +73,23 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value) && !(value instanceof Date)
 }
 
+/** MessagePort / JSON may turn Dates into ISO strings; drizzle timestamp columns need Date/number. */
+function coerceFilterBound(value: unknown): unknown {
+  if (value instanceof Date)
+    return value
+  if (typeof value === 'number' && Number.isFinite(value))
+    return new Date(value)
+  if (typeof value === 'string' && value.trim() !== '') {
+    const asNumber = Number(value)
+    if (Number.isFinite(asNumber) && !/^\d{4}-\d{2}-\d{2}/.test(value))
+      return new Date(asNumber)
+    const asDate = new Date(value)
+    if (!Number.isNaN(asDate.getTime()))
+      return asDate
+  }
+  return value
+}
+
 function buildCondition(column: unknown, value: unknown) {
   if (value === undefined)
     return undefined
@@ -66,18 +100,18 @@ function buildCondition(column: unknown, value: unknown) {
     const parts = [] as any[]
 
     if (obj.eq !== undefined)
-      parts.push(eq(column as any, obj.eq as any))
+      parts.push(eq(column as any, coerceFilterBound(obj.eq) as any))
 
     if (obj.like !== undefined)
       parts.push(like(column as any, `%${String(obj.like)}%`))
 
     const from = obj.from ?? obj.gte
     if (from !== undefined)
-      parts.push(gte(column as any, from as any))
+      parts.push(gte(column as any, coerceFilterBound(from) as any))
 
     const to = obj.to ?? obj.lte
     if (to !== undefined)
-      parts.push(lte(column as any, to as any))
+      parts.push(lte(column as any, coerceFilterBound(to) as any))
 
     if (!parts.length)
       return undefined
@@ -90,7 +124,7 @@ function buildCondition(column: unknown, value: unknown) {
     return like(column as any, `%${value}%`)
 
   // number | boolean | Date
-  return eq(column as any, value as any)
+  return eq(column as any, coerceFilterBound(value) as any)
 }
 
 export async function runListQuery<T extends Table>(params: {

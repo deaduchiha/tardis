@@ -5,8 +5,9 @@ import { db } from '@/server/db'
 import { banks, customers, invoiceItems, invoices, productItems, products } from '@/server/db/schema'
 
 const analyticsFilterInput = z.object({
-  fromDate: z.coerce.number().optional(),
-  toDate: z.coerce.number().optional(),
+  // Accept Date, ms timestamp, or ISO string from the renderer.
+  fromDate: z.coerce.date().optional(),
+  toDate: z.coerce.date().optional(),
   type: z.enum(['sell', 'service', 'repair', 'buy']).optional(),
   status: z.enum(['draft', 'paid', 'canceled']).optional(),
   customerId: z.coerce.number().int().optional(),
@@ -17,9 +18,9 @@ function buildInvoiceConditions(input: z.infer<typeof analyticsFilterInput>) {
   const conds: any[] = []
 
   if (input.fromDate != null)
-    conds.push(gte(invoices.createdDate, new Date(input.fromDate)))
+    conds.push(gte(invoices.createdDate, input.fromDate))
   if (input.toDate != null)
-    conds.push(lte(invoices.createdDate, new Date(input.toDate)))
+    conds.push(lte(invoices.createdDate, input.toDate))
   if (input.type)
     conds.push(eq(invoices.type, input.type))
   if (input.status)

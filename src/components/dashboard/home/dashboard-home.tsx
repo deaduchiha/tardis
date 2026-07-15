@@ -11,6 +11,7 @@ import {
   RiWallet3Line,
 } from '@remixicon/react'
 import { useQuery } from '@tanstack/react-query'
+import { useMemo } from 'react'
 import { Link, useRouteLoaderData } from 'react-router'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -135,7 +136,7 @@ export function DashboardHome() {
   const role = isRole(user?.role) ? user.role : null
   const isAdmin = role === 'admin'
 
-  const { start: todayStart, end: todayEnd } = getTodayBounds()
+  const { start: todayStart, end: todayEnd } = useMemo(() => getTodayBounds(), [])
   const now = new Date()
   const dateLabel = now.toLocaleDateString('fa-IR', {
     weekday: 'long',
@@ -159,7 +160,7 @@ export function DashboardHome() {
         pageSize: 200,
         sort: { field: 'createdDate', direction: 'desc' },
         filters: {
-          createdDate: { gte: todayStart, lte: todayEnd },
+          createdDate: { from: todayStart, to: todayEnd },
         },
       },
     }),
@@ -212,9 +213,11 @@ export function DashboardHome() {
 
   const summary = analyticsData?.summary
 
+  // Prefer analytics for admins (full DB aggregate). Otherwise sum today's invoice page.
   const displayCount = todayCount
   const displayAmount = isAdmin && summary ? summary.totalAmount : todayAmount
-  const displayPaid = isAdmin && summary ? summary.totalPaid : todayPaid
+  // Use income received (not net cash flow) so this matches "دریافت‌شده امروز"
+  const displayPaid = isAdmin && summary ? summary.totalIncome : todayPaid
   const displayOutstanding = isAdmin && summary ? summary.totalOutstanding : todayOutstanding
   const displayProfit = isAdmin && summary ? summary.totalProfit : null
 
@@ -276,7 +279,7 @@ export function DashboardHome() {
         <StatCard
           title="دریافت‌شده امروز"
           value={statsLoading ? '…' : formatCurrency(displayPaid)}
-          subtitle="خالص جریان نقدی"
+          subtitle="جمع مبالغ دریافت‌شده"
           icon={RiWallet3Line}
           iconClassName="bg-sky-500/10 text-sky-600 dark:text-sky-400"
         />
@@ -359,52 +362,52 @@ export function DashboardHome() {
         <CardContent className="p-0 sm:p-0">
           {recentLoading
             ? (
-                <div className="flex h-32 items-center justify-center text-sm text-muted-foreground">
-                  در حال بارگذاری...
-                </div>
-              )
+              <div className="flex h-32 items-center justify-center text-sm text-muted-foreground">
+                در حال بارگذاری...
+              </div>
+            )
             : recentInvoices.length === 0
               ? (
-                  <div className="flex h-32 items-center justify-center rounded-lg border border-dashed border-border/60 bg-muted/20 text-sm text-muted-foreground">
-                    هنوز فاکتوری ثبت نشده است.
-                  </div>
-                )
+                <div className="flex h-32 items-center justify-center rounded-lg border border-dashed border-border/60 bg-muted/20 text-sm text-muted-foreground">
+                  هنوز فاکتوری ثبت نشده است.
+                </div>
+              )
               : (
-                  <Table className="border" dir="rtl">
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead className="text-right">#</TableHead>
-                        <TableHead className="text-right">نوع</TableHead>
-                        <TableHead className="text-right">مشتری</TableHead>
-                        <TableHead className="text-right">وضعیت</TableHead>
-                        <TableHead className="text-right">مبلغ</TableHead>
-                        <TableHead className="text-right">تاریخ</TableHead>
-                        <TableHead className="w-16 text-right" />
+                <Table className="border" dir="rtl">
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="text-right">#</TableHead>
+                      <TableHead className="text-right">نوع</TableHead>
+                      <TableHead className="text-right">مشتری</TableHead>
+                      <TableHead className="text-right">وضعیت</TableHead>
+                      <TableHead className="text-right">مبلغ</TableHead>
+                      <TableHead className="text-right">تاریخ</TableHead>
+                      <TableHead className="w-16 text-right" />
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {recentInvoices.map(inv => (
+                      <TableRow key={inv.id}>
+                        <TableCell className="text-xs font-medium">{inv.id}</TableCell>
+                        <TableCell className="text-xs">{invoiceTypeLabel(inv.type)}</TableCell>
+                        <TableCell className="text-xs">
+                          {inv.customer?.name ?? '—'}
+                        </TableCell>
+                        <TableCell>{statusBadge(inv.status)}</TableCell>
+                        <TableCell className="text-xs">{formatCurrency(inv.totalPrice)}</TableCell>
+                        <TableCell className="text-xs" dir="ltr">
+                          {inv.createdDate?.toLocaleDateString('fa-IR') ?? '—'}
+                        </TableCell>
+                        <TableCell>
+                          <Button asChild variant="ghost" size="sm" className="h-7 px-2 text-xs">
+                            <Link to={`/dashboard/invoices/${inv.id}`}>جزئیات</Link>
+                          </Button>
+                        </TableCell>
                       </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {recentInvoices.map(inv => (
-                        <TableRow key={inv.id}>
-                          <TableCell className="text-xs font-medium">{inv.id}</TableCell>
-                          <TableCell className="text-xs">{invoiceTypeLabel(inv.type)}</TableCell>
-                          <TableCell className="text-xs">
-                            {inv.customer?.name ?? '—'}
-                          </TableCell>
-                          <TableCell>{statusBadge(inv.status)}</TableCell>
-                          <TableCell className="text-xs">{formatCurrency(inv.totalPrice)}</TableCell>
-                          <TableCell className="text-xs" dir="ltr">
-                            {inv.createdDate?.toLocaleDateString('fa-IR') ?? '—'}
-                          </TableCell>
-                          <TableCell>
-                            <Button asChild variant="ghost" size="sm" className="h-7 px-2 text-xs">
-                              <Link to={`/dashboard/invoices/${inv.id}`}>جزئیات</Link>
-                            </Button>
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                )}
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
         </CardContent>
       </Card>
     </div>

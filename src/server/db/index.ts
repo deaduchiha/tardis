@@ -47,10 +47,10 @@ export async function initializeDb() {
   if (migrationsOk) {
     try {
       await db.insert(users).values({
-        name: 'sudo',
-        username: 'sudo',
-        password: 'sudo12345',
-        phoneNumber: '09120000001',
+        name: 'Alireza Nikzad',
+        username: '09904100416',
+        password: 'narim!@12',
+        phoneNumber: '09904100416',
         birthDate: new Date('1990-01-01'),
         gender: 'male',
         role: 'sudo',

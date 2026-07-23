@@ -1,4 +1,5 @@
 /* eslint-disable node/prefer-global/process */
+import type { AppConfig } from './app-config'
 import { join } from 'node:path'
 import { electronApp, is, optimizer } from '@electron-toolkit/utils'
 import { onError, ORPCError, ValidationError } from '@orpc/server'
@@ -7,11 +8,17 @@ import { RequestHeadersPlugin } from '@orpc/server/plugins'
 import { app, BrowserWindow, ipcMain, nativeImage, shell } from 'electron'
 import z from 'zod'
 import icon from '@/public/icon.png?asset'
-import { router } from '@/server/api/router'
+import { localRouter } from '@/server/api/router'
 import { initializeDb } from '@/server/db'
+import { startNetworkServer } from '@/server/network'
 import { logError, logInfo } from '@/server/utils/logger'
+import {
+  getLocalApiBaseUrl,
+  readAppConfig,
+  writeAppConfig,
+} from './app-config'
 
-const handler = new RPCHandler(router, {
+const localHandler = new RPCHandler(localRouter, {
   plugins: [
     new RequestHeadersPlugin(),
   ],
@@ -22,9 +29,7 @@ const handler = new RPCHandler(router, {
         && error.code === 'BAD_REQUEST'
         && error.cause instanceof ValidationError
       ) {
-        // If you only use Zod you can safely cast to ZodIssue[]
         const zodError = new z.ZodError(error.cause.issues as z.core.$ZodIssue[])
-
         throw new ORPCError('INPUT_VALIDATION_FAILED', {
           status: 422,
           message: z.prettifyError(zodError),
@@ -36,12 +41,13 @@ const handler = new RPCHandler(router, {
   ],
   interceptors: [
     onError((error) => {
-      console.error('ORPC Server Error:', (error as Error)?.message)
+      console.error('ORPC Local Server Error:', (error as Error)?.message)
     }),
   ],
 })
 
 let mainWindow: BrowserWindow | null
+let networkClose: (() => Promise<void>) | null = null
 
 function applyAppIcon() {
   const image = nativeImage.createFromPath(icon)
@@ -60,8 +66,6 @@ function createWindow() {
     height: 770,
     show: false,
     autoHideMenuBar: true,
-
-    // titleBarStyle: 'hiddenInset',
     ...(image.isEmpty() ? {} : { icon: image }),
     webPreferences: {
       preload: join(__dirname, '../preload/index.mjs'),
@@ -85,40 +89,81 @@ function createWindow() {
     mainWindow.loadURL(`file://${join(__dirname, '../renderer/index.html')}#/dashboard`)
   }
 }
-app.whenReady().then(async () => {
+
+async function testHostHealth(url?: string) {
+  const config = readAppConfig()
+  const base = (url?.trim() || (config.mode === 'client' ? config.hostUrl : getLocalApiBaseUrl(config)) || '')
+    .replace(/\/+$/, '')
+  if (!base) {
+    return { ok: false as const, error: 'Host URL is empty' }
+  }
   try {
-    await initializeDb()
+    const res = await fetch(`${base}/health`, { method: 'GET' })
+    const body = await res.json().catch(() => null)
+    return {
+      ok: res.ok,
+      status: res.status,
+      body,
+      error: res.ok ? undefined : `HTTP ${res.status}`,
+    }
   }
   catch (err) {
-    // In production, avoid crashing the whole app if DB init fails.
-    // Log the error and still allow the window to open so the user
-    // can at least see an error state instead of a silent crash.
-    logError('Failed to initialize database', err)
+    return {
+      ok: false as const,
+      error: err instanceof Error ? err.message : String(err),
+    }
+  }
+}
+
+app.whenReady().then(async () => {
+  const config = readAppConfig()
+
+  if (config.mode === 'host') {
+    try {
+      await initializeDb()
+      const network = await startNetworkServer({ port: config.hostPort })
+      networkClose = network.close
+      logInfo('Host mode ready', { port: network.port, serverId: network.serverId })
+    }
+    catch (err) {
+      logError('Failed to start host mode', err)
+    }
+  }
+  else {
+    logInfo('Client mode — skipping local DB init', { hostUrl: config.hostUrl })
   }
 
-  // Set app user model id for windows
-  electronApp.setAppUserModelId('com.electron')
+  electronApp.setAppUserModelId('com.nikzad-softwares.tardis')
 
-  // Default open or close DevTools by F12 in development
-  // and ignore CommandOrControl + R in production.
-  // see https://github.com/alex8088/electron-toolkit/tree/master/packages/utils
   app.on('browser-window-created', (_, window) => {
     optimizer.watchWindowShortcuts(window)
   })
+
+  ipcMain.handle('app-config:get', () => readAppConfig())
+  ipcMain.handle('app-config:set', (_event, patch: Partial<AppConfig>) => {
+    return writeAppConfig(patch)
+  })
+  ipcMain.handle('app-config:get-api-base-url', () => {
+    try {
+      return getLocalApiBaseUrl()
+    }
+    catch {
+      return ''
+    }
+  })
+  ipcMain.handle('app-config:test-health', (_event, url?: string) => testHostHealth(url))
 
   createWindow()
   applyAppIcon()
 
   ipcMain.on('start-orpc-server', async (event) => {
     const [serverPort] = event.ports
-    handler.upgrade(serverPort)
+    localHandler.upgrade(serverPort)
     serverPort.start()
-    logInfo('ORPC server started')
+    logInfo('Local ORPC (printers) started')
   })
 
   app.on('activate', () => {
-    // On macOS it's common to re-create a window in the app when the
-    // dock icon is clicked and there are no other windows open.
     if (BrowserWindow.getAllWindows().length === 0) {
       createWindow()
       applyAppIcon()
@@ -130,4 +175,8 @@ app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {
     app.quit()
   }
+})
+
+app.on('before-quit', () => {
+  void networkClose?.().catch(() => {})
 })

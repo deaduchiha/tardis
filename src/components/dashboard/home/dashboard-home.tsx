@@ -134,7 +134,7 @@ export function DashboardHome() {
   const loaderData = useRouteLoaderData('dashboard') as { user?: AuthUser | null } | undefined
   const user = loaderData?.user ?? null
   const role = isRole(user?.role) ? user.role : null
-  const isAdmin = role === 'admin'
+  const isAdmin = role === 'admin' || role === 'sudo'
 
   const { start: todayStart, end: todayEnd } = useMemo(() => getTodayBounds(), [])
   const now = new Date()

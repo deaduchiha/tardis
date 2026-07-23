@@ -8,7 +8,7 @@ import { apiClient } from '@/server/api/client'
 
 const BACKUP_BASE_DIR_KEY = 'tardis.backupBaseDir'
 
-function Backup() {
+function Backup({ showRestore = false }: { showRestore?: boolean }) {
   const [baseDir, setBaseDir] = useState<string | null>(() => {
     if (typeof window === 'undefined')
       return null
@@ -97,7 +97,7 @@ function Backup() {
       <CardHeader>
         <CardTitle>پشتیبان‌گیری و بازیابی دیتابیس</CardTitle>
         <p className="mt-1 text-xs text-muted-foreground">
-          از اطلاعات خود در یک پوشهٔ دلخواه نسخهٔ پشتیبان بگیرید و در صورت نیاز، آن را بازیابی کنید.
+          فقط روی سیستم میزبان. پشتیبان با VACUUM INTO گرفته می‌شود. بازیابی فقط برای مدیر سیستم است.
         </p>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -123,16 +123,18 @@ function Backup() {
         </div>
 
         <div className="flex flex-wrap gap-2 justify-end">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={handleRestore}
-            disabled={isBusy}
-          >
-            <RiUpload2Line className="size-4" />
-            <span className="mr-1">بازیابی از پشتیبان…</span>
-          </Button>
+          {showRestore && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleRestore}
+              disabled={isBusy}
+            >
+              <RiUpload2Line className="size-4" />
+              <span className="mr-1">بازیابی از پشتیبان…</span>
+            </Button>
+          )}
 
           <Button
             type="button"

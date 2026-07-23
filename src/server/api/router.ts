@@ -8,6 +8,7 @@ import printers from './handlers/printers'
 import products from './handlers/products'
 import user from './handlers/user'
 
+/** Business API served over LAN HTTP (host only). */
 export const router = {
   user,
   customers,
@@ -17,6 +18,14 @@ export const router = {
   invoices,
   analytics,
   backup,
-  printers,
 }
 export type Router = typeof router
+
+/**
+ * Local Electron message-port procedures (printers / print).
+ * Available on every machine; must not depend on a local operational DB.
+ */
+export const localRouter = {
+  printers,
+}
+export type LocalRouter = typeof localRouter

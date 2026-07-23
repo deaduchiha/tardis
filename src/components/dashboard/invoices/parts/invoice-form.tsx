@@ -4,9 +4,9 @@ import { useEffect, useRef } from 'react'
 import { FormProvider, useForm } from 'react-hook-form'
 import { toast } from 'sonner'
 import { FieldGroup } from '@/components/ui/field'
-import { printInvoiceArgs } from '@/lib/print-invoice'
+import { printInvoiceLocally } from '@/lib/print-invoice'
 import { parseLocalDate, toLocalDateString } from '@/lib/utils'
-import { api, apiClient } from '@/server/api/client'
+import { apiClient } from '@/server/api/client'
 import { InvoiceHeaderFields } from './invoice-header-fields'
 import { InvoiceItemsSection } from './invoice-items-section'
 import { mapDetailToValues, sanitizeNumber } from './types'
@@ -64,7 +64,7 @@ export function InvoiceForm({ invoice, onSuccess }: InvoiceFormProps) {
 
         if (submitIntentRef.current === 'saveAndPrint') {
           try {
-            await api.invoices.printInvoice(printInvoiceArgs(invoiceId))
+            await printInvoiceLocally(invoiceId)
             toast.success('فاکتور برای چاپ ارسال شد')
           }
           catch (error: any) {

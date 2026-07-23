@@ -1,5 +1,6 @@
 import fs from 'node:fs/promises'
-import { basename, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
+import { createClient } from '@libsql/client'
 import { ORPCError } from '@orpc/server'
 import { dialog } from 'electron'
 import z from 'zod'
@@ -19,6 +20,20 @@ function formatTimestamp() {
   const second = pad(now.getSeconds())
 
   return `${year}-${month}-${day}_${hour}-${minute}-${second}`
+}
+
+/** Safe snapshot via SQLite VACUUM INTO (does not copy a live file naively). */
+async function vacuumInto(destFile: string) {
+  const dbPath = getDbPaths()
+  const client = createClient({ url: `file:${dbPath}` })
+  try {
+    // VACUUM INTO requires an absolute path string literal
+    const escaped = destFile.replaceAll('\'', '\'\'')
+    await client.execute(`VACUUM INTO '${escaped}'`)
+  }
+  finally {
+    client.close()
+  }
 }
 
 const pickBackupDirectory = requirePermission('api:backup')
@@ -69,9 +84,9 @@ const backupDatabase = requirePermission('api:backup')
       const dbFileName = basename(dbPath)
       const backupFile = join(backupDir, dbFileName)
 
-      await fs.copyFile(dbPath, backupFile)
+      await vacuumInto(backupFile)
 
-      logInfo('Database backup created', {
+      logInfo('Database backup created (VACUUM INTO)', {
         dbPath,
         backupFile,
       })
@@ -91,7 +106,7 @@ const backupDatabase = requirePermission('api:backup')
     }
   })
 
-const restoreDatabase = requirePermission('api:backup')
+const restoreDatabase = requirePermission('api:backup:restore')
   .handler(async () => {
     const dbPath = getDbPaths()
 
@@ -120,16 +135,29 @@ const restoreDatabase = requirePermission('api:backup')
         })
       }
 
+      // Preserve current DB as rollback copy before overwrite
+      const rollbackDir = join(dirname(dbPath), 'rollback')
+      await fs.mkdir(rollbackDir, { recursive: true })
+      const rollbackFile = join(rollbackDir, `pre-restore-${formatTimestamp()}.db`)
+      try {
+        await vacuumInto(rollbackFile)
+      }
+      catch {
+        await fs.copyFile(dbPath, rollbackFile)
+      }
+
       await fs.copyFile(sourcePath, dbPath)
 
       logInfo('Database restored from backup', {
         dbPath,
         sourcePath,
+        rollbackFile,
       })
 
       return {
         success: true as const,
         canceled: false as const,
+        rollbackFile,
       }
     }
     catch (err) {

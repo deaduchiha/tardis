@@ -1,14 +1,10 @@
-import type { WebContentsPrintOptions } from 'electron'
 import { ORPCError } from '@orpc/server'
-import { defu } from 'defu'
 import { eq, inArray, like, or } from 'drizzle-orm'
 import z from 'zod'
 import { authMiddleware } from '@/server/api/middleware'
 import { db } from '@/server/db'
 import { listQueryInputSchema, runListQuery } from '@/server/db/list-query'
 import { banks, customers, invoiceItems, invoices, productItems, products } from '@/server/db/schema'
-import { printToPdf } from '@/server/utils/print-react-to-pdf'
-import { InvoicePrint } from './invoice-templates/invoice-print'
 
 const getInvoices = authMiddleware
   .input(listQueryInputSchema(invoices))
@@ -938,11 +934,10 @@ function formatPrintDate(d: Date | null | undefined) {
   return d.toLocaleDateString('fa-IR', { dateStyle: 'medium' })
 }
 
-const printInvoice = authMiddleware
+/** Serializable print payload for the local Electron print pipeline. */
+const getPrintPayload = authMiddleware
   .input(z.object({
     id: z.coerce.number().int().min(1),
-    printerName: z.string().min(1).optional(),
-    printOptions: z.looseObject<WebContentsPrintOptions>({}).default({}),
   }))
   .handler(async ({ input }) => {
     const invoice = await db
@@ -996,30 +991,24 @@ const printInvoice = authMiddleware
     const totalPrice = invoice.totalPrice ?? Math.max(0, itemsTotal - discount)
     const paidAmount = invoice.paidAmount ?? 0
 
-    await printToPdf(
-      <InvoicePrint
-        id={invoice.id}
-        typeLabel={TYPE_LABELS[invoice.type] ?? invoice.type}
-        createdDate={formatPrintDate(invoice.createdDate)}
-        customerName={customerName}
-        customerPhone={customerPhone}
-        description={invoice.description?.trim() || ''}
-        items={printItems}
-        itemsTotal={itemsTotal}
-        discount={discount}
-        totalPrice={totalPrice}
-        paidAmount={paidAmount}
-        remaining={Math.max(0, totalPrice - paidAmount)}
-        costAmount={invoice.costAmount ?? null}
-      />,
-      defu(input.printOptions as WebContentsPrintOptions, {
-        silent: true,
-        ...(input.printerName ? { deviceName: input.printerName } : {}),
-      } as WebContentsPrintOptions),
-      { useAradFont: true, pageFormat: 'thermal80' },
-    )
-
-    return { success: true }
+    return {
+      success: true as const,
+      payload: {
+        id: invoice.id,
+        typeLabel: TYPE_LABELS[invoice.type] ?? invoice.type,
+        createdDate: formatPrintDate(invoice.createdDate),
+        customerName,
+        customerPhone,
+        description: invoice.description?.trim() || '',
+        items: printItems,
+        itemsTotal,
+        discount,
+        totalPrice,
+        paidAmount,
+        remaining: Math.max(0, totalPrice - paidAmount),
+        costAmount: invoice.costAmount ?? null,
+      },
+    }
   })
 
 export default {
@@ -1027,5 +1016,5 @@ export default {
   getInvoice,
   createOrUpdateInvoice,
   cancelInvoice,
-  printInvoice,
+  getPrintPayload,
 }

@@ -11,7 +11,7 @@ export const users = sqliteTable('users', {
   phoneNumber: text().notNull(),
   birthDate: integer({ mode: 'timestamp' }),
   gender: text({ enum: ['male', 'female'] }),
-  role: text({ enum: ['admin', 'accountant'] }).$type<Role>().notNull().default('admin'),
+  role: text({ enum: ['sudo', 'admin', 'accountant'] }).$type<Role>().notNull().default('admin'),
   createdAt: integer({ mode: 'timestamp' }).notNull().$default(() => new Date()),
   updatedAt: integer({ mode: 'timestamp' }).notNull().$onUpdate(() => new Date()),
 })

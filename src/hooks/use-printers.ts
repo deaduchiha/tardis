@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
-import { apiClient } from '@/server/api/client'
+import { localApiClient } from '@/server/api/client'
 
 export function usePrinters() {
   const query = useQuery({
-    ...apiClient.printers.list.queryOptions(),
+    ...localApiClient.printers.list.queryOptions(),
     staleTime: 60_000,
   })
 

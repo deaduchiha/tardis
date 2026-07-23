@@ -1,6 +1,8 @@
+import type { Role } from '@/constants/permissions'
 import { RiUserAddLine } from '@remixicon/react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Controller, useForm } from 'react-hook-form'
+import { useRouteLoaderData } from 'react-router'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -13,6 +15,13 @@ import {
 } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import {
   Table,
   TableBody,
   TableCell,
@@ -20,30 +29,29 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { assignableRoles, getRoleLabel, isRole } from '@/constants/permissions'
 import { apiClient } from '@/server/api/client'
 
-interface CreateAccountantInput {
+interface CreateUserInput {
   name: string
   username: string
   phoneNumber: string
   password: string
-}
-
-function roleLabel(role: string) {
-  if (role === 'accountant')
-    return 'حسابدار'
-  if (role === 'admin')
-    return 'ادمین'
-  return role
+  role: Role
 }
 
 function Users() {
-  const form = useForm<CreateAccountantInput>({
+  const loaderData = useRouteLoaderData('dashboard') as { user?: { role?: string } } | undefined
+  const actorRole = isRole(loaderData?.user?.role) ? loaderData.user.role : null
+  const roles = assignableRoles(actorRole)
+
+  const form = useForm<CreateUserInput>({
     defaultValues: {
       name: '',
       username: '',
       phoneNumber: '',
       password: '',
+      role: 'accountant',
     },
   })
 
@@ -54,12 +62,18 @@ function Users() {
   const createMutation = useMutation(
     apiClient.user.createAccountant.mutationOptions({
       onSuccess() {
-        toast.success('حسابدار با موفقیت ایجاد شد')
-        form.reset()
+        toast.success('کاربر با موفقیت ایجاد شد')
+        form.reset({
+          name: '',
+          username: '',
+          phoneNumber: '',
+          password: '',
+          role: 'accountant',
+        })
         refetch()
       },
       onError(err: { message?: string }) {
-        toast.error(err.message ?? 'خطا در ایجاد حسابدار')
+        toast.error(err.message ?? 'خطا در ایجاد کاربر')
       },
     }),
   )
@@ -70,6 +84,7 @@ function Users() {
       username: values.username.trim(),
       phoneNumber: values.phoneNumber.trim(),
       password: values.password,
+      role: values.role,
     })
   })
 
@@ -80,7 +95,7 @@ function Users() {
       <CardHeader>
         <CardTitle>مدیریت کاربران</CardTitle>
         <p className="mt-1 text-xs text-muted-foreground">
-          حسابداران جدید بسازید. حسابداران به تحلیل‌ها، بانک‌ها و تنظیمات دسترسی ندارند.
+          کاربران جدید بسازید. فقط مدیر سیستم می‌تواند نقش مدیر سیستم را اختصاص دهد.
         </p>
       </CardHeader>
       <CardContent className="space-y-6">
@@ -92,13 +107,13 @@ function Users() {
               rules={{ required: 'نام الزامی است' }}
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor="accountant-name">نام</FieldLabel>
+                  <FieldLabel htmlFor="user-name">نام</FieldLabel>
                   <FieldContent>
                     <Input
                       {...field}
-                      id="accountant-name"
+                      id="user-name"
                       className="text-right"
-                      placeholder="نام حسابدار"
+                      placeholder="نام کاربر"
                       aria-invalid={fieldState.invalid}
                     />
                     <FieldError errors={fieldState.error ? [fieldState.error] : undefined} />
@@ -113,11 +128,11 @@ function Users() {
               rules={{ required: 'نام کاربری الزامی است' }}
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor="accountant-username">نام کاربری</FieldLabel>
+                  <FieldLabel htmlFor="user-username">نام کاربری</FieldLabel>
                   <FieldContent>
                     <Input
                       {...field}
-                      id="accountant-username"
+                      id="user-username"
                       className="text-right"
                       autoComplete="off"
                       placeholder="username"
@@ -135,11 +150,11 @@ function Users() {
               rules={{ required: 'شماره تماس الزامی است' }}
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor="accountant-phone">شماره تماس</FieldLabel>
+                  <FieldLabel htmlFor="user-phone">شماره تماس</FieldLabel>
                   <FieldContent>
                     <Input
                       {...field}
-                      id="accountant-phone"
+                      id="user-phone"
                       className="text-right"
                       inputMode="tel"
                       placeholder="0912…"
@@ -160,11 +175,11 @@ function Users() {
               }}
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor="accountant-password">رمز عبور</FieldLabel>
+                  <FieldLabel htmlFor="user-password">رمز عبور</FieldLabel>
                   <FieldContent>
                     <Input
                       {...field}
-                      id="accountant-password"
+                      id="user-password"
                       type="password"
                       className="text-right"
                       autoComplete="new-password"
@@ -176,13 +191,42 @@ function Users() {
                 </Field>
               )}
             />
+
+            <Controller
+              name="role"
+              control={form.control}
+              rules={{ required: 'نقش الزامی است' }}
+              render={({ field, fieldState }) => (
+                <Field data-invalid={fieldState.invalid}>
+                  <FieldLabel>نقش</FieldLabel>
+                  <FieldContent>
+                    <Select
+                      value={field.value}
+                      onValueChange={v => field.onChange(v as Role)}
+                    >
+                      <SelectTrigger className="w-full text-right">
+                        <SelectValue placeholder="انتخاب نقش" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {roles.map(role => (
+                          <SelectItem key={role} value={role}>
+                            {getRoleLabel(role)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FieldError errors={fieldState.error ? [fieldState.error] : undefined} />
+                  </FieldContent>
+                </Field>
+              )}
+            />
           </FieldGroup>
 
           <div className="flex justify-end">
-            <Button type="submit" size="sm" disabled={createMutation.isPending}>
+            <Button type="submit" size="sm" disabled={createMutation.isPending || roles.length === 0}>
               <RiUserAddLine className="size-4" />
               <span className="mr-1">
-                {createMutation.isPending ? 'در حال ایجاد…' : 'ایجاد حسابدار'}
+                {createMutation.isPending ? 'در حال ایجاد…' : 'ایجاد کاربر'}
               </span>
             </Button>
           </div>
@@ -214,7 +258,7 @@ function Users() {
                         <TableCell className="text-xs">{user.name}</TableCell>
                         <TableCell className="text-xs">{user.username}</TableCell>
                         <TableCell className="text-xs">{user.phoneNumber}</TableCell>
-                        <TableCell className="text-xs">{roleLabel(user.role)}</TableCell>
+                        <TableCell className="text-xs">{getRoleLabel(user.role)}</TableCell>
                       </TableRow>
                     ))
                   : (

@@ -1,23 +1,29 @@
-export const ROLES = ['admin', 'accountant'] as const
+export const ROLES = ['sudo', 'admin', 'accountant'] as const
 export type Role = (typeof ROLES)[number]
 
 export const PERMISSIONS = {
-  'page:home': ['admin', 'accountant'],
-  'page:customers': ['admin', 'accountant'],
-  'page:invoices': ['admin', 'accountant'],
-  'page:products': ['admin', 'accountant'],
-  'page:analytics': ['admin'],
-  'page:banks': ['admin'],
-  'page:settings': ['admin', 'accountant'],
-  'api:analytics': ['admin'],
+  'page:home': ['sudo', 'admin', 'accountant'],
+  'page:customers': ['sudo', 'admin', 'accountant'],
+  'page:invoices': ['sudo', 'admin', 'accountant'],
+  'page:products': ['sudo', 'admin', 'accountant'],
+  'page:analytics': ['sudo', 'admin'],
+  'page:banks': ['sudo', 'admin'],
+  'page:settings': ['sudo', 'admin', 'accountant'],
+  'api:analytics': ['sudo', 'admin'],
   /** Bank list/detail — needed by invoice forms for accountants */
-  'api:banks:read': ['admin', 'accountant'],
-  'api:banks:write': ['admin'],
-  'api:currencies': ['admin'],
-  'api:backup': ['admin'],
-  'api:users:write': ['admin'],
+  'api:banks:read': ['sudo', 'admin', 'accountant'],
+  'api:banks:write': ['sudo', 'admin'],
+  'api:currencies': ['sudo', 'admin'],
+  'api:backup': ['sudo', 'admin'],
+  /** Dangerous restore — sudo only */
+  'api:backup:restore': ['sudo'],
+  'api:users:write': ['sudo', 'admin'],
   /** Any authenticated user may change their own password */
-  'api:users:password': ['admin', 'accountant'],
+  'api:users:password': ['sudo', 'admin', 'accountant'],
+  /** Host/client mode and bind settings — sudo only */
+  'api:system:mode': ['sudo'],
+  /** Set/test remote host URL — sudo only */
+  'api:system:connection': ['sudo'],
 } as const satisfies Record<string, readonly Role[]>
 
 export type Permission = keyof typeof PERMISSIONS
@@ -41,6 +47,8 @@ export function isRole(value: unknown): value is Role {
 }
 
 export function getRoleLabel(role: string | null | undefined): string {
+  if (role === 'sudo')
+    return 'مدیر سیستم'
   if (role === 'admin')
     return 'ادمین'
   if (role === 'accountant')
@@ -55,6 +63,15 @@ export function hasPermission(
   if (!role)
     return false
   return (PERMISSIONS[permission] as readonly Role[]).includes(role)
+}
+
+/** Roles the actor is allowed to assign when creating users. */
+export function assignableRoles(actorRole: Role | null | undefined): Role[] {
+  if (actorRole === 'sudo')
+    return ['sudo', 'admin', 'accountant']
+  if (actorRole === 'admin')
+    return ['admin', 'accountant']
+  return []
 }
 
 export function permissionForPath(pathname: string): Permission | null {

@@ -1,5 +1,6 @@
 import type { LoaderFunctionArgs } from 'react-router'
 import { Outlet } from 'react-router'
+import { ConnectionBanner } from '@/components/connection-banner'
 import { AppSidebar } from '@/components/dashboard/app-sidebar'
 import { Separator } from '@/components/ui/separator'
 import {
@@ -23,6 +24,8 @@ function DashboardLayout() {
             />
             <h1 className="text-sm">داشبورد مدیریتی فروشگاه تاردیس</h1>
           </header>
+
+          <ConnectionBanner />
 
           <main className="p-4">
             <Outlet />

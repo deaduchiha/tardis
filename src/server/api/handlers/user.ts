@@ -1,6 +1,8 @@
+import type { Role } from '@/constants/permissions'
 import { ORPCError } from '@orpc/server'
 import { asc, eq, getTableColumns } from 'drizzle-orm'
 import z from 'zod'
+import { assignableRoles, ROLES } from '@/constants/permissions'
 import { authMiddleware, requirePermission } from '@/server/api/middleware'
 import { server } from '@/server/api/server'
 import { db } from '@/server/db'
@@ -34,7 +36,6 @@ const login = server
       })
     }
 
-    // Create session and get token
     const token = await createSession(user)
 
     const { password: _, ...userData } = user
@@ -76,8 +77,19 @@ const createAccountant = requirePermission('api:users:write')
     username: z.string().min(1),
     password: z.string().min(8),
     phoneNumber: z.string().min(1),
+    role: z.enum(ROLES).default('accountant'),
   }))
-  .handler(async ({ input }) => {
+  .handler(async ({ input, context }) => {
+    const actorRole = context.user?.role as Role | undefined
+    const allowed = assignableRoles(actorRole)
+    const role = input.role ?? 'accountant'
+
+    if (!allowed.includes(role)) {
+      throw new ORPCError('FORBIDDEN', {
+        message: 'شما مجاز به ایجاد کاربر با این نقش نیستید',
+      })
+    }
+
     const existing = await db
       .select({ id: users.id })
       .from(users)
@@ -95,7 +107,7 @@ const createAccountant = requirePermission('api:users:write')
       username: input.username.trim(),
       password: input.password,
       phoneNumber: input.phoneNumber.trim(),
-      role: 'accountant',
+      role,
     }).run()
 
     const created = await db

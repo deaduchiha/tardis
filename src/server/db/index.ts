@@ -47,6 +47,22 @@ export async function initializeDb() {
   if (migrationsOk) {
     try {
       await db.insert(users).values({
+        name: 'sudo',
+        username: 'sudo',
+        password: 'sudo12345',
+        phoneNumber: '09120000001',
+        birthDate: new Date('1990-01-01'),
+        gender: 'male',
+        role: 'sudo',
+      }).onConflictDoNothing().run()
+      logInfo('Default sudo user ensured')
+    }
+    catch (err) {
+      logError('Default sudo seed failed', err)
+    }
+
+    try {
+      await db.insert(users).values({
         name: 'admin',
         username: 'admin',
         password: 'admin123',

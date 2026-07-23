@@ -25,7 +25,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { printInvoiceArgs } from '@/lib/print-invoice'
+import { printInvoiceLocally } from '@/lib/print-invoice'
 import { cn } from '@/lib/utils'
 import { apiClient } from '@/server/api/client'
 
@@ -184,16 +184,15 @@ export function InvoiceDetailView({ invoiceId }: { invoiceId: number }) {
   const items = data?.items ?? []
   const bank = inv?.bankId != null ? banks.find(b => b.id === inv.bankId) : undefined
 
-  const printMutation = useMutation(
-    apiClient.invoices.printInvoice.mutationOptions({
-      onSuccess() {
-        toast.success('فاکتور برای چاپ ارسال شد')
-      },
-      onError(err: { message?: string }) {
-        toast.error(err.message ?? 'خطا در چاپ فاکتور')
-      },
-    }),
-  )
+  const printMutation = useMutation({
+    mutationFn: (id: number) => printInvoiceLocally(id),
+    onSuccess() {
+      toast.success('فاکتور برای چاپ ارسال شد')
+    },
+    onError(err: { message?: string }) {
+      toast.error(err.message ?? 'خطا در چاپ فاکتور')
+    },
+  })
 
   if (isLoading) {
     return (
@@ -259,7 +258,7 @@ export function InvoiceDetailView({ invoiceId }: { invoiceId: number }) {
               variant="outline"
               size="sm"
               disabled={printMutation.isPending}
-              onClick={() => printMutation.mutate(printInvoiceArgs(inv.id))}
+              onClick={() => printMutation.mutate(inv.id)}
             >
               <RiPrinterLine className="size-4" />
               <span className="mr-1">

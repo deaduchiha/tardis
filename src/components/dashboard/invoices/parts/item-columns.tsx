@@ -646,7 +646,7 @@ function SellProductCell({ index, namePrefix }: { index: number, namePrefix: str
     if (!selected)
       return
     const bought = Number(selected.boughtPrice ?? 0)
-    const current = Number(getValues(unitBoughtFieldName) ?? NaN)
+    const current = Number(getValues(unitBoughtFieldName) ?? Number.NaN)
     if (current === bought)
       return
     setValue(unitBoughtFieldName, bought as any)

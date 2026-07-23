@@ -1,4 +1,5 @@
 import type { LoaderFunctionArgs } from 'react-router'
+import { useEffect } from 'react'
 import { Outlet } from 'react-router'
 import { ConnectionBanner } from '@/components/connection-banner'
 import { AppSidebar } from '@/components/dashboard/app-sidebar'
@@ -8,9 +9,23 @@ import {
   SidebarProvider,
   SidebarTrigger,
 } from '@/components/ui/sidebar'
+import { useBranding } from '@/hooks/use-branding'
 import { userContext } from '@/middlewares/auth-middleware'
 
 function DashboardLayout() {
+  const { displayName, logoSrc } = useBranding()
+
+  useEffect(() => {
+    document.title = displayName
+    let link = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
+    if (!link) {
+      link = document.createElement('link')
+      link.rel = 'icon'
+      document.head.appendChild(link)
+    }
+    link.href = logoSrc
+  }, [displayName, logoSrc])
+
   return (
     <>
       <SidebarProvider>
@@ -22,7 +37,11 @@ function DashboardLayout() {
               orientation="vertical"
               className="data-[orientation=vertical]:h-full"
             />
-            <h1 className="text-sm">داشبورد مدیریتی فروشگاه تاردیس</h1>
+            <h1 className="text-sm">
+              داشبورد مدیریتی
+              {' '}
+              {displayName}
+            </h1>
           </header>
 
           <ConnectionBanner />

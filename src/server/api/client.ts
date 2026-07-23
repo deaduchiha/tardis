@@ -15,12 +15,16 @@ declare global {
         hostUrl?: string
         hostPort: number
         lastVerifiedAt?: string
+        displayName?: string
+        logoFileName?: string
       }>
       setAppConfig: (patch: Record<string, unknown>) => Promise<{
         mode: 'host' | 'client'
         hostUrl?: string
         hostPort: number
         lastVerifiedAt?: string
+        displayName?: string
+        logoFileName?: string
       }>
       getApiBaseUrl: () => Promise<string>
       testHostHealth: (url?: string) => Promise<{
@@ -28,6 +32,28 @@ declare global {
         status?: number
         body?: unknown
         error?: string
+      }>
+      getBranding: () => Promise<{
+        displayName: string
+        logoDataUrl: string | null
+        hasCustomLogo: boolean
+      }>
+      pickLogo: () => Promise<
+        | { canceled: true }
+        | {
+          mode: 'host' | 'client'
+          hostUrl?: string
+          hostPort: number
+          displayName?: string
+          logoFileName?: string
+        }
+      >
+      clearLogo: () => Promise<{
+        mode: 'host' | 'client'
+        hostUrl?: string
+        hostPort: number
+        displayName?: string
+        logoFileName?: string
       }>
     }
   }

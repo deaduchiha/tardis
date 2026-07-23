@@ -26,6 +26,7 @@ import {
 } from '@/components/ui/table'
 import { DASHBOARD_SECTIONS } from '@/constants/dashboard-pages'
 import { getRoleLabel, hasPermission, isRole } from '@/constants/permissions'
+import { useBranding } from '@/hooks/use-branding'
 import { cn } from '@/lib/utils'
 import { apiClient } from '@/server/api/client'
 
@@ -135,6 +136,7 @@ export function DashboardHome() {
   const user = loaderData?.user ?? null
   const role = isRole(user?.role) ? user.role : null
   const isAdmin = role === 'admin' || role === 'sudo'
+  const { displayName } = useBranding()
 
   const { start: todayStart, end: todayEnd } = useMemo(() => getTodayBounds(), [])
   const now = new Date()
@@ -244,7 +246,11 @@ export function DashboardHome() {
               )}
             </div>
             <p className="text-sm text-muted-foreground">
-              به سیستم مدیریت تاردیس خوش آمدید. خلاصهٔ امروز و میانبرهای پرکاربرد در ادامه است.
+              به سیستم مدیریت
+              {' '}
+              {displayName}
+              {' '}
+              خوش آمدید. خلاصهٔ امروز و میانبرهای پرکاربرد در ادامه است.
             </p>
           </div>
           <div className="flex items-center gap-3 rounded-xl border border-border/60 bg-muted/20 px-4 py-3">

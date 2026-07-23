@@ -50,6 +50,7 @@ const printPayload = server
     paidAmount: z.number(),
     remaining: z.number(),
     costAmount: z.number().nullable().optional(),
+    storeName: z.string().optional(),
     printerName: z.string().min(1).optional(),
     printOptions: z.looseObject<WebContentsPrintOptions>({}).default({}),
   }))
@@ -75,6 +76,7 @@ const printPayload = server
         paidAmount={input.paidAmount}
         remaining={input.remaining}
         costAmount={input.costAmount ?? null}
+        storeName={input.storeName}
       />,
       defu(input.printOptions as WebContentsPrintOptions, {
         silent: true,

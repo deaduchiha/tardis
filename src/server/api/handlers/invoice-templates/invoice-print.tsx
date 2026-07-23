@@ -22,6 +22,8 @@ export interface InvoicePrintProps {
   paidAmount: number
   remaining: number
   costAmount: number | null
+  /** Store / app display name on the receipt */
+  storeName?: string
 }
 
 function formatMoney(n: number) {
@@ -92,7 +94,7 @@ export function InvoicePrint(props: InvoicePrintProps): ReactNode {
           {/* Header */}
           <div className="text-center border-b-2 border-neutral-900 pb-2">
             <h1 className="m-0 text-[34px] font-bold leading-tight text-neutral-900">
-              فروشگاه تاردیس
+              {props.storeName?.trim() || 'فروشگاه تاردیس'}
             </h1>
             <p className="m-0 mt-1 text-[21px] text-neutral-500">
               صورتحساب رسمی
@@ -184,7 +186,9 @@ export function InvoicePrint(props: InvoicePrintProps): ReactNode {
               رسید رسمی فروش — فاقد مهر و امضا نیز معتبر است
             </p>
             <p className="m-0 mt-2 text-[19px] text-neutral-400">
-              فروشگاه تاردیس — با تشکر از اعتماد شما
+              {props.storeName?.trim() || 'فروشگاه تاردیس'}
+              {' '}
+              — با تشکر از اعتماد شما
             </p>
           </div>
           <div aria-hidden="true" className="h-12 shrink-0" />

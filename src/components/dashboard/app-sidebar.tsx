@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/sidebar'
 import { DASHBOARD_SECTIONS } from '@/constants/dashboard-pages'
 import { getRoleLabel, hasPermission, isRole } from '@/constants/permissions'
+import { useBranding } from '@/hooks/use-branding'
 import { cn } from '@/lib/utils'
 import { ModeToggle } from '../mode-toggle'
 import Logout from './logout'
@@ -116,6 +117,7 @@ export function AppSidebar() {
 }
 
 function SidebarHeaderContent({ user }: { user: AuthUser | null }) {
+  const { displayName, logoSrc } = useBranding()
   const userLine = user
     ? `${user.name} · ${getRoleLabel(user.role)}`
     : 'کاربر'
@@ -123,10 +125,10 @@ function SidebarHeaderContent({ user }: { user: AuthUser | null }) {
   return (
     <div className="flex items-center gap-3 px-2 py-2">
       <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 ring-1 ring-primary/15">
-        <img src="/logo.svg" alt="" className="size-5" aria-hidden />
+        <img src={logoSrc} alt="" className="size-5 object-contain" aria-hidden />
       </div>
       <div className="flex min-w-0 flex-col gap-0.5">
-        <h1 className="truncate text-sm font-semibold leading-none">تاردیس</h1>
+        <h1 className="truncate text-sm font-semibold leading-none">{displayName}</h1>
         <p className="truncate text-[10px] text-muted-foreground leading-none">{userLine}</p>
       </div>
     </div>

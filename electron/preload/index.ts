@@ -6,6 +6,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
   setAppConfig: (patch: Record<string, unknown>) => ipcRenderer.invoke('app-config:set', patch),
   getApiBaseUrl: () => ipcRenderer.invoke('app-config:get-api-base-url'),
   testHostHealth: (url?: string) => ipcRenderer.invoke('app-config:test-health', url),
+  getBranding: () => ipcRenderer.invoke('app-config:get-branding'),
+  pickLogo: () => ipcRenderer.invoke('app-config:pick-logo'),
+  clearLogo: () => ipcRenderer.invoke('app-config:clear-logo'),
 })
 
 window.addEventListener('message', (event) => {

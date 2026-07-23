@@ -1,4 +1,5 @@
 import { getDefaultPrinterName } from '@/lib/printer-settings'
+import { DEFAULT_APP_DISPLAY_NAME } from '@/hooks/use-branding'
 import { api, localApi } from '@/server/api/client'
 
 /**
@@ -7,8 +8,11 @@ import { api, localApi } from '@/server/api/client'
 export async function printInvoiceLocally(id: number) {
   const { payload } = await api.invoices.getPrintPayload({ id })
   const printerName = getDefaultPrinterName()
+  const branding = await window.electronAPI?.getBranding?.()
+  const storeName = branding?.displayName?.trim() || DEFAULT_APP_DISPLAY_NAME
   await localApi.printers.printPayload({
     ...payload,
+    storeName,
     ...(printerName ? { printerName } : {}),
     printOptions: { silent: true },
   })

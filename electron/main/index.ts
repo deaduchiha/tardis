@@ -13,7 +13,11 @@ import { initializeDb } from '@/server/db'
 import { startNetworkServer } from '@/server/network'
 import { logError, logInfo } from '@/server/utils/logger'
 import {
+  applyBrandingIcon,
+  clearCustomLogo,
+  getBrandingInfo,
   getLocalApiBaseUrl,
+  pickAndSaveLogo,
   readAppConfig,
   writeAppConfig,
 } from './app-config'
@@ -50,8 +54,17 @@ let mainWindow: BrowserWindow | null
 let networkClose: (() => Promise<void>) | null = null
 
 function applyAppIcon() {
+  // Prefer sudo-configured branding logo when it's a raster image
+  applyBrandingIcon(mainWindow)
+
+  const branding = getBrandingInfo()
+  mainWindow?.setTitle(branding.displayName)
+
   const image = nativeImage.createFromPath(icon)
   if (image.isEmpty())
+    return
+
+  if (branding.hasCustomLogo)
     return
 
   if (process.platform === 'darwin')
@@ -59,6 +72,7 @@ function applyAppIcon() {
 }
 
 function createWindow() {
+  const branding = getBrandingInfo()
   const image = nativeImage.createFromPath(icon)
 
   mainWindow = new BrowserWindow({
@@ -66,6 +80,7 @@ function createWindow() {
     height: 770,
     show: false,
     autoHideMenuBar: true,
+    title: branding.displayName,
     ...(image.isEmpty() ? {} : { icon: image }),
     webPreferences: {
       preload: join(__dirname, '../preload/index.mjs'),
@@ -141,7 +156,10 @@ app.whenReady().then(async () => {
 
   ipcMain.handle('app-config:get', () => readAppConfig())
   ipcMain.handle('app-config:set', (_event, patch: Partial<AppConfig>) => {
-    return writeAppConfig(patch)
+    const next = writeAppConfig(patch)
+    if (patch.displayName !== undefined)
+      mainWindow?.setTitle(getBrandingInfo().displayName)
+    return next
   })
   ipcMain.handle('app-config:get-api-base-url', () => {
     try {
@@ -152,6 +170,18 @@ app.whenReady().then(async () => {
     }
   })
   ipcMain.handle('app-config:test-health', (_event, url?: string) => testHostHealth(url))
+  ipcMain.handle('app-config:get-branding', () => getBrandingInfo())
+  ipcMain.handle('app-config:pick-logo', async () => {
+    const result = await pickAndSaveLogo()
+    if (!('canceled' in result))
+      applyAppIcon()
+    return result
+  })
+  ipcMain.handle('app-config:clear-logo', () => {
+    const config = clearCustomLogo()
+    applyAppIcon()
+    return config
+  })
 
   createWindow()
   applyAppIcon()

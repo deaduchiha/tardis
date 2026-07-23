@@ -1,4 +1,5 @@
 import { useMutation } from '@tanstack/react-query'
+import { useEffect } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { useNavigate } from 'react-router'
 import { Button } from '@/components/ui/button'
@@ -11,6 +12,7 @@ import {
 } from '@/components/ui/card'
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { useBranding } from '@/hooks/use-branding'
 import { removeAuthToken, setAuthToken } from '@/lib/auth'
 import { cn } from '@/lib/utils'
 import { queryClient, resetAuthSessionCache } from '@/query-client'
@@ -18,12 +20,24 @@ import { apiClient } from '@/server/api/client'
 
 function LoginPage() {
   const navigate = useNavigate()
+  const { displayName, logoSrc } = useBranding()
   const form = useForm({
     defaultValues: {
-      username: 'admin',
-      password: 'admin123',
+      username: '',
+      password: '',
     },
   })
+
+  useEffect(() => {
+    document.title = displayName
+    let link = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
+    if (!link) {
+      link = document.createElement('link')
+      link.rel = 'icon'
+      document.head.appendChild(link)
+    }
+    link.href = logoSrc
+  }, [displayName, logoSrc])
 
   const { mutate, isPending } = useMutation(apiClient.user.login.mutationOptions({
     meta: {
@@ -55,6 +69,12 @@ function LoginPage() {
     <div className="flex min-h-svh w-full items-center justify-center p-6 md:p-10">
       <div className="w-full max-w-sm">
         <div className={cn('flex flex-col gap-6')}>
+          <div className="flex flex-col items-center gap-2 text-center">
+            <div className="flex size-14 items-center justify-center rounded-2xl bg-primary/10 ring-1 ring-primary/15">
+              <img src={logoSrc} alt="" className="max-h-9 max-w-9 object-contain" />
+            </div>
+            <h1 className="text-lg font-semibold tracking-tight">{displayName}</h1>
+          </div>
           <Card>
             <CardHeader>
               <CardTitle>وارد حساب کاربری خود شوید</CardTitle>

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -11,6 +11,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { useBranding } from '@/hooks/use-branding'
 import { usePermission } from '@/hooks/use-permission'
 import { clearApiBaseUrlCache } from '@/server/api/client'
 
@@ -18,6 +19,7 @@ function SystemSettings() {
   const canMode = usePermission('api:system:mode')
   const canConnection = usePermission('api:system:connection')
   const queryClient = useQueryClient()
+  const branding = useBranding()
 
   const { data: config, refetch } = useQuery({
     queryKey: ['app-config'],
@@ -30,7 +32,15 @@ function SystemSettings() {
 
   const [hostUrl, setHostUrl] = useState('')
   const [hostPort, setHostPort] = useState('4317')
+  const [displayName, setDisplayName] = useState('')
   const [testing, setTesting] = useState(false)
+
+  useEffect(() => {
+    if (config?.displayName)
+      setDisplayName(config.displayName)
+    if (config?.hostPort)
+      setHostPort(String(config.hostPort))
+  }, [config?.displayName, config?.hostPort])
 
   const saveMutation = useMutation({
     mutationFn: async (patch: Record<string, unknown>) => {
@@ -41,8 +51,10 @@ function SystemSettings() {
     onSuccess() {
       clearApiBaseUrlCache()
       queryClient.invalidateQueries({ queryKey: ['app-config'] })
+      queryClient.invalidateQueries({ queryKey: ['app-branding'] })
       refetch()
-      toast.success('تنظیمات ذخیره شد. برای اعمال کامل، برنامه را یک‌بار ببندید و دوباره باز کنید.')
+      branding.refetch()
+      toast.success('تنظیمات ذخیره شد. برای برخی تغییرات (حالت شبکه) برنامه را یک‌بار ری‌استارت کنید.')
     },
     onError(err: { message?: string }) {
       toast.error(err.message ?? 'خطا در ذخیره تنظیمات')
@@ -55,6 +67,7 @@ function SystemSettings() {
   const mode = config?.mode ?? 'host'
   const currentUrl = hostUrl || config?.hostUrl || ''
   const currentPort = hostPort || String(config?.hostPort ?? 4317)
+  const nameValue = displayName || config?.displayName || branding.displayName
 
   const handleTest = async () => {
     setTesting(true)
@@ -81,15 +94,99 @@ function SystemSettings() {
     }
   }
 
+  const handlePickLogo = async () => {
+    const result = await window.electronAPI?.pickLogo()
+    if (!result || ('canceled' in result && result.canceled))
+      return
+    queryClient.invalidateQueries({ queryKey: ['app-config'] })
+    queryClient.invalidateQueries({ queryKey: ['app-branding'] })
+    branding.refetch()
+    toast.success('لوگو ذخیره شد')
+  }
+
+  const handleClearLogo = async () => {
+    await window.electronAPI?.clearLogo()
+    queryClient.invalidateQueries({ queryKey: ['app-config'] })
+    queryClient.invalidateQueries({ queryKey: ['app-branding'] })
+    branding.refetch()
+    toast.success('لوگو به حالت پیش‌فرض برگشت')
+  }
+
   return (
     <Card className="w-full text-right mt-6">
       <CardHeader>
         <CardTitle>سیستم و شبکه محلی</CardTitle>
         <p className="mt-1 text-xs text-muted-foreground">
-          حالت میزبان/کلاینت و آدرس سرور مشترک روی وای‌فای. فقط مدیر سیستم به این بخش دسترسی دارد.
+          نام و لوگوی برنامه، حالت میزبان/کلاینت و آدرس سرور. فقط مدیر سیستم به این بخش دسترسی دارد.
         </p>
       </CardHeader>
-      <CardContent className="space-y-4 text-xs">
+      <CardContent className="space-y-6 text-xs">
+        {canMode && (
+          <div className="space-y-4 rounded-lg border border-border/60 p-3">
+            <p className="font-medium">نام و برند</p>
+
+            <div className="space-y-2">
+              <label className="font-medium" htmlFor="app-display-name">نام برنامه</label>
+              <div className="flex gap-2">
+                <Input
+                  id="app-display-name"
+                  className="text-right"
+                  value={nameValue}
+                  onChange={e => setDisplayName(e.target.value)}
+                  placeholder="تاردیس"
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={saveMutation.isPending || !nameValue.trim()}
+                  onClick={() => {
+                    saveMutation.mutate({ displayName: nameValue.trim() })
+                  }}
+                >
+                  ذخیره نام
+                </Button>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <p className="font-medium">لوگو</p>
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="flex size-14 items-center justify-center rounded-xl bg-primary/10 ring-1 ring-primary/15">
+                  <img
+                    src={branding.logoSrc}
+                    alt=""
+                    className="max-h-10 max-w-10 object-contain"
+                  />
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={handlePickLogo}
+                  >
+                    انتخاب لوگو…
+                  </Button>
+                  {branding.hasCustomLogo && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      onClick={handleClearLogo}
+                    >
+                      بازگردانی پیش‌فرض
+                    </Button>
+                  )}
+                </div>
+              </div>
+              <p className="text-[11px] text-muted-foreground">
+                PNG، JPG، WEBP یا SVG. برای آیکون Dock بهتر است PNG باشد.
+              </p>
+            </div>
+          </div>
+        )}
+
         {canMode && (
           <div className="space-y-2">
             <label className="font-medium">حالت برنامه</label>

@@ -51,6 +51,11 @@ const printPayload = server
     remaining: z.number(),
     costAmount: z.number().nullable().optional(),
     storeName: z.string().optional(),
+    headerSubtitle: z.string().optional(),
+    itemsLabel: z.string().optional(),
+    footerNote: z.string().optional(),
+    footerThanks: z.string().optional(),
+    showDescription: z.boolean().optional(),
     printerName: z.string().min(1).optional(),
     printOptions: z.looseObject<WebContentsPrintOptions>({}).default({}),
   }))
@@ -77,6 +82,11 @@ const printPayload = server
         remaining={input.remaining}
         costAmount={input.costAmount ?? null}
         storeName={input.storeName}
+        headerSubtitle={input.headerSubtitle}
+        itemsLabel={input.itemsLabel}
+        footerNote={input.footerNote}
+        footerThanks={input.footerThanks}
+        showDescription={input.showDescription}
       />,
       defu(input.printOptions as WebContentsPrintOptions, {
         silent: true,

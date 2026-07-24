@@ -54,7 +54,7 @@ function ChangePassword() {
   })
 
   return (
-    <Card className="w-full text-right mt-6">
+    <Card className="w-full text-right">
       <CardHeader>
         <CardTitle>تغییر رمز عبور</CardTitle>
         <p className="mt-1 text-xs text-muted-foreground">

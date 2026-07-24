@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { formatCustomerName } from '@/lib/customer-name'
 import { apiClient } from '@/server/api/client'
 
 type Customer = ApiClientOutputs['customers']['getCustomer']['customer']
@@ -88,7 +89,17 @@ function CustomerDetailPage() {
               <div>
                 <span className="font-semibold">نام:</span>
                 {' '}
-                <span>{customer.name}</span>
+                <span>{customer.firstName}</span>
+              </div>
+              <div>
+                <span className="font-semibold">نام خانوادگی:</span>
+                {' '}
+                <span>{customer.lastName?.trim() || '-'}</span>
+              </div>
+              <div className="md:col-span-2">
+                <span className="font-semibold">نام کامل:</span>
+                {' '}
+                <span>{formatCustomerName(customer)}</span>
               </div>
               <div>
                 <span className="font-semibold">شماره تماس:</span>

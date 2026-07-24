@@ -22,7 +22,12 @@ if (!fs.existsSync(dbPath)) {
 const client = createClient({ url: `file:${dbPath}` })
 
 const customers = await client.execute(
-  'SELECT name, phone FROM customers WHERE phone IS NOT NULL AND length(trim(phone)) > 0 ORDER BY name COLLATE NOCASE',
+  `SELECT
+    trim(coalesce(firstName, '') || ' ' || coalesce(lastName, '')) AS name,
+    phone
+  FROM customers
+  WHERE phone IS NOT NULL AND length(trim(phone)) > 0
+  ORDER BY firstName COLLATE NOCASE, lastName COLLATE NOCASE`,
 )
 
 const lines = ['# name | phone']

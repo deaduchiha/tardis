@@ -18,6 +18,7 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover'
 import { apiClient } from '@/server/api/client'
+import { formatCustomerName } from '@/lib/customer-name'
 
 type Customer = ApiClientOutputs['customers']['getCustomers']['data'][number]
 
@@ -110,7 +111,7 @@ function CustomerPickerUI({
 
   const searchResults = searchData?.data ?? []
   const displayName = selectedCustomerData?.customer
-    ? `${selectedCustomerData.customer.name}${selectedCustomerData.customer.phone ? ` - ${selectedCustomerData.customer.phone}` : ''}`
+    ? `${formatCustomerName(selectedCustomerData.customer)}${selectedCustomerData.customer.phone ? ` - ${selectedCustomerData.customer.phone}` : ''}`
     : null
   const triggerLabel = value == null
     ? 'انتخاب مشتری'
@@ -183,7 +184,7 @@ function CustomerPickerUI({
                     setOpen(false)
                   }}
                 >
-                  {c.name}
+                  {formatCustomerName(c)}
                   {c.phone ? ` - ${c.phone}` : ''}
                 </button>
               ))}

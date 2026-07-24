@@ -36,7 +36,8 @@ interface CustomerFormProps {
 
 interface CustomerFormInput {
   id?: number
-  name: string
+  firstName: string
+  lastName: string
   gender: 'male' | 'female' | null
   phone: string
   birthDate: string
@@ -53,7 +54,8 @@ function CustomerForm({ customer, onSuccess }: CustomerFormProps) {
   const form = useForm<CustomerFormInput>({
     defaultValues: {
       id: customer?.id,
-      name: customer?.name ?? '',
+      firstName: customer?.firstName ?? '',
+      lastName: customer?.lastName ?? '',
       gender: (customer?.gender === 'male' || customer?.gender === 'female' ? customer.gender : null) ?? null,
       phone: customer?.phone ?? '',
       birthDate: formatDateForInput(customer?.birthDate),
@@ -84,7 +86,8 @@ function CustomerForm({ customer, onSuccess }: CustomerFormProps) {
   const onSubmit = form.handleSubmit((values) => {
     mutation.mutate({
       id: values.id,
-      name: values.name.trim(),
+      firstName: values.firstName.trim(),
+      lastName: values.lastName.trim(),
       gender: values.gender || undefined,
       phone: values.phone.trim() || undefined,
       birthDate: values.birthDate ? new Date(parseLocalDate(values.birthDate).getFullYear(), parseLocalDate(values.birthDate).getMonth(), parseLocalDate(values.birthDate).getDate(), 12, 0, 0) : undefined,
@@ -104,26 +107,48 @@ function CustomerForm({ customer, onSuccess }: CustomerFormProps) {
 
       <form id="customer-form" onSubmit={onSubmit} className="space-y-4">
         <FieldGroup>
-          <Controller
-            name="name"
-            control={form.control}
-            rules={{ required: 'نام الزامی است' }}
-            render={({ field, fieldState }) => (
-              <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor="customer-form-name">نام</FieldLabel>
-                <FieldContent>
-                  <Input
-                    {...field}
-                    id="customer-form-name"
-                    aria-invalid={fieldState.invalid}
-                    placeholder="نام مشتری"
-                    className="text-right"
-                  />
-                  <FieldError errors={fieldState.error ? [fieldState.error] : undefined} />
-                </FieldContent>
-              </Field>
-            )}
-          />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Controller
+              name="firstName"
+              control={form.control}
+              rules={{ required: 'نام الزامی است' }}
+              render={({ field, fieldState }) => (
+                <Field data-invalid={fieldState.invalid}>
+                  <FieldLabel htmlFor="customer-form-first-name">نام</FieldLabel>
+                  <FieldContent>
+                    <Input
+                      {...field}
+                      id="customer-form-first-name"
+                      aria-invalid={fieldState.invalid}
+                      placeholder="نام"
+                      className="text-right"
+                    />
+                    <FieldError errors={fieldState.error ? [fieldState.error] : undefined} />
+                  </FieldContent>
+                </Field>
+              )}
+            />
+
+            <Controller
+              name="lastName"
+              control={form.control}
+              render={({ field, fieldState }) => (
+                <Field data-invalid={fieldState.invalid}>
+                  <FieldLabel htmlFor="customer-form-last-name">نام خانوادگی</FieldLabel>
+                  <FieldContent>
+                    <Input
+                      {...field}
+                      id="customer-form-last-name"
+                      aria-invalid={fieldState.invalid}
+                      placeholder="نام خانوادگی"
+                      className="text-right"
+                    />
+                    <FieldError errors={fieldState.error ? [fieldState.error] : undefined} />
+                  </FieldContent>
+                </Field>
+              )}
+            />
+          </div>
 
           <div className="flex gap-4">
             <Controller
@@ -303,7 +328,8 @@ function CustomerForm({ customer, onSuccess }: CustomerFormProps) {
             onClick={() =>
               form.reset({
                 id: customer?.id,
-                name: customer?.name ?? '',
+                firstName: customer?.firstName ?? '',
+                lastName: customer?.lastName ?? '',
                 gender: (customer?.gender === 'male' || customer?.gender === 'female' ? customer.gender : null) ?? null,
                 phone: customer?.phone ?? '',
                 birthDate: formatDateForInput(customer?.birthDate),

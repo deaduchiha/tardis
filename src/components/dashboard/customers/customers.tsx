@@ -26,12 +26,13 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { apiClient } from '@/server/api/client'
+import { formatCustomerName } from '@/lib/customer-name'
 import CustomerForm from './customer-form'
 
 function getColumns(): ColumnDef<ICustomer>[] {
   return [
     {
-      accessorKey: 'name',
+      id: 'fullName',
       header: 'نام',
       cell: ({ row }) => (
         <div className="text-right text-xs">
@@ -39,7 +40,7 @@ function getColumns(): ColumnDef<ICustomer>[] {
             to={`/dashboard/customers/${row.original.id}`}
             className="font-semibold text-primary hover:underline"
           >
-            {row.getValue('name')}
+            {formatCustomerName(row.original)}
           </Link>
         </div>
       ),
@@ -123,7 +124,7 @@ function getColumns(): ColumnDef<ICustomer>[] {
                 <span>
                   آیا می‌خواهید مشتری
                   {' '}
-                  <strong>{row.original.name}</strong>
+                  <strong>{formatCustomerName(row.original)}</strong>
                   {' '}
                   را حذف کنید؟
                 </span>
@@ -241,7 +242,7 @@ function Customers() {
           <div className="flex items-center gap-2">
             <Input
               type="search"
-              placeholder="جستجو نام یا شماره تماس..."
+              placeholder="جستجو نام، نام خانوادگی یا شماره..."
               value={searchTerm}
               onChange={e => handleSearchChange(e.target.value)}
               className="max-w-xs text-right"

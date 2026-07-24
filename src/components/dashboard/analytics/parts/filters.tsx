@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/popover'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { cn, parseLocalDate, toLocalDateString } from '@/lib/utils'
+import { formatCustomerName } from '@/lib/customer-name'
 import { apiClient } from '@/server/api/client'
 
 type InvoiceTypeFilter = 'all' | 'sell' | 'service' | 'repair' | 'buy'
@@ -31,7 +32,12 @@ interface AnalyticsFiltersProps {
   onBankFilterChange: (_value: number | 'all') => void
   onProductCategoryFilterChange: (_value: ProductCategoryFilter) => void
   onResetFilters: () => void
-  customersOptions: { id: number, name: string, phone?: string | null }[]
+  customersOptions: {
+    id: number
+    firstName: string
+    lastName: string
+    phone?: string | null
+  }[]
   banksOptions: { id: number, name: string }[]
 }
 
@@ -78,11 +84,7 @@ export function AnalyticsFilters(props: AnalyticsFiltersProps) {
     enabled: customerPopoverOpen,
   })
 
-  const searchResults = (customerSearchData?.data ?? customersOptions) as {
-    id: number
-    name: string
-    phone?: string | null
-  }[]
+  const searchResults = (customerSearchData?.data ?? customersOptions)
 
   const currentCustomerFromOptions = customersOptions.find(
     c => customerFilter !== 'all' && c.id === customerFilter,
@@ -92,7 +94,7 @@ export function AnalyticsFilters(props: AnalyticsFiltersProps) {
     ? 'همه مشتریان'
     : customerFilterLabel
       ?? (currentCustomerFromOptions
-        ? `${currentCustomerFromOptions.name}${currentCustomerFromOptions.phone ? ` - ${currentCustomerFromOptions.phone}` : ''}`
+        ? `${formatCustomerName(currentCustomerFromOptions)}${currentCustomerFromOptions.phone ? ` - ${currentCustomerFromOptions.phone}` : ''}`
         : 'در حال بارگذاری...')
 
   const formatFilterDate = (date: string) =>
@@ -280,13 +282,13 @@ export function AnalyticsFilters(props: AnalyticsFiltersProps) {
                     onClick={() => {
                       onCustomerFilterChange(c.id)
                       setCustomerFilterLabel(
-                        `${c.name}${c.phone ? ` - ${c.phone}` : ''}`,
+                        `${formatCustomerName(c)}${c.phone ? ` - ${c.phone}` : ''}`,
                       )
                       setCustomerPopoverOpen(false)
                     }}
                   >
                     <span className="truncate">
-                      {c.name}
+                      {formatCustomerName(c)}
                       {c.phone ? ` - ${c.phone}` : ''}
                     </span>
                   </button>

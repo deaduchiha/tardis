@@ -1,4 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
+import { useMemo } from 'react'
+import { useSearchParams } from 'react-router'
 import DashboardTitle from '@/components/dashboard-title'
 import Backup from '@/components/dashboard/settings/backup'
 import ChangePassword from '@/components/dashboard/settings/change-password'
@@ -6,7 +8,22 @@ import Currency from '@/components/dashboard/settings/currency'
 import PrinterSettings from '@/components/dashboard/settings/printer'
 import SystemSettings from '@/components/dashboard/settings/system'
 import Users from '@/components/dashboard/settings/users'
+import { Button } from '@/components/ui/button'
 import { usePermission } from '@/hooks/use-permission'
+import { cn } from '@/lib/utils'
+
+type SettingsTab
+  = | 'account'
+    | 'print'
+    | 'system'
+    | 'users'
+    | 'currency'
+    | 'backup'
+
+interface SettingsSection {
+  id: SettingsTab
+  label: string
+}
 
 function Settings() {
   const canManageUsers = usePermission('api:users:write')
@@ -25,22 +42,74 @@ function Settings() {
 
   const isHost = (config?.mode ?? 'host') === 'host'
 
+  const sections = useMemo(() => {
+    const list: SettingsSection[] = [
+      { id: 'account', label: 'حساب کاربری' },
+      { id: 'print', label: 'چاپگر و رسید' },
+    ]
+    if (canSystem)
+      list.push({ id: 'system', label: 'برند و شبکه' })
+    if (canManageUsers)
+      list.push({ id: 'users', label: 'کاربران' })
+    if (canManageCurrencies)
+      list.push({ id: 'currency', label: 'ارزها' })
+    if (canManageBackup && isHost)
+      list.push({ id: 'backup', label: 'پشتیبان‌گیری' })
+    return list
+  }, [canSystem, canManageUsers, canManageCurrencies, canManageBackup, isHost])
+
+  const [searchParams, setSearchParams] = useSearchParams()
+  const tabParam = searchParams.get('tab') as SettingsTab | null
+  const activeTab = sections.some(s => s.id === tabParam)
+    ? (tabParam as SettingsTab)
+    : (sections[0]?.id ?? 'account')
+
+  const setActiveTab = (id: SettingsTab) => {
+    const next = new URLSearchParams(searchParams)
+    next.set('tab', id)
+    setSearchParams(next, { replace: true })
+  }
+
   return (
-    <>
+    <div className="space-y-4" dir="rtl">
       <DashboardTitle
         title="تنظیمات"
-        description="تنظیمات سیستم را مدیریت کنید."
+        description="هر بخش را جداگانه باز کنید و تنظیمات همان بخش را مدیریت کنید."
       />
 
-      <ChangePassword />
-      <PrinterSettings />
-      {canSystem && <SystemSettings />}
-      {canManageUsers && <Users />}
-      {canManageCurrencies && <Currency />}
-      {canManageBackup && isHost && (
-        <Backup showRestore={canRestore} />
-      )}
-    </>
+      <nav
+        aria-label="بخش‌های تنظیمات"
+        className="flex flex-wrap gap-1.5 rounded-xl border border-border/60 bg-muted/20 p-1.5"
+      >
+        {sections.map(section => (
+          <Button
+            key={section.id}
+            type="button"
+            size="sm"
+            variant={activeTab === section.id ? 'default' : 'ghost'}
+            className={cn(
+              'rounded-lg',
+              activeTab === section.id && 'shadow-none',
+            )}
+            aria-current={activeTab === section.id ? 'page' : undefined}
+            onClick={() => setActiveTab(section.id)}
+          >
+            {section.label}
+          </Button>
+        ))}
+      </nav>
+
+      <div className="min-w-0">
+        {activeTab === 'account' && <ChangePassword />}
+        {activeTab === 'print' && <PrinterSettings />}
+        {activeTab === 'system' && canSystem && <SystemSettings />}
+        {activeTab === 'users' && canManageUsers && <Users />}
+        {activeTab === 'currency' && canManageCurrencies && <Currency />}
+        {activeTab === 'backup' && canManageBackup && isHost && (
+          <Backup showRestore={canRestore} />
+        )}
+      </div>
+    </div>
   )
 }
 

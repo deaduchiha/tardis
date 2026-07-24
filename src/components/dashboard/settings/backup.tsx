@@ -93,7 +93,7 @@ function Backup({ showRestore = false }: { showRestore?: boolean }) {
   const isBusy = pickDirMutation.isPending || backupMutation.isPending || restoreMutation.isPending
 
   return (
-    <Card className="w-full text-right mt-6">
+    <Card className="w-full text-right">
       <CardHeader>
         <CardTitle>پشتیبان‌گیری و بازیابی دیتابیس</CardTitle>
         <p className="mt-1 text-xs text-muted-foreground">

@@ -91,7 +91,7 @@ function Users() {
   const users = data?.data ?? []
 
   return (
-    <Card className="w-full text-right mt-6 mb-6">
+    <Card className="w-full text-right">
       <CardHeader>
         <CardTitle>مدیریت کاربران</CardTitle>
         <p className="mt-1 text-xs text-muted-foreground">

@@ -1,5 +1,6 @@
 import { and, desc, eq, gte, lte, ne, or, sql } from 'drizzle-orm'
 import z from 'zod'
+import { formatCustomerName } from '@/lib/customer-name'
 import { requirePermission } from '@/server/api/middleware'
 import { db } from '@/server/db'
 import { banks, customers, invoiceItems, invoices, productItems, products } from '@/server/db/schema'
@@ -172,7 +173,8 @@ const getCustomerAnalytics = requirePermission('api:analytics')
     const baseQuery = db
       .select({
         id: customers.id,
-        name: customers.name,
+        firstName: customers.firstName,
+        lastName: customers.lastName,
         phone: customers.phone,
         isPartner: customers.isPartner,
         invoiceCount,
@@ -200,7 +202,10 @@ const getCustomerAnalytics = requirePermission('api:analytics')
 
     return {
       success: true,
-      data: rows,
+      data: rows.map(row => ({
+        ...row,
+        name: formatCustomerName(row),
+      })),
     }
   })
 

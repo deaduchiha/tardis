@@ -13,6 +13,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
 import { eq } from 'drizzle-orm'
+import { splitFullName } from '@/lib/customer-name'
 import { logError, logInfo } from '@/server/utils/logger'
 import { getDbPaths } from '@/server/utils/platform-dir'
 import { customers, seedFlags } from './schema'
@@ -110,7 +111,7 @@ export async function runContactsImport(
     const content = fs.readFileSync(filePath, 'utf-8')
     const entries = parseContactsTxt(content)
 
-    const toInsert: { name: string, phone: string, isPartner: boolean }[] = []
+    const toInsert: { firstName: string, lastName: string, phone: string, isPartner: boolean }[] = []
     const seenPhones = new Set<string>()
 
     for (const { name, phone } of entries) {
@@ -118,8 +119,10 @@ export async function runContactsImport(
       if (!normalized || seenPhones.has(normalized))
         continue
       seenPhones.add(normalized)
+      const { firstName, lastName } = splitFullName(name.trim() || 'بدون نام')
       toInsert.push({
-        name: name.trim() || 'بدون نام',
+        firstName,
+        lastName,
         phone: normalized,
         isPartner: name.toLowerCase().includes('hamkar'),
       })
@@ -129,7 +132,8 @@ export async function runContactsImport(
     for (const row of toInsert) {
       try {
         await db.insert(customers).values({
-          name: row.name,
+          firstName: row.firstName,
+          lastName: row.lastName,
           phone: row.phone,
           isPartner: row.isPartner,
         }).onConflictDoNothing({ target: customers.phone }).run()

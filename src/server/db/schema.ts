@@ -18,7 +18,8 @@ export const users = sqliteTable('users', {
 
 export const customers = sqliteTable('customers', {
   id: integer().primaryKey(),
-  name: text().notNull(),
+  firstName: text().notNull(),
+  lastName: text().notNull().default(''),
   // Django: choices=Gender.choices()
   gender: text(),
   phone: text().unique(), // only phone is unique

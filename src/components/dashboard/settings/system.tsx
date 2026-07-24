@@ -11,6 +11,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { Separator } from '@/components/ui/separator'
 import { useBranding } from '@/hooks/use-branding'
 import { usePermission } from '@/hooks/use-permission'
 import { clearApiBaseUrlCache } from '@/server/api/client'
@@ -113,19 +114,24 @@ function SystemSettings() {
   }
 
   return (
-    <Card className="w-full text-right mt-6">
+    <Card className="w-full text-right">
       <CardHeader>
-        <CardTitle>سیستم و شبکه محلی</CardTitle>
+        <CardTitle>برند و شبکه</CardTitle>
         <p className="mt-1 text-xs text-muted-foreground">
-          نام و لوگوی برنامه، حالت میزبان/کلاینت و آدرس سرور. فقط مدیر سیستم به این بخش دسترسی دارد.
+          نام و لوگوی برنامه، و حالت میزبان/کلاینت روی شبکه محلی.
         </p>
       </CardHeader>
       <CardContent className="space-y-6 text-xs">
         {canMode && (
-          <div className="space-y-4 rounded-lg border border-border/60 p-3">
-            <p className="font-medium">نام و برند</p>
+          <section className="space-y-4">
+            <div>
+              <h3 className="text-sm font-medium">برند</h3>
+              <p className="mt-0.5 text-[11px] text-muted-foreground">
+                نام و لوگویی که در برنامه و رسید دیده می‌شود.
+              </p>
+            </div>
 
-            <div className="space-y-2">
+            <div className="space-y-1.5">
               <label className="font-medium" htmlFor="app-display-name">نام برنامه</label>
               <div className="flex gap-2">
                 <Input
@@ -149,7 +155,7 @@ function SystemSettings() {
               </div>
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-1.5">
               <p className="font-medium">لوگو</p>
               <div className="flex flex-wrap items-center gap-3">
                 <div className="flex size-14 items-center justify-center rounded-xl bg-primary/10 ring-1 ring-primary/15">
@@ -184,119 +190,132 @@ function SystemSettings() {
                 PNG، JPG، WEBP یا SVG. برای آیکون Dock بهتر است PNG باشد.
               </p>
             </div>
-          </div>
+          </section>
         )}
 
-        {canMode && (
-          <div className="space-y-2">
-            <label className="font-medium">حالت برنامه</label>
-            <Select
-              value={mode}
-              onValueChange={(v) => {
-                saveMutation.mutate({ mode: v })
-              }}
-            >
-              <SelectTrigger className="w-full text-right">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="host">میزبان (Host) — دیتابیس روی این سیستم</SelectItem>
-                <SelectItem value="client">کلاینت — اتصال به میزبان روی شبکه</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-        )}
+        {canMode && canConnection && <Separator />}
 
-        {canMode && mode === 'host' && (
-          <div className="space-y-2">
-            <label className="font-medium" htmlFor="host-port">پورت سرور میزبان</label>
-            <div className="flex gap-2">
-              <Input
-                id="host-port"
-                className="text-left"
-                dir="ltr"
-                value={currentPort}
-                onChange={e => setHostPort(e.target.value)}
-              />
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={saveMutation.isPending}
-                onClick={() => {
-                  const n = Number(currentPort)
-                  if (!Number.isFinite(n) || n < 1 || n > 65535) {
-                    toast.error('پورت معتبر نیست')
-                    return
-                  }
-                  saveMutation.mutate({ hostPort: n })
-                }}
-              >
-                ذخیره پورت
-              </Button>
+        {(canMode || canConnection) && (
+          <section className="space-y-4">
+            <div>
+              <h3 className="text-sm font-medium">شبکه</h3>
+              <p className="mt-0.5 text-[11px] text-muted-foreground">
+                حالت میزبان یا کلاینت و اتصال روی شبکه محلی.
+              </p>
             </div>
-            <p className="text-[11px] text-muted-foreground">
-              کلاینت‌ها باید به
-              {' '}
-              <span dir="ltr" className="font-mono">
-                http://&lt;IP-این-سیستم&gt;:
-                {currentPort}
-              </span>
-              {' '}
-              وصل شوند.
-            </p>
-          </div>
-        )}
 
-        {canConnection && mode === 'client' && (
-          <div className="space-y-2">
-            <label className="font-medium" htmlFor="host-url">آدرس میزبان</label>
-            <Input
-              id="host-url"
-              className="text-left font-mono"
-              dir="ltr"
-              placeholder="http://192.168.1.20:4317"
-              value={currentUrl}
-              onChange={e => setHostUrl(e.target.value)}
-            />
-            <div className="flex flex-wrap justify-end gap-2">
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={testing || !currentUrl.trim()}
-                onClick={handleTest}
-              >
-                {testing ? 'در حال تست…' : 'تست اتصال'}
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                disabled={saveMutation.isPending || !currentUrl.trim()}
-                onClick={() => {
-                  saveMutation.mutate({
-                    hostUrl: currentUrl.trim().replace(/\/+$/, ''),
-                  })
-                }}
-              >
-                ذخیره آدرس
-              </Button>
-            </div>
-          </div>
-        )}
+            {canMode && (
+              <div className="space-y-1.5">
+                <label className="font-medium">حالت برنامه</label>
+                <Select
+                  value={mode}
+                  onValueChange={(v) => {
+                    saveMutation.mutate({ mode: v })
+                  }}
+                >
+                  <SelectTrigger className="w-full text-right">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="host">میزبان (Host) — دیتابیس روی این سیستم</SelectItem>
+                    <SelectItem value="client">کلاینت — اتصال به میزبان روی شبکه</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
 
-        {canMode && mode === 'host' && (
-          <div className="flex justify-end">
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={testing}
-              onClick={handleTest}
-            >
-              {testing ? 'در حال تست…' : 'تست سلامت محلی'}
-            </Button>
-          </div>
+            {canMode && mode === 'host' && (
+              <div className="space-y-1.5">
+                <label className="font-medium" htmlFor="host-port">پورت سرور میزبان</label>
+                <div className="flex gap-2">
+                  <Input
+                    id="host-port"
+                    className="text-left"
+                    dir="ltr"
+                    value={currentPort}
+                    onChange={e => setHostPort(e.target.value)}
+                  />
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={saveMutation.isPending}
+                    onClick={() => {
+                      const n = Number(currentPort)
+                      if (!Number.isFinite(n) || n < 1 || n > 65535) {
+                        toast.error('پورت معتبر نیست')
+                        return
+                      }
+                      saveMutation.mutate({ hostPort: n })
+                    }}
+                  >
+                    ذخیره پورت
+                  </Button>
+                </div>
+                <p className="text-[11px] text-muted-foreground">
+                  کلاینت‌ها باید به
+                  {' '}
+                  <span dir="ltr" className="font-mono">
+                    http://&lt;IP-این-سیستم&gt;:
+                    {currentPort}
+                  </span>
+                  {' '}
+                  وصل شوند.
+                </p>
+              </div>
+            )}
+
+            {canConnection && mode === 'client' && (
+              <div className="space-y-1.5">
+                <label className="font-medium" htmlFor="host-url">آدرس میزبان</label>
+                <Input
+                  id="host-url"
+                  className="text-left font-mono"
+                  dir="ltr"
+                  placeholder="http://192.168.1.20:4317"
+                  value={currentUrl}
+                  onChange={e => setHostUrl(e.target.value)}
+                />
+                <div className="flex flex-wrap justify-end gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={testing || !currentUrl.trim()}
+                    onClick={handleTest}
+                  >
+                    {testing ? 'در حال تست…' : 'تست اتصال'}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={saveMutation.isPending || !currentUrl.trim()}
+                    onClick={() => {
+                      saveMutation.mutate({
+                        hostUrl: currentUrl.trim().replace(/\/+$/, ''),
+                      })
+                    }}
+                  >
+                    ذخیره آدرس
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {canMode && mode === 'host' && (
+              <div className="flex justify-end">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={testing}
+                  onClick={handleTest}
+                >
+                  {testing ? 'در حال تست…' : 'تست سلامت محلی'}
+                </Button>
+              </div>
+            )}
+          </section>
         )}
       </CardContent>
     </Card>

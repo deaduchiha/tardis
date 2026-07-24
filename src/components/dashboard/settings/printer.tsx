@@ -72,15 +72,16 @@ function PrinterSettings() {
   }
 
   return (
-    <>
-      <Card className="mt-6 w-full text-right">
-        <CardHeader>
-          <CardTitle>چاپگر پیش‌فرض</CardTitle>
-          <p className="mt-1 text-xs text-muted-foreground">
-            چاپگر GAINSCHA (80mm) را انتخاب کنید. نام سیستمی چاپگر ذخیره می‌شود — پس از انتخاب حتماً «ذخیره» را بزنید.
-          </p>
-        </CardHeader>
-        <CardContent className="space-y-4">
+    <Card className="w-full overflow-hidden text-right">
+      <CardHeader>
+        <CardTitle>چاپگر و رسید</CardTitle>
+        <p className="mt-1 text-xs text-muted-foreground">
+          چاپگر پیش‌فرض و متن رسید را تنظیم کنید. پیش‌نمایش با فونت آراد و دادهٔ نمونه به‌روز می‌شود.
+        </p>
+      </CardHeader>
+      <CardContent className="space-y-6 p-0 pb-0">
+        <div className="space-y-3 px-4 sm:px-6">
+          <p className="text-sm font-medium">چاپگر پیش‌فرض</p>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:gap-3">
             <div className="flex-1 space-y-1.5">
               <label className="text-xs font-medium" htmlFor="default-printer">
@@ -146,19 +147,17 @@ function PrinterSettings() {
               </Button>
             </div>
           </div>
-        </CardContent>
-      </Card>
+        </div>
 
-      <Card className="mt-6 w-full overflow-hidden text-right">
-        <CardHeader>
-          <CardTitle>متن و پیش‌نمایش رسید</CardTitle>
-          <p className="mt-1 text-xs text-muted-foreground">
-            عنوان‌ها و توضیحات را ویرایش کنید؛ پیش‌نمایش با فونت آراد و دادهٔ نمونه بلافاصله به‌روز می‌شود. این متن‌ها هنگام چاپ فاکتور واقعی استفاده می‌شوند.
-          </p>
-        </CardHeader>
-        <CardContent className="p-0">
-          <div className="grid grid-cols-1 lg:grid-cols-[minmax(280px,360px)_1fr]">
-            <div className="space-y-3 border-b p-4 text-xs lg:border-b-0 lg:border-e">
+        <div className="border-t border-border/60">
+          <div className="px-4 pt-4 sm:px-6">
+            <p className="text-sm font-medium">متن رسید</p>
+            <p className="mt-0.5 text-[11px] text-muted-foreground">
+              این متن‌ها هنگام چاپ فاکتور واقعی استفاده می‌شوند.
+            </p>
+          </div>
+          <div className="mt-3 grid grid-cols-1 lg:grid-cols-[minmax(260px,340px)_1fr]">
+            <div className="space-y-3 border-b p-4 text-xs sm:px-6 lg:border-b-0 lg:border-e">
               <div className="space-y-1.5">
                 <label className="font-medium" htmlFor="default-store-name">نام فروشگاه روی رسید</label>
                 <Input
@@ -203,17 +202,6 @@ function PrinterSettings() {
                   value={copy.footerThanks}
                   onChange={e => patch('footerThanks', e.target.value)}
                 />
-                <p className="text-[11px] text-muted-foreground">
-                  نمایش:
-                  {' '}
-                  «
-                  {copy.storeName || '…'}
-                  {' '}
-                  —
-                  {' '}
-                  {copy.footerThanks || '…'}
-                  »
-                </p>
               </div>
               <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-border/60 px-3 py-2">
                 <input
@@ -234,7 +222,7 @@ function PrinterSettings() {
               </div>
             </div>
 
-            <div className="min-h-[420px] overflow-auto bg-neutral-200/80 p-4 dark:bg-neutral-900/50">
+            <div className="max-h-[min(560px,70vh)] overflow-auto bg-neutral-200/80 p-4 dark:bg-neutral-900/50">
               <p className="mb-3 text-center text-[11px] text-muted-foreground">
                 پیش‌نمایش زنده · فونت آراد · دادهٔ نمونه
               </p>
@@ -255,9 +243,9 @@ function PrinterSettings() {
               </div>
             </div>
           </div>
-        </CardContent>
-      </Card>
-    </>
+        </div>
+      </CardContent>
+    </Card>
   )
 }
 

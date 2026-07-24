@@ -1,6 +1,7 @@
 import { ORPCError } from '@orpc/server'
 import { eq, inArray, like, or } from 'drizzle-orm'
 import z from 'zod'
+import { formatCustomerName } from '@/lib/customer-name'
 import { authMiddleware } from '@/server/api/middleware'
 import { db } from '@/server/db'
 import { listQueryInputSchema, runListQuery } from '@/server/db/list-query'
@@ -16,7 +17,8 @@ const getInvoices = authMiddleware
         .select({ id: customers.id })
         .from(customers)
         .where(or(
-          like(customers.name, q),
+          like(customers.firstName, q),
+          like(customers.lastName, q),
           like(customers.phone, q),
         ))
       const customerIds = customerRows.map(c => c.id)
@@ -39,14 +41,29 @@ const getInvoices = authMiddleware
           .filter((id): id is number => id != null),
       ),
     )
-    let customerMap = new Map<number, { name: string, phone: string | null }>()
+    let customerMap = new Map<number, {
+      firstName: string
+      lastName: string
+      name: string
+      phone: string | null
+    }>()
     if (customerIds.length) {
       const customerRows = await db
-        .select({ id: customers.id, name: customers.name, phone: customers.phone })
+        .select({
+          id: customers.id,
+          firstName: customers.firstName,
+          lastName: customers.lastName,
+          phone: customers.phone,
+        })
         .from(customers)
         .where(inArray(customers.id, customerIds))
       customerMap = new Map(
-        customerRows.map(c => [c.id, { name: c.name, phone: c.phone ?? null }]),
+        customerRows.map(c => [c.id, {
+          firstName: c.firstName,
+          lastName: c.lastName,
+          name: formatCustomerName(c),
+          phone: c.phone ?? null,
+        }]),
       )
     }
 
@@ -82,15 +99,30 @@ const getInvoice = authMiddleware
       })
     }
 
-    let customer: { name: string, phone: string | null } | null = null
+    let customer: {
+      firstName: string
+      lastName: string
+      name: string
+      phone: string | null
+    } | null = null
     if (invoice.customerId != null) {
       const row = await db
-        .select({ name: customers.name, phone: customers.phone })
+        .select({
+          firstName: customers.firstName,
+          lastName: customers.lastName,
+          phone: customers.phone,
+        })
         .from(customers)
         .where(eq(customers.id, invoice.customerId))
         .get()
-      if (row)
-        customer = { name: row.name, phone: row.phone ?? null }
+      if (row) {
+        customer = {
+          firstName: row.firstName,
+          lastName: row.lastName,
+          name: formatCustomerName(row),
+          phone: row.phone ?? null,
+        }
+      }
     }
 
     const items = await db
@@ -956,12 +988,16 @@ const getPrintPayload = authMiddleware
     let customerPhone = '—'
     if (invoice.customerId != null) {
       const row = await db
-        .select({ name: customers.name, phone: customers.phone })
+        .select({
+          firstName: customers.firstName,
+          lastName: customers.lastName,
+          phone: customers.phone,
+        })
         .from(customers)
         .where(eq(customers.id, invoice.customerId))
         .get()
       if (row) {
-        customerName = row.name
+        customerName = formatCustomerName(row) || '—'
         customerPhone = row.phone ?? '—'
       }
     }

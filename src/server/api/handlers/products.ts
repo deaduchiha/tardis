@@ -1,6 +1,7 @@
 import { ORPCError } from '@orpc/server'
 import { and, desc, eq, inArray, like, ne, or, sql } from 'drizzle-orm'
 import z from 'zod'
+import { formatCustomerName } from '@/lib/customer-name'
 import { authMiddleware } from '@/server/api/middleware'
 import { db } from '@/server/db'
 import { listQueryInputSchema, runListQuery } from '@/server/db/list-query'
@@ -263,7 +264,8 @@ const getProductStats = authMiddleware
     const customerRows = await db
       .select({
         id: customers.id,
-        name: customers.name,
+        firstName: customers.firstName,
+        lastName: customers.lastName,
         phone: customers.phone,
         invoiceCount,
         totalAmount,
@@ -280,6 +282,11 @@ const getProductStats = authMiddleware
       ))
       .groupBy(customers.id)
       .orderBy(desc(totalAmount))
+
+    const customersWithName = customerRows.map(row => ({
+      ...row,
+      name: formatCustomerName(row),
+    }))
 
     let unitCountInStock = 0
     let inventoryValue = 0
@@ -317,7 +324,7 @@ const getProductStats = authMiddleware
         unitCountInStock,
         inventoryValue,
       },
-      customers: customerRows,
+      customers: customersWithName,
     }
   })
 

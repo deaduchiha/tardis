@@ -48,7 +48,7 @@ export function isRole(value: unknown): value is Role {
 
 export function getRoleLabel(role: string | null | undefined): string {
   if (role === 'sudo')
-    return 'مدیر سیستم'
+    return 'مدیر'
   if (role === 'admin')
     return 'ادمین'
   if (role === 'accountant')

@@ -1,12 +1,13 @@
 import { RiArrowDownSLine } from '@remixicon/react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import DashboardTitle from '@/components/dashboard-title'
 import { formatRial, getDefaultDateRange } from '@/components/dashboard/analytics/parts/utils'
 import { Button } from '@/components/ui/button'
 import { Calendar } from '@/components/ui/calendar'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
 import {
   Popover,
   PopoverContent,
@@ -67,6 +68,15 @@ export default function PartsAnalytics() {
   const [toDate, setToDate] = useState(defaults.to)
   const [userFilter, setUserFilter] = useState<number | 'all'>('all')
   const [partFilter, setPartFilter] = useState<number | 'all'>('all')
+  const [partFilterLabel, setPartFilterLabel] = useState<string | null>(null)
+  const [partPopoverOpen, setPartPopoverOpen] = useState(false)
+  const [partSearch, setPartSearch] = useState('')
+  const [debouncedPartSearch, setDebouncedPartSearch] = useState('')
+
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedPartSearch(partSearch.trim()), 300)
+    return () => clearTimeout(t)
+  }, [partSearch])
 
   const fromDateValue = fromDate ? parseLocalDate(fromDate) : undefined
   const toDateValue = toDate
@@ -88,12 +98,33 @@ export default function PartsAnalytics() {
     }),
   )
 
+  const { data: partSearchData, isFetching: partSearchLoading } = useQuery({
+    ...apiClient.parts.getParts.queryOptions({
+      input: {
+        page: 1,
+        pageSize: 30,
+        sort: { field: 'id', direction: 'desc' },
+        ...(debouncedPartSearch ? { search: debouncedPartSearch } : {}),
+      },
+    }),
+    enabled: partPopoverOpen,
+  })
+
   const kpis = data?.kpis
   const byUser = data?.byUser ?? []
   const byPart = data?.byPart ?? []
   const recent = data?.recent ?? []
   const users = data?.filterOptions.users ?? []
-  const partsList = data?.filterOptions.parts ?? []
+  const partsFromAnalytics = data?.filterOptions.parts ?? []
+  const partSearchResults = partSearchData?.data ?? partsFromAnalytics
+  const selectedPartFromOptions = partsFromAnalytics.find(
+    p => partFilter !== 'all' && p.id === partFilter,
+  )
+  const partLabel = partFilter === 'all'
+    ? 'همه قطعات'
+    : partFilterLabel
+      ?? selectedPartFromOptions?.name
+      ?? 'در حال بارگذاری...'
 
   return (
     <div className="space-y-6" dir="rtl">
@@ -187,21 +218,75 @@ export default function PartsAnalytics() {
             </Select>
           </div>
           <div className="space-y-1.5">
-            <label className="text-xs text-muted-foreground">قطعه</label>
-            <Select
-              value={partFilter === 'all' ? 'all' : String(partFilter)}
-              onValueChange={v => setPartFilter(v === 'all' ? 'all' : Number(v))}
+            <span className="text-xs text-muted-foreground">قطعه</span>
+            <Popover
+              open={partPopoverOpen}
+              onOpenChange={(open) => {
+                setPartPopoverOpen(open)
+                if (open)
+                  setPartSearch('')
+              }}
             >
-              <SelectTrigger className="w-full">
-                <SelectValue placeholder="همه قطعات" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">همه قطعات</SelectItem>
-                {partsList.map(p => (
-                  <SelectItem key={p.id} value={String(p.id)}>{p.name}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              <PopoverTrigger asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-9 w-full justify-between text-right font-normal"
+                >
+                  <span className="truncate">{partLabel}</span>
+                  <RiArrowDownSLine className="size-4 text-muted-foreground" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0" align="start">
+                <div className="border-b p-2">
+                  <Input
+                    type="search"
+                    placeholder="جستجو با نام قطعه..."
+                    value={partSearch}
+                    onChange={e => setPartSearch(e.target.value)}
+                    className="h-8 text-right"
+                    autoComplete="off"
+                  />
+                </div>
+                <div className="max-h-64 overflow-auto p-1 text-xs">
+                  <button
+                    type="button"
+                    className="flex w-full cursor-pointer items-center rounded-sm px-2 py-2 text-right hover:bg-muted"
+                    onClick={() => {
+                      setPartFilter('all')
+                      setPartFilterLabel(null)
+                      setPartPopoverOpen(false)
+                    }}
+                  >
+                    همه قطعات
+                  </button>
+                  {partSearchLoading && partSearchResults.length === 0 && (
+                    <p className="py-2 text-center text-[11px] text-muted-foreground">
+                      در حال بارگذاری...
+                    </p>
+                  )}
+                  {!partSearchLoading && partSearchResults.length === 0 && debouncedPartSearch && (
+                    <p className="py-2 text-center text-[11px] text-muted-foreground">
+                      نتیجه‌ای یافت نشد
+                    </p>
+                  )}
+                  {partSearchResults.map(p => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      className="flex w-full cursor-pointer items-center rounded-sm px-2 py-2 text-right hover:bg-muted"
+                      onClick={() => {
+                        setPartFilter(p.id)
+                        setPartFilterLabel(p.name)
+                        setPartPopoverOpen(false)
+                      }}
+                    >
+                      <span className="truncate">{p.name}</span>
+                    </button>
+                  ))}
+                </div>
+              </PopoverContent>
+            </Popover>
           </div>
         </CardContent>
       </Card>

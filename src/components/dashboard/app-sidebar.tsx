@@ -26,9 +26,20 @@ import { cn } from '@/lib/utils'
 import { ModeToggle } from '../mode-toggle'
 import Logout from './logout'
 
-function isNavActive(pathname: string, path: string) {
+function isNavActive(pathname: string, path: string, siblingPaths: string[] = []) {
   if (path === '/dashboard')
     return pathname === '/dashboard' || pathname === '/dashboard/'
+
+  // Prefer a longer sibling (e.g. /dashboard/parts/analytics over /dashboard/parts)
+  const longerSiblingMatches = siblingPaths.some(
+    sibling =>
+      sibling !== path
+      && sibling.length > path.length
+      && sibling.startsWith(`${path}/`)
+      && (pathname === sibling || pathname.startsWith(`${sibling}/`)),
+  )
+  if (longerSiblingMatches)
+    return false
 
   return pathname === path || pathname.startsWith(`${path}/`)
 }
@@ -81,7 +92,10 @@ function SidebarNavLink({ page }: { page: DashboardPage }) {
 
 function SidebarNavGroup({ group }: { group: DashboardNavGroup }) {
   const { pathname } = useLocation()
-  const childActive = group.children.some(child => isNavActive(pathname, child.path))
+  const siblingPaths = group.children.map(child => child.path)
+  const childActive = group.children.some(child =>
+    isNavActive(pathname, child.path, siblingPaths),
+  )
 
   return (
     <SidebarMenuItem>
@@ -96,7 +110,7 @@ function SidebarNavGroup({ group }: { group: DashboardNavGroup }) {
       </SidebarMenuButton>
       <SidebarMenuSub className="me-0 ms-2 gap-1 border-s-0 pe-0 ps-2 py-1">
         {group.children.map((page) => {
-          const isActive = isNavActive(pathname, page.path)
+          const isActive = isNavActive(pathname, page.path, siblingPaths)
           return (
             <SidebarMenuSubItem key={page.path}>
               <SidebarMenuSubButton

@@ -152,7 +152,7 @@ const getInvoices = authMiddleware
       input,
       searchColumns: ['description'],
       extraSearchConditions: extraSearchConditions.length ? extraSearchConditions : undefined,
-      defaultSort: { field: 'createdDate', direction: 'desc' },
+      defaultSort: { field: 'id', direction: 'desc' },
     })
 
     const customerIds = Array.from(

@@ -159,7 +159,7 @@ export function DashboardHome() {
       input: {
         page: 1,
         pageSize: 200,
-        sort: { field: 'createdDate', direction: 'desc' },
+        sort: { field: 'id', direction: 'desc' },
         filters: {
           createdDate: { from: todayStart, to: todayEnd },
         },
@@ -172,7 +172,7 @@ export function DashboardHome() {
       input: {
         page: 1,
         pageSize: 6,
-        sort: { field: 'createdDate', direction: 'desc' },
+        sort: { field: 'id', direction: 'desc' },
       },
     }),
   )

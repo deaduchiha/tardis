@@ -245,7 +245,7 @@ function Invoices() {
       input: {
         page: pagination.pageIndex + 1,
         pageSize: pagination.pageSize,
-        sort: { field: 'createdDate', direction: 'desc' },
+        sort: { field: 'id', direction: 'desc' },
         search: searchTerm.trim() || undefined,
         filters,
       },

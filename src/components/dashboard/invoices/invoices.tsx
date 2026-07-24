@@ -265,7 +265,7 @@ function Invoices() {
   )
 
   const [isMarking, setIsMarking] = useState(false)
-  const [showCostAmount, setShowCostAmount] = useState(false)
+  const [showCostAmount, setShowCostAmount] = useState(true)
 
   const handleMarkPaidAndDelivered = async (_invoice: IInvoice) => {
     try {

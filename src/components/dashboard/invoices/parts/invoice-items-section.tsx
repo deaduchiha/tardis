@@ -8,6 +8,7 @@ import {
   useRepairColumns,
   useServiceColumns,
 } from './item-columns'
+import { useRepairToolColumns } from './repair-tool-columns'
 
 export function InvoiceItemsSection() {
   const { control, watch, formState: { errors } } = useFormContext<InvoiceFormValues>()
@@ -15,11 +16,13 @@ export function InvoiceItemsSection() {
 
   const serviceArray = useFieldArray({ control, name: 'serviceItems' })
   const repairArray = useFieldArray({ control, name: 'repairItems' })
+  const repairToolArray = useFieldArray({ control, name: 'repairToolItems' })
   const sellArray = useFieldArray({ control, name: 'sellItems' })
   const buyArray = useFieldArray({ control, name: 'buyItems' })
 
   const serviceColumns = useServiceColumns()
   const repairColumns = useRepairColumns()
+  const repairToolColumns = useRepairToolColumns()
   const sellColumns = getSellColumns()
   const buyColumns = getBuyColumns()
 
@@ -39,16 +42,36 @@ export function InvoiceItemsSection() {
       )}
 
       {type === 'repair' && (
-        <InvoiceItemsList
-          title="آیتم‌های تعمیر"
-          description="نوع تعمیر، توضیح کوتاه و مبلغ را مشخص کنید."
-          namePrefix="repairItems"
-          columns={repairColumns}
-          fields={repairArray.fields}
-          onAppend={() => repairArray.append({ name: '', description: '', price: null })}
-          onRemoveLast={() => repairArray.remove(repairArray.fields.length - 1)}
-          getRowInvalid={i => !!errors.repairItems?.[i] && Object.keys(errors.repairItems[i]).length > 0}
-        />
+        <>
+          <InvoiceItemsList
+            title="آیتم‌های تعمیر"
+            description="نوع تعمیر، توضیح کوتاه و مبلغ را مشخص کنید."
+            namePrefix="repairItems"
+            columns={repairColumns}
+            fields={repairArray.fields}
+            onAppend={() => repairArray.append({ name: '', description: '', price: null })}
+            onRemoveLast={() => repairArray.remove(repairArray.fields.length - 1)}
+            getRowInvalid={i => !!errors.repairItems?.[i] && Object.keys(errors.repairItems[i]).length > 0}
+          />
+          <InvoiceItemsList
+            title="قطعات مصرفی"
+            description="زیرقطعه‌های مصرف‌شده را انتخاب کنید؛ مبلغ هزینه‌شده از جمع این ردیف‌ها پر می‌شود."
+            namePrefix="repairToolItems"
+            columns={repairToolColumns}
+            fields={repairToolArray.fields}
+            onAppend={() => repairToolArray.append({
+              partItemId: null,
+              quantity: 1,
+              unitPrice: null,
+              partLabel: null,
+              serial: null,
+            })}
+            onRemoveLast={() => repairToolArray.remove(repairToolArray.fields.length - 1)}
+            getRowInvalid={i => !!errors.repairToolItems?.[i] && Object.keys(errors.repairToolItems[i]).length > 0}
+            emptyMessage="قطعه مصرفی اضافه نشده"
+            addRowLabel="افزودن قطعه"
+          />
+        </>
       )}
 
       {type === 'sell' && (

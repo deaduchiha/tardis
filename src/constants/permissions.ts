@@ -4,7 +4,7 @@ export type Role = (typeof ROLES)[number]
 export const PERMISSIONS = {
   'page:home': ['sudo', 'admin', 'accountant', 'technician'],
   'page:customers': ['sudo', 'admin', 'accountant'],
-  'page:invoices': ['sudo', 'admin', 'accountant'],
+  'page:invoices': ['sudo', 'admin', 'accountant', 'technician'],
   'page:products': ['sudo', 'admin', 'accountant'],
   'page:parts': ['sudo', 'admin', 'accountant', 'technician'],
   'page:analytics': ['sudo', 'admin'],

@@ -1,10 +1,10 @@
 import { ORPCError } from '@orpc/server'
-import { and, count, desc, eq, inArray, like, ne, sql } from 'drizzle-orm'
+import { and, count, desc, eq, gte, inArray, like, lte, ne, or, sql } from 'drizzle-orm'
 import z from 'zod'
 import { authMiddleware } from '@/server/api/middleware'
 import { db } from '@/server/db'
 import { listQueryInputSchema, runListQuery } from '@/server/db/list-query'
-import { partItems, parts } from '@/server/db/schema'
+import { invoicePartUsages, partItems, parts, users } from '@/server/db/schema'
 
 async function aggregatesForPartIds(partIds: number[]) {
   if (partIds.length === 0) {
@@ -315,6 +315,230 @@ const deletePartItem = authMiddleware
     return { success: true, item }
   })
 
+/** Searchable sub-tool list for repair invoice picker (includes zero-qty when in includePartItemIds). */
+const getPartItemsForPicker = authMiddleware
+  .input(z.object({
+    search: z.string().trim().min(1).optional(),
+    /** Always include these ids even if quantity is 0 (edit mode). */
+    includePartItemIds: z.array(z.coerce.number().int().min(1)).max(50).optional(),
+    limit: z.coerce.number().int().min(1).max(100).default(30),
+  }))
+  .handler(async ({ input }) => {
+    const includeIds = input.includePartItemIds?.filter(Boolean) ?? []
+    const searchTerm = input.search?.trim()
+
+    const availableCondition = sql`${partItems.quantity} > 0`
+    const includeCondition = includeIds.length
+      ? inArray(partItems.id, includeIds)
+      : undefined
+
+    const stockCondition = includeCondition
+      ? or(availableCondition, includeCondition)
+      : availableCondition
+
+    const searchCondition = searchTerm
+      ? or(
+          like(parts.name, `%${searchTerm}%`),
+          like(partItems.serial, `%${searchTerm}%`),
+        )
+      : undefined
+
+    const whereClause = searchCondition
+      ? and(stockCondition, searchCondition)
+      : stockCondition
+
+    const rows = await db
+      .select({
+        id: partItems.id,
+        partId: partItems.partId,
+        partName: parts.name,
+        serial: partItems.serial,
+        sellPrice: partItems.sellPrice,
+        cost: partItems.cost,
+        availableQty: partItems.quantity,
+      })
+      .from(partItems)
+      .innerJoin(parts, eq(partItems.partId, parts.id))
+      .where(whereClause)
+      .orderBy(desc(partItems.id))
+      .limit(input.limit)
+
+    return {
+      success: true,
+      items: rows.map(r => ({
+        ...r,
+        partLabel: r.serial ? `${r.partName} — ${r.serial}` : r.partName,
+      })),
+    }
+  })
+
+const getUsageAnalytics = authMiddleware
+  .input(z.object({
+    fromDate: z.coerce.date().optional(),
+    toDate: z.coerce.date().optional(),
+    userId: z.coerce.number().int().min(1).optional(),
+    partId: z.coerce.number().int().min(1).optional(),
+    recentLimit: z.coerce.number().int().min(1).max(100).default(50),
+  }))
+  .handler(async ({ input }) => {
+    const conditions: ReturnType<typeof eq>[] = []
+    if (input.fromDate)
+      conditions.push(gte(invoicePartUsages.createdAt, input.fromDate))
+    if (input.toDate)
+      conditions.push(lte(invoicePartUsages.createdAt, input.toDate))
+    if (input.userId)
+      conditions.push(eq(invoicePartUsages.usedByUserId, input.userId))
+    if (input.partId)
+      conditions.push(eq(partItems.partId, input.partId))
+
+    const whereClause = conditions.length ? and(...conditions) : undefined
+
+    const lines = await db
+      .select({
+        id: invoicePartUsages.id,
+        invoiceId: invoicePartUsages.invoiceId,
+        quantity: invoicePartUsages.quantity,
+        unitPrice: invoicePartUsages.unitPrice,
+        totalPrice: invoicePartUsages.totalPrice,
+        createdAt: invoicePartUsages.createdAt,
+        usedByUserId: invoicePartUsages.usedByUserId,
+        userName: users.name,
+        partItemId: invoicePartUsages.partItemId,
+        serial: partItems.serial,
+        cost: partItems.cost,
+        partId: partItems.partId,
+        partName: parts.name,
+      })
+      .from(invoicePartUsages)
+      .innerJoin(partItems, eq(invoicePartUsages.partItemId, partItems.id))
+      .innerJoin(parts, eq(partItems.partId, parts.id))
+      .leftJoin(users, eq(invoicePartUsages.usedByUserId, users.id))
+      .where(whereClause)
+      .orderBy(desc(invoicePartUsages.createdAt))
+
+    let usagesCount = 0
+    let qtySum = 0
+    let buyCostSum = 0
+    let sellRevenueSum = 0
+
+    const byUserMap = new Map<number | null, {
+      userId: number | null
+      userName: string
+      usagesCount: number
+      qtySum: number
+      buyCostSum: number
+      sellRevenueSum: number
+    }>()
+
+    const byPartMap = new Map<string, {
+      partId: number
+      partItemId: number
+      partName: string
+      serial: string | null
+      usagesCount: number
+      qtySum: number
+      buyCostSum: number
+      sellRevenueSum: number
+    }>()
+
+    for (const line of lines) {
+      const qty = line.quantity ?? 0
+      const sellTotal = line.totalPrice ?? 0
+      const buyTotal = (line.cost ?? 0) * qty
+
+      usagesCount += 1
+      qtySum += qty
+      buyCostSum += buyTotal
+      sellRevenueSum += sellTotal
+
+      const userKey = line.usedByUserId ?? null
+      const userRow = byUserMap.get(userKey) ?? {
+        userId: userKey,
+        userName: line.userName ?? 'نامشخص',
+        usagesCount: 0,
+        qtySum: 0,
+        buyCostSum: 0,
+        sellRevenueSum: 0,
+      }
+      userRow.usagesCount += 1
+      userRow.qtySum += qty
+      userRow.buyCostSum += buyTotal
+      userRow.sellRevenueSum += sellTotal
+      byUserMap.set(userKey, userRow)
+
+      const partKey = `${line.partItemId}`
+      const partRow = byPartMap.get(partKey) ?? {
+        partId: line.partId,
+        partItemId: line.partItemId,
+        partName: line.partName,
+        serial: line.serial,
+        usagesCount: 0,
+        qtySum: 0,
+        buyCostSum: 0,
+        sellRevenueSum: 0,
+      }
+      partRow.usagesCount += 1
+      partRow.qtySum += qty
+      partRow.buyCostSum += buyTotal
+      partRow.sellRevenueSum += sellTotal
+      byPartMap.set(partKey, partRow)
+    }
+
+    const margin = sellRevenueSum - buyCostSum
+
+    const byUser = Array.from(byUserMap.values())
+      .map(r => ({ ...r, margin: r.sellRevenueSum - r.buyCostSum }))
+      .sort((a, b) => b.qtySum - a.qtySum)
+
+    const byPart = Array.from(byPartMap.values())
+      .map(r => ({ ...r, margin: r.sellRevenueSum - r.buyCostSum }))
+      .sort((a, b) => b.qtySum - a.qtySum)
+
+    const recent = lines.slice(0, input.recentLimit).map(line => ({
+      id: line.id,
+      invoiceId: line.invoiceId,
+      userId: line.usedByUserId,
+      userName: line.userName ?? 'نامشخص',
+      partId: line.partId,
+      partName: line.partName,
+      serial: line.serial,
+      quantity: line.quantity,
+      unitPrice: line.unitPrice,
+      totalPrice: line.totalPrice,
+      buyCost: (line.cost ?? 0) * (line.quantity ?? 0),
+      createdAt: line.createdAt,
+    }))
+
+    const [filterUsers, filterParts] = await Promise.all([
+      db
+        .select({ id: users.id, name: users.name })
+        .from(users)
+        .orderBy(users.name),
+      db
+        .select({ id: parts.id, name: parts.name })
+        .from(parts)
+        .orderBy(parts.name),
+    ])
+
+    return {
+      success: true,
+      kpis: {
+        usagesCount,
+        qtySum,
+        buyCostSum,
+        sellRevenueSum,
+        margin,
+      },
+      byUser,
+      byPart,
+      recent,
+      filterOptions: {
+        users: filterUsers,
+        parts: filterParts,
+      },
+    }
+  })
+
 export default {
   getParts,
   getPart,
@@ -323,4 +547,6 @@ export default {
   getPartItems,
   createOrUpdatePartItem,
   deletePartItem,
+  getPartItemsForPicker,
+  getUsageAnalytics,
 }

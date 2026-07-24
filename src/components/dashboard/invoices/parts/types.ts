@@ -20,6 +20,14 @@ export interface RepairItemValue {
   price: number | null
 }
 
+export interface RepairToolItemValue {
+  partItemId: number | null
+  partLabel?: string | null
+  serial?: string | null
+  quantity: number | null
+  unitPrice: number | null
+}
+
 export interface TradeItemValue {
   productId: number | null
   qty: number | null
@@ -75,6 +83,7 @@ export interface InvoiceFormValues {
   description: string
   serviceItems: ServiceItemValue[]
   repairItems: RepairItemValue[]
+  repairToolItems: RepairToolItemValue[]
   sellItems: TradeItemValue[]
   buyItems: TradeItemValue[]
 }
@@ -97,6 +106,7 @@ export function mapDetailToValues(
     description: invoice?.description ?? '',
     serviceItems: [],
     repairItems: [],
+    repairToolItems: [],
     sellItems: baseType === 'sell' ? [{ productId: null, qty: 1, price: null, initialQty: null }] : [],
     buyItems: [],
   }
@@ -108,6 +118,23 @@ export function mapDetailToValues(
   const repairItems: RepairItemValue[] = []
   const sellItems: TradeItemValue[] = []
   const buyItems: TradeItemValue[] = []
+
+  const repairToolItems: RepairToolItemValue[] = (
+    (detail as { repairToolItems?: {
+      partItemId: number
+      quantity: number
+      unitPrice: number
+      serial?: string | null
+      partName?: string
+      partLabel?: string
+    }[] }).repairToolItems ?? []
+  ).map(t => ({
+    partItemId: t.partItemId,
+    quantity: t.quantity,
+    unitPrice: t.unitPrice,
+    serial: t.serial ?? null,
+    partLabel: t.partLabel ?? (t.serial ? `${t.partName} — ${t.serial}` : t.partName) ?? null,
+  }))
 
   for (const item of detail.items) {
     if (item.kind === 'service') {
@@ -173,6 +200,7 @@ export function mapDetailToValues(
     costAmount: detail.invoice != null ? (detail.invoice as { costAmount?: number | null }).costAmount ?? null : base.costAmount,
     serviceItems,
     repairItems,
+    repairToolItems,
     sellItems: sellItems.length ? sellItems : base.sellItems,
     buyItems,
   }

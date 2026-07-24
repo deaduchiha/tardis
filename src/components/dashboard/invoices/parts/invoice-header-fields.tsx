@@ -100,6 +100,7 @@ export function InvoiceHeaderFields({ banks, isSubmitting, isEdit, onSubmitInten
                           costAmount: (newType === 'sell' || newType === 'service' || newType === 'repair') ? values.costAmount : null,
                           serviceItems: newType === 'service' ? (values.serviceItems?.length ? values.serviceItems : [{ name: '', price: null }]) : [],
                           repairItems: newType === 'repair' ? (values.repairItems?.length ? values.repairItems : [{ name: '', description: '', price: null }]) : [],
+                          repairToolItems: newType === 'repair' ? (values.repairToolItems ?? []) : [],
                           sellItems: newType === 'sell' ? (values.sellItems?.length ? values.sellItems : [{ productId: null, qty: 1, price: null }]) : [],
                           buyItems: newType === 'buy' ? (values.buyItems?.length ? values.buyItems : [{ productId: null, qty: 1, price: null }]) : [],
                         })

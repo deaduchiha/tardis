@@ -134,6 +134,46 @@ export const productItems = sqliteTable('product_items', {
   updatedAt: integer({ mode: 'timestamp' }).notNull().$onUpdate(() => new Date()),
 })
 
+/** قطعات (parent tools) — sumPrice / itemCount computed in API from part_items. */
+export const parts = sqliteTable('parts', {
+  id: integer().primaryKey({ autoIncrement: true }),
+  name: text().notNull(),
+  createdAt: integer({ mode: 'timestamp' }).notNull().$default(() => new Date()),
+  updatedAt: integer({ mode: 'timestamp' }).notNull().$onUpdate(() => new Date()),
+})
+
+/** زیرقطعه‌ها — totalPrice = cost × qty (خرید), sellTotalPrice = sellPrice × qty (فروش). */
+export const partItems = sqliteTable('part_items', {
+  id: integer().primaryKey({ autoIncrement: true }),
+  partId: integer().notNull().references(() => parts.id, { onDelete: 'cascade' }),
+  serial: text().unique(),
+  /** قیمت خرید هر واحد */
+  cost: integer().notNull().default(0),
+  /** قیمت فروش هر واحد */
+  sellPrice: integer().notNull().default(0),
+  quantity: integer().notNull().default(1),
+  /** جمع خرید = cost × quantity */
+  totalPrice: integer().notNull().default(0),
+  /** جمع فروش = sellPrice × quantity */
+  sellTotalPrice: integer().notNull().default(0),
+  createdAt: integer({ mode: 'timestamp' }).notNull().$default(() => new Date()),
+  updatedAt: integer({ mode: 'timestamp' }).notNull().$onUpdate(() => new Date()),
+})
+
+/** قطعات مصرفی روی فاکتور تعمیر — unitPrice سفارشی؛ موجودی از quantity کم می‌شود. */
+export const invoicePartUsages = sqliteTable('invoice_part_usages', {
+  id: integer().primaryKey({ autoIncrement: true }),
+  invoiceId: integer().notNull().references(() => invoices.id, { onDelete: 'cascade' }),
+  partItemId: integer().notNull().references(() => partItems.id),
+  quantity: integer().notNull().default(1),
+  /** قیمت فروش واحد روی این فاکتور (قابل سفارشی‌سازی) */
+  unitPrice: integer().notNull().default(0),
+  totalPrice: integer().notNull().default(0),
+  usedByUserId: integer().references(() => users.id),
+  createdAt: integer({ mode: 'timestamp' }).notNull().$default(() => new Date()),
+  updatedAt: integer({ mode: 'timestamp' }).notNull().$onUpdate(() => new Date()),
+})
+
 // Relations definitions
 export const usersRelations = relations(users, () => ({}))
 
@@ -147,6 +187,7 @@ export const invoicesRelations = relations(invoices, ({ one, many }) => ({
     references: [banks.id],
   }),
   items: many(invoiceItems),
+  partUsages: many(invoicePartUsages),
 }))
 
 export const invoiceItemsRelations = relations(invoiceItems, ({ one }) => ({
@@ -175,40 +216,30 @@ export const productItemsRelations = relations(productItems, ({ one }) => ({
   }),
 }))
 
-/** قطعات (parent tools) — sumPrice / itemCount computed in API from part_items. */
-export const parts = sqliteTable('parts', {
-  id: integer().primaryKey({ autoIncrement: true }),
-  name: text().notNull(),
-  createdAt: integer({ mode: 'timestamp' }).notNull().$default(() => new Date()),
-  updatedAt: integer({ mode: 'timestamp' }).notNull().$onUpdate(() => new Date()),
-})
-
-/** زیرقطعه‌ها — totalPrice = cost × qty (خرید), sellTotalPrice = sellPrice × qty (فروش). */
-export const partItems = sqliteTable('part_items', {
-  id: integer().primaryKey({ autoIncrement: true }),
-  partId: integer().notNull().references(() => parts.id, { onDelete: 'cascade' }),
-  serial: text().unique(),
-  /** قیمت خرید هر واحد */
-  cost: integer().notNull().default(0),
-  /** قیمت فروش هر واحد */
-  sellPrice: integer().notNull().default(0),
-  quantity: integer().notNull().default(1),
-  /** جمع خرید = cost × quantity */
-  totalPrice: integer().notNull().default(0),
-  /** جمع فروش = sellPrice × quantity */
-  sellTotalPrice: integer().notNull().default(0),
-  createdAt: integer({ mode: 'timestamp' }).notNull().$default(() => new Date()),
-  updatedAt: integer({ mode: 'timestamp' }).notNull().$onUpdate(() => new Date()),
-})
-
 export const partsRelations = relations(parts, ({ many }) => ({
   items: many(partItems),
 }))
 
-export const partItemsRelations = relations(partItems, ({ one }) => ({
+export const partItemsRelations = relations(partItems, ({ one, many }) => ({
   part: one(parts, {
     fields: [partItems.partId],
     references: [parts.id],
+  }),
+  invoiceUsages: many(invoicePartUsages),
+}))
+
+export const invoicePartUsagesRelations = relations(invoicePartUsages, ({ one }) => ({
+  invoice: one(invoices, {
+    fields: [invoicePartUsages.invoiceId],
+    references: [invoices.id],
+  }),
+  partItem: one(partItems, {
+    fields: [invoicePartUsages.partItemId],
+    references: [partItems.id],
+  }),
+  usedByUser: one(users, {
+    fields: [invoicePartUsages.usedByUserId],
+    references: [users.id],
   }),
 }))
 
@@ -219,6 +250,7 @@ export type Product = typeof products.$inferSelect
 export type ProductItem = typeof productItems.$inferSelect
 export type Part = typeof parts.$inferSelect
 export type PartItem = typeof partItems.$inferSelect
+export type InvoicePartUsage = typeof invoicePartUsages.$inferSelect
 export type Bank = typeof banks.$inferSelect
 export type Invoice = typeof invoices.$inferSelect
 export type InvoiceItem = typeof invoiceItems.$inferSelect

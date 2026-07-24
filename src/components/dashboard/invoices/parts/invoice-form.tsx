@@ -125,6 +125,13 @@ export function InvoiceForm({ invoice, onSuccess }: InvoiceFormProps) {
           description: i.description.trim(),
           price: sanitizeNumber(i.price) ?? 0,
         }))
+      payload.repairToolItems = values.repairToolItems
+        .filter(i => i.partItemId != null && (i.quantity ?? 0) > 0)
+        .map(i => ({
+          partItemId: i.partItemId!,
+          quantity: sanitizeNumber(i.quantity) ?? 1,
+          unitPrice: sanitizeNumber(i.unitPrice) ?? 0,
+        }))
     }
     else if (values.type === 'sell') {
       payload.sellItems = values.sellItems

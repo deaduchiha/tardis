@@ -9,6 +9,7 @@ import InvoiceFormPage from './routes/dashboard/invoices/form-route'
 import InvoicesPage from './routes/dashboard/invoices/route'
 import DashboardLayout from './routes/dashboard/layout'
 import PartDetailPage from './routes/dashboard/parts/detail-route'
+import PartsAnalyticsPage from './routes/dashboard/parts/analytics-route'
 import PartsPage from './routes/dashboard/parts/route'
 import ProductDetailPage from './routes/dashboard/products/detail-route'
 import ProductsPage from './routes/dashboard/products/route'
@@ -72,6 +73,10 @@ export const router = createHashRouter([
       {
         path: '/dashboard/parts',
         Component: PartsPage,
+      },
+      {
+        path: '/dashboard/parts/analytics',
+        Component: PartsAnalyticsPage,
       },
       {
         path: '/dashboard/parts/:partId',

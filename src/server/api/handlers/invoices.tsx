@@ -5,7 +5,128 @@ import { formatCustomerName } from '@/lib/customer-name'
 import { authMiddleware } from '@/server/api/middleware'
 import { db } from '@/server/db'
 import { listQueryInputSchema, runListQuery } from '@/server/db/list-query'
-import { banks, customers, invoiceItems, invoices, productItems, products } from '@/server/db/schema'
+import {
+  banks,
+  customers,
+  invoiceItems,
+  invoicePartUsages,
+  invoices,
+  partItems,
+  parts,
+  productItems,
+  products,
+} from '@/server/db/schema'
+
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0]
+
+async function restoreInvoicePartUsages(tx: Tx, invoiceId: number) {
+  const usages = await tx
+    .select()
+    .from(invoicePartUsages)
+    .where(eq(invoicePartUsages.invoiceId, invoiceId))
+
+  for (const usage of usages) {
+    const item = await tx
+      .select()
+      .from(partItems)
+      .where(eq(partItems.id, usage.partItemId))
+      .get()
+
+    if (!item)
+      continue
+
+    const newQty = item.quantity + usage.quantity
+    await tx
+      .update(partItems)
+      .set({
+        quantity: newQty,
+        totalPrice: item.cost * newQty,
+        sellTotalPrice: item.sellPrice * newQty,
+      })
+      .where(eq(partItems.id, item.id))
+  }
+
+  if (usages.length) {
+    await tx
+      .delete(invoicePartUsages)
+      .where(eq(invoicePartUsages.invoiceId, invoiceId))
+  }
+}
+
+async function applyRepairToolItems(
+  tx: Tx,
+  invoiceId: number,
+  toolItems: { partItemId: number, quantity: number, unitPrice: number }[],
+  usedByUserId: number | null | undefined,
+) {
+  if (!toolItems.length)
+    return
+
+  const neededById = new Map<number, number>()
+  for (const item of toolItems) {
+    neededById.set(
+      item.partItemId,
+      (neededById.get(item.partItemId) ?? 0) + item.quantity,
+    )
+  }
+
+  const partItemIds = Array.from(neededById.keys())
+  const rows = await tx
+    .select({
+      id: partItems.id,
+      quantity: partItems.quantity,
+      cost: partItems.cost,
+      sellPrice: partItems.sellPrice,
+      serial: partItems.serial,
+      partName: parts.name,
+    })
+    .from(partItems)
+    .innerJoin(parts, eq(partItems.partId, parts.id))
+    .where(inArray(partItems.id, partItemIds))
+
+  const rowMap = new Map(rows.map(r => [r.id, r]))
+
+  for (const [partItemId, needed] of neededById) {
+    const row = rowMap.get(partItemId)
+    if (!row) {
+      throw new ORPCError('BAD_REQUEST', {
+        message: `زیرقطعه با شناسه ${partItemId} یافت نشد`,
+      })
+    }
+    if (needed > row.quantity) {
+      const label = row.serial
+        ? `${row.partName} (${row.serial})`
+        : row.partName
+      throw new ORPCError('BAD_REQUEST', {
+        message: `موجودی کافی برای «${label}» نیست (موجودی: ${row.quantity}، درخواستی: ${needed})`,
+      })
+    }
+  }
+
+  for (const [partItemId, needed] of neededById) {
+    const row = rowMap.get(partItemId)!
+    const newQty = row.quantity - needed
+    await tx
+      .update(partItems)
+      .set({
+        quantity: newQty,
+        totalPrice: row.cost * newQty,
+        sellTotalPrice: row.sellPrice * newQty,
+      })
+      .where(eq(partItems.id, partItemId))
+  }
+
+  await tx.insert(invoicePartUsages).values(
+    toolItems.map(item => ({
+      invoiceId,
+      partItemId: item.partItemId,
+      quantity: item.quantity,
+      unitPrice: item.unitPrice,
+      totalPrice: item.unitPrice * item.quantity,
+      usedByUserId: usedByUserId ?? null,
+    })),
+  )
+}
 
 const getInvoices = authMiddleware
   .input(listQueryInputSchema(invoices))
@@ -189,10 +310,40 @@ const getInvoice = authMiddleware
       })
     }
 
+    const usageRows = await db
+      .select({
+        id: invoicePartUsages.id,
+        partItemId: invoicePartUsages.partItemId,
+        quantity: invoicePartUsages.quantity,
+        unitPrice: invoicePartUsages.unitPrice,
+        totalPrice: invoicePartUsages.totalPrice,
+        usedByUserId: invoicePartUsages.usedByUserId,
+        serial: partItems.serial,
+        partId: partItems.partId,
+        partName: parts.name,
+      })
+      .from(invoicePartUsages)
+      .innerJoin(partItems, eq(invoicePartUsages.partItemId, partItems.id))
+      .innerJoin(parts, eq(partItems.partId, parts.id))
+      .where(eq(invoicePartUsages.invoiceId, invoice.id))
+
+    const repairToolItems = usageRows.map(row => ({
+      partItemId: row.partItemId,
+      quantity: row.quantity,
+      unitPrice: row.unitPrice,
+      totalPrice: row.totalPrice,
+      usedByUserId: row.usedByUserId,
+      serial: row.serial,
+      partId: row.partId,
+      partName: row.partName,
+      partLabel: row.serial ? `${row.partName} — ${row.serial}` : row.partName,
+    }))
+
     return {
       success: true,
       invoice: { ...invoice, customer },
       items: itemsWithUnit,
+      repairToolItems,
     }
   })
 
@@ -205,6 +356,12 @@ const repairItemSchema = z.object({
   name: z.string().trim().min(1),
   description: z.string().trim().min(1),
   price: z.coerce.number().int().min(0),
+})
+
+const repairToolItemSchema = z.object({
+  partItemId: z.coerce.number().int().min(1),
+  quantity: z.coerce.number().int().min(1),
+  unitPrice: z.coerce.number().int().min(0),
 })
 
 const sellItemSchema = z.object({
@@ -249,13 +406,15 @@ const createOrUpdateInvoiceInput = z.object({
   status: z.enum(['draft', 'paid', 'canceled']).optional(),
   serviceItems: z.array(serviceItemSchema).optional(),
   repairItems: z.array(repairItemSchema).optional(),
+  /** قطعات مصرفی — فقط برای فاکتور تعمیر */
+  repairToolItems: z.array(repairToolItemSchema).optional(),
   sellItems: z.array(sellItemSchema).optional(),
   buyItems: z.array(buyItemSchema).optional(),
 })
 
 const createOrUpdateInvoice = authMiddleware
   .input(createOrUpdateInvoiceInput)
-  .handler(async ({ input }) => {
+  .handler(async ({ input, context }) => {
     return db.transaction(async (tx) => {
       const isUpdate = !!input.id
 
@@ -271,6 +430,9 @@ const createOrUpdateInvoice = authMiddleware
         if (!originalInvoice) {
           throw new ORPCError('NOT_FOUND', { message: 'Invoice not found' })
         }
+
+        // Restore part stock from previous repair tool usages before applying the new set
+        await restoreInvoicePartUsages(tx, input.id)
       }
 
       if (!input.bankId) {
@@ -280,6 +442,7 @@ const createOrUpdateInvoice = authMiddleware
       // Prepare items based on type
       const serviceItems = input.serviceItems ?? []
       const repairItems = input.repairItems ?? []
+      const repairToolItems = input.type === 'repair' ? (input.repairToolItems ?? []) : []
       const sellItems = input.sellItems ?? []
       const buyItems = input.buyItems ?? []
 
@@ -686,6 +849,16 @@ const createOrUpdateInvoice = authMiddleware
         }
       }
 
+      // Repair tool usages: deduct stock and persist lines (previous usages already restored on update)
+      if (repairToolItems.length) {
+        await applyRepairToolItems(
+          tx,
+          invoiceId,
+          repairToolItems,
+          context.user?.id,
+        )
+      }
+
       // Update product stock based on sell / buy (on create: apply new; on update: reverse original then apply new = delta only)
       if (sellItems.length || buyItems.length || originalSellMap.size > 0 || originalBuyMap.size > 0) {
         const stockChanges = new Map<number, number>()
@@ -866,6 +1039,9 @@ const cancelInvoice = authMiddleware
       if (!invoice) {
         throw new ORPCError('NOT_FOUND', { message: 'Invoice not found' })
       }
+
+      // Restore part stock from repair tool usages, then delete usage rows
+      await restoreInvoicePartUsages(tx, input.id)
 
       const items = await tx
         .select()

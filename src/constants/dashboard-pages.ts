@@ -80,6 +80,12 @@ export const DASHBOARD_SECTIONS: DashboardSection[] = [
             label: 'لیست قطعات',
             permission: 'page:parts',
           },
+          {
+            path: '/dashboard/parts/analytics',
+            Icon: BarChart3,
+            label: 'تحلیل مصرف',
+            permission: 'page:parts',
+          },
         ],
       },
       {

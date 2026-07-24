@@ -182,6 +182,7 @@ export function InvoiceDetailView({ invoiceId }: { invoiceId: number }) {
   const banks = banksData?.data ?? []
   const inv = data?.invoice
   const items = data?.items ?? []
+  const repairToolItems = data?.repairToolItems ?? []
   const bank = inv?.bankId != null ? banks.find(b => b.id === inv.bankId) : undefined
 
   const printMutation = useMutation({
@@ -446,6 +447,50 @@ export function InvoiceDetailView({ invoiceId }: { invoiceId: number }) {
           </Table>
         </CardContent>
       </Card>
+
+      {inv.type === 'repair' && repairToolItems.length > 0 && (
+        <Card className={sectionCardClass}>
+          <CardHeader>
+            <div className="flex items-center justify-between gap-2">
+              <CardTitle className="text-base">قطعات مصرفی</CardTitle>
+              <span className="rounded-full border border-border/60 bg-muted/30 px-2.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                {repairToolItems.length}
+                {' '}
+                ردیف
+              </span>
+            </div>
+          </CardHeader>
+          <CardContent className="p-0 sm:p-0">
+            <Table className="border" dir="rtl">
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="text-right">قطعه / سریال</TableHead>
+                  <TableHead className="w-20 text-center">تعداد</TableHead>
+                  <TableHead className="w-28 text-left">قیمت واحد</TableHead>
+                  <TableHead className="w-28 text-left">جمع ردیف</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {repairToolItems.map(tool => (
+                  <TableRow key={`${tool.partItemId}-${tool.quantity}-${tool.unitPrice}`}>
+                    <TableCell className="text-right">
+                      <p className="font-medium">{tool.partLabel ?? tool.partName}</p>
+                      {tool.serial && (
+                        <p className="font-arad-en text-[11px] text-muted-foreground">{tool.serial}</p>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-center">{tool.quantity}</TableCell>
+                    <TableCell className="text-left text-xs">{formatCurrency(tool.unitPrice)}</TableCell>
+                    <TableCell className="text-left text-xs font-medium">
+                      {formatCurrency(tool.totalPrice ?? tool.quantity * tool.unitPrice)}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      )}
     </div>
   )
 }

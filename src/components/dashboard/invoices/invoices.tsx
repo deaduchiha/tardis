@@ -311,6 +311,11 @@ function Invoices() {
       const now = new Date()
 
       const invoice = detail.invoice as { costAmount?: number | null }
+      const repairToolItems = (detail.repairToolItems ?? []).map(t => ({
+        partItemId: t.partItemId,
+        quantity: t.quantity,
+        unitPrice: t.unitPrice,
+      }))
       await api.invoices.createOrUpdateInvoice({
         id: detail.invoice.id,
         type: detail.invoice.type as any,
@@ -325,6 +330,7 @@ function Invoices() {
         costAmount: (detail.invoice.type === 'sell' || detail.invoice.type === 'service' || detail.invoice.type === 'repair') ? (invoice.costAmount ?? undefined) : undefined,
         serviceItems: serviceItems.length ? serviceItems : undefined,
         repairItems: repairItems.length ? repairItems : undefined,
+        repairToolItems: repairToolItems.length ? repairToolItems : undefined,
         sellItems: sellItems.length ? sellItems : undefined,
         buyItems: buyItems.length ? buyItems : undefined,
       })

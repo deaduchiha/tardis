@@ -1,6 +1,6 @@
 import type { Role } from '@/constants/permissions'
 import { ORPCError } from '@orpc/server'
-import { asc, eq, getTableColumns } from 'drizzle-orm'
+import { and, asc, count, eq, getTableColumns, ne } from 'drizzle-orm'
 import z from 'zod'
 import { assignableRoles, ROLES } from '@/constants/permissions'
 import { authMiddleware, requirePermission } from '@/server/api/middleware'
@@ -122,6 +122,147 @@ const createAccountant = requirePermission('api:users:write')
     }
   })
 
+const updateUser = requirePermission('api:users:write')
+  .input(z.object({
+    id: z.number().int().positive(),
+    name: z.string().min(1),
+    username: z.string().min(1),
+    phoneNumber: z.string().min(1),
+    role: z.enum(ROLES),
+    password: z.string().min(8).optional(),
+  }))
+  .handler(async ({ input, context }) => {
+    const actorRole = context.user?.role as Role | undefined
+    const allowed = assignableRoles(actorRole)
+
+    const existing = await db
+      .select()
+      .from(users)
+      .where(eq(users.id, input.id))
+      .get()
+
+    if (!existing) {
+      throw new ORPCError('NOT_FOUND', {
+        message: 'کاربر یافت نشد',
+      })
+    }
+
+    if (!allowed.includes(existing.role as Role)) {
+      throw new ORPCError('FORBIDDEN', {
+        message: 'شما مجاز به ویرایش این کاربر نیستید',
+      })
+    }
+
+    if (!allowed.includes(input.role)) {
+      throw new ORPCError('FORBIDDEN', {
+        message: 'شما مجاز به اختصاص این نقش نیستید',
+      })
+    }
+
+    const usernameTaken = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(and(
+        eq(users.username, input.username.trim()),
+        ne(users.id, input.id),
+      ))
+      .get()
+
+    if (usernameTaken) {
+      throw new ORPCError('BAD_REQUEST', {
+        message: 'این نام کاربری قبلاً ثبت شده است',
+      })
+    }
+
+    const patch: {
+      name: string
+      username: string
+      phoneNumber: string
+      role: Role
+      password?: string
+    } = {
+      name: input.name.trim(),
+      username: input.username.trim(),
+      phoneNumber: input.phoneNumber.trim(),
+      role: input.role,
+    }
+
+    if (input.password)
+      patch.password = input.password
+
+    await db
+      .update(users)
+      .set(patch)
+      .where(eq(users.id, input.id))
+      .run()
+
+    const updated = await db
+      .select(userPublicColumns)
+      .from(users)
+      .where(eq(users.id, input.id))
+      .get()
+
+    return {
+      success: true,
+      user: updated,
+    }
+  })
+
+const deleteUser = requirePermission('api:users:write')
+  .input(z.object({
+    id: z.number().int().positive(),
+  }))
+  .handler(async ({ input, context }) => {
+    const actorId = context.user?.id
+    const actorRole = context.user?.role as Role | undefined
+    const allowed = assignableRoles(actorRole)
+
+    if (actorId != null && input.id === actorId) {
+      throw new ORPCError('BAD_REQUEST', {
+        message: 'نمی‌توانید حساب خودتان را حذف کنید',
+      })
+    }
+
+    const existing = await db
+      .select()
+      .from(users)
+      .where(eq(users.id, input.id))
+      .get()
+
+    if (!existing) {
+      throw new ORPCError('NOT_FOUND', {
+        message: 'کاربر یافت نشد',
+      })
+    }
+
+    if (!allowed.includes(existing.role as Role)) {
+      throw new ORPCError('FORBIDDEN', {
+        message: 'شما مجاز به حذف این کاربر نیستید',
+      })
+    }
+
+    if (existing.role === 'sudo') {
+      const sudoRow = await db
+        .select({ value: count() })
+        .from(users)
+        .where(eq(users.role, 'sudo'))
+        .get()
+
+      if ((sudoRow?.value ?? 0) <= 1) {
+        throw new ORPCError('BAD_REQUEST', {
+          message: 'حداقل یک مدیر سیستم باید باقی بماند',
+        })
+      }
+    }
+
+    await db
+      .delete(users)
+      .where(eq(users.id, input.id))
+      .run()
+
+    return { success: true }
+  })
+
 const updatePassword = requirePermission('api:users:password')
   .input(z.object({
     currentPassword: z.string().min(1),
@@ -167,5 +308,7 @@ export default {
   me,
   listUsers,
   createAccountant,
+  updateUser,
+  deleteUser,
   updatePassword,
 }

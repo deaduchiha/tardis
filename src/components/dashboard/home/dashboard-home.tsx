@@ -24,7 +24,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { DASHBOARD_SECTIONS } from '@/constants/dashboard-pages'
+import { flattenDashboardPages } from '@/constants/dashboard-pages'
 import { getRoleLabel, hasPermission, isRole } from '@/constants/permissions'
 import { useBranding } from '@/hooks/use-branding'
 import { cn } from '@/lib/utils'
@@ -151,8 +151,7 @@ export function DashboardHome() {
     minute: '2-digit',
   })
 
-  const quickLinks = DASHBOARD_SECTIONS
-    .flatMap(section => section.items)
+  const quickLinks = flattenDashboardPages()
     .filter(page => page.path !== '/dashboard' && hasPermission(role, page.permission))
 
   const { data: todayInvoicesData, isLoading: todayLoading } = useQuery(

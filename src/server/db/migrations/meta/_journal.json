@@ -85,6 +85,13 @@
       "when": 1785600000000,
       "tag": "0011_customers_first_last_name",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1784911816923,
+      "tag": "0012_users_technician_role",
+      "breakpoints": true
     }
   ]
 }

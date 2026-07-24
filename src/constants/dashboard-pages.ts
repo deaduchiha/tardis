@@ -1,27 +1,43 @@
-import type { RemixiconComponentType } from '@remixicon/react'
+import type { LucideIcon } from 'lucide-react'
 import type { Permission } from '@/constants/permissions'
 import {
-  RiBankLine,
-  RiBillLine,
-  RiBox3Line,
-  RiHome9Line,
-  RiLineChartLine,
-  RiSettings2Fill,
-  RiUser3Fill,
-} from '@remixicon/react'
+  BarChart3,
+  Box,
+  FileText,
+  Home,
+  Landmark,
+  List,
+  Settings2,
+  Users,
+  Wrench,
+} from 'lucide-react'
 
 export interface DashboardPage {
   path: string
-  Icon: RemixiconComponentType
+  Icon: LucideIcon
   label: string
   detailLabel?: string
   permission: Permission
 }
 
+/** Sidebar parent with nested leaf pages (always expanded). */
+export interface DashboardNavGroup {
+  id: string
+  label: string
+  Icon: LucideIcon
+  children: DashboardPage[]
+}
+
+export type DashboardNavItem = DashboardPage | DashboardNavGroup
+
+export function isDashboardNavGroup(item: DashboardNavItem): item is DashboardNavGroup {
+  return 'children' in item
+}
+
 interface DashboardSection {
   id: 'pages' | 'humans' | 'glasses' | 'settings'
   label: string
-  items: DashboardPage[]
+  items: DashboardNavItem[]
 }
 
 export const DASHBOARD_SECTIONS: DashboardSection[] = [
@@ -31,46 +47,68 @@ export const DASHBOARD_SECTIONS: DashboardSection[] = [
     items: [
       {
         path: '/dashboard',
-        Icon: RiHome9Line,
+        Icon: Home,
         label: 'خانه',
         permission: 'page:home',
       },
       {
         path: '/dashboard/customers',
-        Icon: RiUser3Fill,
+        Icon: Users,
         label: 'مشتریان',
         permission: 'page:customers',
       },
       {
         path: '/dashboard/invoices',
-        Icon: RiBillLine,
+        Icon: FileText,
         label: 'فاکتورها',
         permission: 'page:invoices',
       },
       {
         path: '/dashboard/products',
-        Icon: RiBox3Line,
+        Icon: Box,
         label: 'محصولات',
         permission: 'page:products',
       },
       {
+        id: 'parts',
+        label: 'قطعات',
+        Icon: Wrench,
+        children: [
+          {
+            path: '/dashboard/parts',
+            Icon: List,
+            label: 'لیست قطعات',
+            permission: 'page:parts',
+          },
+        ],
+      },
+      {
         path: '/dashboard/analytics',
-        Icon: RiLineChartLine,
+        Icon: BarChart3,
         label: 'تحلیل‌ها',
         permission: 'page:analytics',
       },
       {
         path: '/dashboard/banks',
-        Icon: RiBankLine,
+        Icon: Landmark,
         label: 'حساب‌های بانکی',
         permission: 'page:banks',
       },
       {
         path: '/dashboard/settings',
-        Icon: RiSettings2Fill,
+        Icon: Settings2,
         label: 'تنظیمات',
         permission: 'page:settings',
       },
     ],
   },
 ]
+
+/** Flat list of leaf pages (for home shortcuts, etc.). */
+export function flattenDashboardPages(sections = DASHBOARD_SECTIONS): DashboardPage[] {
+  return sections.flatMap(section =>
+    section.items.flatMap(item =>
+      isDashboardNavGroup(item) ? item.children : [item],
+    ),
+  )
+}

@@ -1,4 +1,4 @@
-import { RiLogoutBoxLine } from '@remixicon/react'
+import { LogOut } from 'lucide-react'
 import { useNavigate } from 'react-router'
 import {
   Dialog,
@@ -21,9 +21,9 @@ function Logout() {
       <DialogTrigger asChild>
         <Button
           variant="destructive"
-          className="text-xs w-full"
+          className="w-full text-xs"
         >
-          <RiLogoutBoxLine />
+          <LogOut />
           <span>خروج از حساب کاربری</span>
         </Button>
       </DialogTrigger>

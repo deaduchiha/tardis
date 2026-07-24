@@ -1,16 +1,17 @@
-export const ROLES = ['sudo', 'admin', 'accountant'] as const
+export const ROLES = ['sudo', 'admin', 'accountant', 'technician'] as const
 export type Role = (typeof ROLES)[number]
 
 export const PERMISSIONS = {
-  'page:home': ['sudo', 'admin', 'accountant'],
+  'page:home': ['sudo', 'admin', 'accountant', 'technician'],
   'page:customers': ['sudo', 'admin', 'accountant'],
   'page:invoices': ['sudo', 'admin', 'accountant'],
   'page:products': ['sudo', 'admin', 'accountant'],
+  'page:parts': ['sudo', 'admin', 'accountant', 'technician'],
   'page:analytics': ['sudo', 'admin'],
   'page:banks': ['sudo', 'admin'],
   'page:settings': ['sudo', 'admin', 'accountant'],
   'api:analytics': ['sudo', 'admin'],
-  /** Bank list/detail — needed by invoice forms for accountants */
+  /** Bank list/detail — needed by invoice forms for accountants/technicians */
   'api:banks:read': ['sudo', 'admin', 'accountant'],
   'api:banks:write': ['sudo', 'admin'],
   'api:currencies': ['sudo', 'admin'],
@@ -39,6 +40,7 @@ export const PATH_PERMISSIONS: ReadonlyArray<{
   { path: '/dashboard/customers', permission: 'page:customers' },
   { path: '/dashboard/invoices', permission: 'page:invoices' },
   { path: '/dashboard/products', permission: 'page:products' },
+  { path: '/dashboard/parts', permission: 'page:parts' },
   { path: '/dashboard', permission: 'page:home' },
 ]
 
@@ -53,6 +55,8 @@ export function getRoleLabel(role: string | null | undefined): string {
     return 'ادمین'
   if (role === 'accountant')
     return 'حسابدار'
+  if (role === 'technician')
+    return 'تکنسین'
   return role ?? 'کاربر'
 }
 
@@ -68,9 +72,9 @@ export function hasPermission(
 /** Roles the actor is allowed to assign when creating users. */
 export function assignableRoles(actorRole: Role | null | undefined): Role[] {
   if (actorRole === 'sudo')
-    return ['sudo', 'admin', 'accountant']
+    return ['sudo', 'admin', 'accountant', 'technician']
   if (actorRole === 'admin')
-    return ['admin', 'accountant']
+    return ['admin', 'accountant', 'technician']
   return []
 }
 

@@ -9,6 +9,7 @@ import {
   SidebarProvider,
   SidebarTrigger,
 } from '@/components/ui/sidebar'
+import { TooltipProvider } from '@/components/ui/tooltip'
 import { useBranding } from '@/hooks/use-branding'
 import { userContext } from '@/middlewares/auth-middleware'
 
@@ -27,21 +28,23 @@ function DashboardLayout() {
   }, [displayName, logoSrc])
 
   return (
-    <>
+    <TooltipProvider>
       <SidebarProvider>
         <AppSidebar />
         <SidebarInset>
-          <header className="flex h-10 sticky top-0 z-10 bg-background shrink-0 items-center border-b gap-2 px-2">
-            <SidebarTrigger className="[-webkit-app-region:no-drag]" />
-            <Separator
-              orientation="vertical"
-              className="data-[orientation=vertical]:h-full"
-            />
-            <h1 className="text-sm">
-              داشبورد مدیریتی
-              {' '}
-              {displayName}
-            </h1>
+          <header className="flex h-16 shrink-0 items-center gap-2 border-b px-4 transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12 sticky top-0 z-10 bg-background">
+            <div className="flex items-center gap-2">
+              <SidebarTrigger className="-me-1 [-webkit-app-region:no-drag]" />
+              <Separator
+                orientation="vertical"
+                className="me-2 data-[orientation=vertical]:h-4"
+              />
+              <h1 className="text-sm">
+                داشبورد مدیریتی
+                {' '}
+                {displayName}
+              </h1>
+            </div>
           </header>
 
           <ConnectionBanner />
@@ -52,7 +55,7 @@ function DashboardLayout() {
 
         </SidebarInset>
       </SidebarProvider>
-    </>
+    </TooltipProvider>
   )
 }
 

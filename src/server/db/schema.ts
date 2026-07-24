@@ -175,11 +175,50 @@ export const productItemsRelations = relations(productItems, ({ one }) => ({
   }),
 }))
 
+/** قطعات (parent tools) — sumPrice / itemCount computed in API from part_items. */
+export const parts = sqliteTable('parts', {
+  id: integer().primaryKey({ autoIncrement: true }),
+  name: text().notNull(),
+  createdAt: integer({ mode: 'timestamp' }).notNull().$default(() => new Date()),
+  updatedAt: integer({ mode: 'timestamp' }).notNull().$onUpdate(() => new Date()),
+})
+
+/** زیرقطعه‌ها — totalPrice = cost × qty (خرید), sellTotalPrice = sellPrice × qty (فروش). */
+export const partItems = sqliteTable('part_items', {
+  id: integer().primaryKey({ autoIncrement: true }),
+  partId: integer().notNull().references(() => parts.id, { onDelete: 'cascade' }),
+  serial: text().unique(),
+  /** قیمت خرید هر واحد */
+  cost: integer().notNull().default(0),
+  /** قیمت فروش هر واحد */
+  sellPrice: integer().notNull().default(0),
+  quantity: integer().notNull().default(1),
+  /** جمع خرید = cost × quantity */
+  totalPrice: integer().notNull().default(0),
+  /** جمع فروش = sellPrice × quantity */
+  sellTotalPrice: integer().notNull().default(0),
+  createdAt: integer({ mode: 'timestamp' }).notNull().$default(() => new Date()),
+  updatedAt: integer({ mode: 'timestamp' }).notNull().$onUpdate(() => new Date()),
+})
+
+export const partsRelations = relations(parts, ({ many }) => ({
+  items: many(partItems),
+}))
+
+export const partItemsRelations = relations(partItems, ({ one }) => ({
+  part: one(parts, {
+    fields: [partItems.partId],
+    references: [parts.id],
+  }),
+}))
+
 export type User = typeof users.$inferSelect
 export type Customer = typeof customers.$inferSelect
 export type Currency = typeof currencies.$inferSelect
 export type Product = typeof products.$inferSelect
 export type ProductItem = typeof productItems.$inferSelect
+export type Part = typeof parts.$inferSelect
+export type PartItem = typeof partItems.$inferSelect
 export type Bank = typeof banks.$inferSelect
 export type Invoice = typeof invoices.$inferSelect
 export type InvoiceItem = typeof invoiceItems.$inferSelect

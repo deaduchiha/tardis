@@ -10,10 +10,13 @@ export const PERMISSIONS = {
   'page:repair-requests': ['sudo', 'admin', 'accountant', 'technician'],
   /** ثبت درخواست تعمیر — فقط تکنسین */
   'page:repair-requests:create': ['technician'],
+  /** مانیتور فعالیت تکنسین و مصرف قطعات — ادمین */
+  'page:technician-monitor': ['sudo', 'admin'],
   'page:analytics': ['sudo', 'admin'],
   'page:banks': ['sudo', 'admin'],
   'page:settings': ['sudo', 'admin', 'accountant'],
   'api:analytics': ['sudo', 'admin'],
+  'api:technician-monitor': ['sudo', 'admin'],
   /** Bank list/detail — needed by invoice / repair-request forms */
   'api:banks:read': ['sudo', 'admin', 'accountant', 'technician'],
   'api:banks:write': ['sudo', 'admin'],
@@ -40,6 +43,7 @@ export const PATH_PERMISSIONS: ReadonlyArray<{
   permission: Permission
 }> = [
   { path: '/dashboard/analytics', permission: 'page:analytics' },
+  { path: '/dashboard/technicians', permission: 'page:technician-monitor' },
   { path: '/dashboard/banks', permission: 'page:banks' },
   { path: '/dashboard/settings', permission: 'page:settings' },
   { path: '/dashboard/customers', permission: 'page:customers' },

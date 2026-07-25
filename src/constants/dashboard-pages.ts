@@ -1,6 +1,7 @@
 import type { LucideIcon } from 'lucide-react'
 import type { Permission } from '@/constants/permissions'
 import {
+  Activity,
   BarChart3,
   Box,
   ClipboardList,
@@ -80,6 +81,12 @@ export const DASHBOARD_SECTIONS: DashboardSection[] = [
             Icon: Wrench,
             label: 'ثبت درخواست',
             permission: 'page:repair-requests:create',
+          },
+          {
+            path: '/dashboard/technicians/monitor',
+            Icon: Activity,
+            label: 'مانیتور تکنسین',
+            permission: 'page:technician-monitor',
           },
         ],
       },

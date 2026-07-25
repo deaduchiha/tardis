@@ -30,7 +30,7 @@ function RepairToolLineTotal({ index }: { index: number }) {
   const unitPrice = useWatch({ name: `repairToolItems.${index}.unitPrice` as Path<InvoiceFormValues> })
   const total = (Number(qty) || 0) * (Number(unitPrice) || 0)
   return (
-    <span className="text-sm tabular-nums">
+    <span className="text-sm  s">
       {total.toLocaleString('fa-IR')}
     </span>
   )

@@ -18,6 +18,7 @@ import RepairRequestFormPage from './routes/dashboard/repair-requests/form-route
 import RepairRequestsPage from './routes/dashboard/repair-requests/route'
 import DashboardPage from './routes/dashboard/route'
 import Settings from './routes/dashboard/settings/route'
+import TechnicianMonitorPage from './routes/dashboard/technicians/monitor-route'
 import LoginPage from './routes/route'
 
 export const router = createHashRouter([
@@ -100,6 +101,10 @@ export const router = createHashRouter([
       {
         path: '/dashboard/repair-requests/:requestId',
         Component: RepairRequestDetailPage,
+      },
+      {
+        path: '/dashboard/technicians/monitor',
+        Component: TechnicianMonitorPage,
       },
       {
         path: '/dashboard/banks',

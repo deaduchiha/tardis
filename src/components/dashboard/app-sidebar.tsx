@@ -1,11 +1,19 @@
 import type { DashboardNavGroup, DashboardPage } from '@/constants/dashboard-pages'
 import type { AuthUser } from '@/server/utils/session'
+import { ChevronLeft } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { Link, useLocation, useRouteLoaderData } from 'react-router'
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '@/components/ui/collapsible'
 import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
   SidebarGroup,
+  SidebarGroupContent,
   SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
@@ -15,6 +23,7 @@ import {
   SidebarMenuSubButton,
   SidebarMenuSubItem,
   SidebarRail,
+  SidebarSeparator,
 } from '@/components/ui/sidebar'
 import {
   DASHBOARD_SECTIONS,
@@ -44,45 +53,22 @@ function isNavActive(pathname: string, path: string, siblingPaths: string[] = []
   return pathname === path || pathname.startsWith(`${path}/`)
 }
 
-function NavIcon({
-  icon: Icon,
-  active,
+function SidebarNavLink({
+  page,
+  siblingPaths = [],
 }: {
-  icon: DashboardPage['Icon']
-  active?: boolean
+  page: DashboardPage
+  siblingPaths?: string[]
 }) {
-  return (
-    <span
-      className={cn(
-        'flex size-8 shrink-0 items-center justify-center rounded-lg transition-colors',
-        active
-          ? 'bg-primary/15 text-primary'
-          : 'bg-sidebar-accent/50 text-sidebar-foreground/70',
-      )}
-    >
-      <Icon className="size-4" />
-    </span>
-  )
-}
-
-function SidebarNavLink({ page }: { page: DashboardPage }) {
   const { pathname } = useLocation()
-  const isActive = isNavActive(pathname, page.path)
+  const isActive = isNavActive(pathname, page.path, siblingPaths)
+  const Icon = page.Icon
 
   return (
     <SidebarMenuItem>
-      <SidebarMenuButton
-        asChild
-        isActive={isActive}
-        tooltip={page.label}
-        size="lg"
-        className={cn(
-          'rounded-xl px-2.5',
-          isActive && 'bg-sidebar-accent font-medium',
-        )}
-      >
+      <SidebarMenuButton asChild isActive={isActive} tooltip={page.label}>
         <Link to={page.path}>
-          <NavIcon icon={page.Icon} active={isActive} />
+          <Icon />
           <span>{page.label}</span>
         </Link>
       </SidebarMenuButton>
@@ -90,68 +76,78 @@ function SidebarNavLink({ page }: { page: DashboardPage }) {
   )
 }
 
-function SidebarNavGroup({ group }: { group: DashboardNavGroup }) {
+function SidebarNavGroupItem({ group }: { group: DashboardNavGroup }) {
   const { pathname } = useLocation()
   const siblingPaths = group.children.map(child => child.path)
   const childActive = group.children.some(child =>
     isNavActive(pathname, child.path, siblingPaths),
   )
+  const [open, setOpen] = useState(childActive)
+  const Icon = group.Icon
+
+  useEffect(() => {
+    if (childActive)
+      setOpen(true)
+  }, [childActive])
 
   return (
-    <SidebarMenuItem>
-      <SidebarMenuButton
-        size="lg"
-        tooltip={group.label}
-        isActive={childActive}
-        className="pointer-events-none rounded-xl px-2.5"
-      >
-        <NavIcon icon={group.Icon} active={childActive} />
-        <span>{group.label}</span>
-      </SidebarMenuButton>
-      <SidebarMenuSub className="me-0 ms-2 gap-1 border-s-0 pe-0 ps-2 py-1">
-        {group.children.map((page) => {
-          const isActive = isNavActive(pathname, page.path, siblingPaths)
-          return (
-            <SidebarMenuSubItem key={page.path}>
-              <SidebarMenuSubButton
-                asChild
-                isActive={isActive}
-                size="md"
-                className="h-9 rounded-lg px-2.5"
-              >
-                <Link to={page.path}>
-                  <NavIcon icon={page.Icon} active={isActive} />
-                  <span>{page.label}</span>
-                </Link>
-              </SidebarMenuSubButton>
-            </SidebarMenuSubItem>
-          )
-        })}
-      </SidebarMenuSub>
-    </SidebarMenuItem>
+    <Collapsible open={open} onOpenChange={setOpen} className="group/collapsible">
+      <SidebarMenuItem>
+        <CollapsibleTrigger asChild>
+          <SidebarMenuButton
+            tooltip={group.label}
+            isActive={childActive}
+          >
+            <Icon />
+            <span>{group.label}</span>
+            <ChevronLeft
+              className={cn(
+                'ms-auto size-4 transition-transform duration-200',
+                open && '-rotate-90',
+              )}
+            />
+          </SidebarMenuButton>
+        </CollapsibleTrigger>
+        <CollapsibleContent>
+          <SidebarMenuSub>
+            {group.children.map((page) => {
+              const isActive = isNavActive(pathname, page.path, siblingPaths)
+              const ChildIcon = page.Icon
+              return (
+                <SidebarMenuSubItem key={page.path}>
+                  <SidebarMenuSubButton asChild isActive={isActive}>
+                    <Link to={page.path}>
+                      <ChildIcon />
+                      <span>{page.label}</span>
+                    </Link>
+                  </SidebarMenuSubButton>
+                </SidebarMenuSubItem>
+              )
+            })}
+          </SidebarMenuSub>
+        </CollapsibleContent>
+      </SidebarMenuItem>
+    </Collapsible>
   )
 }
 
 function BrandHeader({ user }: { user: AuthUser | null }) {
   const { displayName, logoSrc } = useBranding()
-  const userLine = user
-    ? `${user.name} · ${getRoleLabel(user.role)}`
-    : 'کاربر'
+  const roleLabel = user && isRole(user.role) ? getRoleLabel(user.role) : null
 
   return (
-    <SidebarMenu>
-      <SidebarMenuItem>
-        <SidebarMenuButton size="lg" className="pointer-events-none">
-          <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
-            <img src={logoSrc} alt="" className="size-4 object-contain" aria-hidden />
-          </div>
-          <div className="grid flex-1 text-start text-sm leading-tight">
-            <span className="truncate font-semibold">{displayName}</span>
-            <span className="truncate text-xs">{userLine}</span>
-          </div>
-        </SidebarMenuButton>
-      </SidebarMenuItem>
-    </SidebarMenu>
+    <div className="flex items-center gap-3 px-2 py-1.5 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
+      <div className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
+        <img src={logoSrc} alt="" className="size-4 object-contain" aria-hidden />
+      </div>
+      <div className="grid min-w-0 flex-1 text-start leading-tight group-data-[collapsible=icon]:hidden">
+        <span className="truncate text-sm font-semibold">{displayName}</span>
+        <span className="truncate text-xs text-muted-foreground">
+          {user?.name ?? 'کاربر'}
+          {roleLabel ? ` · ${roleLabel}` : ''}
+        </span>
+      </div>
+    </div>
   )
 }
 
@@ -173,6 +169,9 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
           )
           if (children.length === 0)
             return null
+          // Single visible child → promote to a flat link (less nesting noise)
+          if (children.length === 1)
+            return children[0]!
           return { ...item, children }
         })
         .filter((item): item is NonNullable<typeof item> => item != null),
@@ -181,30 +180,41 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
 
   return (
     <Sidebar collapsible="icon" side="right" {...props}>
-      <SidebarHeader>
+      <SidebarHeader className="border-b border-sidebar-border">
         <BrandHeader user={user} />
       </SidebarHeader>
 
-      <SidebarContent className="gap-2 px-2 py-3">
-        {sections.map(section => (
-          <SidebarGroup key={section.id} className="p-0">
-            <SidebarGroupLabel className="px-2.5">{section.label}</SidebarGroupLabel>
-            <SidebarMenu className="gap-1.5">
-              {section.items.map(item =>
-                isDashboardNavGroup(item)
-                  ? <SidebarNavGroup key={item.id} group={item} />
-                  : <SidebarNavLink key={item.path} page={item} />,
-              )}
-            </SidebarMenu>
+      <SidebarContent>
+        {sections.map((section, index) => (
+          <SidebarGroup key={section.id}>
+            <SidebarGroupLabel>{section.label}</SidebarGroupLabel>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {section.items.map(item =>
+                  isDashboardNavGroup(item)
+                    ? <SidebarNavGroupItem key={item.id} group={item} />
+                    : <SidebarNavLink key={item.path} page={item} />,
+                )}
+              </SidebarMenu>
+            </SidebarGroupContent>
+            {index < sections.length - 1 && (
+              <SidebarSeparator className="mx-0 mt-2" />
+            )}
           </SidebarGroup>
         ))}
       </SidebarContent>
 
-      <SidebarFooter className="flex flex-row gap-2">
-        <div className="flex-1">
-          <Logout />
+      <SidebarFooter className="border-t border-sidebar-border gap-2">
+        <div className="flex items-center gap-1 px-1 group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:px-0">
+          <div className="min-w-0 flex-1 group-data-[collapsible=icon]:w-full">
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <Logout />
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </div>
+          <ModeToggle />
         </div>
-        <ModeToggle />
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>

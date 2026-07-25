@@ -22,7 +22,7 @@ export interface DashboardPage {
   permission: Permission
 }
 
-/** Sidebar parent with nested leaf pages (always expanded). */
+/** Sidebar parent with nested leaf pages. */
 export interface DashboardNavGroup {
   id: string
   label: string
@@ -36,16 +36,20 @@ export function isDashboardNavGroup(item: DashboardNavItem): item is DashboardNa
   return 'children' in item
 }
 
-interface DashboardSection {
-  id: 'pages' | 'humans' | 'glasses' | 'settings'
+export interface DashboardSection {
+  id: string
   label: string
   items: DashboardNavItem[]
 }
 
+/**
+ * Navigation grouped by domain for a clearer sidebar scan path.
+ * Settings stays last as a system section.
+ */
 export const DASHBOARD_SECTIONS: DashboardSection[] = [
   {
-    id: 'pages',
-    label: 'صفحات',
+    id: 'overview',
+    label: 'نمای کلی',
     items: [
       {
         path: '/dashboard',
@@ -53,6 +57,12 @@ export const DASHBOARD_SECTIONS: DashboardSection[] = [
         label: 'خانه',
         permission: 'page:home',
       },
+    ],
+  },
+  {
+    id: 'sales',
+    label: 'فروش',
+    items: [
       {
         path: '/dashboard/customers',
         Icon: Users,
@@ -65,6 +75,49 @@ export const DASHBOARD_SECTIONS: DashboardSection[] = [
         label: 'فاکتورها',
         permission: 'page:invoices',
       },
+      {
+        path: '/dashboard/banks',
+        Icon: Landmark,
+        label: 'حساب‌های بانکی',
+        permission: 'page:banks',
+      },
+    ],
+  },
+  {
+    id: 'inventory',
+    label: 'انبار',
+    items: [
+      {
+        path: '/dashboard/products',
+        Icon: Box,
+        label: 'محصولات',
+        permission: 'page:products',
+      },
+      {
+        id: 'parts',
+        label: 'قطعات',
+        Icon: Wrench,
+        children: [
+          {
+            path: '/dashboard/parts',
+            Icon: List,
+            label: 'لیست قطعات',
+            permission: 'page:parts',
+          },
+          {
+            path: '/dashboard/parts/analytics',
+            Icon: BarChart3,
+            label: 'تحلیل مصرف',
+            permission: 'page:parts',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'operations',
+    label: 'عملیات',
+    items: [
       {
         id: 'repair-requests',
         label: 'درخواست‌های تکنسین',
@@ -91,42 +144,17 @@ export const DASHBOARD_SECTIONS: DashboardSection[] = [
         ],
       },
       {
-        path: '/dashboard/products',
-        Icon: Box,
-        label: 'محصولات',
-        permission: 'page:products',
-      },
-      {
-        id: 'parts',
-        label: 'قطعات',
-        Icon: Wrench,
-        children: [
-          {
-            path: '/dashboard/parts',
-            Icon: List,
-            label: 'لیست قطعات',
-            permission: 'page:parts',
-          },
-          {
-            path: '/dashboard/parts/analytics',
-            Icon: BarChart3,
-            label: 'تحلیل مصرف',
-            permission: 'page:parts',
-          },
-        ],
-      },
-      {
         path: '/dashboard/analytics',
         Icon: BarChart3,
         label: 'تحلیل‌ها',
         permission: 'page:analytics',
       },
-      {
-        path: '/dashboard/banks',
-        Icon: Landmark,
-        label: 'حساب‌های بانکی',
-        permission: 'page:banks',
-      },
+    ],
+  },
+  {
+    id: 'system',
+    label: 'سیستم',
+    items: [
       {
         path: '/dashboard/settings',
         Icon: Settings2,

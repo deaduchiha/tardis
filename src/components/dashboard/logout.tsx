@@ -9,6 +9,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog'
+import { SidebarMenuButton } from '@/components/ui/sidebar'
 import { removeAuthToken } from '@/lib/auth'
 import { resetAuthSessionCache } from '@/query-client'
 import { Button } from '../ui/button'
@@ -19,19 +20,19 @@ function Logout() {
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <Button
-          variant="destructive"
-          className="w-full text-xs"
+        <SidebarMenuButton
+          tooltip="خروج"
+          className="text-destructive hover:bg-destructive/10 hover:text-destructive data-[active=true]:bg-destructive/10"
         >
           <LogOut />
-          <span>خروج از حساب کاربری</span>
-        </Button>
+          <span>خروج</span>
+        </SidebarMenuButton>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>خروج از حساب کاربری</DialogTitle>
           <DialogDescription>
-            آیا مطمئن هستید که می خواهید از حساب کاربری خود خارج شوید؟
+            آیا مطمئن هستید که می‌خواهید از حساب کاربری خود خارج شوید؟
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
@@ -48,7 +49,6 @@ function Logout() {
         </DialogFooter>
       </DialogContent>
     </Dialog>
-
   )
 }
 

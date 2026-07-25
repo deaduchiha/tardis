@@ -1,13 +1,13 @@
 import type { Path } from 'react-hook-form'
-import type { FieldArrayTableColumn } from '@/components/field-array-table'
 import type { InvoiceFormValues } from './types'
+import type { FieldArrayTableColumn } from '@/components/field-array-table'
 import { useEffect } from 'react'
 import { Controller, useFormContext, useWatch } from 'react-hook-form'
 import { Input } from '@/components/ui/input'
 import { PartItemPicker } from './part-item-picker'
 
 /** Sum repair tool line totals into invoice costAmount (مبلغ هزینه‌شده). */
-export function syncRepairCostAmountFromTools(
+function syncRepairCostAmountFromTools(
   getValues: () => InvoiceFormValues,
   setValue: ReturnType<typeof useFormContext<InvoiceFormValues>>['setValue'],
 ) {
@@ -30,7 +30,7 @@ function RepairToolLineTotal({ index }: { index: number }) {
   const unitPrice = useWatch({ name: `repairToolItems.${index}.unitPrice` as Path<InvoiceFormValues> })
   const total = (Number(qty) || 0) * (Number(unitPrice) || 0)
   return (
-    <span className="text-sm  s">
+    <span className="text-sm">
       {total.toLocaleString('fa-IR')}
     </span>
   )

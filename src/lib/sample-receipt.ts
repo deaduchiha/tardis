@@ -1,5 +1,5 @@
-import type { InvoicePrintProps } from '@/server/api/handlers/invoice-templates/invoice-print'
 import type { ReceiptCopy } from '@/lib/receipt-copy'
+import type { InvoicePrintProps } from '@/server/api/handlers/invoice-templates/invoice-print'
 
 /** Fixed sample invoice used only for receipt layout preview in settings. */
 export const SAMPLE_RECEIPT_INVOICE: Omit<
@@ -14,8 +14,8 @@ export const SAMPLE_RECEIPT_INVOICE: Omit<
   id: 1402,
   typeLabel: 'فروش',
   createdDate: '۱۴۰۴/۰۴/۱۵',
-  customerName: 'علی محمدی',
-  customerPhone: '۰۹۱۲۱۲۳۴۵۶۷',
+  customerName: 'علیرضا نیکزاد',
+  customerPhone: '۰۹۹۰۴۱۰۰۴۱۶',
   description: 'این یک توضیح نمونه است تا پیش‌نمایش رسید با دادهٔ آزمایشی نمایش داده شود.',
   items: [
     {

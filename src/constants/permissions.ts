@@ -4,15 +4,18 @@ export type Role = (typeof ROLES)[number]
 export const PERMISSIONS = {
   'page:home': ['sudo', 'admin', 'accountant', 'technician'],
   'page:customers': ['sudo', 'admin', 'accountant'],
-  'page:invoices': ['sudo', 'admin', 'accountant', 'technician'],
+  'page:invoices': ['sudo', 'admin', 'accountant'],
   'page:products': ['sudo', 'admin', 'accountant'],
   'page:parts': ['sudo', 'admin', 'accountant', 'technician'],
+  'page:repair-requests': ['sudo', 'admin', 'accountant', 'technician'],
+  /** ثبت درخواست تعمیر — فقط تکنسین */
+  'page:repair-requests:create': ['technician'],
   'page:analytics': ['sudo', 'admin'],
   'page:banks': ['sudo', 'admin'],
   'page:settings': ['sudo', 'admin', 'accountant'],
   'api:analytics': ['sudo', 'admin'],
-  /** Bank list/detail — needed by invoice forms for accountants/technicians */
-  'api:banks:read': ['sudo', 'admin', 'accountant'],
+  /** Bank list/detail — needed by invoice / repair-request forms */
+  'api:banks:read': ['sudo', 'admin', 'accountant', 'technician'],
   'api:banks:write': ['sudo', 'admin'],
   'api:currencies': ['sudo', 'admin'],
   'api:backup': ['sudo', 'admin'],
@@ -20,7 +23,9 @@ export const PERMISSIONS = {
   'api:backup:restore': ['sudo'],
   'api:users:write': ['sudo', 'admin'],
   /** Any authenticated user may change their own password */
-  'api:users:password': ['sudo', 'admin', 'accountant'],
+  'api:users:password': ['sudo', 'admin', 'accountant', 'technician'],
+  /** Accept/reject technician repair requests */
+  'api:repair-requests:review': ['sudo', 'admin', 'accountant'],
   /** Host/client mode and bind settings — sudo only */
   'api:system:mode': ['sudo'],
   /** Set/test remote host URL — sudo only */
@@ -41,6 +46,7 @@ export const PATH_PERMISSIONS: ReadonlyArray<{
   { path: '/dashboard/invoices', permission: 'page:invoices' },
   { path: '/dashboard/products', permission: 'page:products' },
   { path: '/dashboard/parts', permission: 'page:parts' },
+  { path: '/dashboard/repair-requests', permission: 'page:repair-requests' },
   { path: '/dashboard', permission: 'page:home' },
 ]
 

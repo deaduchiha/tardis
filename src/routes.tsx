@@ -13,6 +13,9 @@ import PartsAnalyticsPage from './routes/dashboard/parts/analytics-route'
 import PartsPage from './routes/dashboard/parts/route'
 import ProductDetailPage from './routes/dashboard/products/detail-route'
 import ProductsPage from './routes/dashboard/products/route'
+import RepairRequestDetailPage from './routes/dashboard/repair-requests/detail-route'
+import RepairRequestFormPage from './routes/dashboard/repair-requests/form-route'
+import RepairRequestsPage from './routes/dashboard/repair-requests/route'
 import DashboardPage from './routes/dashboard/route'
 import Settings from './routes/dashboard/settings/route'
 import LoginPage from './routes/route'
@@ -81,6 +84,22 @@ export const router = createHashRouter([
       {
         path: '/dashboard/parts/:partId',
         Component: PartDetailPage,
+      },
+      {
+        path: '/dashboard/repair-requests',
+        Component: RepairRequestsPage,
+      },
+      {
+        path: '/dashboard/repair-requests/new',
+        Component: RepairRequestFormPage,
+      },
+      {
+        path: '/dashboard/repair-requests/:requestId/edit',
+        Component: RepairRequestFormPage,
+      },
+      {
+        path: '/dashboard/repair-requests/:requestId',
+        Component: RepairRequestDetailPage,
       },
       {
         path: '/dashboard/banks',

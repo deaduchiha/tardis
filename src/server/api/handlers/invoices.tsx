@@ -2,7 +2,8 @@ import { ORPCError } from '@orpc/server'
 import { eq, inArray, like, or } from 'drizzle-orm'
 import z from 'zod'
 import { formatCustomerName } from '@/lib/customer-name'
-import { authMiddleware } from '@/server/api/middleware'
+import { applyRepairToolItems, restoreInvoicePartUsages } from '@/server/api/handlers/invoice-repair'
+import { authMiddleware, requirePermission } from '@/server/api/middleware'
 import { db } from '@/server/db'
 import { listQueryInputSchema, runListQuery } from '@/server/db/list-query'
 import {
@@ -16,117 +17,6 @@ import {
   productItems,
   products,
 } from '@/server/db/schema'
-
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0]
-
-async function restoreInvoicePartUsages(tx: Tx, invoiceId: number) {
-  const usages = await tx
-    .select()
-    .from(invoicePartUsages)
-    .where(eq(invoicePartUsages.invoiceId, invoiceId))
-
-  for (const usage of usages) {
-    const item = await tx
-      .select()
-      .from(partItems)
-      .where(eq(partItems.id, usage.partItemId))
-      .get()
-
-    if (!item)
-      continue
-
-    const newQty = item.quantity + usage.quantity
-    await tx
-      .update(partItems)
-      .set({
-        quantity: newQty,
-        totalPrice: item.cost * newQty,
-        sellTotalPrice: item.sellPrice * newQty,
-      })
-      .where(eq(partItems.id, item.id))
-  }
-
-  if (usages.length) {
-    await tx
-      .delete(invoicePartUsages)
-      .where(eq(invoicePartUsages.invoiceId, invoiceId))
-  }
-}
-
-async function applyRepairToolItems(
-  tx: Tx,
-  invoiceId: number,
-  toolItems: { partItemId: number, quantity: number, unitPrice: number }[],
-  usedByUserId: number | null | undefined,
-) {
-  if (!toolItems.length)
-    return
-
-  const neededById = new Map<number, number>()
-  for (const item of toolItems) {
-    neededById.set(
-      item.partItemId,
-      (neededById.get(item.partItemId) ?? 0) + item.quantity,
-    )
-  }
-
-  const partItemIds = Array.from(neededById.keys())
-  const rows = await tx
-    .select({
-      id: partItems.id,
-      quantity: partItems.quantity,
-      cost: partItems.cost,
-      sellPrice: partItems.sellPrice,
-      serial: partItems.serial,
-      partName: parts.name,
-    })
-    .from(partItems)
-    .innerJoin(parts, eq(partItems.partId, parts.id))
-    .where(inArray(partItems.id, partItemIds))
-
-  const rowMap = new Map(rows.map(r => [r.id, r]))
-
-  for (const [partItemId, needed] of neededById) {
-    const row = rowMap.get(partItemId)
-    if (!row) {
-      throw new ORPCError('BAD_REQUEST', {
-        message: `زیرقطعه با شناسه ${partItemId} یافت نشد`,
-      })
-    }
-    if (needed > row.quantity) {
-      const label = row.serial
-        ? `${row.partName} (${row.serial})`
-        : row.partName
-      throw new ORPCError('BAD_REQUEST', {
-        message: `موجودی کافی برای «${label}» نیست (موجودی: ${row.quantity}، درخواستی: ${needed})`,
-      })
-    }
-  }
-
-  for (const [partItemId, needed] of neededById) {
-    const row = rowMap.get(partItemId)!
-    const newQty = row.quantity - needed
-    await tx
-      .update(partItems)
-      .set({
-        quantity: newQty,
-        totalPrice: row.cost * newQty,
-        sellTotalPrice: row.sellPrice * newQty,
-      })
-      .where(eq(partItems.id, partItemId))
-  }
-
-  await tx.insert(invoicePartUsages).values(
-    toolItems.map(item => ({
-      invoiceId,
-      partItemId: item.partItemId,
-      quantity: item.quantity,
-      unitPrice: item.unitPrice,
-      totalPrice: item.unitPrice * item.quantity,
-      usedByUserId: usedByUserId ?? null,
-    })),
-  )
-}
 
 const getInvoices = authMiddleware
   .input(listQueryInputSchema(invoices))
@@ -412,7 +302,7 @@ const createOrUpdateInvoiceInput = z.object({
   buyItems: z.array(buyItemSchema).optional(),
 })
 
-const createOrUpdateInvoice = authMiddleware
+const createOrUpdateInvoice = requirePermission('page:invoices')
   .input(createOrUpdateInvoiceInput)
   .handler(async ({ input, context }) => {
     return db.transaction(async (tx) => {
@@ -1024,7 +914,7 @@ const createOrUpdateInvoice = authMiddleware
     })
   })
 
-const cancelInvoice = authMiddleware
+const cancelInvoice = requirePermission('page:invoices')
   .input(z.object({
     id: z.coerce.number().int().min(1),
   }))

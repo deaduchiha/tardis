@@ -7,6 +7,7 @@ import invoices from './handlers/invoices'
 import parts from './handlers/parts'
 import printers from './handlers/printers'
 import products from './handlers/products'
+import repairRequests from './handlers/repair-requests'
 import user from './handlers/user'
 
 /** Business API served over LAN HTTP (host only). */
@@ -18,6 +19,7 @@ export const router = {
   parts,
   banks,
   invoices,
+  repairRequests,
   analytics,
   backup,
 }

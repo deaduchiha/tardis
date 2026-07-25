@@ -3,6 +3,7 @@ import type { Permission } from '@/constants/permissions'
 import {
   BarChart3,
   Box,
+  ClipboardList,
   FileText,
   Home,
   Landmark,
@@ -62,6 +63,25 @@ export const DASHBOARD_SECTIONS: DashboardSection[] = [
         Icon: FileText,
         label: 'فاکتورها',
         permission: 'page:invoices',
+      },
+      {
+        id: 'repair-requests',
+        label: 'درخواست‌های تکنسین',
+        Icon: ClipboardList,
+        children: [
+          {
+            path: '/dashboard/repair-requests',
+            Icon: List,
+            label: 'لیست درخواست‌ها',
+            permission: 'page:repair-requests',
+          },
+          {
+            path: '/dashboard/repair-requests/new',
+            Icon: Wrench,
+            label: 'ثبت درخواست',
+            permission: 'page:repair-requests:create',
+          },
+        ],
       },
       {
         path: '/dashboard/products',

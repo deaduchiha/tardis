@@ -174,6 +174,52 @@ export const invoicePartUsages = sqliteTable('invoice_part_usages', {
   updatedAt: integer({ mode: 'timestamp' }).notNull().$onUpdate(() => new Date()),
 })
 
+/**
+ * درخواست تکنسین (تعمیر یا سرویس) — قبل از پذیرش فاکتور واقعی ساخته نمی‌شود.
+ * type: repair | service
+ * status: pending | accepted | rejected
+ */
+export const repairRequests = sqliteTable('repair_requests', {
+  id: integer().primaryKey({ autoIncrement: true }),
+  /** repair | service */
+  type: text().notNull().default('repair'),
+  status: text().notNull().default('pending'),
+  createdDate: integer({ mode: 'timestamp' }).notNull().$default(() => new Date()),
+  discount: integer().notNull().default(0),
+  paidAmount: integer().notNull().default(0),
+  totalPrice: integer().notNull().default(0),
+  costAmount: integer(),
+  description: text(),
+  repairIsConsumable: integer({ mode: 'boolean' }).default(false),
+  customerId: integer().references(() => customers.id),
+  bankId: integer().references(() => banks.id),
+  createdByUserId: integer().notNull().references(() => users.id),
+  reviewedByUserId: integer().references(() => users.id),
+  reviewedAt: integer({ mode: 'timestamp' }),
+  rejectReason: text(),
+  acceptedInvoiceId: integer().references(() => invoices.id),
+  createdAt: integer({ mode: 'timestamp' }).notNull().$default(() => new Date()),
+  updatedAt: integer({ mode: 'timestamp' }).notNull().$onUpdate(() => new Date()),
+})
+
+export const repairRequestItems = sqliteTable('repair_request_items', {
+  id: integer().primaryKey({ autoIncrement: true }),
+  repairRequestId: integer().notNull().references(() => repairRequests.id, { onDelete: 'cascade' }),
+  name: text().notNull(),
+  /** Required for repair lines; empty for service lines */
+  description: text().notNull().default(''),
+  price: integer().notNull().default(0),
+})
+
+export const repairRequestToolItems = sqliteTable('repair_request_tool_items', {
+  id: integer().primaryKey({ autoIncrement: true }),
+  repairRequestId: integer().notNull().references(() => repairRequests.id, { onDelete: 'cascade' }),
+  partItemId: integer().notNull().references(() => partItems.id),
+  quantity: integer().notNull().default(1),
+  unitPrice: integer().notNull().default(0),
+  totalPrice: integer().notNull().default(0),
+})
+
 // Relations definitions
 export const usersRelations = relations(users, () => ({}))
 
@@ -243,6 +289,51 @@ export const invoicePartUsagesRelations = relations(invoicePartUsages, ({ one })
   }),
 }))
 
+export const repairRequestsRelations = relations(repairRequests, ({ one, many }) => ({
+  customer: one(customers, {
+    fields: [repairRequests.customerId],
+    references: [customers.id],
+  }),
+  bank: one(banks, {
+    fields: [repairRequests.bankId],
+    references: [banks.id],
+  }),
+  createdBy: one(users, {
+    fields: [repairRequests.createdByUserId],
+    references: [users.id],
+    relationName: 'repairRequestCreatedBy',
+  }),
+  reviewedBy: one(users, {
+    fields: [repairRequests.reviewedByUserId],
+    references: [users.id],
+    relationName: 'repairRequestReviewedBy',
+  }),
+  acceptedInvoice: one(invoices, {
+    fields: [repairRequests.acceptedInvoiceId],
+    references: [invoices.id],
+  }),
+  items: many(repairRequestItems),
+  toolItems: many(repairRequestToolItems),
+}))
+
+export const repairRequestItemsRelations = relations(repairRequestItems, ({ one }) => ({
+  repairRequest: one(repairRequests, {
+    fields: [repairRequestItems.repairRequestId],
+    references: [repairRequests.id],
+  }),
+}))
+
+export const repairRequestToolItemsRelations = relations(repairRequestToolItems, ({ one }) => ({
+  repairRequest: one(repairRequests, {
+    fields: [repairRequestToolItems.repairRequestId],
+    references: [repairRequests.id],
+  }),
+  partItem: one(partItems, {
+    fields: [repairRequestToolItems.partItemId],
+    references: [partItems.id],
+  }),
+}))
+
 export type User = typeof users.$inferSelect
 export type Customer = typeof customers.$inferSelect
 export type Currency = typeof currencies.$inferSelect
@@ -251,6 +342,9 @@ export type ProductItem = typeof productItems.$inferSelect
 export type Part = typeof parts.$inferSelect
 export type PartItem = typeof partItems.$inferSelect
 export type InvoicePartUsage = typeof invoicePartUsages.$inferSelect
+export type RepairRequest = typeof repairRequests.$inferSelect
+export type RepairRequestItem = typeof repairRequestItems.$inferSelect
+export type RepairRequestToolItem = typeof repairRequestToolItems.$inferSelect
 export type Bank = typeof banks.$inferSelect
 export type Invoice = typeof invoices.$inferSelect
 export type InvoiceItem = typeof invoiceItems.$inferSelect

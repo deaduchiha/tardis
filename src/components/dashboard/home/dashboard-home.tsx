@@ -154,8 +154,11 @@ export function DashboardHome() {
   const quickLinks = flattenDashboardPages()
     .filter(page => page.path !== '/dashboard' && hasPermission(role, page.permission))
 
-  const { data: todayInvoicesData, isLoading: todayLoading } = useQuery(
-    apiClient.invoices.getInvoices.queryOptions({
+  const canInvoices = hasPermission(role, 'page:invoices')
+  const canCreateRepairRequest = hasPermission(role, 'page:repair-requests:create')
+
+  const { data: todayInvoicesData, isLoading: todayLoading } = useQuery({
+    ...apiClient.invoices.getInvoices.queryOptions({
       input: {
         page: 1,
         pageSize: 200,
@@ -165,33 +168,37 @@ export function DashboardHome() {
         },
       },
     }),
-  )
+    enabled: canInvoices,
+  })
 
-  const { data: recentInvoicesData, isLoading: recentLoading } = useQuery(
-    apiClient.invoices.getInvoices.queryOptions({
+  const { data: recentInvoicesData, isLoading: recentLoading } = useQuery({
+    ...apiClient.invoices.getInvoices.queryOptions({
       input: {
         page: 1,
         pageSize: 6,
         sort: { field: 'id', direction: 'desc' },
       },
     }),
-  )
+    enabled: canInvoices,
+  })
 
-  const { data: draftInvoicesData } = useQuery(
-    apiClient.invoices.getInvoices.queryOptions({
+  const { data: draftInvoicesData } = useQuery({
+    ...apiClient.invoices.getInvoices.queryOptions({
       input: {
         page: 1,
         pageSize: 1,
         filters: { status: { eq: 'draft' } },
       },
     }),
-  )
+    enabled: canInvoices,
+  })
 
-  const { data: customersData } = useQuery(
-    apiClient.customers.getCustomers.queryOptions({
+  const { data: customersData } = useQuery({
+    ...apiClient.customers.getCustomers.queryOptions({
       input: { page: 1, pageSize: 1, sort: { field: 'id', direction: 'desc' } },
     }),
-  )
+    enabled: hasPermission(role, 'page:customers'),
+  })
 
   const { data: analyticsData, isLoading: analyticsLoading } = useQuery({
     ...apiClient.analytics.getSummary.queryOptions({
@@ -307,12 +314,22 @@ export function DashboardHome() {
             <CardTitle className="text-sm font-medium">میانبرها</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2">
-            <Button asChild className="w-full justify-start gap-2" size="sm">
-              <Link to="/dashboard/invoices/new">
-                <RiAddLine className="size-4" />
-                فاکتور جدید
-              </Link>
-            </Button>
+            {canInvoices && (
+              <Button asChild className="w-full justify-start gap-2" size="sm">
+                <Link to="/dashboard/invoices/new">
+                  <RiAddLine className="size-4" />
+                  فاکتور جدید
+                </Link>
+              </Button>
+            )}
+            {canCreateRepairRequest && (
+              <Button asChild className="w-full justify-start gap-2" size="sm">
+                <Link to="/dashboard/repair-requests/new">
+                  <RiAddLine className="size-4" />
+                  درخواست تعمیر جدید
+                </Link>
+              </Button>
+            )}
             <div className="grid gap-2">
               {quickLinks.map(page => (
                 <QuickLinkCard key={page.path} page={page} />
@@ -354,6 +371,7 @@ export function DashboardHome() {
         </Card>
       </div>
 
+      {canInvoices && (
       <Card className={sectionCardClass}>
         <CardHeader className="flex flex-row items-center justify-between gap-2">
           <div>
@@ -415,6 +433,7 @@ export function DashboardHome() {
               )}
         </CardContent>
       </Card>
+      )}
     </div>
   )
 }

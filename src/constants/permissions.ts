@@ -15,8 +15,11 @@ export const PERMISSIONS = {
   'page:analytics': ['sudo', 'admin'],
   'page:banks': ['sudo', 'admin'],
   'page:settings': ['sudo', 'admin', 'accountant'],
+  /** عیب‌یابی چاپ و لاگ‌های محلی — فقط sudo */
+  'page:diagnostics': ['sudo'],
   'api:analytics': ['sudo', 'admin'],
   'api:technician-monitor': ['sudo', 'admin'],
+  'api:diagnostics': ['sudo'],
   /** Bank list/detail — needed by invoice / repair-request forms */
   'api:banks:read': ['sudo', 'admin', 'accountant', 'technician'],
   'api:banks:write': ['sudo', 'admin'],

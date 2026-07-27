@@ -2,10 +2,35 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { getDbPaths } from './platform-dir'
 
-function getLogFilePath() {
+export function getLogFilePath() {
   const dbPath = getDbPaths()
   const dir = path.dirname(dbPath)
   return path.join(dir, 'app.log')
+}
+
+/** Return the last `maxLines` of app.log (empty string if missing). */
+export function readLogTail(maxLines = 200): { path: string, content: string, lineCount: number } {
+  const logPath = getLogFilePath()
+  try {
+    if (!fs.existsSync(logPath))
+      return { path: logPath, content: '', lineCount: 0 }
+
+    const raw = fs.readFileSync(logPath, 'utf8')
+    const lines = raw.split(/\r?\n/)
+    // Drop trailing empty line from final newline
+    if (lines.length > 0 && lines[lines.length - 1] === '')
+      lines.pop()
+
+    const slice = lines.slice(-Math.max(1, maxLines))
+    return {
+      path: logPath,
+      content: slice.join('\n'),
+      lineCount: slice.length,
+    }
+  }
+  catch {
+    return { path: logPath, content: '', lineCount: 0 }
+  }
 }
 
 function formatLine(level: string, parts: unknown[]) {

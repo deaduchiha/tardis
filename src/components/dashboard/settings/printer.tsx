@@ -1,4 +1,6 @@
-import { RiPrinterLine, RiRefreshLine } from '@remixicon/react'
+import type { ReceiptCopy } from '@/lib/receipt-copy'
+import { RiFileCopyLine, RiPrinterLine, RiRefreshLine } from '@remixicon/react'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -14,25 +16,231 @@ import {
 } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { useBranding } from '@/hooks/use-branding'
+import { usePermission } from '@/hooks/use-permission'
 import { usePrinters } from '@/hooks/use-printers'
-import {
-  clearReceiptCopyDefaults,
-  getReceiptCopyDefaults,
-  saveReceiptCopyDefaults,
-  type ReceiptCopy,
-} from '@/lib/receipt-copy'
 import {
   getDefaultPrinterName,
   setDefaultPrinterName,
 } from '@/lib/printer-settings'
+import {
+  clearReceiptCopyDefaults,
+  getReceiptCopyDefaults,
+  saveReceiptCopyDefaults,
+} from '@/lib/receipt-copy'
 import { buildSampleReceiptProps } from '@/lib/sample-receipt'
+import { localApi, localApiClient } from '@/server/api/client'
 import { InvoiceReceiptBody } from '@/server/api/handlers/invoice-templates/invoice-print'
 
 const SYSTEM_DEFAULT_VALUE = '__system__'
 const RECEIPT_WIDTH_PX = 576
 const PREVIEW_SCALE = 0.48
 
+function PrintDiagnosticsPanel({
+  selectedPrinter,
+  storeName,
+}: {
+  selectedPrinter: string
+  storeName: string
+}) {
+  const savedName = selectedPrinter === SYSTEM_DEFAULT_VALUE ? null : selectedPrinter
+
+  const diagnosticsQuery = useQuery({
+    ...localApiClient.printers.getDiagnostics.queryOptions({
+      input: { savedPrinterName: savedName },
+    }),
+    staleTime: 15_000,
+  })
+
+  const logsQuery = useQuery({
+    ...localApiClient.printers.getLocalLogs.queryOptions({
+      input: { maxLines: 200 },
+    }),
+    staleTime: 5_000,
+  })
+
+  const testPrintMutation = useMutation({
+    mutationFn: async () => {
+      const printerName = savedName
+        ?? diagnosticsQuery.data?.resolvedPrinterName
+        ?? diagnosticsQuery.data?.printers[0]?.name
+      if (!printerName) {
+        throw new Error('چاپگری برای تست انتخاب نشده است. ابتدا چاپگر را انتخاب و ذخیره کنید.')
+      }
+      return localApi.printers.testPrint({
+        printerName,
+        storeName,
+      })
+    },
+    onSuccess: () => {
+      toast.success('چاپ آزمایشی ارسال شد')
+      void logsQuery.refetch()
+    },
+    onError: (err: Error) => {
+      toast.error(err.message || 'چاپ آزمایشی ناموفق بود')
+      void logsQuery.refetch()
+    },
+  })
+
+  const diag = diagnosticsQuery.data
+  const logs = logsQuery.data
+
+  const copyLogPath = async () => {
+    if (!logs?.path)
+      return
+    try {
+      await navigator.clipboard.writeText(logs.path)
+      toast.success('مسیر لاگ کپی شد')
+    }
+    catch {
+      toast.error('کپی مسیر ناموفق بود')
+    }
+  }
+
+  const refreshAll = () => {
+    void diagnosticsQuery.refetch()
+    void logsQuery.refetch()
+  }
+
+  return (
+    <div className="space-y-4 border-t border-border/60 px-4 py-4 sm:px-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="text-sm font-medium">عیب‌یابی چاپ (sudo)</p>
+          <p className="mt-0.5 text-[11px] text-muted-foreground">
+            وضعیت چاپگر محلی، بک‌اند حرارتی و آخرین خطوط
+            {' '}
+            <span className="font-mono text-[10px]">app.log</span>
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={refreshAll}
+            disabled={diagnosticsQuery.isFetching || logsQuery.isFetching}
+          >
+            <RiRefreshLine className="size-4" />
+            <span className="mr-1">بروزرسانی</span>
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => testPrintMutation.mutate()}
+            disabled={testPrintMutation.isPending}
+          >
+            <RiPrinterLine className="size-4" />
+            <span className="mr-1">
+              {testPrintMutation.isPending ? 'در حال چاپ…' : 'چاپ آزمایشی'}
+            </span>
+          </Button>
+        </div>
+      </div>
+
+      {diagnosticsQuery.isLoading
+        ? <p className="text-xs text-muted-foreground">در حال بارگذاری وضعیت…</p>
+        : diagnosticsQuery.isError
+          ? (
+              <p className="text-xs text-destructive">
+                دریافت وضعیت ناموفق بود.
+              </p>
+            )
+          : diag
+            ? (
+                <div className="grid gap-2 rounded-lg border border-border/60 bg-muted/20 p-3 text-xs sm:grid-cols-2">
+                  <p>
+                    <span className="text-muted-foreground">سیستم‌عامل: </span>
+                    <span className="font-mono tabular-nums">{diag.platform}</span>
+                    {' '}
+                    (
+                    {diag.arch}
+                    )
+                  </p>
+                  <p>
+                    <span className="text-muted-foreground">بک‌اند چاپ: </span>
+                    <span className="font-mono">{diag.thermalBackend}</span>
+                  </p>
+                  <p>
+                    <span className="text-muted-foreground">Electron: </span>
+                    <span className="font-mono">{diag.electronVersion ?? '—'}</span>
+                  </p>
+                  <p>
+                    <span className="text-muted-foreground">نسخه اپ: </span>
+                    <span className="font-mono">{diag.appVersion}</span>
+                  </p>
+                  <p className="sm:col-span-2">
+                    <span className="text-muted-foreground">چاپگر ذخیره‌شده: </span>
+                    {diag.savedPrinterName ?? '— (پیش‌فرض سیستم)'}
+                  </p>
+                  <p className="sm:col-span-2">
+                    <span className="text-muted-foreground">تطبیق نام: </span>
+                    {diag.savedPrinterName
+                      ? diag.printerResolved
+                        ? (
+                            <span className="text-emerald-700 dark:text-emerald-400">
+                              یافت شد →
+                              {' '}
+                              {diag.resolvedPrinterName}
+                            </span>
+                          )
+                        : (
+                            <span className="text-destructive">
+                              در لیست چاپگرهای سیستم پیدا نشد
+                            </span>
+                          )
+                      : (
+                          <span className="text-amber-700 dark:text-amber-400">
+                            برای چاپ حرارتی یک چاپگر با نام انتخاب کنید
+                          </span>
+                        )}
+                  </p>
+                  <p className="sm:col-span-2">
+                    <span className="text-muted-foreground">چاپگرهای سیستم: </span>
+                    {diag.printers.length === 0
+                      ? 'هیچ'
+                      : diag.printers.map(p => p.displayName || p.name).join(' · ')}
+                  </p>
+                </div>
+              )
+            : null}
+
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs font-medium">آخرین لاگ‌ها</p>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-7 px-2 text-[11px]"
+            onClick={copyLogPath}
+            disabled={!logs?.path}
+          >
+            <RiFileCopyLine className="size-3.5" />
+            <span className="mr-1">کپی مسیر فایل</span>
+          </Button>
+        </div>
+        {logs?.path && (
+          <p className="break-all font-mono text-[10px] text-muted-foreground" dir="ltr">
+            {logs.path}
+          </p>
+        )}
+        <pre
+          className="max-h-56 overflow-auto rounded-lg border border-border/60 bg-neutral-950 p-3 text-left font-mono text-[10px] leading-relaxed text-neutral-100"
+          dir="ltr"
+        >
+          {logsQuery.isLoading
+            ? 'Loading…'
+            : logs?.content?.trim()
+              ? logs.content
+              : '(log file empty or missing)'}
+        </pre>
+      </div>
+    </div>
+  )
+}
+
 function PrinterSettings() {
+  const canDiagnostics = usePermission('page:diagnostics')
   const { displayName } = useBranding()
   const { printers, isLoading, isError, refetch } = usePrinters()
   const [selected, setSelected] = useState<string>(
@@ -76,7 +284,8 @@ function PrinterSettings() {
       <CardHeader>
         <CardTitle>چاپگر و رسید</CardTitle>
         <p className="mt-1 text-xs text-muted-foreground">
-          چاپگر پیش‌فرض و متن رسید را تنظیم کنید. پیش‌نمایش با فونت آراد و دادهٔ نمونه به‌روز می‌شود.
+          چاپگر پیش‌فرض و متن رسید را تنظیم کنید. برای چاپ حرارتی، چاپگر را با نام انتخاب کنید
+          (نه «پیش‌فرض سیستم»). پیش‌نمایش با فونت آراد و دادهٔ نمونه به‌روز می‌شود.
         </p>
       </CardHeader>
       <CardContent className="space-y-6 p-0 pb-0">
@@ -104,12 +313,12 @@ function PrinterSettings() {
                     </SelectItem>
                     {selected !== SYSTEM_DEFAULT_VALUE
                       && !printers.some(p => p.name === selected) && (
-                        <SelectItem value={selected}>
-                          {selected}
-                          {' '}
-                          (ذخیره‌شده)
-                        </SelectItem>
-                      )}
+                      <SelectItem value={selected}>
+                        {selected}
+                        {' '}
+                        (ذخیره‌شده)
+                      </SelectItem>
+                    )}
                     {printers.map(printer => (
                       <SelectItem key={printer.name} value={printer.name}>
                         {printer.displayName || printer.name}
@@ -244,6 +453,13 @@ function PrinterSettings() {
             </div>
           </div>
         </div>
+
+        {canDiagnostics && (
+          <PrintDiagnosticsPanel
+            selectedPrinter={selected}
+            storeName={copy.storeName}
+          />
+        )}
       </CardContent>
     </Card>
   )

@@ -9,11 +9,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
+import { ORPCError } from '@orpc/server'
 import { createGenerator } from '@unocss/core'
 import presetWind4 from '@unocss/preset-wind4'
 import { defu } from 'defu'
 import { app, BrowserWindow, nativeImage } from 'electron'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { printEscPosViaWindows } from '@/server/utils/print-escpos-windows'
 import { pngToEscPosRaster, THERMAL_DOTS_PER_LINE } from '@/server/utils/thermal-escpos'
 
 const execFileAsync = promisify(execFile)
@@ -138,6 +140,31 @@ function resolvePrinterName(
   )?.name
 }
 
+/** Public helper for diagnostics / matching saved printer names. */
+export function matchPrinterName(
+  requested: string | undefined,
+  printers: Array<{ name: string, displayName?: string | null }>,
+) {
+  const trimmed = requested?.trim()
+  if (!trimmed)
+    return undefined
+
+  const exact = printers.find(p => p.name === trimmed)
+  if (exact)
+    return exact.name
+
+  const byDisplay = printers.find(p => (p.displayName ?? '') === trimmed)
+  if (byDisplay)
+    return byDisplay.name
+
+  const lower = trimmed.toLowerCase()
+  return printers.find(
+    p => p.name.toLowerCase().includes(lower)
+      || (p.displayName ?? '').toLowerCase().includes(lower)
+      || lower.includes(p.name.toLowerCase()),
+  )?.name
+}
+
 function buildPrintOptions(
   printOptions: WebContentsPrintOptions,
   printers: Electron.PrinterInfo[],
@@ -160,10 +187,14 @@ function buildPrintOptions(
 function printDirect(win: BrowserWindow, options: WebContentsPrintOptions) {
   return new Promise<void>((resolve, reject) => {
     win.webContents.print(options, (success, failureReason) => {
-      if (success)
+      if (success) {
         resolve()
-      else
-        reject(new Error(failureReason || 'Print failed'))
+      }
+      else {
+        reject(new ORPCError('INTERNAL_SERVER_ERROR', {
+          message: failureReason || 'چاپ ناموفق بود',
+        }))
+      }
     })
   })
 }
@@ -224,9 +255,10 @@ async function assertCupsPrinterReady(printerName: string) {
       await execFileAsync('cupsenable', [printerName])
     }
     catch {
-      throw new Error(
-        'چاپگر GAINSCHA غیرفعال است. کابل USB و روشن بودن چاپگر را بررسی کنید، سپس در System Settings → Printers آن را Resume کنید.',
-      )
+      throw new ORPCError('BAD_REQUEST', {
+        message:
+          'چاپگر GAINSCHA غیرفعال است. کابل USB و روشن بودن چاپگر را بررسی کنید، سپس در System Settings → Printers آن را Resume کنید.',
+      })
     }
   }
 }
@@ -249,8 +281,11 @@ async function captureReceiptPng(win: BrowserWindow) {
     })()
   `) as Rectangle | null
 
-  if (!rect || rect.width <= 0 || rect.height <= 0)
-    throw new Error('Receipt layout could not be measured')
+  if (!rect || rect.width <= 0 || rect.height <= 0) {
+    throw new ORPCError('INTERNAL_SERVER_ERROR', {
+      message: 'اندازه‌گیری لایه رسید ناموفق بود. دوباره تلاش کنید.',
+    })
+  }
 
   try {
     const image = await win.webContents.capturePage(rect)
@@ -282,17 +317,8 @@ function normalizePngForThermal(png: Buffer) {
   }).toPNG()
 }
 
-/** Send ESC/POS raster + cut via CUPS raw mode — correct for GAINSCHA thermal. */
-async function printEscPosViaCups(png: Buffer, printerName: string) {
-  await assertCupsPrinterReady(printerName)
-
-  const cupsName = await resolveCupsPrinterName(printerName)
-  if (!cupsName) {
-    throw new Error(
-      `چاپگر «${printerName}» در CUPS یافت نشد. از تنظیمات، چاپگر GAINSCHA را دوباره انتخاب کنید.`,
-    )
-  }
-
+/** Send ESC/POS raster + cut via CUPS (mac/linux) or Windows winspool RAW. */
+async function printEscPosRaw(png: Buffer, printerName: string) {
   const normalizedPng = normalizePngForThermal(png)
   const escpos = pngToEscPosRaster(normalizedPng)
   const filePath = join(tmpdir(), `tardis-receipt-${Date.now()}.bin`)
@@ -300,11 +326,25 @@ async function printEscPosViaCups(png: Buffer, printerName: string) {
 
   try {
     if (process.platform === 'darwin' || process.platform === 'linux') {
+      await assertCupsPrinterReady(printerName)
+      const cupsName = await resolveCupsPrinterName(printerName)
+      if (!cupsName) {
+        throw new ORPCError('BAD_REQUEST', {
+          message: `چاپگر «${printerName}» در CUPS یافت نشد. از تنظیمات، چاپگر GAINSCHA را دوباره انتخاب کنید.`,
+        })
+      }
       await execFileAsync('lp', ['-d', cupsName, '-o', 'raw', filePath])
       return
     }
 
-    throw new Error(`ESC/POS raw printing is not supported on ${process.platform}`)
+    if (process.platform === 'win32') {
+      await printEscPosViaWindows(filePath, printerName)
+      return
+    }
+
+    throw new ORPCError('BAD_REQUEST', {
+      message: `چاپ حرارتی ESC/POS روی این سیستم‌عامل پشتیبانی نمی‌شود (${process.platform})`,
+    })
   }
   finally {
     setTimeout(() => {
@@ -318,7 +358,7 @@ async function printEscPosViaCups(png: Buffer, printerName: string) {
  * 1. Render HTML with Arad TTF at native 576-dot width (203dpi).
  * 2. Capture as PNG raster (image-based — correct for RTL Persian).
  * 3. Convert to ESC/POS raster + auto-cut (stops paper feed).
- * 4. Send via CUPS raw — bypasses PostScript driver.
+ * 4. Send via CUPS raw (mac/linux) or Windows winspool RAW.
  */
 async function printThermalRaster(
   content: ReactNode,
@@ -352,7 +392,7 @@ async function printThermalRaster(
     await waitForFonts(renderWin)
 
     const png = await captureReceiptPng(renderWin)
-    await printEscPosViaCups(png, printerName)
+    await printEscPosRaw(png, printerName)
   }
   finally {
     if (!renderWin.isDestroyed())
@@ -402,16 +442,24 @@ export async function printToPdf(
     try {
       const printers = await win.webContents.getPrintersAsync()
       const printOpts = buildPrintOptions(printOptions, printers)
-      printerName = printOpts.deviceName
+      const matchedName = printOpts.deviceName
+      if (matchedName) {
+        const info = printers.find(p => p.name === matchedName)
+        // Windows winspool expects the Devices and Printers display name.
+        printerName = process.platform === 'win32'
+          ? (info?.displayName || matchedName)
+          : matchedName
+      }
     }
     finally {
       win.destroy()
     }
 
     if (!printerName) {
-      throw new Error(
-        'چاپگر پیش‌فرض انتخاب نشده است. از تنظیمات، چاپگر GAINSCHA را انتخاب و ذخیره کنید.',
-      )
+      throw new ORPCError('BAD_REQUEST', {
+        message:
+          'چاپگر پیش‌فرض انتخاب نشده است. از تنظیمات، چاپگر حرارتی (مثلاً GAINSCHA) را با نام انتخاب و ذخیره کنید — «پیش‌فرض سیستم» برای چاپ بی‌صدا کافی نیست.',
+      })
     }
 
     await printThermalRaster(content, printerName, options?.useAradFont ?? true)

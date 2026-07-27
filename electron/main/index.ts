@@ -45,7 +45,11 @@ const localHandler = new RPCHandler(localRouter, {
   ],
   interceptors: [
     onError((error) => {
-      console.error('ORPC Local Server Error:', (error as Error)?.message)
+      const message = error instanceof Error ? error.message : String(error)
+      const cause = error instanceof ORPCError && error.cause instanceof Error
+        ? error.cause.message
+        : undefined
+      logError('ORPC Local Server Error:', message, cause ? `cause=${cause}` : '')
     }),
   ],
 })

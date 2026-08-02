@@ -1,3 +1,4 @@
+import { RiFileCopyLine, RiRefreshLine } from '@remixicon/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
@@ -19,6 +20,7 @@ import { clearApiBaseUrlCache } from '@/server/api/client'
 function SystemSettings() {
   const canMode = usePermission('api:system:mode')
   const canConnection = usePermission('api:system:connection')
+  const canDiagnostics = canMode || canConnection
   const queryClient = useQueryClient()
   const branding = useBranding()
 
@@ -31,6 +33,17 @@ function SystemSettings() {
     },
   })
 
+  const diagnosticsQuery = useQuery({
+    queryKey: ['network-diagnostics'],
+    queryFn: async () => {
+      if (!window.electronAPI?.getNetworkDiagnostics)
+        throw new Error('Electron API unavailable')
+      return window.electronAPI.getNetworkDiagnostics()
+    },
+    enabled: canDiagnostics,
+    staleTime: 10_000,
+  })
+
   const [hostUrl, setHostUrl] = useState('')
   const [hostPort, setHostPort] = useState('4317')
   const [displayName, setDisplayName] = useState('')
@@ -41,7 +54,9 @@ function SystemSettings() {
       setDisplayName(config.displayName)
     if (config?.hostPort)
       setHostPort(String(config.hostPort))
-  }, [config?.displayName, config?.hostPort])
+    if (config?.hostUrl)
+      setHostUrl(config.hostUrl)
+  }, [config?.displayName, config?.hostPort, config?.hostUrl])
 
   const saveMutation = useMutation({
     mutationFn: async (patch: Record<string, unknown>) => {
@@ -53,6 +68,7 @@ function SystemSettings() {
       clearApiBaseUrlCache()
       queryClient.invalidateQueries({ queryKey: ['app-config'] })
       queryClient.invalidateQueries({ queryKey: ['app-branding'] })
+      queryClient.invalidateQueries({ queryKey: ['network-diagnostics'] })
       refetch()
       branding.refetch()
       toast.success('تنظیمات ذخیره شد. برای برخی تغییرات (حالت شبکه) برنامه را یک‌بار ری‌استارت کنید.')
@@ -69,6 +85,17 @@ function SystemSettings() {
   const currentUrl = hostUrl || config?.hostUrl || ''
   const currentPort = hostPort || String(config?.hostPort ?? 4317)
   const nameValue = displayName || config?.displayName || branding.displayName
+  const diag = diagnosticsQuery.data
+
+  const copyText = async (text: string, okMessage: string) => {
+    try {
+      await navigator.clipboard.writeText(text)
+      toast.success(okMessage)
+    }
+    catch {
+      toast.error('کپی ناموفق بود')
+    }
+  }
 
   const handleTest = async () => {
     setTesting(true)
@@ -89,6 +116,7 @@ function SystemSettings() {
       else {
         toast.error(result?.error ?? 'اتصال ناموفق بود')
       }
+      void diagnosticsQuery.refetch()
     }
     finally {
       setTesting(false)
@@ -253,15 +281,54 @@ function SystemSettings() {
                   </Button>
                 </div>
                 <p className="text-[11px] text-muted-foreground">
-                  کلاینت‌ها باید به
+                  کلاینت‌ها باید دقیقاً به یکی از آدرس‌های زیر وصل شوند (با
                   {' '}
-                  <span dir="ltr" className="font-mono">
-                    http://&lt;IP-این-سیستم&gt;:
-                    {currentPort}
-                  </span>
+                  <span className="font-mono" dir="ltr">http://</span>
+                  ). تست سلامت محلی روی
                   {' '}
-                  وصل شوند.
+                  <span className="font-mono" dir="ltr">127.0.0.1</span>
+                  {' '}
+                  کافی نیست — فایروال ویندوز باید پورت را برای شبکه خصوصی باز کند.
                 </p>
+                {(diag?.clientUrls?.length ?? 0) > 0 && (
+                  <div className="space-y-1.5 rounded-lg border border-border/60 bg-muted/20 p-2.5">
+                    <p className="font-medium">آدرس‌های LAN برای کلاینت</p>
+                    {diag!.clientUrls.map(url => (
+                      <div key={url} className="flex items-center justify-between gap-2">
+                        <code className="font-mono text-[11px]" dir="ltr">{url}</code>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          className="h-7 px-2"
+                          onClick={() => copyText(url, 'آدرس کپی شد')}
+                        >
+                          <RiFileCopyLine className="size-3.5" />
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {diag?.firewallCommand && (
+                  <div className="space-y-1.5 rounded-lg border border-amber-500/30 bg-amber-500/5 p-2.5">
+                    <p className="font-medium text-amber-800 dark:text-amber-300">
+                      دستور فایروال ویندوز (Admin CMD)
+                    </p>
+                    <code className="block break-all font-mono text-[10px]" dir="ltr">
+                      {diag.firewallCommand}
+                    </code>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="h-7"
+                      onClick={() => copyText(diag.firewallCommand, 'دستور فایروال کپی شد')}
+                    >
+                      <RiFileCopyLine className="size-3.5" />
+                      <span className="mr-1">کپی دستور</span>
+                    </Button>
+                  </div>
+                )}
               </div>
             )}
 
@@ -276,6 +343,13 @@ function SystemSettings() {
                   value={currentUrl}
                   onChange={e => setHostUrl(e.target.value)}
                 />
+                <p className="text-[11px] text-muted-foreground">
+                  حتماً با
+                  {' '}
+                  <span className="font-mono" dir="ltr">http://</span>
+                  {' '}
+                  شروع شود. از IP نمایش‌داده‌شده روی سیستم میزبان استفاده کنید.
+                </p>
                 <div className="flex flex-wrap justify-end gap-2">
                   <Button
                     type="button"
@@ -316,6 +390,120 @@ function SystemSettings() {
               </div>
             )}
           </section>
+        )}
+
+        {canDiagnostics && (
+          <>
+            <Separator />
+            <section className="space-y-3">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-medium">عیب‌یابی اتصال (sudo)</h3>
+                  <p className="mt-0.5 text-[11px] text-muted-foreground">
+                    وضعیت شبکه، سلامت میزبان و آخرین خطوط
+                    {' '}
+                    <span className="font-mono text-[10px]">app.log</span>
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={diagnosticsQuery.isFetching}
+                  onClick={() => diagnosticsQuery.refetch()}
+                >
+                  <RiRefreshLine className="size-4" />
+                  <span className="mr-1">بروزرسانی</span>
+                </Button>
+              </div>
+
+              {diagnosticsQuery.isLoading
+                ? <p className="text-[11px] text-muted-foreground">در حال بارگذاری…</p>
+                : diagnosticsQuery.isError
+                  ? <p className="text-[11px] text-destructive">دریافت وضعیت ناموفق بود.</p>
+                  : diag
+                    ? (
+                        <div className="grid gap-2 rounded-lg border border-border/60 bg-muted/20 p-3 sm:grid-cols-2">
+                          <p>
+                            <span className="text-muted-foreground">حالت: </span>
+                            {diag.mode}
+                          </p>
+                          <p>
+                            <span className="text-muted-foreground">پلتفرم: </span>
+                            <span className="font-mono">{diag.platform}</span>
+                          </p>
+                          <p className="sm:col-span-2">
+                            <span className="text-muted-foreground">Base URL: </span>
+                            <span className="font-mono" dir="ltr">
+                              {diag.resolvedBaseUrl ?? diag.resolveError ?? '—'}
+                            </span>
+                          </p>
+                          <p className="sm:col-span-2">
+                            <span className="text-muted-foreground">سلامت: </span>
+                            {diag.health.ok
+                              ? (
+                                  <span className="text-emerald-700 dark:text-emerald-400">
+                                    OK
+                                    {diag.health.body && typeof diag.health.body === 'object'
+                                      && 'serverId' in diag.health.body
+                                      ? ` · serverId ${(diag.health.body as { serverId?: string }).serverId}`
+                                      : ''}
+                                  </span>
+                                )
+                              : (
+                                  <span className="text-destructive">
+                                    {diag.health.code}
+                                    {diag.health.error ? ` — ${diag.health.error}` : ''}
+                                  </span>
+                                )}
+                          </p>
+                          {diag.mode === 'host' && (
+                            <p className="sm:col-span-2 text-[11px] text-muted-foreground">
+                              از یک PC دیگر مرورگر را روی
+                              {' '}
+                              <span className="font-mono" dir="ltr">
+                                {diag.clientUrls[0] ?? `http://<LAN-IP>:${diag.hostPort}`}
+                                /health
+                              </span>
+                              {' '}
+                              باز کنید؛ باید JSON با
+                              {' '}
+                              <span className="font-mono">ok: true</span>
+                              {' '}
+                              ببینید.
+                            </p>
+                          )}
+                          {diag.logPath && (
+                            <div className="sm:col-span-2 space-y-1">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <p className="font-medium">آخرین لاگ‌ها</p>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="ghost"
+                                  className="h-7 px-2"
+                                  onClick={() => copyText(diag.logPath, 'مسیر لاگ کپی شد')}
+                                >
+                                  <RiFileCopyLine className="size-3.5" />
+                                  <span className="mr-1">کپی مسیر</span>
+                                </Button>
+                              </div>
+                              <p className="break-all font-mono text-[10px] text-muted-foreground" dir="ltr">
+                                {diag.logPath}
+                              </p>
+                              <pre
+                                className="max-h-48 overflow-auto rounded-lg border border-border/60 bg-neutral-950 p-2 text-left font-mono text-[10px] leading-relaxed text-neutral-100"
+                                dir="ltr"
+                              >
+                                {diag.recentLog?.trim() || '(log empty)'}
+                              </pre>
+                            </div>
+                          )}
+                        </div>
+                      )
+                    : null}
+            </section>
+          </>
         )}
       </CardContent>
     </Card>

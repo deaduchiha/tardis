@@ -28,6 +28,16 @@ export function ConnectionBanner() {
       اتصال به سرور میزبان برقرار نیست.
       {' '}
       {data.error ? `(${data.error})` : null}
+      {data.base
+        ? (
+            <>
+              {' '}
+              ·
+              {' '}
+              <span className="font-mono" dir="ltr">{data.base}</span>
+            </>
+          )
+        : null}
       {' '}
       تا زمان وصل شدن، ثبت و ویرایش را انجام ندهید.
     </div>

@@ -6,6 +6,31 @@ import { RPCLink as MessagePortRPCLink } from '@orpc/client/message-port'
 import { createTanstackQueryUtils } from '@orpc/tanstack-query'
 import { getAuthToken } from '@/lib/auth'
 
+export interface HostHealthResult {
+  ok: boolean
+  code?: 'EMPTY_URL' | 'INVALID_URL' | 'HTTP_STATUS' | 'NETWORK' | 'OK'
+  base?: string | null
+  status?: number
+  body?: unknown
+  error?: string
+}
+
+export interface NetworkDiagnostics {
+  mode: 'host' | 'client'
+  hostPort: number
+  hostUrl: string | null
+  listenHost: string
+  lanAddresses: string[]
+  clientUrls: string[]
+  resolvedBaseUrl: string | null
+  resolveError: string | null
+  firewallCommand: string
+  platform: string
+  health: HostHealthResult
+  logPath: string
+  recentLog: string
+}
+
 declare global {
   interface Window {
     electronAPI?: {
@@ -27,12 +52,13 @@ declare global {
         logoFileName?: string
       }>
       getApiBaseUrl: () => Promise<string>
-      testHostHealth: (url?: string) => Promise<{
-        ok: boolean
-        status?: number
-        body?: unknown
-        error?: string
-      }>
+      testHostHealth: (url?: string) => Promise<HostHealthResult>
+      getNetworkDiagnostics: () => Promise<NetworkDiagnostics>
+      logClientError: (payload: {
+        message?: string
+        apiBaseUrl?: string
+        context?: string
+      }) => Promise<{ ok: boolean }>
       getBranding: () => Promise<{
         displayName: string
         logoDataUrl: string | null

@@ -1,6 +1,8 @@
 /* eslint-disable node/prefer-global/process */
 import type { AppConfig } from './app-config'
+import { execFile } from 'node:child_process'
 import { join } from 'node:path'
+import { promisify } from 'node:util'
 import { electronApp, is, optimizer } from '@electron-toolkit/utils'
 import { onError, ORPCError, ValidationError } from '@orpc/server'
 import { RPCHandler } from '@orpc/server/message-port'
@@ -11,16 +13,21 @@ import icon from '@/public/icon.png?asset'
 import { localRouter } from '@/server/api/router'
 import { initializeDb } from '@/server/db'
 import { startNetworkServer } from '@/server/network'
-import { logError, logInfo } from '@/server/utils/logger'
+import { getLogFilePath, logError, logInfo, readLogTail } from '@/server/utils/logger'
 import {
   applyBrandingIcon,
   clearCustomLogo,
   getBrandingInfo,
   getLocalApiBaseUrl,
+  getNetworkDiagnosticsSnapshot,
   pickAndSaveLogo,
   readAppConfig,
+  validateHostUrl,
+  windowsFirewallAllowCommand,
   writeAppConfig,
 } from './app-config'
+
+const execFileAsync = promisify(execFile)
 
 const localHandler = new RPCHandler(localRouter, {
   plugins: [
@@ -109,28 +116,88 @@ function createWindow() {
   }
 }
 
+async function ensureWindowsFirewallRule(port: number) {
+  if (process.platform !== 'win32')
+    return { attempted: false as const }
+
+  const command = windowsFirewallAllowCommand(port)
+  try {
+    await execFileAsync('netsh', [
+      'advfirewall',
+      'firewall',
+      'add',
+      'rule',
+      'name=Tardis Host API',
+      'dir=in',
+      'action=allow',
+      'protocol=TCP',
+      `localport=${port}`,
+    ], { windowsHide: true, timeout: 15_000 })
+    logInfo('Windows firewall rule ensured', { port, command })
+    return { attempted: true as const, ok: true as const, command }
+  }
+  catch (err) {
+    const detail = err instanceof Error ? err.message : String(err)
+    logError('Windows firewall rule failed (may need admin)', { port, command, detail })
+    return { attempted: true as const, ok: false as const, command, error: detail }
+  }
+}
+
 async function testHostHealth(url?: string) {
   const config = readAppConfig()
-  const base = (url?.trim() || (config.mode === 'client' ? config.hostUrl : getLocalApiBaseUrl(config)) || '')
-    .replace(/\/+$/, '')
-  if (!base) {
-    return { ok: false as const, error: 'Host URL is empty' }
+  const rawBase = url?.trim()
+    || (config.mode === 'client' ? config.hostUrl : getLocalApiBaseUrl(config))
+    || ''
+
+  const validated = validateHostUrl(rawBase)
+  if (!validated.ok) {
+    const result = {
+      ok: false as const,
+      code: validated.code,
+      base: rawBase || null,
+      error: validated.error,
+    }
+    logError('Host health check failed', result)
+    return result
   }
+
+  const base = validated.url
   try {
     const res = await fetch(`${base}/health`, { method: 'GET' })
     const body = await res.json().catch(() => null)
-    return {
-      ok: res.ok,
+    if (res.ok) {
+      const result = {
+        ok: true as const,
+        code: 'OK' as const,
+        base,
+        status: res.status,
+        body,
+      }
+      logInfo('Host health check ok', { base, status: res.status, serverId: (body as { serverId?: string } | null)?.serverId })
+      return result
+    }
+
+    const result = {
+      ok: false as const,
+      code: 'HTTP_STATUS' as const,
+      base,
       status: res.status,
       body,
-      error: res.ok ? undefined : `HTTP ${res.status}`,
+      error: `HTTP ${res.status}`,
     }
+    logError('Host health check failed', result)
+    return result
   }
   catch (err) {
-    return {
+    const message = err instanceof Error ? err.message : String(err)
+    const result = {
       ok: false as const,
-      error: err instanceof Error ? err.message : String(err),
+      code: 'NETWORK' as const,
+      base,
+      error: message,
     }
+    logError('Host health check failed', result)
+    return result
   }
 }
 
@@ -142,7 +209,12 @@ app.whenReady().then(async () => {
       await initializeDb()
       const network = await startNetworkServer({ port: config.hostPort })
       networkClose = network.close
-      logInfo('Host mode ready', { port: network.port, serverId: network.serverId })
+      logInfo('Host mode ready', {
+        port: network.port,
+        serverId: network.serverId,
+        lanAddresses: network.lanAddresses,
+      })
+      await ensureWindowsFirewallRule(network.port)
     }
     catch (err) {
       logError('Failed to start host mode', err)
@@ -169,11 +241,39 @@ app.whenReady().then(async () => {
     try {
       return getLocalApiBaseUrl()
     }
-    catch {
+    catch (err) {
+      logError('getApiBaseUrl failed', err)
       return ''
     }
   })
   ipcMain.handle('app-config:test-health', (_event, url?: string) => testHostHealth(url))
+  ipcMain.handle('app-config:get-network-diagnostics', async () => {
+    const snapshot = getNetworkDiagnosticsSnapshot()
+    const health = await testHostHealth(
+      snapshot.mode === 'client'
+        ? (snapshot.hostUrl ?? undefined)
+        : `http://127.0.0.1:${snapshot.hostPort}`,
+    )
+    const logs = readLogTail(80)
+    return {
+      ...snapshot,
+      health,
+      logPath: getLogFilePath(),
+      recentLog: logs.content,
+    }
+  })
+  ipcMain.handle('app-config:log-client-error', (_event, payload: {
+    message?: string
+    apiBaseUrl?: string
+    context?: string
+  }) => {
+    logError('Client network error', {
+      context: payload?.context ?? 'renderer',
+      apiBaseUrl: payload?.apiBaseUrl ?? null,
+      message: payload?.message ?? 'unknown',
+    })
+    return { ok: true as const }
+  })
   ipcMain.handle('app-config:get-branding', () => getBrandingInfo())
   ipcMain.handle('app-config:pick-logo', async () => {
     const result = await pickAndSaveLogo()

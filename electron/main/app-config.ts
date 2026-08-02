@@ -2,8 +2,16 @@ import fs from 'node:fs'
 import { extname, join } from 'node:path'
 import process from 'node:process'
 import { app, dialog, nativeImage } from 'electron'
+import { listLanIpv4Addresses } from '@/server/network'
 
 export type AppMode = 'host' | 'client'
+
+export type HostHealthCode
+  = | 'EMPTY_URL'
+    | 'INVALID_URL'
+    | 'HTTP_STATUS'
+    | 'NETWORK'
+    | 'OK'
 
 export interface AppConfig {
   mode: AppMode
@@ -43,6 +51,84 @@ const LOGO_MIME: Record<string, string> = {
   '.gif': 'image/gif',
 }
 
+/**
+ * Normalize common LAN host URL mistakes into `http://host:port`.
+ * Returns null when empty after trim.
+ */
+export function normalizeHostUrl(raw: string | undefined | null): string | null {
+  let value = (raw ?? '').trim()
+  if (!value)
+    return null
+
+  value = value.replace(/\/+$/, '')
+
+  // http:192.168.1.1:4317 → http://192.168.1.1:4317
+  if (/^https?:[^/]/i.test(value))
+    value = value.replace(/^(https?):/i, '$1://')
+
+  // 192.168.1.1:4317 or hostname:4317 → http://...
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(value))
+    value = `http://${value}`
+
+  return value.replace(/\/+$/, '')
+}
+
+export function validateHostUrl(raw: string | undefined | null): {
+  ok: true
+  url: string
+} | {
+  ok: false
+  code: 'EMPTY_URL' | 'INVALID_URL'
+  error: string
+} {
+  const normalized = normalizeHostUrl(raw)
+  if (!normalized) {
+    return {
+      ok: false,
+      code: 'EMPTY_URL',
+      error: 'آدرس میزبان خالی است. مثال: http://192.168.1.20:4317',
+    }
+  }
+
+  let parsed: URL
+  try {
+    parsed = new URL(normalized)
+  }
+  catch {
+    return {
+      ok: false,
+      code: 'INVALID_URL',
+      error: `آدرس میزبان نامعتبر است: ${normalized}`,
+    }
+  }
+
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    return {
+      ok: false,
+      code: 'INVALID_URL',
+      error: 'فقط http یا https مجاز است (روی شبکه محلی معمولاً http).',
+    }
+  }
+
+  if (!parsed.hostname) {
+    return {
+      ok: false,
+      code: 'INVALID_URL',
+      error: `آدرس میزبان نامعتبر است: ${normalized}`,
+    }
+  }
+
+  const port = parsed.port ? `:${parsed.port}` : ''
+  return {
+    ok: true,
+    url: `${parsed.protocol}//${parsed.hostname}${port}`,
+  }
+}
+
+export function windowsFirewallAllowCommand(port: number): string {
+  return `netsh advfirewall firewall add rule name="Tardis Host API" dir=in action=allow protocol=TCP localport=${port}`
+}
+
 function configPath() {
   return join(app.getPath('userData'), 'tardis-app-config.json')
 }
@@ -58,9 +144,12 @@ export function readAppConfig(): AppConfig {
   try {
     const raw = fs.readFileSync(configPath(), 'utf8')
     const parsed = JSON.parse(raw) as Partial<AppConfig>
+    const hostUrlRaw = typeof parsed.hostUrl === 'string' ? parsed.hostUrl : undefined
+    const normalizedHost = hostUrlRaw ? normalizeHostUrl(hostUrlRaw) ?? undefined : undefined
     return {
       ...DEFAULT_CONFIG,
       ...parsed,
+      hostUrl: normalizedHost,
       hostPort: typeof parsed.hostPort === 'number' && parsed.hostPort > 0
         ? parsed.hostPort
         : DEFAULT_HOST_PORT,
@@ -80,9 +169,24 @@ export function readAppConfig(): AppConfig {
 
 export function writeAppConfig(next: Partial<AppConfig>): AppConfig {
   const current = readAppConfig()
+
+  let nextHostUrl = current.hostUrl
+  if (next.hostUrl !== undefined) {
+    if (next.hostUrl.trim() === '') {
+      nextHostUrl = undefined
+    }
+    else {
+      const validated = validateHostUrl(next.hostUrl)
+      if (!validated.ok)
+        throw new Error(validated.error)
+      nextHostUrl = validated.url
+    }
+  }
+
   const merged: AppConfig = {
     ...current,
     ...next,
+    hostUrl: nextHostUrl,
     hostPort: next.hostPort && next.hostPort > 0 ? next.hostPort : current.hostPort,
     mode: next.mode === 'client' || next.mode === 'host' ? next.mode : current.mode,
     displayName: next.displayName !== undefined
@@ -92,9 +196,10 @@ export function writeAppConfig(next: Partial<AppConfig>): AppConfig {
       ? (next.logoFileName || undefined)
       : current.logoFileName,
   }
-  // Allow clearing logo with empty string
   if (next.logoFileName === '' || next.logoFileName === null)
     delete merged.logoFileName
+  if (nextHostUrl === undefined)
+    delete merged.hostUrl
 
   fs.writeFileSync(configPath(), `${JSON.stringify(merged, null, 2)}\n`, 'utf8')
   return readAppConfig()
@@ -102,12 +207,38 @@ export function writeAppConfig(next: Partial<AppConfig>): AppConfig {
 
 export function getLocalApiBaseUrl(config: AppConfig = readAppConfig()): string {
   if (config.mode === 'client') {
-    const url = config.hostUrl?.trim()
-    if (!url)
-      throw new Error('Host URL is not configured')
-    return url.replace(/\/+$/, '')
+    const validated = validateHostUrl(config.hostUrl)
+    if (!validated.ok)
+      throw new Error(validated.error)
+    return validated.url
   }
   return `http://127.0.0.1:${config.hostPort}`
+}
+
+export function getNetworkDiagnosticsSnapshot() {
+  const config = readAppConfig()
+  const lanAddresses = listLanIpv4Addresses()
+  let resolvedBaseUrl: string | null = null
+  let resolveError: string | null = null
+  try {
+    resolvedBaseUrl = getLocalApiBaseUrl(config)
+  }
+  catch (err) {
+    resolveError = err instanceof Error ? err.message : String(err)
+  }
+
+  return {
+    mode: config.mode,
+    hostPort: config.hostPort,
+    hostUrl: config.hostUrl ?? null,
+    listenHost: '0.0.0.0',
+    lanAddresses,
+    clientUrls: lanAddresses.map(ip => `http://${ip}:${config.hostPort}`),
+    resolvedBaseUrl,
+    resolveError,
+    firewallCommand: windowsFirewallAllowCommand(config.hostPort),
+    platform: process.platform,
+  }
 }
 
 export function getLogoFilePath(config: AppConfig = readAppConfig()): string | null {
@@ -158,7 +289,6 @@ export async function pickAndSaveLogo(): Promise<AppConfig | { canceled: true }>
   const destName = `logo${ext}`
   const dest = join(brandingDir(), destName)
 
-  // Remove previous logo files
   for (const file of fs.readdirSync(brandingDir())) {
     if (file.startsWith('logo.'))
       fs.unlinkSync(join(brandingDir(), file))

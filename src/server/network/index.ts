@@ -1,6 +1,7 @@
 /* eslint-disable node/prefer-global/process */
 import { randomUUID } from 'node:crypto'
 import { createServer } from 'node:http'
+import { networkInterfaces } from 'node:os'
 import { onError, ORPCError, ValidationError } from '@orpc/server'
 import { RPCHandler } from '@orpc/server/node'
 import { RequestHeadersPlugin } from '@orpc/server/plugins'
@@ -17,11 +18,31 @@ export interface NetworkServer {
   port: number
   host: string
   serverId: string
+  lanAddresses: string[]
   close: () => Promise<void>
 }
 
 const SERVER_ID = randomUUID()
 const PACKAGE_VERSION = process.env.npm_package_version || '0.0.0'
+
+/** Non-internal IPv4 addresses suitable for LAN client URLs. */
+export function listLanIpv4Addresses(): string[] {
+  const nets = networkInterfaces()
+  const addresses: string[] = []
+  for (const entries of Object.values(nets)) {
+    if (!entries)
+      continue
+    for (const entry of entries) {
+      if (entry.family !== 'IPv4' && entry.family !== 4)
+        continue
+      if (entry.internal)
+        continue
+      if (!addresses.includes(entry.address))
+        addresses.push(entry.address)
+    }
+  }
+  return addresses
+}
 
 function buildHealthBody() {
   return {
@@ -69,14 +90,28 @@ export async function startNetworkServer(options: NetworkServerOptions): Promise
 
   const server = createServer(async (req, res) => {
     const requestId = randomUUID()
+    const startedAt = Date.now()
+    const remoteAddress = req.socket.remoteAddress ?? 'unknown'
     res.setHeader('X-Request-Id', requestId)
     res.setHeader('Access-Control-Allow-Origin', '*')
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, x-orpc-source')
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
 
+    const logDone = (status: number, path: string) => {
+      logInfo('HTTP', {
+        id: requestId,
+        method: req.method,
+        path,
+        remote: remoteAddress,
+        status,
+        ms: Date.now() - startedAt,
+      })
+    }
+
     if (req.method === 'OPTIONS') {
       res.statusCode = 204
       res.end()
+      logDone(204, req.url ?? '/')
       return
     }
 
@@ -86,6 +121,7 @@ export async function startNetworkServer(options: NetworkServerOptions): Promise
       res.statusCode = 200
       res.setHeader('Content-Type', 'application/json; charset=utf-8')
       res.end(JSON.stringify(buildHealthBody()))
+      logDone(200, url.pathname)
       return
     }
 
@@ -99,14 +135,25 @@ export async function startNetworkServer(options: NetworkServerOptions): Promise
         res.statusCode = 404
         res.setHeader('Content-Type', 'application/json; charset=utf-8')
         res.end(JSON.stringify({ error: 'Not found' }))
+        logDone(404, url.pathname)
+      }
+      else {
+        // Status already written by ORPC; use 200 as approximate success log.
+        logDone(res.statusCode || 200, url.pathname)
       }
     }
     catch (err) {
-      logError('Network request failed', err)
+      logError('Network request failed', {
+        id: requestId,
+        remote: remoteAddress,
+        path: url.pathname,
+        err,
+      })
       if (!res.headersSent) {
         res.statusCode = 500
         res.setHeader('Content-Type', 'application/json; charset=utf-8')
         res.end(JSON.stringify({ error: 'Internal server error' }))
+        logDone(500, url.pathname)
       }
     }
   })
@@ -119,12 +166,20 @@ export async function startNetworkServer(options: NetworkServerOptions): Promise
     })
   })
 
-  logInfo('Tardis network API listening', { host: listenHost, port, serverId: SERVER_ID })
+  const lanAddresses = listLanIpv4Addresses()
+  logInfo('Tardis network API listening', {
+    host: listenHost,
+    port,
+    serverId: SERVER_ID,
+    lanAddresses,
+    clientUrls: lanAddresses.map(ip => `http://${ip}:${port}`),
+  })
 
   return {
     port,
     host: listenHost,
     serverId: SERVER_ID,
+    lanAddresses,
     close: () => new Promise((resolve, reject) => {
       server.close(err => (err ? reject(err) : resolve()))
     }),

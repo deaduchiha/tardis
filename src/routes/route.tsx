@@ -14,9 +14,10 @@ import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field
 import { Input } from '@/components/ui/input'
 import { useBranding } from '@/hooks/use-branding'
 import { removeAuthToken, setAuthToken } from '@/lib/auth'
+import { formatNetworkError, isLikelyNetworkError, logClientNetworkError } from '@/lib/network-error'
 import { cn } from '@/lib/utils'
 import { queryClient, resetAuthSessionCache } from '@/query-client'
-import { apiClient } from '@/server/api/client'
+import { apiClient, resolveApiBaseUrl } from '@/server/api/client'
 
 function LoginPage() {
   const navigate = useNavigate()
@@ -49,12 +50,26 @@ function LoginPage() {
       await queryClient.fetchQuery(apiClient.user.me.queryOptions())
       navigate('/dashboard')
     },
-    onError(e) {
+    onError: async (e) => {
       if (e.message === 'Invalid username or password') {
         form.setError('root', {
           message: 'نام کاربری یا رمز عبور صحیح نیست',
         })
+        return
       }
+
+      const baseUrl = await resolveApiBaseUrl().catch(() => '')
+      const message = isLikelyNetworkError(e) || !e.message
+        ? formatNetworkError(e, baseUrl)
+        : e.message
+
+      void logClientNetworkError({
+        message: e.message || String(e),
+        apiBaseUrl: baseUrl,
+        context: 'login',
+      })
+
+      form.setError('root', { message })
     },
   }))
 

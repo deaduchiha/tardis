@@ -36,7 +36,7 @@ export function InvoiceItemsSection() {
           columns={serviceColumns}
           fields={serviceArray.fields}
           onAppend={() => serviceArray.append({ name: '', price: null })}
-          onRemoveLast={() => serviceArray.remove(serviceArray.fields.length - 1)}
+          onRemove={i => serviceArray.remove(i)}
           getRowInvalid={i => !!errors.serviceItems?.[i] && Object.keys(errors.serviceItems[i]).length > 0}
         />
       )}
@@ -50,7 +50,7 @@ export function InvoiceItemsSection() {
             columns={repairColumns}
             fields={repairArray.fields}
             onAppend={() => repairArray.append({ name: '', description: '', price: null })}
-            onRemoveLast={() => repairArray.remove(repairArray.fields.length - 1)}
+            onRemove={i => repairArray.remove(i)}
             getRowInvalid={i => !!errors.repairItems?.[i] && Object.keys(errors.repairItems[i]).length > 0}
           />
           <InvoiceItemsList
@@ -66,7 +66,7 @@ export function InvoiceItemsSection() {
               partLabel: null,
               serial: null,
             })}
-            onRemoveLast={() => repairToolArray.remove(repairToolArray.fields.length - 1)}
+            onRemove={i => repairToolArray.remove(i)}
             getRowInvalid={i => !!errors.repairToolItems?.[i] && Object.keys(errors.repairToolItems[i]).length > 0}
             emptyMessage="قطعه مصرفی اضافه نشده"
             addRowLabel="افزودن قطعه"
@@ -82,7 +82,7 @@ export function InvoiceItemsSection() {
           columns={sellColumns}
           fields={sellArray.fields}
           onAppend={() => sellArray.append({ productId: null, qty: 1, price: null })}
-          onRemoveLast={() => sellArray.remove(sellArray.fields.length - 1)}
+          onRemove={i => sellArray.remove(i)}
           getRowInvalid={i => !!errors.sellItems?.[i] && Object.keys(errors.sellItems[i]).length > 0}
         />
       )}
@@ -95,7 +95,7 @@ export function InvoiceItemsSection() {
           columns={buyColumns}
           fields={buyArray.fields}
           onAppend={() => buyArray.append({ productId: null, qty: 1, price: null })}
-          onRemoveLast={() => buyArray.remove(buyArray.fields.length - 1)}
+          onRemove={i => buyArray.remove(i)}
           getRowInvalid={i => !!errors.buyItems?.[i] && Object.keys(errors.buyItems[i]).length > 0}
         />
       )}

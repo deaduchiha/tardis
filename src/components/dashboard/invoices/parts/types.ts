@@ -33,6 +33,13 @@ export interface TradeItemValue {
   qty: number | null
   price: number | null
   /**
+   * Free-text متفرقه sell line (no catalog product / no stock).
+   * When true, `customName` is sent instead of `productId`.
+   */
+  isCustom?: boolean
+  /** Typed product name for متفرقه lines. */
+  customName?: string | null
+  /**
    * Original quantity from the saved invoice (edit mode).
    * Used on the frontend to show the correct available stock:
    * effectiveAvailable = currentProduct.qty + initialQty.
@@ -107,7 +114,7 @@ export function mapDetailToValues(
     serviceItems: [],
     repairItems: [],
     repairToolItems: [],
-    sellItems: baseType === 'sell' ? [{ productId: null, qty: 1, price: null, initialQty: null }] : [],
+    sellItems: baseType === 'sell' ? [{ productId: null, isCustom: false, customName: null, qty: 1, price: null, initialQty: null }] : [],
     buyItems: [],
   }
 
@@ -151,19 +158,34 @@ export function mapDetailToValues(
       })
     }
     else if (item.kind === 'sell') {
-      const hasSubFlag = (item as any).hasSubProducts
-      sellItems.push({
-        productId: item.productId ?? null,
-        qty: item.qty ?? 1,
-        price: item.price ?? 0,
-        initialQty: item.qty ?? 1,
-        unitId: (item as any).unitId ?? null,
-        hasSubProducts: hasSubFlag != null
-          ? Boolean(hasSubFlag)
-          : (((item as any).unitId ?? null) != null),
-        unitSerialNumber: (item as any).unitSerialNumber ?? null,
-        unitDescription: (item as any).unitDescription ?? null,
-      })
+      const hasProduct = item.productId != null && item.productId > 0
+      if (!hasProduct) {
+        sellItems.push({
+          productId: null,
+          isCustom: true,
+          customName: item.productName?.trim() || item.name?.trim() || '',
+          qty: item.qty ?? 1,
+          price: item.price ?? 0,
+          initialQty: item.qty ?? 1,
+        })
+      }
+      else {
+        const hasSubFlag = (item as any).hasSubProducts
+        sellItems.push({
+          productId: item.productId ?? null,
+          isCustom: false,
+          customName: null,
+          qty: item.qty ?? 1,
+          price: item.price ?? 0,
+          initialQty: item.qty ?? 1,
+          unitId: (item as any).unitId ?? null,
+          hasSubProducts: hasSubFlag != null
+            ? Boolean(hasSubFlag)
+            : (((item as any).unitId ?? null) != null),
+          unitSerialNumber: (item as any).unitSerialNumber ?? null,
+          unitDescription: (item as any).unitDescription ?? null,
+        })
+      }
     }
     else if (item.kind === 'buy') {
       const units = (item as any).units as {

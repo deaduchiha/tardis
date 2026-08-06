@@ -397,7 +397,16 @@ function Invoices() {
 
       const serviceItems: { name: string, price: number }[] = []
       const repairItems: { name: string, description: string, price: number }[] = []
-      const sellItems: { productId: number, qty: number, price: number, unitId?: number }[] = []
+      const sellItems: ({
+        productId: number
+        qty: number
+        price: number
+        unitId?: number
+      } | {
+        customName: string
+        qty: number
+        price: number
+      })[] = []
       const buyItems: { productId: number, qty: number, price: number }[] = []
 
       for (const item of detail.items) {
@@ -414,13 +423,25 @@ function Invoices() {
             price: item.price ?? 0,
           })
         }
-        else if (item.kind === 'sell' && item.productId) {
-          sellItems.push({
-            productId: item.productId,
-            qty: item.qty ?? 1,
-            price: item.price ?? 0,
-            unitId: (item as any).unitId ?? undefined,
-          })
+        else if (item.kind === 'sell') {
+          if (item.productId) {
+            sellItems.push({
+              productId: item.productId,
+              qty: item.qty ?? 1,
+              price: item.price ?? 0,
+              unitId: (item as any).unitId ?? undefined,
+            })
+          }
+          else {
+            const customName = item.productName?.trim() || item.name?.trim() || ''
+            if (customName) {
+              sellItems.push({
+                customName,
+                qty: item.qty ?? 1,
+                price: item.price ?? 0,
+              })
+            }
+          }
         }
         else if (item.kind === 'buy' && item.productId) {
           buyItems.push({

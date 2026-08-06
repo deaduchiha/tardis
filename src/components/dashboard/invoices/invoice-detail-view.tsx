@@ -107,7 +107,10 @@ function DetailSection({
 function itemTitle(item: DetailItem): string {
   if (item.kind === 'service' || item.kind === 'repair')
     return item.name?.trim() || '—'
-  return (item as { productName?: string | null }).productName?.trim() || '—'
+  const productName = (item as { productName?: string | null }).productName?.trim()
+  if (productName)
+    return productName
+  return item.name?.trim() || '—'
 }
 
 /** API merges unit fields on each line; tolerate missing hasSubProducts or empty serial. */

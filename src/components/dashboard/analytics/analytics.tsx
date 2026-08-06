@@ -21,7 +21,7 @@ export default function Analytics() {
   const [typeFilter, setTypeFilter] = useState<'all' | 'sell' | 'service' | 'repair' | 'buy'>('all')
   const [customerFilter, setCustomerFilter] = useState<number | 'all'>('all')
   const [bankFilter, setBankFilter] = useState<number | 'all'>('all')
-  const [productCategoryFilter, setProductCategoryFilter] = useState<'all' | 'secondHand' | 'new' | 'accessory'>('all')
+  const [productCategoryFilter, setProductCategoryFilter] = useState<'all' | 'secondHand' | 'new' | 'accessory' | 'other'>('all')
 
   const fromDateValue = fromDate ? new Date(`${fromDate}T00:00:00`) : undefined
   const toDateValue = toDate ? new Date(`${toDate}T23:59:59`) : undefined

@@ -255,7 +255,9 @@ const repairToolItemSchema = z.object({
 })
 
 const sellItemSchema = z.object({
-  productId: z.coerce.number().int().min(1),
+  productId: z.coerce.number().int().min(1).optional().nullable(),
+  /** Free-text متفرقه line when productId is absent */
+  customName: z.string().trim().min(1).optional(),
   qty: z.coerce.number().int().min(1),
   price: z.coerce.number().int().min(0),
   /**
@@ -263,7 +265,28 @@ const sellItemSchema = z.object({
    * For products with hasSubProducts=true, the UI enforces qty=1 and requires a unitId.
    */
   unitId: z.coerce.number().int().min(1).optional(),
+}).superRefine((val, ctx) => {
+  const hasProduct = val.productId != null && val.productId > 0
+  const hasCustom = Boolean(val.customName?.trim())
+  if (!hasProduct && !hasCustom) {
+    ctx.addIssue({
+      code: 'custom',
+      message: 'انتخاب محصول یا وارد کردن نام متفرقه الزامی است',
+      path: ['productId'],
+    })
+  }
+  if (!hasProduct && val.unitId != null) {
+    ctx.addIssue({
+      code: 'custom',
+      message: 'محصول متفرقه نمی‌تواند زیرمحصول داشته باشد',
+      path: ['unitId'],
+    })
+  }
 })
+
+function isCatalogSellItem(item: z.infer<typeof sellItemSchema>): item is z.infer<typeof sellItemSchema> & { productId: number } {
+  return item.productId != null && item.productId > 0
+}
 
 const buyItemSchema = z.object({
   productId: z.coerce.number().int().min(1),
@@ -388,52 +411,63 @@ const createOrUpdateInvoice = requirePermission('page:invoices')
         }
       }
 
-      // Enforce stock rules for sell
+      // Enforce stock rules for catalog sell lines (متفرقه skips stock)
       // On create: requested qty must be <= current stock.
       // On update: requested qty can reuse the originally sold qty for that invoice,
       // so the effective available stock = current stock + original sold qty for that product.
       if (input.type === 'sell') {
-        const productIds = Array.from(new Set(sellItems.map(i => i.productId)))
-        const existingProducts = await tx
-          .select()
-          .from(products)
-          .where(inArray(products.id, productIds))
-
-        const productMap = new Map(existingProducts.map(p => [p.id, p]))
-
         for (const item of sellItems) {
-          const product = productMap.get(item.productId)
-          if (!product) {
+          if (!isCatalogSellItem(item) && !item.customName?.trim()) {
             throw new ORPCError('BAD_REQUEST', {
-              message: `Product with id ${item.productId} not found`,
+              message: 'برای ردیف متفرقه، نام محصول الزامی است',
             })
           }
+        }
 
-          const hasSub = (product as any).hasSubProducts
+        const catalogSellItems = sellItems.filter(isCatalogSellItem)
+        const productIds = Array.from(new Set(catalogSellItems.map(i => i.productId)))
+        if (productIds.length) {
+          const existingProducts = await tx
+            .select()
+            .from(products)
+            .where(inArray(products.id, productIds))
 
-          // For products with physical units / serials, enforce qty=1 and require a unitId.
-          if (hasSub) {
-            if (item.qty !== 1) {
+          const productMap = new Map(existingProducts.map(p => [p.id, p]))
+
+          for (const item of catalogSellItems) {
+            const product = productMap.get(item.productId)
+            if (!product) {
               throw new ORPCError('BAD_REQUEST', {
-                message: `برای محصول "${product.name}" که سریال دارد، هر ردیف باید تعداد ۱ داشته باشد`,
+                message: `Product with id ${item.productId} not found`,
               })
             }
-            if (!item.unitId) {
+
+            const hasSub = (product as any).hasSubProducts
+
+            // For products with physical units / serials, enforce qty=1 and require a unitId.
+            if (hasSub) {
+              if (item.qty !== 1) {
+                throw new ORPCError('BAD_REQUEST', {
+                  message: `برای محصول "${product.name}" که سریال دارد، هر ردیف باید تعداد ۱ داشته باشد`,
+                })
+              }
+              if (!item.unitId) {
+                throw new ORPCError('BAD_REQUEST', {
+                  message: `برای محصول "${product.name}" باید یک زیرمحصول / سریال انتخاب کنید`,
+                })
+              }
+            }
+
+            const originalQtyForInvoice = isUpdate
+              ? (originalSellMap.get(item.productId) ?? 0)
+              : 0
+            const effectiveAvailable = (product.qty ?? 0) + originalQtyForInvoice
+
+            if (item.qty > effectiveAvailable) {
               throw new ORPCError('BAD_REQUEST', {
-                message: `برای محصول "${product.name}" باید یک زیرمحصول / سریال انتخاب کنید`,
+                message: `Not enough stock for product "${product.name}". Available: ${effectiveAvailable}, requested: ${item.qty}`,
               })
             }
-          }
-
-          const originalQtyForInvoice = isUpdate
-            ? (originalSellMap.get(item.productId) ?? 0)
-            : 0
-          const effectiveAvailable = (product.qty ?? 0) + originalQtyForInvoice
-
-          if (item.qty > effectiveAvailable) {
-            throw new ORPCError('BAD_REQUEST', {
-              message: `Not enough stock for product "${product.name}". Available: ${effectiveAvailable}, requested: ${item.qty}`,
-            })
           }
         }
       }
@@ -567,28 +601,54 @@ const createOrUpdateInvoice = requirePermission('page:invoices')
       const sellItemUnitIds: (number | null)[] = []
 
       if (sellItems.length) {
-        const productIds = Array.from(new Set(sellItems.map(i => i.productId)))
-        const existingProducts = await tx
-          .select()
-          .from(products)
-          .where(inArray(products.id, productIds))
-
-        const productMap = new Map(existingProducts.map(p => [p.id, p]))
+        const catalogSellItems = sellItems.filter(isCatalogSellItem)
+        const productIds = Array.from(new Set(catalogSellItems.map(i => i.productId)))
+        const productMap = new Map<number, typeof products.$inferSelect>()
+        if (productIds.length) {
+          const existingProducts = await tx
+            .select()
+            .from(products)
+            .where(inArray(products.id, productIds))
+          for (const p of existingProducts)
+            productMap.set(p.id, p)
+        }
 
         for (const item of sellItems) {
-          const product = productMap.get(item.productId)!
-          itemsToInsert.push({
-            invoiceId,
-            kind: 'sell',
-            name: null,
-            description: null,
-            productId: product.id,
-            productName: product.name,
-            qty: item.qty,
-            price: item.price,
-            totalPrice: item.price * item.qty,
-          } as any)
-          sellItemUnitIds.push(item.unitId ?? null)
+          if (isCatalogSellItem(item)) {
+            const product = productMap.get(item.productId)
+            if (!product) {
+              throw new ORPCError('BAD_REQUEST', {
+                message: `Product with id ${item.productId} not found`,
+              })
+            }
+            itemsToInsert.push({
+              invoiceId,
+              kind: 'sell',
+              name: null,
+              description: null,
+              productId: product.id,
+              productName: product.name,
+              qty: item.qty,
+              price: item.price,
+              totalPrice: item.price * item.qty,
+            } as any)
+            sellItemUnitIds.push(item.unitId ?? null)
+          }
+          else {
+            const customName = item.customName!.trim()
+            itemsToInsert.push({
+              invoiceId,
+              kind: 'sell',
+              name: customName,
+              description: null,
+              productId: null,
+              productName: customName,
+              qty: item.qty,
+              price: item.price,
+              totalPrice: item.price * item.qty,
+            } as any)
+            sellItemUnitIds.push(null)
+          }
         }
       }
 
@@ -758,8 +818,10 @@ const createOrUpdateInvoice = requirePermission('page:invoices')
           for (const [productId, qty] of originalSellMap) {
             stockChanges.set(productId, (stockChanges.get(productId) ?? 0) + qty)
           }
-          // Apply new sell (subtract from stock)
+          // Apply new sell (subtract from stock) — catalog only
           for (const item of sellItems) {
+            if (!isCatalogSellItem(item))
+              continue
             stockChanges.set(item.productId, (stockChanges.get(item.productId) ?? 0) - item.qty)
           }
           // Reverse original buy (subtract from stock)
@@ -773,6 +835,8 @@ const createOrUpdateInvoice = requirePermission('page:invoices')
         }
         else {
           for (const item of sellItems) {
+            if (!isCatalogSellItem(item))
+              continue
             stockChanges.set(item.productId, (stockChanges.get(item.productId) ?? 0) - item.qty)
           }
           for (const item of buyItems) {
@@ -781,34 +845,36 @@ const createOrUpdateInvoice = requirePermission('page:invoices')
         }
 
         const productIds = Array.from(stockChanges.keys())
-        const existingProducts = await tx
-          .select()
-          .from(products)
-          .where(inArray(products.id, productIds))
+        if (productIds.length) {
+          const existingProducts = await tx
+            .select()
+            .from(products)
+            .where(inArray(products.id, productIds))
 
-        const productMap = new Map(existingProducts.map(p => [p.id, p]))
+          const productMap = new Map(existingProducts.map(p => [p.id, p]))
 
-        for (const productId of productIds) {
-          const product = productMap.get(productId)
-          if (!product) {
-            throw new ORPCError('BAD_REQUEST', {
-              message: `Product with id ${productId} not found`,
-            })
+          for (const productId of productIds) {
+            const product = productMap.get(productId)
+            if (!product) {
+              throw new ORPCError('BAD_REQUEST', {
+                message: `Product with id ${productId} not found`,
+              })
+            }
+
+            const delta = stockChanges.get(productId) ?? 0
+            const newQty = product.qty + delta
+
+            if (newQty < 0) {
+              throw new ORPCError('BAD_REQUEST', {
+                message: `Resulting stock for product "${product.name}" would be negative`,
+              })
+            }
+
+            await tx
+              .update(products)
+              .set({ qty: newQty })
+              .where(eq(products.id, productId))
           }
-
-          const delta = stockChanges.get(productId) ?? 0
-          const newQty = product.qty + delta
-
-          if (newQty < 0) {
-            throw new ORPCError('BAD_REQUEST', {
-              message: `Resulting stock for product "${product.name}" would be negative`,
-            })
-          }
-
-          await tx
-            .update(products)
-            .set({ qty: newQty })
-            .where(eq(products.id, productId))
         }
       }
 
@@ -1077,7 +1143,7 @@ const getPrintPayload = authMiddleware
       const qty = item.qty ?? 1
       const price = item.price ?? 0
       const title = item.kind === 'sell' || item.kind === 'buy'
-        ? (item.productName?.trim() || '—')
+        ? (item.productName?.trim() || item.name?.trim() || '—')
         : (item.name?.trim() || '—')
       return {
         title,

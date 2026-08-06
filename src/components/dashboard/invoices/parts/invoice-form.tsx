@@ -135,13 +135,28 @@ export function InvoiceForm({ invoice, onSuccess }: InvoiceFormProps) {
     }
     else if (values.type === 'sell') {
       payload.sellItems = values.sellItems
-        .filter(i => i.productId && (i.qty ?? 0) > 0)
-        .map(i => ({
-          productId: i.productId!,
-          qty: sanitizeNumber(i.qty) ?? 1,
-          price: sanitizeNumber(i.price) ?? 0,
-          ...(i.hasSubProducts ? { unitId: i.unitId ?? undefined } : {}),
-        }))
+        .filter((i) => {
+          const hasCustom = Boolean(i.isCustom || (!i.productId && i.customName?.trim()))
+          const hasProduct = Boolean(i.productId && i.productId > 0)
+          return (hasCustom || hasProduct) && (i.qty ?? 0) > 0
+        })
+        .map((i) => {
+          const qty = sanitizeNumber(i.qty) ?? 1
+          const price = sanitizeNumber(i.price) ?? 0
+          if (i.isCustom || !i.productId) {
+            return {
+              customName: (i.customName ?? '').trim(),
+              qty,
+              price,
+            }
+          }
+          return {
+            productId: i.productId,
+            qty,
+            price,
+            ...(i.hasSubProducts ? { unitId: i.unitId ?? undefined } : {}),
+          }
+        })
     }
     else if (values.type === 'buy') {
       type BuyItemInput = NonNullable<CreateOrUpdateInvoiceInput['buyItems']>[number]

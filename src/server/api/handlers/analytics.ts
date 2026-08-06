@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, lte, ne, or, sql } from 'drizzle-orm'
+import { and, desc, eq, gte, isNull, lte, ne, or, sql } from 'drizzle-orm'
 import z from 'zod'
 import { formatCustomerName } from '@/lib/customer-name'
 import { requirePermission } from '@/server/api/middleware'
@@ -249,9 +249,47 @@ const getProductAnalytics = requirePermission('api:analytics')
       .orderBy(desc(soldAmount))
       .limit(limit)
 
+    // Free-text متفرقه sell lines (no catalog product) → one analytics bucket
+    const miscSoldQty = sql<number>`coalesce(sum(${invoiceItems.qty}), 0)`.as('soldQty')
+    const miscSoldAmount = sql<number>`coalesce(sum(${invoiceItems.totalPrice}), 0)`.as('soldAmount')
+    const miscWhere = and(
+      eq(invoiceItems.kind, 'sell'),
+      isNull(invoiceItems.productId),
+      invoiceWhere,
+    )
+    const miscRow = await db
+      .select({
+        soldQty: miscSoldQty,
+        soldAmount: miscSoldAmount,
+      })
+      .from(invoiceItems)
+      .innerJoin(invoices, eq(invoices.id, invoiceItems.invoiceId))
+      .where(miscWhere)
+      .get()
+
+    const miscSold = Number(miscRow?.soldQty ?? 0)
+    const miscAmount = Number(miscRow?.soldAmount ?? 0)
+    const data = [
+      ...rows.map(row => ({
+        ...row,
+        category: row.category as string | null,
+      })),
+    ]
+    if (miscSold > 0 || miscAmount > 0) {
+      data.push({
+        id: -1,
+        name: 'متفرقه',
+        category: 'other',
+        currentQty: 0,
+        soldQty: miscSold,
+        soldAmount: miscAmount,
+      })
+      data.sort((a, b) => Number(b.soldAmount ?? 0) - Number(a.soldAmount ?? 0))
+    }
+
     return {
       success: true,
-      data: rows,
+      data: data.slice(0, limit),
     }
   })
 
@@ -326,10 +364,20 @@ const getCategoryTotals = requirePermission('api:analytics')
       .where(joinWhere)
       .groupBy(products.category)
 
+    const miscRow = await db
+      .select({
+        total: totalByCategory,
+      })
+      .from(invoiceItems)
+      .innerJoin(invoices, eq(invoices.id, invoiceItems.invoiceId))
+      .where(and(joinWhere, isNull(invoiceItems.productId)))
+      .get()
+
     const byCategory = {
       secondHand: 0,
       new: 0,
       accessory: 0,
+      other: 0,
     }
     let total = 0
     for (const row of rows) {
@@ -342,6 +390,9 @@ const getCategoryTotals = requirePermission('api:analytics')
       else if (row.category === 'accessory')
         byCategory.accessory = t
     }
+    const miscTotal = Number(miscRow?.total) || 0
+    byCategory.other = miscTotal
+    total += miscTotal
 
     return {
       success: true,

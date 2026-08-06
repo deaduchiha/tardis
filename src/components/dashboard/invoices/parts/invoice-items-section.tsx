@@ -81,7 +81,7 @@ export function InvoiceItemsSection() {
           namePrefix="sellItems"
           columns={sellColumns}
           fields={sellArray.fields}
-          onAppend={() => sellArray.append({ productId: null, qty: 1, price: null })}
+          onAppend={() => sellArray.append({ productId: null, isCustom: false, customName: null, qty: 1, price: null })}
           onRemove={i => sellArray.remove(i)}
           getRowInvalid={i => !!errors.sellItems?.[i] && Object.keys(errors.sellItems[i]).length > 0}
         />

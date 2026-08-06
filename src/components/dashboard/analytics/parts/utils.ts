@@ -43,6 +43,8 @@ export function getProductCategoryLabel(category: string | null | undefined) {
     return 'نو'
   if (category === 'accessory')
     return 'لوازم جانبی'
+  if (category === 'other')
+    return 'متفرقه'
   return category
 }
 

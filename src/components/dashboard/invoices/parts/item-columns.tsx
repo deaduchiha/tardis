@@ -403,13 +403,17 @@ export function useRepairColumns(): FieldArrayTableColumn[] {
 function SellQtyCell({ index, namePrefix }: { index: number, namePrefix: string }) {
   const { control } = useFormContext<InvoiceFormValues>()
   const productId = useWatch({ control, name: `${namePrefix}.${index}.productId` as Path<InvoiceFormValues> }) as number | null
+  const isCustom = Boolean(useWatch({
+    control,
+    name: `${namePrefix}.${index}.isCustom` as Path<InvoiceFormValues>,
+  }))
   const hasSubProducts = useWatch({
     control,
     name: `${namePrefix}.${index}.hasSubProducts` as Path<InvoiceFormValues>,
   }) as boolean | null
   const { data: productData } = useQuery({
     ...apiClient.products.getProduct.queryOptions({ input: { id: productId! } }),
-    enabled: productId != null && productId > 0,
+    enabled: !isCustom && productId != null && productId > 0,
   })
   const product = productData?.product
   const initialQty = useWatch({
@@ -424,6 +428,13 @@ function SellQtyCell({ index, namePrefix }: { index: number, namePrefix: string 
       control={control}
       rules={{
         validate: (value) => {
+          if (isCustom) {
+            if (value == null || value === '')
+              return 'تعداد را وارد کنید'
+            if (Number(value) <= 0)
+              return 'تعداد را وارد کنید'
+            return true
+          }
           if (hasSubProducts) {
             // For serial-based products, each row is always quantity 1
             if (value == null || value === '')
@@ -452,7 +463,7 @@ function SellQtyCell({ index, namePrefix }: { index: number, namePrefix: string 
         const baseStock = product?.qty ?? 0
         const reservedByThisInvoice = initialQty ?? 0
         const maxQty = baseStock + reservedByThisInvoice
-        if (hasSubProducts) {
+        if (!isCustom && hasSubProducts) {
           // Force value to 1 in the form state for serial-based products
           if (f.value !== 1) {
             f.onChange(1)
@@ -485,7 +496,7 @@ function SellQtyCell({ index, namePrefix }: { index: number, namePrefix: string 
               aria-invalid={fieldState.invalid}
               aria-describedby={fieldState.error ? errorId : undefined}
             />
-            {product && (
+            {!isCustom && product && (
               <p className="text-[11px] text-muted-foreground">
                 موجودی فعلی:
                 {' '}
@@ -594,6 +605,8 @@ function SellProductCell({ index, namePrefix }: { index: number, namePrefix: str
   const { setValue, trigger, control, getValues } = useFormContext<InvoiceFormValues>()
 
   const productFieldName = `${namePrefix}.${index}.productId` as Path<InvoiceFormValues>
+  const customNameFieldName = `${namePrefix}.${index}.customName` as Path<InvoiceFormValues>
+  const isCustomFieldName = `${namePrefix}.${index}.isCustom` as Path<InvoiceFormValues>
   const unitFieldName = `${namePrefix}.${index}.unitId` as Path<InvoiceFormValues>
   const qtyFieldName = `${namePrefix}.${index}.qty` as Path<InvoiceFormValues>
   const hasSubFieldName = `${namePrefix}.${index}.hasSubProducts` as Path<InvoiceFormValues>
@@ -601,6 +614,10 @@ function SellProductCell({ index, namePrefix }: { index: number, namePrefix: str
   const unitDescSnapName = `${namePrefix}.${index}.unitDescription` as Path<InvoiceFormValues>
   const unitBoughtFieldName = `${namePrefix}.${index}.unitBoughtPrice` as Path<InvoiceFormValues>
 
+  const isCustom = Boolean(useWatch({
+    control,
+    name: isCustomFieldName,
+  }))
   const productId = useWatch({
     control,
     name: productFieldName,
@@ -633,14 +650,14 @@ function SellProductCell({ index, namePrefix }: { index: number, namePrefix: str
           : {}),
       },
     }),
-    enabled: productId != null && productId > 0,
+    enabled: !isCustom && productId != null && productId > 0,
   })
   const units = unitsData?.items ?? []
   const selectableUnits = units
 
   // When editing, hydrate boughtPrice from the loaded unit list.
   useEffect(() => {
-    if (!watchedUnitId || !unitsData?.items?.length)
+    if (isCustom || !watchedUnitId || !unitsData?.items?.length)
       return
     const selected = unitsData.items.find(u => u.id === watchedUnitId)
     if (!selected)
@@ -651,133 +668,210 @@ function SellProductCell({ index, namePrefix }: { index: number, namePrefix: str
       return
     setValue(unitBoughtFieldName, bought as any)
     syncSellCostAmountFromUnits(getValues, setValue)
-  }, [watchedUnitId, unitsData?.items, setValue, getValues, unitBoughtFieldName])
+  }, [isCustom, watchedUnitId, unitsData?.items, setValue, getValues, unitBoughtFieldName])
+
+  const switchToCustom = () => {
+    setValue(isCustomFieldName, true as any)
+    setValue(productFieldName, null as any)
+    setValue(unitFieldName, null as any)
+    setValue(hasSubFieldName, false as any)
+    setValue(unitSerialSnapName, null as any)
+    setValue(unitDescSnapName, null as any)
+    setValue(unitBoughtFieldName, null as any)
+    setValue(qtyFieldName, 1 as any)
+    syncSellCostAmountFromUnits(getValues, setValue)
+  }
+
+  const switchToCatalog = () => {
+    setValue(isCustomFieldName, false as any)
+    setValue(customNameFieldName, null as any)
+  }
 
   return (
     <div className="space-y-2">
-      <ProductPicker
-        name={productFieldName}
-        errorId={`sell-${index}-productId-error`}
-        onProductSelect={(p) => {
-          setValue(`${namePrefix}.${index}.price` as Path<InvoiceFormValues>, p.price)
-          setValue(hasSubFieldName, (p as any).hasSubProducts as any)
-          // Reset unit and qty when switching product
-          setValue(unitFieldName, null as any)
-          setValue(unitSerialSnapName, null as any)
-          setValue(unitDescSnapName, null as any)
-          setValue(unitBoughtFieldName, null as any)
-          setValue(qtyFieldName, 1 as any)
-          syncSellCostAmountFromUnits(getValues, setValue)
-        }}
-        onSelect={() => trigger(qtyFieldName)}
-      />
-
-      {hasSubProducts && productId && (
-        <Controller
-          name={unitFieldName}
-          rules={{
-            validate: (v) => {
-              if (!hasSubProducts)
-                return true
-              if (v == null || v === '')
-                return 'برای این محصول باید یک زیرمحصول / سریال انتخاب کنید'
-              return true
-            },
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          type="button"
+          variant={isCustom ? 'secondary' : 'outline'}
+          size="sm"
+          className="h-7 text-[11px]"
+          onClick={() => {
+            if (isCustom)
+              switchToCatalog()
+            else
+              switchToCustom()
           }}
-          render={({ field, fieldState }) => (
-            <div className="space-y-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <SellSubProductSelectDialog
-                  units={selectableUnits}
-                  triggerDisabled={!units.length}
-                  hasValue={field.value != null && field.value !== ''}
-                  onPick={(u) => {
-                    field.onChange(u.id)
-                    setValue(qtyFieldName, 1 as any)
-                    setValue(`${namePrefix}.${index}.price` as Path<InvoiceFormValues>, u.price as any)
-                    setValue(unitSerialSnapName, (u.serialNumber ?? null) as any)
-                    setValue(unitDescSnapName, (u.description ?? null) as any)
-                    setValue(unitBoughtFieldName, (u.boughtPrice ?? 0) as any)
-                    syncSellCostAmountFromUnits(getValues, setValue)
-                  }}
-                />
+        >
+          {isCustom ? 'انتخاب از کاتالوگ' : 'محصول متفرقه'}
+        </Button>
+        {isCustom && (
+          <span className="text-[11px] text-muted-foreground">
+            بدون کسر موجودی
+          </span>
+        )}
+      </div>
 
-                <span className="text-[11px] text-muted-foreground">
-                  برای محصولات سریال‌دار، هر ردیف فقط یک زیرمحصول و تعداد ۱ دارد.
-                </span>
-              </div>
-              {field.value
-                ? (() => {
-                    const selected = selectableUnits.find(u => u.id === field.value)
-                    const body = selected
-                      ? (
-                          <>
-                            <div className="flex flex-wrap items-baseline justify-between gap-1">
-                              <span className="font-arad-en font-medium">
-                                سریال:
-                                {' '}
-                                {selected.serialNumber ?? `#${selected.id}`}
-                              </span>
-                              <span>
-                                قیمت:
-                                {' '}
-                                {selected.price.toLocaleString('fa-IR')}
-                                {' '}
-                                تومان
-                              </span>
-                            </div>
-                            {(selected.boughtPrice ?? 0) > 0 && (
-                              <p className="mt-0.5 text-[11px] text-muted-foreground">
-                                بهای تمام‌شده:
-                                {' '}
-                                {(selected.boughtPrice ?? 0).toLocaleString('fa-IR')}
-                                {' '}
-                                تومان
-                              </p>
-                            )}
-                            {selected.description && (
-                              <p className="mt-0.5 text-[11px] text-muted-foreground">
-                                {selected.description}
-                              </p>
-                            )}
-                          </>
-                        )
-                      : (snapshotSerial || snapshotDesc)
-                          ? (
-                              <>
-                                <div className="flex flex-wrap items-baseline justify-between gap-1">
-                                  <span className="font-arad-en font-medium">
-                                    سریال:
-                                    {' '}
-                                    {snapshotSerial ?? `#${field.value}`}
-                                  </span>
-                                </div>
-                                {snapshotDesc?.trim() && (
-                                  <p className="mt-0.5 text-[11px] text-muted-foreground">
-                                    {snapshotDesc}
-                                  </p>
-                                )}
-                              </>
-                            )
-                          : null
-                    return body
-                      ? (
-                          <div className="rounded-none border border-dashed border-border bg-muted/40 px-2 py-1.5 text-[11px] leading-relaxed">
-                            {body}
-                          </div>
-                        )
-                      : null
-                  })()
-                : null}
-              {fieldState.error?.message && (
-                <p className="text-destructive text-[11px]" role="alert">
-                  {fieldState.error.message}
-                </p>
+      {isCustom
+        ? (
+            <Controller
+              name={customNameFieldName}
+              control={control}
+              rules={{
+                validate: (v) => {
+                  if (typeof v === 'string' && v.trim())
+                    return true
+                  return 'نام محصول متفرقه را وارد کنید'
+                },
+              }}
+              render={({ field, fieldState }) => (
+                <div className="space-y-1">
+                  <Input
+                    placeholder="نام محصول متفرقه"
+                    value={typeof field.value === 'string' ? field.value : ''}
+                    onChange={e => field.onChange(e.target.value)}
+                    onBlur={field.onBlur}
+                    className="text-right"
+                    aria-invalid={fieldState.invalid}
+                    aria-describedby={fieldState.error ? `sell-${index}-customName-error` : undefined}
+                  />
+                  {fieldState.error?.message && (
+                    <p id={`sell-${index}-customName-error`} className="text-destructive text-[11px]" role="alert">
+                      {fieldState.error.message}
+                    </p>
+                  )}
+                </div>
               )}
-            </div>
+            />
+          )
+        : (
+            <>
+              <ProductPicker
+                name={productFieldName}
+                errorId={`sell-${index}-productId-error`}
+                onProductSelect={(p) => {
+                  setValue(isCustomFieldName, false as any)
+                  setValue(customNameFieldName, null as any)
+                  setValue(`${namePrefix}.${index}.price` as Path<InvoiceFormValues>, p.price)
+                  setValue(hasSubFieldName, (p as any).hasSubProducts as any)
+                  // Reset unit and qty when switching product
+                  setValue(unitFieldName, null as any)
+                  setValue(unitSerialSnapName, null as any)
+                  setValue(unitDescSnapName, null as any)
+                  setValue(unitBoughtFieldName, null as any)
+                  setValue(qtyFieldName, 1 as any)
+                  syncSellCostAmountFromUnits(getValues, setValue)
+                }}
+                onSelect={() => trigger(qtyFieldName)}
+              />
+
+              {hasSubProducts && productId && (
+                <Controller
+                  name={unitFieldName}
+                  rules={{
+                    validate: (v) => {
+                      if (!hasSubProducts)
+                        return true
+                      if (v == null || v === '')
+                        return 'برای این محصول باید یک زیرمحصول / سریال انتخاب کنید'
+                      return true
+                    },
+                  }}
+                  render={({ field, fieldState }) => (
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <SellSubProductSelectDialog
+                          units={selectableUnits}
+                          triggerDisabled={!units.length}
+                          hasValue={field.value != null && field.value !== ''}
+                          onPick={(u) => {
+                            field.onChange(u.id)
+                            setValue(qtyFieldName, 1 as any)
+                            setValue(`${namePrefix}.${index}.price` as Path<InvoiceFormValues>, u.price as any)
+                            setValue(unitSerialSnapName, (u.serialNumber ?? null) as any)
+                            setValue(unitDescSnapName, (u.description ?? null) as any)
+                            setValue(unitBoughtFieldName, (u.boughtPrice ?? 0) as any)
+                            syncSellCostAmountFromUnits(getValues, setValue)
+                          }}
+                        />
+
+                        <span className="text-[11px] text-muted-foreground">
+                          برای محصولات سریال‌دار، هر ردیف فقط یک زیرمحصول و تعداد ۱ دارد.
+                        </span>
+                      </div>
+                      {field.value
+                        ? (() => {
+                            const selected = selectableUnits.find(u => u.id === field.value)
+                            const body = selected
+                              ? (
+                                  <>
+                                    <div className="flex flex-wrap items-baseline justify-between gap-1">
+                                      <span className="font-arad-en font-medium">
+                                        سریال:
+                                        {' '}
+                                        {selected.serialNumber ?? `#${selected.id}`}
+                                      </span>
+                                      <span>
+                                        قیمت:
+                                        {' '}
+                                        {selected.price.toLocaleString('fa-IR')}
+                                        {' '}
+                                        تومان
+                                      </span>
+                                    </div>
+                                    {(selected.boughtPrice ?? 0) > 0 && (
+                                      <p className="mt-0.5 text-[11px] text-muted-foreground">
+                                        بهای تمام‌شده:
+                                        {' '}
+                                        {(selected.boughtPrice ?? 0).toLocaleString('fa-IR')}
+                                        {' '}
+                                        تومان
+                                      </p>
+                                    )}
+                                    {selected.description && (
+                                      <p className="mt-0.5 text-[11px] text-muted-foreground">
+                                        {selected.description}
+                                      </p>
+                                    )}
+                                  </>
+                                )
+                              : (snapshotSerial || snapshotDesc)
+                                  ? (
+                                      <>
+                                        <div className="flex flex-wrap items-baseline justify-between gap-1">
+                                          <span className="font-arad-en font-medium">
+                                            سریال:
+                                            {' '}
+                                            {snapshotSerial ?? `#${field.value}`}
+                                          </span>
+                                        </div>
+                                        {snapshotDesc?.trim() && (
+                                          <p className="mt-0.5 text-[11px] text-muted-foreground">
+                                            {snapshotDesc}
+                                          </p>
+                                        )}
+                                      </>
+                                    )
+                                  : null
+                            return body
+                              ? (
+                                  <div className="rounded-none border border-dashed border-border bg-muted/40 px-2 py-1.5 text-[11px] leading-relaxed">
+                                    {body}
+                                  </div>
+                                )
+                              : null
+                          })()
+                        : null}
+                      {fieldState.error?.message && (
+                        <p className="text-destructive text-[11px]" role="alert">
+                          {fieldState.error.message}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                />
+              )}
+            </>
           )}
-        />
-      )}
     </div>
   )
 }

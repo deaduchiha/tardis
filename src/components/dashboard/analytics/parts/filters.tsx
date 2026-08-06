@@ -16,7 +16,7 @@ import { formatCustomerName } from '@/lib/customer-name'
 import { apiClient } from '@/server/api/client'
 
 type InvoiceTypeFilter = 'all' | 'sell' | 'service' | 'repair' | 'buy'
-type ProductCategoryFilter = 'all' | 'secondHand' | 'new' | 'accessory'
+type ProductCategoryFilter = 'all' | 'secondHand' | 'new' | 'accessory' | 'other'
 
 interface AnalyticsFiltersProps {
   fromDate: string
@@ -335,6 +335,7 @@ export function AnalyticsFilters(props: AnalyticsFiltersProps) {
               <SelectItem value="secondHand">دست دوم</SelectItem>
               <SelectItem value="new">نو</SelectItem>
               <SelectItem value="accessory">لوازم جانبی</SelectItem>
+              <SelectItem value="other">متفرقه</SelectItem>
             </SelectContent>
           </Select>
         </div>

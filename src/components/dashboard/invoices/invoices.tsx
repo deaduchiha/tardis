@@ -7,8 +7,8 @@ import {
   getCoreRowModel,
   useReactTable,
 } from '@tanstack/react-table'
-import { useMemo, useState } from 'react'
-import { Link } from 'react-router'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import DeleteDialog from '@/components/delete-dialog'
 import TablePagination from '@/components/table-pagination'
@@ -29,6 +29,102 @@ import { api, apiClient } from '@/server/api/client'
 
 type IInvoice = ApiClientOutputs['invoices']['getInvoices']['data'][number]
 type IBank = ApiClientOutputs['banks']['getBanks']['data'][number]
+
+type InvoiceTypeFilter = 'all' | 'sell' | 'service' | 'repair' | 'buy'
+type InvoiceStatusFilter = 'all' | 'draft' | 'paid' | 'canceled'
+
+interface InvoicesListQuery {
+  q: string
+  type: InvoiceTypeFilter
+  status: InvoiceStatusFilter
+  bankId: number | 'all'
+  page: number
+  pageSize: number
+}
+
+const INVOICES_LIST_SESSION_KEY = 'tardis.invoices.listQuery'
+const DEFAULT_PAGE_SIZE = 50
+const LIST_PARAM_KEYS = ['q', 'type', 'status', 'bankId', 'page', 'pageSize'] as const
+
+const TYPE_VALUES = new Set<InvoiceTypeFilter>(['all', 'sell', 'service', 'repair', 'buy'])
+const STATUS_VALUES = new Set<InvoiceStatusFilter>(['all', 'draft', 'paid', 'canceled'])
+
+function parsePositiveInt(raw: string | null, fallback: number) {
+  if (!raw)
+    return fallback
+  const n = Number(raw)
+  if (!Number.isFinite(n) || n < 1)
+    return fallback
+  return Math.floor(n)
+}
+
+function parseListQuery(params: URLSearchParams): InvoicesListQuery {
+  const typeRaw = params.get('type') as InvoiceTypeFilter | null
+  const statusRaw = params.get('status') as InvoiceStatusFilter | null
+  const bankRaw = params.get('bankId')
+
+  let bankId: number | 'all' = 'all'
+  if (bankRaw && bankRaw !== 'all') {
+    const n = Number(bankRaw)
+    if (Number.isFinite(n) && n > 0)
+      bankId = Math.floor(n)
+  }
+
+  return {
+    q: params.get('q') ?? '',
+    type: typeRaw && TYPE_VALUES.has(typeRaw) ? typeRaw : 'all',
+    status: statusRaw && STATUS_VALUES.has(statusRaw) ? statusRaw : 'all',
+    bankId,
+    page: parsePositiveInt(params.get('page'), 1),
+    pageSize: parsePositiveInt(params.get('pageSize'), DEFAULT_PAGE_SIZE),
+  }
+}
+
+function listQueryToSearchParams(query: InvoicesListQuery): URLSearchParams {
+  const next = new URLSearchParams()
+  if (query.q)
+    next.set('q', query.q)
+  if (query.type !== 'all')
+    next.set('type', query.type)
+  if (query.status !== 'all')
+    next.set('status', query.status)
+  if (query.bankId !== 'all')
+    next.set('bankId', String(query.bankId))
+  if (query.page !== 1)
+    next.set('page', String(query.page))
+  if (query.pageSize !== DEFAULT_PAGE_SIZE)
+    next.set('pageSize', String(query.pageSize))
+  return next
+}
+
+function hasAnyListParam(params: URLSearchParams) {
+  return LIST_PARAM_KEYS.some(key => params.has(key))
+}
+
+function readStoredListParams(): URLSearchParams | null {
+  try {
+    const raw = sessionStorage.getItem(INVOICES_LIST_SESSION_KEY)
+    if (!raw)
+      return null
+    const parsed = new URLSearchParams(raw)
+    return hasAnyListParam(parsed) ? parsed : null
+  }
+  catch {
+    return null
+  }
+}
+
+function persistListParams(params: URLSearchParams) {
+  try {
+    if (hasAnyListParam(params))
+      sessionStorage.setItem(INVOICES_LIST_SESSION_KEY, params.toString())
+    else
+      sessionStorage.removeItem(INVOICES_LIST_SESSION_KEY)
+  }
+  catch {
+    // ignore quota / private mode
+  }
+}
 
 function formatCurrency(value: number | null | undefined) {
   if (value == null)
@@ -80,11 +176,11 @@ function getColumns(
           <div className="text-right text-xs">
             {customer
               ? (
-                <div>
-                  <p className="font-bold">{customer.name}</p>
-                  <p className="text-muted-foreground">{customer.phone ?? '-'}</p>
-                </div>
-              )
+                  <div>
+                    <p className="font-bold">{customer.name}</p>
+                    <p className="text-muted-foreground">{customer.phone ?? '-'}</p>
+                  </div>
+                )
               : '-'}
           </div>
         )
@@ -201,16 +297,48 @@ function getColumns(
 }
 
 function Invoices() {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const didRestoreRef = useRef(false)
   const [rowSelection, setRowSelection] = useState({})
-  const [pagination, setPagination] = useState<PaginationState>({
-    pageIndex: 0,
-    pageSize: 50,
-  })
-  const [searchTerm, setSearchTerm] = useState('')
-  const [typeFilter, setTypeFilter] = useState<'all' | 'sell' | 'service' | 'repair' | 'buy'>('all')
-  const [statusFilter, setStatusFilter] = useState<'all' | 'draft' | 'paid' | 'canceled'>('all')
-  const [customerFilter] = useState<number | 'all'>('all')
-  const [bankFilter, setBankFilter] = useState<number | 'all'>('all')
+  const [showCostAmount, setShowCostAmount] = useState(true)
+  const [isMarking, setIsMarking] = useState(false)
+
+  // Restore last list query when landing on bare /dashboard/invoices (e.g. sidebar).
+  useEffect(() => {
+    if (didRestoreRef.current)
+      return
+    didRestoreRef.current = true
+
+    if (hasAnyListParam(searchParams)) {
+      persistListParams(searchParams)
+      return
+    }
+
+    const stored = readStoredListParams()
+    if (stored)
+      setSearchParams(stored, { replace: true })
+  }, [searchParams, setSearchParams])
+
+  const listQuery = useMemo(() => parseListQuery(searchParams), [searchParams])
+
+  const updateListQuery = (
+    patch: Partial<InvoicesListQuery>,
+    options?: { resetPage?: boolean },
+  ) => {
+    const next: InvoicesListQuery = {
+      ...listQuery,
+      ...patch,
+      ...(options?.resetPage ? { page: 1 } : {}),
+    }
+    const params = listQueryToSearchParams(next)
+    persistListParams(params)
+    setSearchParams(params, { replace: true })
+  }
+
+  const pagination = useMemo<PaginationState>(() => ({
+    pageIndex: Math.max(0, listQuery.page - 1),
+    pageSize: listQuery.pageSize,
+  }), [listQuery.page, listQuery.pageSize])
 
   const { data: banksData } = useQuery(
     apiClient.banks.getBanks.queryOptions({
@@ -229,24 +357,22 @@ function Invoices() {
 
   const filters = useMemo(() => {
     const f: Record<string, unknown> = {}
-    if (typeFilter !== 'all')
-      f.type = { eq: typeFilter }
-    if (statusFilter !== 'all')
-      f.status = { eq: statusFilter }
-    if (customerFilter !== 'all')
-      f.customerId = { eq: customerFilter }
-    if (bankFilter !== 'all')
-      f.bankId = { eq: bankFilter }
+    if (listQuery.type !== 'all')
+      f.type = { eq: listQuery.type }
+    if (listQuery.status !== 'all')
+      f.status = { eq: listQuery.status }
+    if (listQuery.bankId !== 'all')
+      f.bankId = { eq: listQuery.bankId }
     return Object.keys(f).length ? f : undefined
-  }, [typeFilter, statusFilter, customerFilter, bankFilter])
+  }, [listQuery.type, listQuery.status, listQuery.bankId])
 
   const { data: invoicesData, refetch } = useQuery(
     apiClient.invoices.getInvoices.queryOptions({
       input: {
-        page: pagination.pageIndex + 1,
-        pageSize: pagination.pageSize,
+        page: listQuery.page,
+        pageSize: listQuery.pageSize,
         sort: { field: 'id', direction: 'desc' },
-        search: searchTerm.trim() || undefined,
+        search: listQuery.q.trim() || undefined,
         filters,
       },
     }),
@@ -263,9 +389,6 @@ function Invoices() {
       },
     }),
   )
-
-  const [isMarking, setIsMarking] = useState(false)
-  const [showCostAmount, setShowCostAmount] = useState(true)
 
   const handleMarkPaidAndDelivered = async (_invoice: IInvoice) => {
     try {
@@ -364,13 +487,14 @@ function Invoices() {
       rowSelection,
       pagination,
     },
-    onPaginationChange: setPagination,
+    onPaginationChange: (updater) => {
+      const next = typeof updater === 'function' ? updater(pagination) : updater
+      updateListQuery({
+        page: next.pageIndex + 1,
+        pageSize: next.pageSize,
+      })
+    },
   })
-
-  const handleSearchChange = (value: string) => {
-    setSearchTerm(value)
-    setPagination(prev => ({ ...prev, pageIndex: 0 }))
-  }
 
   const isBusy = isCanceling || isMarking
 
@@ -397,17 +521,19 @@ function Invoices() {
           <Input
             type="search"
             placeholder="جستجو توضیحات یا نام/شماره مشتری..."
-            value={searchTerm}
-            onChange={e => handleSearchChange(e.target.value)}
+            value={listQuery.q}
+            onChange={e => updateListQuery({ q: e.target.value }, { resetPage: true })}
             className="max-w-xs text-right"
             aria-label="جستجو فاکتورها"
           />
 
           <Select
-            value={typeFilter}
+            value={listQuery.type}
             onValueChange={(value) => {
-              setTypeFilter(value as typeof typeFilter)
-              setPagination(prev => ({ ...prev, pageIndex: 0 }))
+              updateListQuery(
+                { type: value as InvoiceTypeFilter },
+                { resetPage: true },
+              )
             }}
           >
             <SelectTrigger className="w-36 text-right">
@@ -423,10 +549,12 @@ function Invoices() {
           </Select>
 
           <Select
-            value={statusFilter}
+            value={listQuery.status}
             onValueChange={(value) => {
-              setStatusFilter(value as typeof statusFilter)
-              setPagination(prev => ({ ...prev, pageIndex: 0 }))
+              updateListQuery(
+                { status: value as InvoiceStatusFilter },
+                { resetPage: true },
+              )
             }}
           >
             <SelectTrigger className="w-32 text-right">
@@ -441,10 +569,12 @@ function Invoices() {
           </Select>
 
           <Select
-            value={bankFilter === 'all' ? 'all' : String(bankFilter)}
+            value={listQuery.bankId === 'all' ? 'all' : String(listQuery.bankId)}
             onValueChange={(value) => {
-              setBankFilter(value === 'all' ? 'all' : Number(value))
-              setPagination(prev => ({ ...prev, pageIndex: 0 }))
+              updateListQuery(
+                { bankId: value === 'all' ? 'all' : Number(value) },
+                { resetPage: true },
+              )
             }}
           >
             <SelectTrigger className="w-40 text-right">
@@ -470,9 +600,9 @@ function Invoices() {
                     {header.isPlaceholder
                       ? null
                       : flexRender(
-                        header.column.columnDef.header,
-                        header.getContext(),
-                      )}
+                          header.column.columnDef.header,
+                          header.getContext(),
+                        )}
                   </TableHead>
                 ))}
               </TableRow>
@@ -481,98 +611,98 @@ function Invoices() {
           <TableBody>
             {table.getRowModel().rows?.length
               ? (
-                table.getRowModel().rows.map(row => (
-                  <TableRow
-                    data-state={row.getIsSelected() && 'selected'}
-                    key={row.id}
-                  >
-                    {row.getVisibleCells().map((cell) => {
-                      if (cell.column.id === 'actions') {
-                        const inv = row.original
-                        const isCanceled = inv.status === 'canceled'
-                        const isPaid = inv.status === 'paid'
-                        return (
-                          <TableCell key={cell.id}>
-                            <div className="flex items-center gap-2 text-xs">
-                              <Button
-                                asChild
-                                variant="outline"
-                                size="icon-sm"
-                                title="مشاهده"
-                              >
-                                <Link to={`/dashboard/invoices/${inv.id}`}>
-                                  <RiEyeLine className="size-4" />
-                                </Link>
-                              </Button>
-                              <Button
-                                asChild
-                                variant="outline"
-                                size="icon-sm"
-                                title="ویرایش"
-                              >
-                                <Link to={`/dashboard/invoices/${inv.id}/edit`}>
-                                  <RiPencilLine className="size-4" />
-                                </Link>
-                              </Button>
-
-                              {!isCanceled && (
-                                <DeleteDialog
-                                  isPending={isCanceling}
-                                  title="لغو فاکتور"
-                                  description={() => (
-                                    <span>
-                                      آیا می‌خواهید فاکتور شماره
-                                      {' '}
-                                      <strong>{inv.id}</strong>
-                                      {' '}
-                                      را لغو کنید؟
-                                    </span>
-                                  )}
-                                  onConfirm={() => {
-                                    cancelInvoice({ id: inv.id })
-                                  }}
-                                />
-                              )}
-
-                              {!isPaid && !isCanceled && (
+                  table.getRowModel().rows.map(row => (
+                    <TableRow
+                      data-state={row.getIsSelected() && 'selected'}
+                      key={row.id}
+                    >
+                      {row.getVisibleCells().map((cell) => {
+                        if (cell.column.id === 'actions') {
+                          const inv = row.original
+                          const isCanceled = inv.status === 'canceled'
+                          const isPaid = inv.status === 'paid'
+                          return (
+                            <TableCell key={cell.id}>
+                              <div className="flex items-center gap-2 text-xs">
                                 <Button
+                                  asChild
                                   variant="outline"
                                   size="icon-sm"
-                                  disabled={isBusy}
-                                  onClick={() => {
-                                    void handleMarkPaidAndDelivered(inv)
-                                  }}
+                                  title="مشاهده"
                                 >
-                                  <RiCheckLine className="size-4" />
+                                  <Link to={`/dashboard/invoices/${inv.id}`}>
+                                    <RiEyeLine className="size-4" />
+                                  </Link>
                                 </Button>
-                              )}
-                            </div>
+                                <Button
+                                  asChild
+                                  variant="outline"
+                                  size="icon-sm"
+                                  title="ویرایش"
+                                >
+                                  <Link to={`/dashboard/invoices/${inv.id}/edit`}>
+                                    <RiPencilLine className="size-4" />
+                                  </Link>
+                                </Button>
+
+                                {!isCanceled && (
+                                  <DeleteDialog
+                                    isPending={isCanceling}
+                                    title="لغو فاکتور"
+                                    description={() => (
+                                      <span>
+                                        آیا می‌خواهید فاکتور شماره
+                                        {' '}
+                                        <strong>{inv.id}</strong>
+                                        {' '}
+                                        را لغو کنید؟
+                                      </span>
+                                    )}
+                                    onConfirm={() => {
+                                      cancelInvoice({ id: inv.id })
+                                    }}
+                                  />
+                                )}
+
+                                {!isPaid && !isCanceled && (
+                                  <Button
+                                    variant="outline"
+                                    size="icon-sm"
+                                    disabled={isBusy}
+                                    onClick={() => {
+                                      void handleMarkPaidAndDelivered(inv)
+                                    }}
+                                  >
+                                    <RiCheckLine className="size-4" />
+                                  </Button>
+                                )}
+                              </div>
+                            </TableCell>
+                          )
+                        }
+
+                        return (
+                          <TableCell key={cell.id}>
+                            {flexRender(
+                              cell.column.columnDef.cell,
+                              cell.getContext(),
+                            )}
                           </TableCell>
                         )
-                      }
-
-                      return (
-                        <TableCell key={cell.id}>
-                          {flexRender(
-                            cell.column.columnDef.cell,
-                            cell.getContext(),
-                          )}
-                        </TableCell>
-                      )
-                    })}
-                  </TableRow>
-                ))
-              )
+                      })}
+                    </TableRow>
+                  ))
+                )
               : (
-                <TableRow>
-                  <TableCell
-                    className="h-24 text-center text-xs text-muted-foreground"
-                    colSpan={columns.length}
-                  >
-                    فاکتوری یافت نشد
-                  </TableCell>
-                </TableRow>
-              )}
+                  <TableRow>
+                    <TableCell
+                      className="h-24 text-center text-xs text-muted-foreground"
+                      colSpan={columns.length}
+                    >
+                      فاکتوری یافت نشد
+                    </TableCell>
+                  </TableRow>
+                )}
           </TableBody>
         </Table>
         <TablePagination table={table} id="invoices-table" />

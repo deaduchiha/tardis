@@ -14,6 +14,7 @@ interface AnalyticsTopCustomersAndProductsProps {
   regularCustomers: CustomerAnalyticsRow[]
   productsLoading: boolean
   topProducts: ProductAnalyticsRow[]
+  productsTitle?: string
 }
 
 interface CustomerListRowProps {
@@ -114,6 +115,7 @@ export function AnalyticsTopCustomersAndProducts(
     regularCustomers,
     productsLoading,
     topProducts,
+    productsTitle = 'محصولات پرفروش (۱۵ مورد)',
   } = props
 
   return (
@@ -136,7 +138,7 @@ export function AnalyticsTopCustomersAndProducts(
         amountVariant="sky"
       />
 
-      <AnalyticsPanel title="محصولات پرفروش (۱۵ مورد)" className="lg:col-span-2">
+      <AnalyticsPanel title={productsTitle} className="lg:col-span-2">
         {productsLoading
           ? (
               <AnalyticsEmptyState message="در حال بارگذاری..." className="h-40" />

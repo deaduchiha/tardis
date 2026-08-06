@@ -213,16 +213,12 @@ const getProductAnalytics = requirePermission('api:analytics')
   .input(
     analyticsFilterInput.extend({
       limit: z.coerce.number().int().min(1).max(200).optional(),
+      productCategory: z.enum(['secondHand', 'new', 'accessory', 'other']).optional(),
     }),
   )
   .handler(async ({ input }) => {
     const limit = input.limit ?? 50
-
-    // For products we join invoiceItems -> invoices
-    const itemBaseCond = and(
-      eq(invoiceItems.productId, products.id),
-      eq(invoiceItems.kind, 'sell'),
-    )
+    const categoryFilter = input.productCategory
 
     const invoiceConds = buildInvoiceConditions(input)
     const invoiceWhere = invoiceConds.length ? and(...invoiceConds) : undefined
@@ -230,61 +226,86 @@ const getProductAnalytics = requirePermission('api:analytics')
     const soldQty = sql<number>`coalesce(sum(${invoiceItems.qty}), 0)`.as('soldQty')
     const soldAmount = sql<number>`coalesce(sum(${invoiceItems.totalPrice}), 0)`.as('soldAmount')
 
-    const rows = await db
-      .select({
-        id: products.id,
-        name: products.name,
-        category: products.category,
-        currentQty: products.qty,
-        soldQty,
-        soldAmount,
-      })
-      .from(products)
-      .leftJoin(invoiceItems, itemBaseCond)
-      .leftJoin(
-        invoices,
-        and(eq(invoices.id, invoiceItems.invoiceId), invoiceWhere ?? sql`1=1`),
+    type ProductRow = {
+      id: number
+      name: string
+      category: string | null
+      currentQty: number
+      soldQty: number
+      soldAmount: number
+    }
+
+    const data: ProductRow[] = []
+
+    // Catalog sell lines only (inner join → products that actually sold)
+    if (categoryFilter !== 'other') {
+      const conds = [
+        eq(invoiceItems.kind, 'sell'),
+        invoiceWhere,
+        categoryFilter ? eq(products.category, categoryFilter) : undefined,
+      ].filter(Boolean)
+
+      const rows = await db
+        .select({
+          id: products.id,
+          name: products.name,
+          category: products.category,
+          currentQty: products.qty,
+          soldQty,
+          soldAmount,
+        })
+        .from(invoiceItems)
+        .innerJoin(invoices, eq(invoices.id, invoiceItems.invoiceId))
+        .innerJoin(products, eq(products.id, invoiceItems.productId))
+        .where(and(...conds))
+        .groupBy(products.id)
+        .orderBy(desc(soldAmount))
+        .limit(limit)
+
+      for (const row of rows) {
+        data.push({
+          id: row.id,
+          name: row.name,
+          category: row.category as string | null,
+          currentQty: row.currentQty,
+          soldQty: Number(row.soldQty ?? 0),
+          soldAmount: Number(row.soldAmount ?? 0),
+        })
+      }
+    }
+
+    // Free-text متفرقه sell lines → one bucket
+    if (!categoryFilter || categoryFilter === 'other') {
+      const miscSoldQty = sql<number>`coalesce(sum(${invoiceItems.qty}), 0)`.as('soldQty')
+      const miscSoldAmount = sql<number>`coalesce(sum(${invoiceItems.totalPrice}), 0)`.as('soldAmount')
+      const miscWhere = and(
+        eq(invoiceItems.kind, 'sell'),
+        isNull(invoiceItems.productId),
+        invoiceWhere,
       )
-      .groupBy(products.id)
-      .orderBy(desc(soldAmount))
-      .limit(limit)
+      const miscRow = await db
+        .select({
+          soldQty: miscSoldQty,
+          soldAmount: miscSoldAmount,
+        })
+        .from(invoiceItems)
+        .innerJoin(invoices, eq(invoices.id, invoiceItems.invoiceId))
+        .where(miscWhere)
+        .get()
 
-    // Free-text متفرقه sell lines (no catalog product) → one analytics bucket
-    const miscSoldQty = sql<number>`coalesce(sum(${invoiceItems.qty}), 0)`.as('soldQty')
-    const miscSoldAmount = sql<number>`coalesce(sum(${invoiceItems.totalPrice}), 0)`.as('soldAmount')
-    const miscWhere = and(
-      eq(invoiceItems.kind, 'sell'),
-      isNull(invoiceItems.productId),
-      invoiceWhere,
-    )
-    const miscRow = await db
-      .select({
-        soldQty: miscSoldQty,
-        soldAmount: miscSoldAmount,
-      })
-      .from(invoiceItems)
-      .innerJoin(invoices, eq(invoices.id, invoiceItems.invoiceId))
-      .where(miscWhere)
-      .get()
-
-    const miscSold = Number(miscRow?.soldQty ?? 0)
-    const miscAmount = Number(miscRow?.soldAmount ?? 0)
-    const data = [
-      ...rows.map(row => ({
-        ...row,
-        category: row.category as string | null,
-      })),
-    ]
-    if (miscSold > 0 || miscAmount > 0) {
-      data.push({
-        id: -1,
-        name: 'متفرقه',
-        category: 'other',
-        currentQty: 0,
-        soldQty: miscSold,
-        soldAmount: miscAmount,
-      })
-      data.sort((a, b) => Number(b.soldAmount ?? 0) - Number(a.soldAmount ?? 0))
+      const miscSold = Number(miscRow?.soldQty ?? 0)
+      const miscAmount = Number(miscRow?.soldAmount ?? 0)
+      if (miscSold > 0 || miscAmount > 0) {
+        data.push({
+          id: -1,
+          name: 'متفرقه',
+          category: 'other',
+          currentQty: 0,
+          soldQty: miscSold,
+          soldAmount: miscAmount,
+        })
+        data.sort((a, b) => b.soldAmount - a.soldAmount)
+      }
     }
 
     return {

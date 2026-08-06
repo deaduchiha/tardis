@@ -17,6 +17,8 @@ export interface CategoryTotalsData {
 interface AnalyticsCategoryTotalsProps {
   loading?: boolean
   byCategory: CategoryTotalsData | null
+  /** When set, only this inventory category is emphasized / shown as active filter. */
+  activeCategory?: 'secondHand' | 'new' | 'accessory' | 'other' | null
 }
 
 const CATEGORY_KEYS = ['secondHand', 'new', 'accessory'] as const
@@ -46,9 +48,16 @@ const categoryChartConfig = {
   accessory: { label: 'لوازم جانبی', color: 'var(--chart-3)' },
 } satisfies ChartConfig
 
-export function AnalyticsCategoryTotals({ loading, byCategory }: AnalyticsCategoryTotalsProps) {
+export function AnalyticsCategoryTotals({
+  loading,
+  byCategory,
+  activeCategory = null,
+}: AnalyticsCategoryTotalsProps) {
   const data = byCategory ?? { secondHand: 0, new: 0, accessory: 0, total: 0 }
-  const chartData = CATEGORY_KEYS.map(cat => ({
+  const visibleKeys = activeCategory && activeCategory !== 'other'
+    ? CATEGORY_KEYS.filter(cat => cat === activeCategory)
+    : CATEGORY_KEYS
+  const chartData = visibleKeys.map(cat => ({
     name: getProductCategoryLabel(cat),
     value: data[cat],
     key: cat,
@@ -63,77 +72,94 @@ export function AnalyticsCategoryTotals({ loading, byCategory }: AnalyticsCatego
     )
   }
 
+  const description = activeCategory === 'other'
+    ? 'محصولات متفرقه موجودی انبار ندارند.'
+    : activeCategory
+      ? `نمایش موجودی دسته «${getProductCategoryLabel(activeCategory)}»`
+      : 'مجموع ارزش فعلی موجودی انبار (قیمت × تعداد یا جمع واحدهای در انبار)'
+
   return (
     <AnalyticsPanel
       title="ارزش موجودی به تفکیک دسته محصول"
-      description="مجموع ارزش فعلی موجودی انبار (قیمت × تعداد یا جمع واحدهای در انبار)"
+      description={description}
     >
       <div className="space-y-4">
-        <div className="grid gap-3 sm:grid-cols-3">
-          {CATEGORY_KEYS.map((cat) => {
-            const { icon: Icon, iconClassName } = categoryMeta[cat]
-            return (
-              <div
-                key={cat}
-                className="flex items-start gap-3 rounded-xl border bg-muted/30 p-3 text-right ring-1 ring-border/40"
-              >
-                <div
-                  className={cn(
-                    'flex size-8 shrink-0 items-center justify-center rounded-lg',
-                    iconClassName,
-                  )}
-                >
-                  <Icon className="size-4" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs font-medium text-muted-foreground">
-                    {getProductCategoryLabel(cat)}
-                  </p>
-                  <p className="mt-1 text-lg font-bold leading-tight">
-                    {formatRial(data[cat])}
-                    {' '}
-                    <span className="text-[10px] font-normal text-muted-foreground">تومان</span>
-                  </p>
-                </div>
-              </div>
-            )
-          })}
-        </div>
-
-        {hasAnyValue
+        {activeCategory === 'other'
           ? (
-              <ChartContainer config={categoryChartConfig} className="h-[200px] w-full">
-                <BarChart data={chartData} margin={{ left: 8, right: 8 }}>
-                  <XAxis dataKey="name" tick={{ fontSize: 11 }} />
-                  <YAxis tickFormatter={v => formatRial(v)} tick={{ fontSize: 11 }} width={72} />
-                  <ChartTooltip
-                    content={(
-                      <ChartTooltipContent
-                        formatter={(value, name) => `${name || 'ارزش موجودی'}: ${formatRial(Number(value))} تومان`}
-                        labelFormatter={label => `دسته: ${label}`}
-                      />
-                    )}
-                  />
-                  <Bar dataKey="value" name="ارزش موجودی" radius={[4, 4, 0, 0]}>
-                    {chartData.map(entry => (
-                      <Cell key={entry.key} fill={`var(--color-${entry.key})`} />
-                    ))}
-                  </Bar>
-                </BarChart>
-              </ChartContainer>
+              <AnalyticsEmptyState
+                message="برای دسته متفرقه موجودی انبار تعریف نشده است."
+                className="h-[120px]"
+              />
             )
           : (
-              <AnalyticsEmptyState message="موجودی ثبت‌شده‌ای وجود ندارد." className="h-[120px]" />
-            )}
+              <>
+                <div className={cn('grid gap-3', visibleKeys.length === 1 ? 'sm:grid-cols-1 max-w-sm' : 'sm:grid-cols-3')}>
+                  {visibleKeys.map((cat) => {
+                    const { icon: Icon, iconClassName } = categoryMeta[cat]
+                    return (
+                      <div
+                        key={cat}
+                        className="flex items-start gap-3 rounded-xl border bg-muted/30 p-3 text-right ring-1 ring-border/40"
+                      >
+                        <div
+                          className={cn(
+                            'flex size-8 shrink-0 items-center justify-center rounded-lg',
+                            iconClassName,
+                          )}
+                        >
+                          <Icon className="size-4" />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs font-medium text-muted-foreground">
+                            {getProductCategoryLabel(cat)}
+                          </p>
+                          <p className="mt-1 text-lg font-bold leading-tight">
+                            {formatRial(data[cat])}
+                            {' '}
+                            <span className="text-[10px] font-normal text-muted-foreground">تومان</span>
+                          </p>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
 
-        <div className="border-t pt-3 text-right">
-          <p className="text-xs text-muted-foreground">جمع کل</p>
-          <p className="text-xl font-bold">
-            {formatRial(data.total)}
-            {' '}
-            <span className="text-[10px] text-muted-foreground">تومان</span>
-          </p>
-        </div>
+                {hasAnyValue
+                  ? (
+                      <ChartContainer config={categoryChartConfig} className="h-[200px] w-full">
+                        <BarChart data={chartData} margin={{ left: 8, right: 8 }}>
+                          <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+                          <YAxis tickFormatter={v => formatRial(v)} tick={{ fontSize: 11 }} width={72} />
+                          <ChartTooltip
+                            content={(
+                              <ChartTooltipContent
+                                formatter={(value, name) => `${name || 'ارزش موجودی'}: ${formatRial(Number(value))} تومان`}
+                                labelFormatter={label => `دسته: ${label}`}
+                              />
+                            )}
+                          />
+                          <Bar dataKey="value" name="ارزش موجودی" radius={[4, 4, 0, 0]}>
+                            {chartData.map(entry => (
+                              <Cell key={entry.key} fill={`var(--color-${entry.key})`} />
+                            ))}
+                          </Bar>
+                        </BarChart>
+                      </ChartContainer>
+                    )
+                  : (
+                      <AnalyticsEmptyState message="موجودی ثبت‌شده‌ای وجود ندارد." className="h-[120px]" />
+                    )}
+
+                <div className="border-t pt-3 text-right">
+                  <p className="text-xs text-muted-foreground">جمع کل</p>
+                  <p className="text-xl font-bold">
+                    {formatRial(data.total)}
+                    {' '}
+                    <span className="text-[10px] text-muted-foreground">تومان</span>
+                  </p>
+                </div>
+              </>
+            )}
       </div>
     </AnalyticsPanel>
   )

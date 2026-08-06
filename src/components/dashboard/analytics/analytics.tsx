@@ -3,7 +3,7 @@ import type {
   ProductAnalyticsRow,
 } from './parts'
 import { useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import DashboardTitle from '@/components/dashboard-title'
 import { apiClient } from '@/server/api/client'
 import {
@@ -13,7 +13,10 @@ import {
   AnalyticsSummaryCharts,
   AnalyticsTopCustomersAndProducts,
   getDefaultDateRange,
+  getProductCategoryLabel,
 } from './parts'
+
+type ProductCategoryFilter = 'all' | 'secondHand' | 'new' | 'accessory' | 'other'
 
 export default function Analytics() {
   const [fromDate, setFromDate] = useState(() => getDefaultDateRange().from)
@@ -21,10 +24,16 @@ export default function Analytics() {
   const [typeFilter, setTypeFilter] = useState<'all' | 'sell' | 'service' | 'repair' | 'buy'>('all')
   const [customerFilter, setCustomerFilter] = useState<number | 'all'>('all')
   const [bankFilter, setBankFilter] = useState<number | 'all'>('all')
-  const [productCategoryFilter, setProductCategoryFilter] = useState<'all' | 'secondHand' | 'new' | 'accessory' | 'other'>('all')
+  const [productCategoryFilter, setProductCategoryFilter] = useState<ProductCategoryFilter>('all')
 
-  const fromDateValue = fromDate ? new Date(`${fromDate}T00:00:00`) : undefined
-  const toDateValue = toDate ? new Date(`${toDate}T23:59:59`) : undefined
+  const fromDateValue = useMemo(
+    () => (fromDate ? new Date(`${fromDate}T00:00:00`) : undefined),
+    [fromDate],
+  )
+  const toDateValue = useMemo(
+    () => (toDate ? new Date(`${toDate}T23:59:59`) : undefined),
+    [toDate],
+  )
 
   const { data: summaryData, isLoading: summaryLoading } = useQuery(
     apiClient.analytics.getSummary.queryOptions({
@@ -67,7 +76,8 @@ export default function Analytics() {
         toDate: toDateValue,
         customerId: customerFilter === 'all' ? undefined : customerFilter,
         bankId: bankFilter === 'all' ? undefined : bankFilter,
-        limit: 20,
+        productCategory: productCategoryFilter === 'all' ? undefined : productCategoryFilter,
+        limit: 50,
       },
     }),
   )
@@ -110,6 +120,33 @@ export default function Analytics() {
     .filter(p => (p.soldQty ?? 0) > 0 || (p.soldAmount ?? 0) > 0)
     .filter(p => productCategoryFilter === 'all' || p.category === productCategoryFilter)
     .slice(0, 15)
+
+  const inventoryByCategory = useMemo(() => {
+    const raw = inventoryByCategoryData?.byCategory
+    if (!raw)
+      return null
+
+    if (productCategoryFilter === 'all') {
+      return { ...raw, total: inventoryByCategoryData.total }
+    }
+
+    // متفرقه has no stocked inventory
+    if (productCategoryFilter === 'other') {
+      return { secondHand: 0, new: 0, accessory: 0, total: 0 }
+    }
+
+    const value = raw[productCategoryFilter] ?? 0
+    return {
+      secondHand: productCategoryFilter === 'secondHand' ? value : 0,
+      new: productCategoryFilter === 'new' ? value : 0,
+      accessory: productCategoryFilter === 'accessory' ? value : 0,
+      total: value,
+    }
+  }, [inventoryByCategoryData, productCategoryFilter])
+
+  const productsPanelTitle = productCategoryFilter === 'all'
+    ? 'محصولات پرفروش (۱۵ مورد)'
+    : `محصولات پرفروش — ${getProductCategoryLabel(productCategoryFilter)}`
 
   return (
     <div className="w-full space-y-6 text-right" dir="rtl">
@@ -161,7 +198,8 @@ export default function Analytics() {
 
       <AnalyticsCategoryTotals
         loading={inventoryByCategoryLoading}
-        byCategory={inventoryByCategoryData?.byCategory ? { ...inventoryByCategoryData.byCategory, total: inventoryByCategoryData.total } : null}
+        byCategory={inventoryByCategory}
+        activeCategory={productCategoryFilter === 'all' ? null : productCategoryFilter}
       />
 
       <AnalyticsTopCustomersAndProducts
@@ -170,6 +208,7 @@ export default function Analytics() {
         regularCustomers={regularCustomers}
         productsLoading={productsLoading}
         topProducts={topProducts}
+        productsTitle={productsPanelTitle}
       />
     </div>
   )

@@ -1,5 +1,5 @@
 import { ORPCError } from '@orpc/server'
-import { and, desc, eq, inArray, like, ne, or, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNotNull, like, ne, or, sql } from 'drizzle-orm'
 import z from 'zod'
 import { formatCustomerName } from '@/lib/customer-name'
 import { authMiddleware } from '@/server/api/middleware'
@@ -193,14 +193,66 @@ const deleteProduct = authMiddleware
     id: z.coerce.number().int().min(1),
   }))
   .handler(async ({ input }) => {
-    const [product] = await db
-      .delete(products)
+    const existing = await db
+      .select()
+      .from(products)
       .where(eq(products.id, input.id))
-      .returning()
+      .get()
+
+    if (!existing) {
+      throw new ORPCError('NOT_FOUND', {
+        message: 'محصول یافت نشد',
+      })
+    }
+
+    // invoice_items.productId and product_items.productId reference products.id
+    // without ON DELETE CASCADE — hard delete would hit SQLITE_CONSTRAINT_FOREIGNKEY.
+    const usedOnInvoice = await db
+      .select({ id: invoiceItems.id })
+      .from(invoiceItems)
+      .where(eq(invoiceItems.productId, input.id))
+      .limit(1)
+      .get()
+
+    if (usedOnInvoice) {
+      throw new ORPCError('BAD_REQUEST', {
+        message: 'این محصول در فاکتور ثبت شده و قابل حذف نیست. برای حفظ تاریخچه فروش/خرید، محصول را حذف نکنید.',
+      })
+    }
+
+    const linkedUnit = await db
+      .select({ id: productItems.id })
+      .from(productItems)
+      .where(and(
+        eq(productItems.productId, input.id),
+        isNotNull(productItems.invoiceItemId),
+      ))
+      .limit(1)
+      .get()
+
+    if (linkedUnit) {
+      throw new ORPCError('BAD_REQUEST', {
+        message: 'این محصول زیرمحصول متصل به فاکتور دارد و قابل حذف نیست.',
+      })
+    }
+
+    const product = await db.transaction(async (tx) => {
+      // Safe: no invoice history — remove leftover in-stock units, then the product
+      await tx
+        .delete(productItems)
+        .where(eq(productItems.productId, input.id))
+
+      const [deleted] = await tx
+        .delete(products)
+        .where(eq(products.id, input.id))
+        .returning()
+
+      return deleted
+    })
 
     if (!product) {
       throw new ORPCError('NOT_FOUND', {
-        message: 'Product not found',
+        message: 'محصول یافت نشد',
       })
     }
 
@@ -405,6 +457,7 @@ const getProductUnits = authMiddleware
         createdAt: productItems.createdAt,
         updatedAt: productItems.updatedAt,
         linkedItemKind: invoiceItems.kind,
+        invoiceId: invoiceItems.invoiceId,
       })
       .from(productItems)
       .leftJoin(invoiceItems, eq(productItems.invoiceItemId, invoiceItems.id))
@@ -431,10 +484,14 @@ const getProductUnits = authMiddleware
     const totalPages = usePagination ? Math.max(1, Math.ceil(total / input.pageSize)) : 1
 
     const items = rows.map((row) => {
-      const { linkedItemKind, ...rest } = row
+      const { linkedItemKind, invoiceId, ...rest } = row
       return {
         ...rest,
         isSold: linkedItemKind === 'sell',
+        invoiceId: invoiceId ?? null,
+        invoiceKind: linkedItemKind === 'sell' || linkedItemKind === 'buy'
+          ? linkedItemKind
+          : null,
       }
     })
 

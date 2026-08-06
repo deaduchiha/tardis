@@ -158,6 +158,9 @@ function getColumns(refetch: () => void): ColumnDef<IProduct>[] {
               toast.success('محصول با موفقیت حذف شد')
               refetch()
             },
+            onError(error) {
+              toast.error(error.message || 'حذف محصول ناموفق بود')
+            },
           }),
         )
 

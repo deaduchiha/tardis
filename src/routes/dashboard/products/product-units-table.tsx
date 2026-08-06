@@ -5,6 +5,7 @@ import {
   useReactTable,
 } from '@tanstack/react-table'
 import { useMemo } from 'react'
+import { Link } from 'react-router'
 import { formatRial } from '@/components/dashboard/analytics/parts/utils'
 import DeleteDialog from '@/components/delete-dialog'
 import TablePagination from '@/components/table-pagination'
@@ -27,6 +28,8 @@ export interface ProductUnitRow {
   partnerPrice: number | null
   description: string | null
   invoiceItemId: number | null
+  invoiceId?: number | null
+  invoiceKind?: 'sell' | 'buy' | null
   isSold?: boolean
   createdAt?: Date
   updatedAt?: Date
@@ -43,6 +46,14 @@ interface ProductUnitsTableProps {
   onDeleteUnit: (_id: number) => void
   deleteMutationIsPending: boolean
   emptyMessage?: string
+}
+
+function invoiceLinkLabel(kind: 'sell' | 'buy' | null | undefined) {
+  if (kind === 'sell')
+    return 'فاکتور فروش'
+  if (kind === 'buy')
+    return 'فاکتور خرید'
+  return 'مشاهده فاکتور'
 }
 
 function getColumns(props: {
@@ -78,6 +89,32 @@ function getColumns(props: {
                     در انبار
                   </span>
                 )}
+          </div>
+        )
+      },
+    },
+    {
+      id: 'invoice',
+      header: 'فاکتور',
+      cell: ({ row }) => {
+        const invoiceId = row.original.invoiceId
+        if (invoiceId == null) {
+          return (
+            <div className="text-right text-xs text-muted-foreground">—</div>
+          )
+        }
+        return (
+          <div className="text-right text-xs">
+            <Button asChild variant="link" size="xs" className="h-auto px-0">
+              <Link to={`/dashboard/invoices/${invoiceId}`}>
+                {invoiceLinkLabel(row.original.invoiceKind)}
+                {' '}
+                <span className="font-arad-en" dir="ltr">
+                  #
+                  {invoiceId}
+                </span>
+              </Link>
+            </Button>
           </div>
         )
       },
@@ -143,7 +180,17 @@ function getColumns(props: {
           <div className="flex items-center gap-2 text-right text-xs">
             {isSold
               ? (
-                  <span className="text-[11px] text-muted-foreground">—</span>
+                  u.invoiceId != null
+                    ? (
+                        <Button asChild size="xs" variant="outline">
+                          <Link to={`/dashboard/invoices/${u.invoiceId}`}>
+                            مشاهده فاکتور
+                          </Link>
+                        </Button>
+                      )
+                    : (
+                        <span className="text-[11px] text-muted-foreground">—</span>
+                      )
                 )
               : (
                   <>

@@ -6,6 +6,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   setAppConfig: (patch: Record<string, unknown>) => ipcRenderer.invoke('app-config:set', patch),
   getApiBaseUrl: () => ipcRenderer.invoke('app-config:get-api-base-url'),
   testHostHealth: (url?: string) => ipcRenderer.invoke('app-config:test-health', url),
+  getAppVersion: () => ipcRenderer.invoke('app-config:get-app-version') as Promise<string>,
   getNetworkDiagnostics: () => ipcRenderer.invoke('app-config:get-network-diagnostics'),
   logClientError: (payload: {
     message?: string

@@ -247,6 +247,7 @@ app.whenReady().then(async () => {
     }
   })
   ipcMain.handle('app-config:test-health', (_event, url?: string) => testHostHealth(url))
+  ipcMain.handle('app-config:get-app-version', () => app.getVersion())
   ipcMain.handle('app-config:get-network-diagnostics', async () => {
     const snapshot = getNetworkDiagnosticsSnapshot()
     const health = await testHostHealth(

@@ -5,6 +5,7 @@ import { networkInterfaces } from 'node:os'
 import { onError, ORPCError, ValidationError } from '@orpc/server'
 import { RPCHandler } from '@orpc/server/node'
 import { RequestHeadersPlugin } from '@orpc/server/plugins'
+import { app } from 'electron'
 import z from 'zod'
 import { router } from '@/server/api/router'
 import { logError, logInfo } from '@/server/utils/logger'
@@ -23,7 +24,15 @@ export interface NetworkServer {
 }
 
 const SERVER_ID = randomUUID()
-const PACKAGE_VERSION = process.env.npm_package_version || '0.0.0'
+
+function getAppVersion() {
+  try {
+    return app.getVersion() || '0.0.0'
+  }
+  catch {
+    return process.env.npm_package_version || '0.0.0'
+  }
+}
 
 /** Non-internal IPv4 addresses suitable for LAN client URLs. */
 export function listLanIpv4Addresses(): string[] {
@@ -48,7 +57,7 @@ function buildHealthBody() {
   return {
     ok: true,
     serverId: SERVER_ID,
-    serverVersion: PACKAGE_VERSION,
+    serverVersion: getAppVersion(),
     schemaVersion: 10,
     minimumClientVersion: '0.0.0',
     serverTime: new Date().toISOString(),

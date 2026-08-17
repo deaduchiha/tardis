@@ -53,6 +53,7 @@ declare global {
       }>
       getApiBaseUrl: () => Promise<string>
       testHostHealth: (url?: string) => Promise<HostHealthResult>
+      getAppVersion: () => Promise<string>
       getNetworkDiagnostics: () => Promise<NetworkDiagnostics>
       logClientError: (payload: {
         message?: string

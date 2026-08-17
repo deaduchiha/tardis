@@ -154,6 +154,10 @@ export function PartItemPicker({
                         {' '}
                         {item.availableQty}
                         {' · '}
+                        خرید:
+                        {' '}
+                        {item.cost.toLocaleString('fa-IR')}
+                        {' · '}
                         فروش:
                         {' '}
                         {item.sellPrice.toLocaleString('fa-IR')}

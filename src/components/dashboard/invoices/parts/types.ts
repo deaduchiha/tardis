@@ -25,7 +25,13 @@ export interface RepairToolItemValue {
   partLabel?: string | null
   serial?: string | null
   quantity: number | null
+  /** Sell price on the part line (قیمت واحد). */
   unitPrice: number | null
+  /**
+   * Buy / cost price of the selected part.
+   * Used to fill invoice costAmount (هزینه‌شده). Not sent to the API.
+   */
+  unitCost?: number | null
 }
 
 export interface TradeItemValue {
@@ -131,6 +137,7 @@ export function mapDetailToValues(
       partItemId: number
       quantity: number
       unitPrice: number
+      cost?: number | null
       serial?: string | null
       partName?: string
       partLabel?: string
@@ -139,6 +146,7 @@ export function mapDetailToValues(
     partItemId: t.partItemId,
     quantity: t.quantity,
     unitPrice: t.unitPrice,
+    unitCost: t.cost ?? null,
     serial: t.serial ?? null,
     partLabel: t.partLabel ?? (t.serial ? `${t.partName} — ${t.serial}` : t.partName) ?? null,
   }))

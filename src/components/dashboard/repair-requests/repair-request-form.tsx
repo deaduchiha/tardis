@@ -84,6 +84,7 @@ function mapDetailToValues(detail: RepairRequestDetail): InvoiceFormValues {
         partItemId: t.partItemId,
         quantity: t.quantity,
         unitPrice: t.unitPrice,
+        unitCost: t.cost ?? null,
         serial: t.serial,
         partLabel: t.partLabel,
       }))

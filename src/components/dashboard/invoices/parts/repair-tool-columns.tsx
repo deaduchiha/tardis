@@ -18,7 +18,10 @@ function syncRepairCostAmountFromTools(
   const tools = values.repairToolItems ?? []
   const total = tools.reduce((sum, item) => {
     const qty = Number(item?.quantity) || 0
-    const unit = Number(item?.unitPrice) || 0
+    const unitCost = Number(item?.unitCost)
+    const unit = Number.isFinite(unitCost) && unitCost >= 0
+      ? unitCost
+      : Number(item?.unitPrice) || 0
     return sum + qty * unit
   }, 0)
 
@@ -60,6 +63,7 @@ export function useRepairToolColumns(): FieldArrayTableColumn[] {
             setValue(`repairToolItems.${index}.partLabel` as Path<InvoiceFormValues>, item.partLabel, { shouldDirty: true })
             setValue(`repairToolItems.${index}.serial` as Path<InvoiceFormValues>, item.serial, { shouldDirty: true })
             setValue(`repairToolItems.${index}.unitPrice` as Path<InvoiceFormValues>, item.sellPrice, { shouldDirty: true })
+            setValue(`repairToolItems.${index}.unitCost` as Path<InvoiceFormValues>, item.cost, { shouldDirty: true })
             const qty = getValues(`repairToolItems.${index}.quantity` as Path<InvoiceFormValues>)
             if (!qty) {
               setValue(`repairToolItems.${index}.quantity` as Path<InvoiceFormValues>, 1, { shouldDirty: true })

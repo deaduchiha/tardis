@@ -211,6 +211,7 @@ const getInvoice = authMiddleware
         serial: partItems.serial,
         partId: partItems.partId,
         partName: parts.name,
+        cost: partItems.cost,
       })
       .from(invoicePartUsages)
       .innerJoin(partItems, eq(invoicePartUsages.partItemId, partItems.id))
@@ -226,6 +227,7 @@ const getInvoice = authMiddleware
       serial: row.serial,
       partId: row.partId,
       partName: row.partName,
+      cost: row.cost,
       partLabel: row.serial ? `${row.partName} — ${row.serial}` : row.partName,
     }))
 

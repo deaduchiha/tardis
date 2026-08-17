@@ -194,6 +194,7 @@ const getRepairRequest = requirePermission('page:repair-requests')
           serial: partItems.serial,
           partId: partItems.partId,
           partName: parts.name,
+          cost: partItems.cost,
         })
         .from(repairRequestToolItems)
         .innerJoin(partItems, eq(repairRequestToolItems.partItemId, partItems.id))

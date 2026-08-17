@@ -55,7 +55,7 @@ export function InvoiceItemsSection() {
           />
           <InvoiceItemsList
             title="قطعات مصرفی"
-            description="زیرقطعه‌های مصرف‌شده را انتخاب کنید؛ مبلغ هزینه‌شده از جمع این ردیف‌ها پر می‌شود."
+            description="زیرقطعه‌های مصرف‌شده را انتخاب کنید؛ مبلغ هزینه‌شده از قیمت خرید قطعات پر می‌شود."
             namePrefix="repairToolItems"
             columns={repairToolColumns}
             fields={repairToolArray.fields}
@@ -63,6 +63,7 @@ export function InvoiceItemsSection() {
               partItemId: null,
               quantity: 1,
               unitPrice: null,
+              unitCost: null,
               partLabel: null,
               serial: null,
             })}

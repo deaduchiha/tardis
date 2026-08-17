@@ -18,6 +18,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { apiClient } from '@/server/api/client'
+import { usePermission } from '@/hooks/use-permission'
 import { ProductUnitForm } from './product-unit-form'
 import { ProductUnitsTable } from './product-units-table'
 
@@ -31,6 +32,8 @@ type UnitsStockFilter = 'all' | 'in_stock' | 'sold'
 function ProductDetailPage() {
   const params = useParams()
   const productId = params.productId ? Number(params.productId) : undefined
+  const canWrite = usePermission('page:products:write')
+  const canViewInvoice = usePermission('page:invoices')
 
   const { data: statsData, isLoading } = useQuery(
     productId
@@ -253,7 +256,7 @@ function ProductDetailPage() {
         <CardHeader>
           <div className="flex items-center justify-between gap-2">
             <CardTitle>زیرمحصول‌ها / سریال‌ها</CardTitle>
-            {product && product.hasSubProducts && productId && (
+            {canWrite && product && product.hasSubProducts && productId && (
               <Dialog
                 open={unitDialogOpen}
                 onOpenChange={(open) => {
@@ -345,6 +348,8 @@ function ProductDetailPage() {
               }}
               onDeleteUnit={id => deleteUnitMutation.mutate({ id })}
               deleteMutationIsPending={deleteUnitMutation.isPending}
+              canWrite={canWrite}
+              canViewInvoice={canViewInvoice}
               emptyMessage={
                 debouncedUnitsSearch
                   ? 'نتیجه‌ای یافت نشد.'

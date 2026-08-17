@@ -46,6 +46,8 @@ interface ProductUnitsTableProps {
   onDeleteUnit: (_id: number) => void
   deleteMutationIsPending: boolean
   emptyMessage?: string
+  canWrite?: boolean
+  canViewInvoice?: boolean
 }
 
 function invoiceLinkLabel(kind: 'sell' | 'buy' | null | undefined) {
@@ -60,6 +62,8 @@ function getColumns(props: {
   onEditUnit: (_unit: ProductUnitRow) => void
   onDeleteUnit: (_id: number) => void
   deleteMutationIsPending: boolean
+  canWrite: boolean
+  canViewInvoice: boolean
 }): ColumnDef<ProductUnitRow>[] {
   return [
     {
@@ -98,7 +102,7 @@ function getColumns(props: {
       header: 'فاکتور',
       cell: ({ row }) => {
         const invoiceId = row.original.invoiceId
-        if (invoiceId == null) {
+        if (invoiceId == null || !props.canViewInvoice) {
           return (
             <div className="text-right text-xs text-muted-foreground">—</div>
           )
@@ -180,7 +184,7 @@ function getColumns(props: {
           <div className="flex items-center gap-2 text-right text-xs">
             {isSold
               ? (
-                  u.invoiceId != null
+                  u.invoiceId != null && props.canViewInvoice
                     ? (
                         <Button asChild size="xs" variant="outline">
                           <Link to={`/dashboard/invoices/${u.invoiceId}`}>
@@ -192,32 +196,36 @@ function getColumns(props: {
                         <span className="text-[11px] text-muted-foreground">—</span>
                       )
                 )
-              : (
-                  <>
-                    <Button
-                      type="button"
-                      size="xs"
-                      variant="outline"
-                      onClick={() => props.onEditUnit(u)}
-                    >
-                      ویرایش
-                    </Button>
-                    <DeleteDialog
-                      title="حذف زیرمحصول"
-                      description={() => (
-                        <span>
-                          آیا از حذف این زیرمحصول
-                          {' '}
-                          <strong>{u.serialNumber ?? `#${u.id}`}</strong>
-                          {' '}
-                          مطمئن هستید؟
-                        </span>
-                      )}
-                      isPending={props.deleteMutationIsPending}
-                      onConfirm={() => props.onDeleteUnit(u.id)}
-                    />
-                  </>
-                )}
+              : props.canWrite
+                ? (
+                    <>
+                      <Button
+                        type="button"
+                        size="xs"
+                        variant="outline"
+                        onClick={() => props.onEditUnit(u)}
+                      >
+                        ویرایش
+                      </Button>
+                      <DeleteDialog
+                        title="حذف زیرمحصول"
+                        description={() => (
+                          <span>
+                            آیا از حذف این زیرمحصول
+                            {' '}
+                            <strong>{u.serialNumber ?? `#${u.id}`}</strong>
+                            {' '}
+                            مطمئن هستید؟
+                          </span>
+                        )}
+                        isPending={props.deleteMutationIsPending}
+                        onConfirm={() => props.onDeleteUnit(u.id)}
+                      />
+                    </>
+                  )
+                : (
+                    <span className="text-[11px] text-muted-foreground">—</span>
+                  )}
           </div>
         )
       },
@@ -236,14 +244,18 @@ export function ProductUnitsTable({
   onDeleteUnit,
   deleteMutationIsPending,
   emptyMessage,
+  canWrite = true,
+  canViewInvoice = true,
 }: ProductUnitsTableProps) {
   const columns = useMemo(
     () => getColumns({
       onEditUnit,
       onDeleteUnit,
       deleteMutationIsPending,
+      canWrite,
+      canViewInvoice,
     }),
-    [onEditUnit, onDeleteUnit, deleteMutationIsPending],
+    [onEditUnit, onDeleteUnit, deleteMutationIsPending, canWrite, canViewInvoice],
   )
 
   const table = useReactTable({

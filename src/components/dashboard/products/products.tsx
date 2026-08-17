@@ -27,39 +27,42 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { apiClient } from '@/server/api/client'
+import { usePermission } from '@/hooks/use-permission'
 import { BulkPriceDialog } from './bulk-price-dialog'
 import ProductForm from './product-form'
 
-function getColumns(refetch: () => void): ColumnDef<IProduct>[] {
+function getColumns(refetch: () => void, canWrite: boolean): ColumnDef<IProduct>[] {
   return [
-    {
-      id: 'select',
-      header: ({ table }) => (
-        <input
-          type="checkbox"
-          checked={table.getIsAllPageRowsSelected()}
-          ref={(el) => {
-            if (el)
-              el.indeterminate = table.getIsSomePageRowsSelected() && !table.getIsAllPageRowsSelected()
-          }}
-          onChange={e => table.toggleAllPageRowsSelected(e.target.checked)}
-          className="h-4 w-4 rounded border-input cursor-pointer"
-          aria-label="انتخاب همه"
-        />
-      ),
-      cell: ({ row }) => (
-        <input
-          type="checkbox"
-          checked={row.getIsSelected()}
-          onChange={e => row.toggleSelected(e.target.checked)}
-          onClick={e => e.stopPropagation()}
-          className="h-4 w-4 rounded border-input cursor-pointer"
-          aria-label={`انتخاب ردیف ${row.original.name}`}
-        />
-      ),
-      enableSorting: false,
-      enableHiding: false,
-    },
+    ...(canWrite
+      ? [{
+          id: 'select',
+          header: ({ table }) => (
+            <input
+              type="checkbox"
+              checked={table.getIsAllPageRowsSelected()}
+              ref={(el) => {
+                if (el)
+                  el.indeterminate = table.getIsSomePageRowsSelected() && !table.getIsAllPageRowsSelected()
+              }}
+              onChange={e => table.toggleAllPageRowsSelected(e.target.checked)}
+              className="h-4 w-4 rounded border-input cursor-pointer"
+              aria-label="انتخاب همه"
+            />
+          ),
+          cell: ({ row }) => (
+            <input
+              type="checkbox"
+              checked={row.getIsSelected()}
+              onChange={e => row.toggleSelected(e.target.checked)}
+              onClick={e => e.stopPropagation()}
+              className="h-4 w-4 rounded border-input cursor-pointer"
+              aria-label={`انتخاب ردیف ${row.original.name}`}
+            />
+          ),
+          enableSorting: false,
+          enableHiding: false,
+        } satisfies ColumnDef<IProduct>]
+      : []),
     {
       accessorKey: 'name',
       header: 'نام محصول',
@@ -172,33 +175,37 @@ function getColumns(refetch: () => void): ColumnDef<IProduct>[] {
               </Link>
             </Button>
 
-            <Button
-              variant="outline"
-              size="icon-sm"
-              onClick={() => {
-                setEditProduct(row.original)
-                setDialogOpen(true)
-              }}
-            >
-              <RiPencilLine className="size-4" />
-            </Button>
+            {canWrite && (
+              <>
+                <Button
+                  variant="outline"
+                  size="icon-sm"
+                  onClick={() => {
+                    setEditProduct(row.original)
+                    setDialogOpen(true)
+                  }}
+                >
+                  <RiPencilLine className="size-4" />
+                </Button>
 
-            <DeleteDialog
-              isPending={isPending}
-              title="حذف محصول"
-              description={() => (
-                <span>
-                  آیا می‌خواهید محصول
-                  {' '}
-                  <strong>{row.original.name}</strong>
-                  {' '}
-                  را حذف کنید؟
-                </span>
-              )}
-              onConfirm={() => {
-                mutate({ id: row.original.id })
-              }}
-            />
+                <DeleteDialog
+                  isPending={isPending}
+                  title="حذف محصول"
+                  description={() => (
+                    <span>
+                      آیا می‌خواهید محصول
+                      {' '}
+                      <strong>{row.original.name}</strong>
+                      {' '}
+                      را حذف کنید؟
+                    </span>
+                  )}
+                  onConfirm={() => {
+                    mutate({ id: row.original.id })
+                  }}
+                />
+              </>
+            )}
           </div>
         )
       },
@@ -207,6 +214,7 @@ function getColumns(refetch: () => void): ColumnDef<IProduct>[] {
 }
 
 function Products() {
+  const canWrite = usePermission('page:products:write')
   const [rowSelection, setRowSelection] = useState({})
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editProduct, setEditProduct] = useState<IProduct | undefined>(undefined)
@@ -238,7 +246,7 @@ function Products() {
     }),
   )
 
-  const columns = useMemo(() => getColumns(refetch), [refetch])
+  const columns = useMemo(() => getColumns(refetch, canWrite), [refetch, canWrite])
 
   const handleSearchChange = (value: string) => {
     setSearchTerm(value)
@@ -248,7 +256,7 @@ function Products() {
   const table = useReactTable({
     columns,
     data: productsData?.data ?? [],
-    enableRowSelection: true,
+    enableRowSelection: canWrite,
     getCoreRowModel: getCoreRowModel(),
     onRowSelectionChange: setRowSelection,
     manualPagination: true,
@@ -303,46 +311,52 @@ function Products() {
         <Card className="w-full text-right">
           <CardHeader className="flex flex-row items-center justify-between gap-4">
             <div>
-              <CardTitle>مدیریت محصولات</CardTitle>
+              <CardTitle>{canWrite ? 'مدیریت محصولات' : 'محصولات'}</CardTitle>
               <p className="mt-1 text-xs text-muted-foreground">
-                محصولات فروشگاه را تعریف، دسته‌بندی و موجودی را مدیریت کنید.
+                {canWrite
+                  ? 'محصولات فروشگاه را تعریف، دسته‌بندی و موجودی را مدیریت کنید.'
+                  : 'فهرست محصولات و موجودی فروشگاه.'}
               </p>
             </div>
 
-            <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setBulkPriceOpen(true)}
-              >
-                <RiPriceTag3Line className="size-4" />
-                <span className="mr-2">قیمت‌گذاری گروهی</span>
-              </Button>
-              <Button
-                size="sm"
-                onClick={() => {
-                  setEditProduct(undefined)
-                  setDialogOpen(true)
-                }}
-              >
-                <RiAddLine className="size-4" />
-                <span className="mr-2">افزودن محصول</span>
-              </Button>
-            </div>
+            {canWrite && (
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setBulkPriceOpen(true)}
+                >
+                  <RiPriceTag3Line className="size-4" />
+                  <span className="mr-2">قیمت‌گذاری گروهی</span>
+                </Button>
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    setEditProduct(undefined)
+                    setDialogOpen(true)
+                  }}
+                >
+                  <RiAddLine className="size-4" />
+                  <span className="mr-2">افزودن محصول</span>
+                </Button>
+              </div>
+            )}
           </CardHeader>
 
           <CardContent className="space-y-4">
-            <DialogContent className="sm:max-w-md">
-              <ProductForm
-                product={editProduct}
-                onSuccess={() => {
-                  refetch()
-                  setDialogOpen(false)
-                  setEditProduct(undefined)
-                }}
-              />
-            </DialogContent>
+            {canWrite && (
+              <DialogContent className="sm:max-w-md">
+                <ProductForm
+                  product={editProduct}
+                  onSuccess={() => {
+                    refetch()
+                    setDialogOpen(false)
+                    setEditProduct(undefined)
+                  }}
+                />
+              </DialogContent>
+            )}
 
             <div className="flex flex-wrap items-center gap-2">
               <Input
@@ -443,14 +457,16 @@ function Products() {
         </Card>
       </Dialog>
 
-      <BulkPriceDialog
-        open={bulkPriceOpen}
-        onOpenChange={setBulkPriceOpen}
-        selectedProductIds={selectedProductIds}
-        onSuccess={() => {
-          refetch()
-        }}
-      />
+      {canWrite && (
+        <BulkPriceDialog
+          open={bulkPriceOpen}
+          onOpenChange={setBulkPriceOpen}
+          selectedProductIds={selectedProductIds}
+          onSuccess={() => {
+            refetch()
+          }}
+        />
+      )}
     </>
   )
 }

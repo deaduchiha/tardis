@@ -5,7 +5,9 @@ export const PERMISSIONS = {
   'page:home': ['sudo', 'admin', 'accountant', 'technician'],
   'page:customers': ['sudo', 'admin', 'accountant'],
   'page:invoices': ['sudo', 'admin', 'accountant'],
-  'page:products': ['sudo', 'admin', 'accountant'],
+  'page:products': ['sudo', 'admin', 'accountant', 'technician'],
+  /** تعریف، ویرایش و حذف محصول — تکنسین فقط مشاهده می‌کند */
+  'page:products:write': ['sudo', 'admin', 'accountant'],
   'page:parts': ['sudo', 'admin', 'accountant', 'technician'],
   'page:repair-requests': ['sudo', 'admin', 'accountant', 'technician'],
   /** ثبت درخواست تعمیر — فقط تکنسین */

@@ -2,7 +2,7 @@ import { ORPCError } from '@orpc/server'
 import { and, desc, eq, inArray, isNotNull, like, ne, or, sql } from 'drizzle-orm'
 import z from 'zod'
 import { formatCustomerName } from '@/lib/customer-name'
-import { authMiddleware } from '@/server/api/middleware'
+import { authMiddleware, requirePermission } from '@/server/api/middleware'
 import { db } from '@/server/db'
 import { listQueryInputSchema, runListQuery } from '@/server/db/list-query'
 import { customers, invoiceItems, invoices, productItems, products } from '@/server/db/schema'
@@ -130,7 +130,7 @@ const getProduct = authMiddleware
     }
   })
 
-const createOrUpdateProduct = authMiddleware
+const createOrUpdateProduct = requirePermission('page:products:write')
   .input(z.object({
     id: z.coerce.number().int().min(1).optional(),
     name: z.string().trim().min(1),
@@ -188,7 +188,7 @@ const createOrUpdateProduct = authMiddleware
     }
   })
 
-const deleteProduct = authMiddleware
+const deleteProduct = requirePermission('page:products:write')
   .input(z.object({
     id: z.coerce.number().int().min(1),
   }))
@@ -507,7 +507,7 @@ const getProductUnits = authMiddleware
     }
   })
 
-const createOrUpdateProductUnit = authMiddleware
+const createOrUpdateProductUnit = requirePermission('page:products:write')
   .input(z.object({
     id: z.coerce.number().int().min(1).optional(),
     productId: z.coerce.number().int().min(1),
@@ -588,7 +588,7 @@ const createOrUpdateProductUnit = authMiddleware
     })
   })
 
-const deleteProductUnit = authMiddleware
+const deleteProductUnit = requirePermission('page:products:write')
   .input(z.object({
     id: z.coerce.number().int().min(1),
   }))
@@ -639,7 +639,7 @@ const deleteProductUnit = authMiddleware
     })
   })
 
-const bulkUpdatePrices = authMiddleware
+const bulkUpdatePrices = requirePermission('page:products:write')
   .input(z.object({
     scope: z.enum(['all', 'selected', 'category']),
     productIds: z.array(z.coerce.number().int().min(1)).optional(),

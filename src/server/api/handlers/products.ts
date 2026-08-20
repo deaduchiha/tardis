@@ -380,6 +380,120 @@ const getProductStats = authMiddleware
     }
   })
 
+const getProductInvoices = authMiddleware
+  .input(z.object({
+    productId: z.coerce.number().int().min(1),
+    page: z.coerce.number().int().min(1).default(1),
+    pageSize: z.coerce.number().int().min(1).max(100).default(10),
+    kind: z.enum(['all', 'sell', 'buy']).optional().default('all'),
+    status: z.enum(['all', 'draft', 'paid', 'canceled']).optional().default('all'),
+  }))
+  .handler(async ({ input }) => {
+    const product = await db
+      .select({ id: products.id })
+      .from(products)
+      .where(eq(products.id, input.productId))
+      .get()
+
+    if (!product) {
+      throw new ORPCError('NOT_FOUND', {
+        message: 'محصول یافت نشد',
+      })
+    }
+
+    const conditions = [
+      eq(invoiceItems.productId, input.productId),
+    ]
+
+    if (input.kind === 'sell' || input.kind === 'buy')
+      conditions.push(eq(invoiceItems.kind, input.kind))
+    else
+      conditions.push(inArray(invoiceItems.kind, ['sell', 'buy']))
+
+    if (input.status !== 'all')
+      conditions.push(eq(invoices.status, input.status))
+
+    const whereClause = and(...conditions)
+
+    const productQty = sql<number>`coalesce(sum(${invoiceItems.qty}), 0)`.as('productQty')
+    const productAmount = sql<number>`coalesce(sum(${invoiceItems.totalPrice}), 0)`.as('productAmount')
+
+    const countRow = await db
+      .select({
+        total: sql<number>`count(distinct ${invoices.id})`.as('total'),
+      })
+      .from(invoiceItems)
+      .innerJoin(invoices, eq(invoices.id, invoiceItems.invoiceId))
+      .where(whereClause)
+      .get()
+
+    const total = Number(countRow?.total ?? 0)
+    const totalPages = Math.max(1, Math.ceil(total / input.pageSize))
+    const offset = (input.page - 1) * input.pageSize
+
+    const rows = await db
+      .select({
+        id: invoices.id,
+        type: invoices.type,
+        status: invoices.status,
+        createdDate: invoices.createdDate,
+        totalPrice: invoices.totalPrice,
+        paidAmount: invoices.paidAmount,
+        customerId: invoices.customerId,
+        customerFirstName: customers.firstName,
+        customerLastName: customers.lastName,
+        customerPhone: customers.phone,
+        productQty,
+        productAmount,
+      })
+      .from(invoiceItems)
+      .innerJoin(invoices, eq(invoices.id, invoiceItems.invoiceId))
+      .leftJoin(customers, eq(customers.id, invoices.customerId))
+      .where(whereClause)
+      .groupBy(invoices.id)
+      .orderBy(desc(invoices.id))
+      .limit(input.pageSize)
+      .offset(offset)
+
+    const items = rows.map((row) => {
+      const customer = row.customerId != null
+        ? {
+            id: row.customerId,
+            firstName: row.customerFirstName ?? '',
+            lastName: row.customerLastName ?? '',
+            phone: row.customerPhone ?? null,
+            name: formatCustomerName({
+              firstName: row.customerFirstName ?? '',
+              lastName: row.customerLastName ?? '',
+            }),
+          }
+        : null
+
+      return {
+        id: row.id,
+        type: row.type,
+        status: row.status,
+        createdDate: row.createdDate,
+        totalPrice: row.totalPrice,
+        paidAmount: row.paidAmount,
+        productQty: Number(row.productQty ?? 0),
+        productAmount: Number(row.productAmount ?? 0),
+        customer,
+      }
+    })
+
+    return {
+      success: true,
+      items,
+      pagination: {
+        page: input.page,
+        pageSize: input.pageSize,
+        total,
+        totalPages,
+      },
+    }
+  })
+
 const getProductUnits = authMiddleware
   .input(z.object({
     productId: z.coerce.number().int().min(1),
@@ -731,5 +845,6 @@ export default {
   createOrUpdateProduct,
   deleteProduct,
   getProductStats,
+  getProductInvoices,
   bulkUpdatePrices,
 }

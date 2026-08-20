@@ -20,6 +20,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { apiClient } from '@/server/api/client'
 import { usePermission } from '@/hooks/use-permission'
 import { ProductUnitForm } from './product-unit-form'
+import { ProductInvoicesSection } from './product-invoices-table'
 import { ProductUnitsTable } from './product-units-table'
 
 type ProductStats = ApiClientOutputs['products']['getProductStats']
@@ -35,7 +36,7 @@ function ProductDetailPage() {
   const canWrite = usePermission('page:products:write')
   const canViewInvoice = usePermission('page:invoices')
 
-  const { data: statsData, isLoading } = useQuery(
+  const { data: statsData, isLoading, refetch: refetchStats } = useQuery(
     productId
       ? apiClient.products.getProductStats.queryOptions({
           input: { id: productId },
@@ -251,6 +252,16 @@ function ProductDetailPage() {
           )}
         </CardContent>
       </Card>
+
+      {canViewInvoice && productId != null && (
+        <ProductInvoicesSection
+          productId={productId}
+          onChanged={() => {
+            void refetchStats()
+            void refetchUnits()
+          }}
+        />
+      )}
 
       <Card className="text-right">
         <CardHeader>

@@ -1,10 +1,10 @@
 import { ORPCError } from '@orpc/server'
 import { and, count, desc, eq, gte, inArray, like, lte, ne, or, sql } from 'drizzle-orm'
 import z from 'zod'
-import { authMiddleware } from '@/server/api/middleware'
+import { authMiddleware, requirePermission } from '@/server/api/middleware'
 import { db } from '@/server/db'
 import { listQueryInputSchema, runListQuery } from '@/server/db/list-query'
-import { invoicePartUsages, partItems, parts, users } from '@/server/db/schema'
+import { invoicePartUsages, partItems, parts, users, workshopPartUsages } from '@/server/db/schema'
 
 async function aggregatesForPartIds(partIds: number[]) {
   if (partIds.length === 0) {
@@ -100,7 +100,7 @@ const getPart = authMiddleware
     }
   })
 
-const createOrUpdatePart = authMiddleware
+const createOrUpdatePart = requirePermission('page:parts:write')
   .input(z.object({
     id: z.coerce.number().int().min(1).optional(),
     name: z.string().trim().min(1, 'نام قطعه الزامی است'),
@@ -130,7 +130,7 @@ const createOrUpdatePart = authMiddleware
     return { success: true, part }
   })
 
-const deletePart = authMiddleware
+const deletePart = requirePermission('page:parts:write')
   .input(z.object({
     id: z.coerce.number().int().min(1),
   }))
@@ -207,7 +207,7 @@ const getPartItems = authMiddleware
     }
   })
 
-const createOrUpdatePartItem = authMiddleware
+const createOrUpdatePartItem = requirePermission('page:parts:write')
   .input(z.object({
     id: z.coerce.number().int().min(1).optional(),
     partId: z.coerce.number().int().min(1),
@@ -296,7 +296,7 @@ const createOrUpdatePartItem = authMiddleware
     return { success: true, item }
   })
 
-const deletePartItem = authMiddleware
+const deletePartItem = requirePermission('page:parts:write')
   .input(z.object({
     id: z.coerce.number().int().min(1),
   }))
@@ -372,49 +372,107 @@ const getPartItemsForPicker = authMiddleware
     }
   })
 
+type UsageSource = 'invoice' | 'workshop'
+
 const getUsageAnalytics = authMiddleware
   .input(z.object({
     fromDate: z.coerce.date().optional(),
     toDate: z.coerce.date().optional(),
     userId: z.coerce.number().int().min(1).optional(),
     partId: z.coerce.number().int().min(1).optional(),
+    source: z.enum(['invoice', 'workshop', 'all']).optional().default('all'),
     recentLimit: z.coerce.number().int().min(1).max(100).default(50),
   }))
   .handler(async ({ input }) => {
-    const conditions: ReturnType<typeof eq>[] = []
+    const invoiceConds = []
     if (input.fromDate)
-      conditions.push(gte(invoicePartUsages.createdAt, input.fromDate))
+      invoiceConds.push(gte(invoicePartUsages.createdAt, input.fromDate))
     if (input.toDate)
-      conditions.push(lte(invoicePartUsages.createdAt, input.toDate))
+      invoiceConds.push(lte(invoicePartUsages.createdAt, input.toDate))
     if (input.userId)
-      conditions.push(eq(invoicePartUsages.usedByUserId, input.userId))
+      invoiceConds.push(eq(invoicePartUsages.usedByUserId, input.userId))
     if (input.partId)
-      conditions.push(eq(partItems.partId, input.partId))
+      invoiceConds.push(eq(partItems.partId, input.partId))
 
-    const whereClause = conditions.length ? and(...conditions) : undefined
+    const workshopConds = [
+      eq(workshopPartUsages.status, 'active'),
+    ]
+    if (input.fromDate)
+      workshopConds.push(gte(workshopPartUsages.createdAt, input.fromDate))
+    if (input.toDate)
+      workshopConds.push(lte(workshopPartUsages.createdAt, input.toDate))
+    if (input.userId)
+      workshopConds.push(eq(workshopPartUsages.usedByUserId, input.userId))
+    if (input.partId)
+      workshopConds.push(eq(partItems.partId, input.partId))
 
-    const lines = await db
-      .select({
-        id: invoicePartUsages.id,
-        invoiceId: invoicePartUsages.invoiceId,
-        quantity: invoicePartUsages.quantity,
-        unitPrice: invoicePartUsages.unitPrice,
-        totalPrice: invoicePartUsages.totalPrice,
-        createdAt: invoicePartUsages.createdAt,
-        usedByUserId: invoicePartUsages.usedByUserId,
-        userName: users.name,
-        partItemId: invoicePartUsages.partItemId,
-        serial: partItems.serial,
-        cost: partItems.cost,
-        partId: partItems.partId,
-        partName: parts.name,
-      })
-      .from(invoicePartUsages)
-      .innerJoin(partItems, eq(invoicePartUsages.partItemId, partItems.id))
-      .innerJoin(parts, eq(partItems.partId, parts.id))
-      .leftJoin(users, eq(invoicePartUsages.usedByUserId, users.id))
-      .where(whereClause)
-      .orderBy(desc(invoicePartUsages.createdAt))
+    const includeInvoice = input.source === 'all' || input.source === 'invoice'
+    const includeWorkshop = input.source === 'all' || input.source === 'workshop'
+
+    const [invoiceRows, workshopRows] = await Promise.all([
+      includeInvoice
+        ? db
+            .select({
+              id: invoicePartUsages.id,
+              invoiceId: invoicePartUsages.invoiceId,
+              quantity: invoicePartUsages.quantity,
+              unitPrice: invoicePartUsages.unitPrice,
+              totalPrice: invoicePartUsages.totalPrice,
+              createdAt: invoicePartUsages.createdAt,
+              usedByUserId: invoicePartUsages.usedByUserId,
+              userName: users.name,
+              partItemId: invoicePartUsages.partItemId,
+              serial: partItems.serial,
+              cost: partItems.cost,
+              partId: partItems.partId,
+              partName: parts.name,
+            })
+            .from(invoicePartUsages)
+            .innerJoin(partItems, eq(invoicePartUsages.partItemId, partItems.id))
+            .innerJoin(parts, eq(partItems.partId, parts.id))
+            .leftJoin(users, eq(invoicePartUsages.usedByUserId, users.id))
+            .where(invoiceConds.length ? and(...invoiceConds) : undefined)
+        : Promise.resolve([]),
+      includeWorkshop
+        ? db
+            .select({
+              id: workshopPartUsages.id,
+              quantity: workshopPartUsages.quantity,
+              unitPrice: workshopPartUsages.unitPrice,
+              totalPrice: workshopPartUsages.totalPrice,
+              createdAt: workshopPartUsages.createdAt,
+              usedByUserId: workshopPartUsages.usedByUserId,
+              userName: users.name,
+              partItemId: workshopPartUsages.partItemId,
+              serial: partItems.serial,
+              cost: partItems.cost,
+              partId: partItems.partId,
+              partName: parts.name,
+            })
+            .from(workshopPartUsages)
+            .innerJoin(partItems, eq(workshopPartUsages.partItemId, partItems.id))
+            .innerJoin(parts, eq(partItems.partId, parts.id))
+            .leftJoin(users, eq(workshopPartUsages.usedByUserId, users.id))
+            .where(and(...workshopConds))
+        : Promise.resolve([]),
+    ])
+
+    const lines = [
+      ...invoiceRows.map(row => ({
+        ...row,
+        source: 'invoice' as UsageSource,
+        invoiceId: row.invoiceId as number | null,
+      })),
+      ...workshopRows.map(row => ({
+        ...row,
+        source: 'workshop' as UsageSource,
+        invoiceId: null as number | null,
+      })),
+    ].sort((a, b) => {
+      const ta = a.createdAt?.getTime() ?? 0
+      const tb = b.createdAt?.getTime() ?? 0
+      return tb - ta
+    })
 
     let usagesCount = 0
     let qtySum = 0
@@ -496,6 +554,7 @@ const getUsageAnalytics = authMiddleware
 
     const recent = lines.slice(0, input.recentLimit).map(line => ({
       id: line.id,
+      source: line.source,
       invoiceId: line.invoiceId,
       userId: line.usedByUserId,
       userName: line.userName ?? 'نامشخص',

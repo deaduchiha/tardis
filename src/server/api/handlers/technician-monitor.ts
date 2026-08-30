@@ -9,6 +9,7 @@ import {
   repairRequests,
   repairRequestToolItems,
   users,
+  workshopPartUsages,
 } from '@/server/db/schema'
 
 const filterInput = z.object({
@@ -18,7 +19,7 @@ const filterInput = z.object({
   recentLimit: z.coerce.number().int().min(1).max(100).default(40),
 })
 
-type TechAgg = {
+interface TechAgg {
   userId: number
   userName: string
   requestTotal: number
@@ -176,28 +177,75 @@ const getOverview = requirePermission('api:technician-monitor')
     if (input.toDate)
       usageConds.push(lte(invoicePartUsages.createdAt, input.toDate))
 
-    const usageRows = await db
-      .select({
-        id: invoicePartUsages.id,
-        invoiceId: invoicePartUsages.invoiceId,
-        quantity: invoicePartUsages.quantity,
-        unitPrice: invoicePartUsages.unitPrice,
-        totalPrice: invoicePartUsages.totalPrice,
-        createdAt: invoicePartUsages.createdAt,
-        usedByUserId: invoicePartUsages.usedByUserId,
-        userName: users.name,
-        partItemId: invoicePartUsages.partItemId,
-        serial: partItems.serial,
-        cost: partItems.cost,
-        partId: partItems.partId,
-        partName: parts.name,
-      })
-      .from(invoicePartUsages)
-      .innerJoin(partItems, eq(invoicePartUsages.partItemId, partItems.id))
-      .innerJoin(parts, eq(partItems.partId, parts.id))
-      .innerJoin(users, eq(invoicePartUsages.usedByUserId, users.id))
-      .where(and(...usageConds))
-      .orderBy(desc(invoicePartUsages.createdAt))
+    const workshopConds = [
+      inArray(workshopPartUsages.usedByUserId, scopedIds),
+      eq(workshopPartUsages.status, 'active'),
+    ]
+    if (input.fromDate)
+      workshopConds.push(gte(workshopPartUsages.createdAt, input.fromDate))
+    if (input.toDate)
+      workshopConds.push(lte(workshopPartUsages.createdAt, input.toDate))
+
+    const [invoiceUsageRows, workshopUsageRows] = await Promise.all([
+      db
+        .select({
+          id: invoicePartUsages.id,
+          invoiceId: invoicePartUsages.invoiceId,
+          quantity: invoicePartUsages.quantity,
+          unitPrice: invoicePartUsages.unitPrice,
+          totalPrice: invoicePartUsages.totalPrice,
+          createdAt: invoicePartUsages.createdAt,
+          usedByUserId: invoicePartUsages.usedByUserId,
+          userName: users.name,
+          partItemId: invoicePartUsages.partItemId,
+          serial: partItems.serial,
+          cost: partItems.cost,
+          partId: partItems.partId,
+          partName: parts.name,
+        })
+        .from(invoicePartUsages)
+        .innerJoin(partItems, eq(invoicePartUsages.partItemId, partItems.id))
+        .innerJoin(parts, eq(partItems.partId, parts.id))
+        .innerJoin(users, eq(invoicePartUsages.usedByUserId, users.id))
+        .where(and(...usageConds)),
+      db
+        .select({
+          id: workshopPartUsages.id,
+          quantity: workshopPartUsages.quantity,
+          unitPrice: workshopPartUsages.unitPrice,
+          totalPrice: workshopPartUsages.totalPrice,
+          createdAt: workshopPartUsages.createdAt,
+          usedByUserId: workshopPartUsages.usedByUserId,
+          userName: users.name,
+          partItemId: workshopPartUsages.partItemId,
+          serial: partItems.serial,
+          cost: partItems.cost,
+          partId: partItems.partId,
+          partName: parts.name,
+        })
+        .from(workshopPartUsages)
+        .innerJoin(partItems, eq(workshopPartUsages.partItemId, partItems.id))
+        .innerJoin(parts, eq(partItems.partId, parts.id))
+        .innerJoin(users, eq(workshopPartUsages.usedByUserId, users.id))
+        .where(and(...workshopConds)),
+    ])
+
+    const usageRows = [
+      ...invoiceUsageRows.map(row => ({
+        ...row,
+        source: 'invoice' as const,
+        invoiceId: row.invoiceId as number | null,
+      })),
+      ...workshopUsageRows.map(row => ({
+        ...row,
+        source: 'workshop' as const,
+        invoiceId: null as number | null,
+      })),
+    ].sort((a, b) => {
+      const ta = a.createdAt?.getTime() ?? 0
+      const tb = b.createdAt?.getTime() ?? 0
+      return tb - ta
+    })
 
     let toolUsagesCount = 0
     let toolQtySum = 0
@@ -361,6 +409,7 @@ const getOverview = requirePermission('api:technician-monitor')
 
     const recentToolUsages = usageRows.slice(0, input.recentLimit).map(line => ({
       id: line.id,
+      source: line.source,
       invoiceId: line.invoiceId,
       technicianId: line.usedByUserId,
       technicianName: line.userName ?? 'تکنسین',

@@ -64,11 +64,11 @@ function KpiCard({
           {value}
           {suffix
             ? (
-              <>
-                {' '}
-                <span className="text-xs font-normal text-muted-foreground">{suffix}</span>
-              </>
-            )
+                <>
+                  {' '}
+                  <span className="text-xs font-normal text-muted-foreground">{suffix}</span>
+                </>
+              )
             : null}
         </p>
       </CardContent>
@@ -85,9 +85,9 @@ export default function TechnicianMonitor() {
   const fromDateValue = fromDate ? parseLocalDate(fromDate) : undefined
   const toDateValue = toDate
     ? (() => {
-      const d = parseLocalDate(toDate)
-      return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59)
-    })()
+        const d = parseLocalDate(toDate)
+        return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59)
+      })()
     : undefined
 
   const { data, isLoading } = useQuery(
@@ -206,265 +206,271 @@ export default function TechnicianMonitor() {
 
       {isLoading
         ? (
-          <p className="text-sm text-muted-foreground">در حال بارگذاری...</p>
-        )
+            <p className="text-sm text-muted-foreground">در حال بارگذاری...</p>
+          )
         : (
-          <>
-            <div className="space-y-2">
-              <h2 className="px-1 text-sm font-semibold text-muted-foreground">درخواست‌ها</h2>
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-                <KpiCard title="کل درخواست‌ها" value={kpis?.requestTotal ?? 0} suffix="عدد" />
-                <KpiCard title="در انتظار" value={kpis?.pending ?? 0} suffix="عدد" />
-                <KpiCard title="پذیرفته" value={kpis?.accepted ?? 0} suffix="عدد" />
-                <KpiCard title="رد شده" value={kpis?.rejected ?? 0} suffix="عدد" />
-                <KpiCard
-                  title="میانگین زمان بررسی"
-                  value={kpis?.avgReviewHours != null ? kpis.avgReviewHours : '—'}
-                  suffix={kpis?.avgReviewHours != null ? 'ساعت' : undefined}
-                />
+            <>
+              <div className="space-y-2">
+                <h2 className="px-1 text-sm font-semibold text-muted-foreground">درخواست‌ها</h2>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                  <KpiCard title="کل درخواست‌ها" value={kpis?.requestTotal ?? 0} suffix="عدد" />
+                  <KpiCard title="در انتظار" value={kpis?.pending ?? 0} suffix="عدد" />
+                  <KpiCard title="پذیرفته" value={kpis?.accepted ?? 0} suffix="عدد" />
+                  <KpiCard title="رد شده" value={kpis?.rejected ?? 0} suffix="عدد" />
+                  <KpiCard
+                    title="میانگین زمان بررسی"
+                    value={kpis?.avgReviewHours != null ? kpis.avgReviewHours : '—'}
+                    suffix={kpis?.avgReviewHours != null ? 'ساعت' : undefined}
+                  />
+                </div>
               </div>
-            </div>
 
-            <div className="space-y-2">
-              <h2 className="px-1 text-sm font-semibold text-muted-foreground">مصرف قطعات</h2>
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-                <KpiCard title="ردیف مصرف" value={kpis?.toolUsagesCount ?? 0} suffix="ردیف" />
-                <KpiCard title="جمع تعداد" value={kpis?.toolQtySum ?? 0} suffix="عدد" />
-                <KpiCard title="هزینه خرید" value={formatRial(kpis?.toolBuyCostSum ?? 0)} />
-                <KpiCard title="مبلغ فاکتور" value={formatRial(kpis?.toolSellRevenueSum ?? 0)} />
-                <KpiCard
-                  title="قطعه در صف (در انتظار)"
-                  value={kpis?.pendingToolQty ?? 0}
-                  suffix="عدد"
-                  className={(kpis?.pendingToolQty ?? 0) > 0 ? 'border-amber-500/30' : undefined}
-                />
+              <div className="space-y-2">
+                <h2 className="px-1 text-sm font-semibold text-muted-foreground">مصرف قطعات</h2>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                  <KpiCard title="ردیف مصرف" value={kpis?.toolUsagesCount ?? 0} suffix="ردیف" />
+                  <KpiCard title="جمع تعداد" value={kpis?.toolQtySum ?? 0} suffix="عدد" />
+                  <KpiCard title="هزینه خرید" value={formatRial(kpis?.toolBuyCostSum ?? 0)} />
+                  <KpiCard title="مبلغ فاکتور" value={formatRial(kpis?.toolSellRevenueSum ?? 0)} />
+                  <KpiCard
+                    title="قطعه در صف (در انتظار)"
+                    value={kpis?.pendingToolQty ?? 0}
+                    suffix="عدد"
+                    className={(kpis?.pendingToolQty ?? 0) > 0 ? 'border-amber-500/30' : undefined}
+                  />
+                </div>
               </div>
-            </div>
 
-            <div className="grid gap-4 lg:grid-cols-2">
-              <Card className="border shadow-sm ring-1 ring-border/50">
-                <CardHeader>
-                  <CardTitle className="text-base">بر اساس تکنسین</CardTitle>
-                </CardHeader>
-                <CardContent className="p-0">
-                  <Table dir="rtl">
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead className="text-right">تکنسین</TableHead>
-                        <TableHead className="text-center">درخواست</TableHead>
-                        <TableHead className="text-center">در انتظار</TableHead>
-                        <TableHead className="text-center">قطعه</TableHead>
-                        <TableHead className="text-left">فروش قطعه</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {byTechnician.length === 0
-                        ? (
-                          <TableRow>
-                            <TableCell colSpan={5} className="text-center text-muted-foreground">
-                              داده‌ای نیست
-                            </TableCell>
-                          </TableRow>
-                        )
-                        : byTechnician.map(row => (
-                          <TableRow key={row.userId}>
-                            <TableCell>
-                              <p className="font-medium">{row.userName}</p>
-                              <p className="text-[11px] text-muted-foreground">
-                                پذیرفته
-                                {' '}
-                                {row.accepted}
-                                {' '}
-                                · رد
-                                {' '}
-                                {row.rejected}
-                                {row.avgReviewHours != null
-                                  ? ` · ${row.avgReviewHours}س`
-                                  : ''}
-                              </p>
-                            </TableCell>
-                            <TableCell className="text-center  s">{row.requestTotal}</TableCell>
-                            <TableCell className="text-center  s">{row.pending}</TableCell>
-                            <TableCell className="text-center  s">
-                              {row.toolQtySum}
-                              {row.pendingToolQty > 0
-                                ? (
-                                  <span className="block text-[10px] text-amber-600">
-                                    +
-                                    {row.pendingToolQty}
+              <div className="grid gap-4 lg:grid-cols-2">
+                <Card className="border shadow-sm ring-1 ring-border/50">
+                  <CardHeader>
+                    <CardTitle className="text-base">بر اساس تکنسین</CardTitle>
+                  </CardHeader>
+                  <CardContent className="p-0">
+                    <Table dir="rtl">
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead className="text-right">تکنسین</TableHead>
+                          <TableHead className="text-center">درخواست</TableHead>
+                          <TableHead className="text-center">در انتظار</TableHead>
+                          <TableHead className="text-center">قطعه</TableHead>
+                          <TableHead className="text-left">فروش قطعه</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {byTechnician.length === 0
+                          ? (
+                              <TableRow>
+                                <TableCell colSpan={5} className="text-center text-muted-foreground">
+                                  داده‌ای نیست
+                                </TableCell>
+                              </TableRow>
+                            )
+                          : byTechnician.map(row => (
+                              <TableRow key={row.userId}>
+                                <TableCell>
+                                  <p className="font-medium">{row.userName}</p>
+                                  <p className="text-[11px] text-muted-foreground">
+                                    پذیرفته
                                     {' '}
-                                    صف
-                                  </span>
-                                )
-                                : null}
-                            </TableCell>
-                            <TableCell className="text-left text-xs  s">
-                              {formatRial(row.toolSellRevenueSum)}
-                            </TableCell>
-                          </TableRow>
-                        ))}
-                    </TableBody>
-                  </Table>
-                </CardContent>
-              </Card>
+                                    {row.accepted}
+                                    {' '}
+                                    · رد
+                                    {' '}
+                                    {row.rejected}
+                                    {row.avgReviewHours != null
+                                      ? ` · ${row.avgReviewHours}س`
+                                      : ''}
+                                  </p>
+                                </TableCell>
+                                <TableCell className="text-center  s">{row.requestTotal}</TableCell>
+                                <TableCell className="text-center  s">{row.pending}</TableCell>
+                                <TableCell className="text-center  s">
+                                  {row.toolQtySum}
+                                  {row.pendingToolQty > 0
+                                    ? (
+                                        <span className="block text-[10px] text-amber-600">
+                                          +
+                                          {row.pendingToolQty}
+                                          {' '}
+                                          صف
+                                        </span>
+                                      )
+                                    : null}
+                                </TableCell>
+                                <TableCell className="text-left text-xs  s">
+                                  {formatRial(row.toolSellRevenueSum)}
+                                </TableCell>
+                              </TableRow>
+                            ))}
+                      </TableBody>
+                    </Table>
+                  </CardContent>
+                </Card>
 
-              <Card className="border shadow-sm ring-1 ring-border/50">
-                <CardHeader>
-                  <CardTitle className="text-base">پرمصرف‌ترین قطعات</CardTitle>
-                </CardHeader>
-                <CardContent className="p-0">
-                  <Table dir="rtl">
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead className="text-right">قطعه</TableHead>
-                        <TableHead className="text-center">تعداد</TableHead>
-                        <TableHead className="text-left">فروش</TableHead>
-                        <TableHead className="text-left">حاشیه</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {byPart.length === 0
-                        ? (
-                          <TableRow>
-                            <TableCell colSpan={4} className="text-center text-muted-foreground">
-                              داده‌ای نیست
-                            </TableCell>
-                          </TableRow>
-                        )
-                        : byPart.map(row => (
-                          <TableRow key={row.partItemId}>
-                            <TableCell>
-                              <p className="font-medium">{row.partName}</p>
-                              {row.serial && (
-                                <p className="font-arad-en text-[11px] text-muted-foreground">{row.serial}</p>
-                              )}
-                            </TableCell>
-                            <TableCell className="text-center  s">{row.qtySum}</TableCell>
-                            <TableCell className="text-left text-xs  s">
-                              {formatRial(row.sellRevenueSum)}
-                            </TableCell>
-                            <TableCell className="text-left text-xs  s">
-                              {formatRial(row.margin)}
-                            </TableCell>
-                          </TableRow>
-                        ))}
-                    </TableBody>
-                  </Table>
-                </CardContent>
-              </Card>
-            </div>
+                <Card className="border shadow-sm ring-1 ring-border/50">
+                  <CardHeader>
+                    <CardTitle className="text-base">پرمصرف‌ترین قطعات</CardTitle>
+                  </CardHeader>
+                  <CardContent className="p-0">
+                    <Table dir="rtl">
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead className="text-right">قطعه</TableHead>
+                          <TableHead className="text-center">تعداد</TableHead>
+                          <TableHead className="text-left">فروش</TableHead>
+                          <TableHead className="text-left">حاشیه</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {byPart.length === 0
+                          ? (
+                              <TableRow>
+                                <TableCell colSpan={4} className="text-center text-muted-foreground">
+                                  داده‌ای نیست
+                                </TableCell>
+                              </TableRow>
+                            )
+                          : byPart.map(row => (
+                              <TableRow key={row.partItemId}>
+                                <TableCell>
+                                  <p className="font-medium">{row.partName}</p>
+                                  {row.serial && (
+                                    <p className="font-arad-en text-[11px] text-muted-foreground">{row.serial}</p>
+                                  )}
+                                </TableCell>
+                                <TableCell className="text-center  s">{row.qtySum}</TableCell>
+                                <TableCell className="text-left text-xs  s">
+                                  {formatRial(row.sellRevenueSum)}
+                                </TableCell>
+                                <TableCell className="text-left text-xs  s">
+                                  {formatRial(row.margin)}
+                                </TableCell>
+                              </TableRow>
+                            ))}
+                      </TableBody>
+                    </Table>
+                  </CardContent>
+                </Card>
+              </div>
 
-            <div className="grid gap-4 lg:grid-cols-2">
-              <Card className="border shadow-sm ring-1 ring-border/50">
-                <CardHeader>
-                  <CardTitle className="text-base">آخرین درخواست‌ها</CardTitle>
-                </CardHeader>
-                <CardContent className="p-0">
-                  <Table dir="rtl">
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead className="text-right">#</TableHead>
-                        <TableHead className="text-right">تکنسین</TableHead>
-                        <TableHead className="text-right">نوع / وضعیت</TableHead>
-                        <TableHead className="text-left">مبلغ</TableHead>
-                        <TableHead>تاریخ</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {recentRequests.length === 0
-                        ? (
-                          <TableRow>
-                            <TableCell colSpan={5} className="text-center text-muted-foreground">
-                              داده‌ای نیست
-                            </TableCell>
-                          </TableRow>
-                        )
-                        : recentRequests.map(row => (
-                          <TableRow key={row.id}>
-                            <TableCell>
-                              <Link
-                                to={`/dashboard/repair-requests/${row.id}`}
-                                className="text-primary underline-offset-2 hover:underline"
-                              >
-                                #
-                                {row.id}
-                              </Link>
-                            </TableCell>
-                            <TableCell>{row.technicianName}</TableCell>
-                            <TableCell>
-                              <div className="flex flex-wrap items-center gap-1">
-                                <Badge variant="outline">{typeLabel(row.type)}</Badge>
-                                {statusBadge(row.status)}
-                              </div>
-                            </TableCell>
-                            <TableCell className="text-left text-xs  s">
-                              {formatRial(row.totalPrice)}
-                            </TableCell>
-                            <TableCell className="text-right text-xs" dir="ltr">
-                              {formatDate(row.createdAt)}
-                            </TableCell>
-                          </TableRow>
-                        ))}
-                    </TableBody>
-                  </Table>
-                </CardContent>
-              </Card>
+              <div className="grid gap-4 lg:grid-cols-2">
+                <Card className="border shadow-sm ring-1 ring-border/50">
+                  <CardHeader>
+                    <CardTitle className="text-base">آخرین درخواست‌ها</CardTitle>
+                  </CardHeader>
+                  <CardContent className="p-0">
+                    <Table dir="rtl">
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead className="text-right">#</TableHead>
+                          <TableHead className="text-right">تکنسین</TableHead>
+                          <TableHead className="text-right">نوع / وضعیت</TableHead>
+                          <TableHead className="text-left">مبلغ</TableHead>
+                          <TableHead>تاریخ</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {recentRequests.length === 0
+                          ? (
+                              <TableRow>
+                                <TableCell colSpan={5} className="text-center text-muted-foreground">
+                                  داده‌ای نیست
+                                </TableCell>
+                              </TableRow>
+                            )
+                          : recentRequests.map(row => (
+                              <TableRow key={row.id}>
+                                <TableCell>
+                                  <Link
+                                    to={`/dashboard/repair-requests/${row.id}`}
+                                    className="text-primary underline-offset-2 hover:underline"
+                                  >
+                                    #
+                                    {row.id}
+                                  </Link>
+                                </TableCell>
+                                <TableCell>{row.technicianName}</TableCell>
+                                <TableCell>
+                                  <div className="flex flex-wrap items-center gap-1">
+                                    <Badge variant="outline">{typeLabel(row.type)}</Badge>
+                                    {statusBadge(row.status)}
+                                  </div>
+                                </TableCell>
+                                <TableCell className="text-left text-xs  s">
+                                  {formatRial(row.totalPrice)}
+                                </TableCell>
+                                <TableCell className="text-right text-xs" dir="ltr">
+                                  {formatDate(row.createdAt)}
+                                </TableCell>
+                              </TableRow>
+                            ))}
+                      </TableBody>
+                    </Table>
+                  </CardContent>
+                </Card>
 
-              <Card className="border shadow-sm ring-1 ring-border/50">
-                <CardHeader>
-                  <CardTitle className="text-base">آخرین مصرف قطعات</CardTitle>
-                </CardHeader>
-                <CardContent className="p-0">
-                  <Table dir="rtl">
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead className="text-right">فاکتور</TableHead>
-                        <TableHead className="text-right">تکنسین</TableHead>
-                        <TableHead className="text-right">قطعه</TableHead>
-                        <TableHead className="text-center">تعداد</TableHead>
-                        <TableHead>تاریخ</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {recentToolUsages.length === 0
-                        ? (
-                          <TableRow>
-                            <TableCell colSpan={5} className="text-center text-muted-foreground">
-                              داده‌ای نیست
-                            </TableCell>
-                          </TableRow>
-                        )
-                        : recentToolUsages.map(row => (
-                          <TableRow key={row.id}>
-                            <TableCell>
-                              <Link
-                                to={`/dashboard/invoices/${row.invoiceId}`}
-                                className="text-primary underline-offset-2 hover:underline"
-                              >
-                                #
-                                {row.invoiceId}
-                              </Link>
-                            </TableCell>
-                            <TableCell>{row.technicianName}</TableCell>
-                            <TableCell>
-                              <p className="font-medium">{row.partName}</p>
-                              {row.serial && (
-                                <p className="font-arad-en text-[11px] text-muted-foreground">{row.serial}</p>
-                              )}
-                            </TableCell>
-                            <TableCell className="text-center  s">{row.quantity}</TableCell>
-                            <TableCell className="text-right text-xs" dir="ltr">
-                              {formatDate(row.createdAt)}
-                            </TableCell>
-                          </TableRow>
-                        ))}
-                    </TableBody>
-                  </Table>
-                </CardContent>
-              </Card>
-            </div>
-          </>
-        )}
+                <Card className="border shadow-sm ring-1 ring-border/50">
+                  <CardHeader>
+                    <CardTitle className="text-base">آخرین مصرف قطعات</CardTitle>
+                  </CardHeader>
+                  <CardContent className="p-0">
+                    <Table dir="rtl">
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead className="text-right">منبع</TableHead>
+                          <TableHead className="text-right">تکنسین</TableHead>
+                          <TableHead className="text-right">قطعه</TableHead>
+                          <TableHead className="text-center">تعداد</TableHead>
+                          <TableHead>تاریخ</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {recentToolUsages.length === 0
+                          ? (
+                              <TableRow>
+                                <TableCell colSpan={5} className="text-center text-muted-foreground">
+                                  داده‌ای نیست
+                                </TableCell>
+                              </TableRow>
+                            )
+                          : recentToolUsages.map(row => (
+                              <TableRow key={`${row.source}-${row.id}`}>
+                                <TableCell>
+                                  {row.source === 'invoice' && row.invoiceId != null
+                                    ? (
+                                        <Link
+                                          to={`/dashboard/invoices/${row.invoiceId}`}
+                                          className="text-primary underline-offset-2 hover:underline"
+                                        >
+                                          #
+                                          {row.invoiceId}
+                                        </Link>
+                                      )
+                                    : (
+                                        <Badge variant="secondary">کارگاه</Badge>
+                                      )}
+                                </TableCell>
+                                <TableCell>{row.technicianName}</TableCell>
+                                <TableCell>
+                                  <p className="font-medium">{row.partName}</p>
+                                  {row.serial && (
+                                    <p className="font-arad-en text-[11px] text-muted-foreground">{row.serial}</p>
+                                  )}
+                                </TableCell>
+                                <TableCell className="text-center  s">{row.quantity}</TableCell>
+                                <TableCell className="text-right text-xs" dir="ltr">
+                                  {formatDate(row.createdAt)}
+                                </TableCell>
+                              </TableRow>
+                            ))}
+                      </TableBody>
+                    </Table>
+                  </CardContent>
+                </Card>
+              </div>
+            </>
+          )}
     </div>
   )
 }

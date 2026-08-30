@@ -9,9 +9,16 @@ export const PERMISSIONS = {
   /** تعریف، ویرایش و حذف محصول — تکنسین فقط مشاهده می‌کند */
   'page:products:write': ['sudo', 'admin', 'accountant'],
   'page:parts': ['sudo', 'admin', 'accountant', 'technician'],
+  /** تعریف، ویرایش و حذف قطعه — تکنسین فقط مشاهده می‌کند */
+  'page:parts:write': ['sudo', 'admin', 'accountant'],
   'page:repair-requests': ['sudo', 'admin', 'accountant', 'technician'],
   /** ثبت درخواست تعمیر — فقط تکنسین */
   'page:repair-requests:create': ['technician'],
+  /** مصرف کارگاه (کاهش موجودی قطعه بدون فاکتور) */
+  'page:workshop-usages': ['sudo', 'admin', 'accountant', 'technician'],
+  'page:workshop-usages:create': ['sudo', 'admin', 'technician'],
+  /** ابطال مصرف کارگاه و بازگرداندن موجودی — فقط ادمین */
+  'api:workshop-usages:void': ['sudo', 'admin'],
   /** مانیتور فعالیت تکنسین و مصرف قطعات — ادمین */
   'page:technician-monitor': ['sudo', 'admin'],
   'page:analytics': ['sudo', 'admin'],
@@ -49,6 +56,7 @@ export const PATH_PERMISSIONS: ReadonlyArray<{
 }> = [
   { path: '/dashboard/analytics', permission: 'page:analytics' },
   { path: '/dashboard/technicians', permission: 'page:technician-monitor' },
+  { path: '/dashboard/workshop-usages', permission: 'page:workshop-usages' },
   { path: '/dashboard/banks', permission: 'page:banks' },
   { path: '/dashboard/settings', permission: 'page:settings' },
   { path: '/dashboard/customers', permission: 'page:customers' },

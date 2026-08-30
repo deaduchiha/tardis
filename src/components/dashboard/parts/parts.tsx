@@ -1,12 +1,12 @@
 import type { ColumnDef, PaginationState, RowData } from '@tanstack/react-table'
 import type { IPart } from './part-form'
-import { Pencil, Plus } from 'lucide-react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import {
   flexRender,
   getCoreRowModel,
   useReactTable,
 } from '@tanstack/react-table'
+import { Pencil, Plus } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { toast } from 'sonner'
@@ -25,10 +25,11 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { usePermission } from '@/hooks/use-permission'
 import { apiClient } from '@/server/api/client'
 import PartForm from './part-form'
 
-function getColumns(refetch: () => void): ColumnDef<IPart>[] {
+function getColumns(refetch: () => void, canWrite: boolean): ColumnDef<IPart>[] {
   return [
     {
       accessorKey: 'name',
@@ -111,33 +112,37 @@ function getColumns(refetch: () => void): ColumnDef<IPart>[] {
               </Link>
             </Button>
 
-            <Button
-              variant="outline"
-              size="icon-sm"
-              onClick={() => {
-                setEditPart(row.original)
-                setDialogOpen(true)
-              }}
-            >
-              <Pencil className="size-4" />
-            </Button>
+            {canWrite && (
+              <>
+                <Button
+                  variant="outline"
+                  size="icon-sm"
+                  onClick={() => {
+                    setEditPart(row.original)
+                    setDialogOpen(true)
+                  }}
+                >
+                  <Pencil className="size-4" />
+                </Button>
 
-            <DeleteDialog
-              isPending={isPending}
-              title="حذف قطعه"
-              description={() => (
-                <span>
-                  آیا می‌خواهید قطعه
-                  {' '}
-                  <strong>{row.original.name}</strong>
-                  {' '}
-                  و تمام زیرقطعه‌های آن را حذف کنید؟
-                </span>
-              )}
-              onConfirm={() => {
-                mutate({ id: row.original.id })
-              }}
-            />
+                <DeleteDialog
+                  isPending={isPending}
+                  title="حذف قطعه"
+                  description={() => (
+                    <span>
+                      آیا می‌خواهید قطعه
+                      {' '}
+                      <strong>{row.original.name}</strong>
+                      {' '}
+                      و تمام زیرقطعه‌های آن را حذف کنید؟
+                    </span>
+                  )}
+                  onConfirm={() => {
+                    mutate({ id: row.original.id })
+                  }}
+                />
+              </>
+            )}
           </div>
         )
       },
@@ -146,6 +151,7 @@ function getColumns(refetch: () => void): ColumnDef<IPart>[] {
 }
 
 export default function Parts() {
+  const canWrite = usePermission('page:parts:write')
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editPart, setEditPart] = useState<IPart | undefined>(undefined)
   const [pagination, setPagination] = useState<PaginationState>({
@@ -165,7 +171,7 @@ export default function Parts() {
     }),
   )
 
-  const columns = useMemo(() => getColumns(refetch), [refetch])
+  const columns = useMemo(() => getColumns(refetch, canWrite), [refetch, canWrite])
 
   const table = useReactTable({
     columns,
@@ -197,16 +203,18 @@ export default function Parts() {
             </p>
           </div>
 
-          <Button
-            size="sm"
-            onClick={() => {
-              setEditPart(undefined)
-              setDialogOpen(true)
-            }}
-          >
-            <Plus className="size-4" />
-            <span className="mr-1">افزودن قطعه</span>
-          </Button>
+          {canWrite && (
+            <Button
+              size="sm"
+              onClick={() => {
+                setEditPart(undefined)
+                setDialogOpen(true)
+              }}
+            >
+              <Plus className="size-4" />
+              <span className="mr-1">افزودن قطعه</span>
+            </Button>
+          )}
         </CardHeader>
 
         <CardContent className="space-y-4">
@@ -285,7 +293,7 @@ export default function Parts() {
 }
 
 declare module '@tanstack/react-table' {
-  export interface TableMeta<TData extends RowData> {
+  export interface TableMeta<_TData extends RowData> {
     setEditPart?: (_part: IPart | undefined) => void
     setDialogOpen?: (_open: boolean) => void
   }

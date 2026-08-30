@@ -1,6 +1,7 @@
+import type { DbTx } from '@/server/api/handlers/part-stock'
 import { ORPCError } from '@orpc/server'
 import { eq, inArray } from 'drizzle-orm'
-import { db } from '@/server/db'
+import { deductPartItems, restorePartItems } from '@/server/api/handlers/part-stock'
 import {
   invoiceItems,
   invoicePartUsages,
@@ -9,7 +10,7 @@ import {
   parts,
 } from '@/server/db/schema'
 
-export type DbTx = Parameters<Parameters<typeof db.transaction>[0]>[0]
+export type { DbTx }
 
 export async function applyRepairToolItems(
   tx: DbTx,
@@ -20,59 +21,7 @@ export async function applyRepairToolItems(
   if (!toolItems.length)
     return
 
-  const neededById = new Map<number, number>()
-  for (const item of toolItems) {
-    neededById.set(
-      item.partItemId,
-      (neededById.get(item.partItemId) ?? 0) + item.quantity,
-    )
-  }
-
-  const partItemIds = Array.from(neededById.keys())
-  const rows = await tx
-    .select({
-      id: partItems.id,
-      quantity: partItems.quantity,
-      cost: partItems.cost,
-      sellPrice: partItems.sellPrice,
-      serial: partItems.serial,
-      partName: parts.name,
-    })
-    .from(partItems)
-    .innerJoin(parts, eq(partItems.partId, parts.id))
-    .where(inArray(partItems.id, partItemIds))
-
-  const rowMap = new Map(rows.map(r => [r.id, r]))
-
-  for (const [partItemId, needed] of neededById) {
-    const row = rowMap.get(partItemId)
-    if (!row) {
-      throw new ORPCError('BAD_REQUEST', {
-        message: `زیرقطعه با شناسه ${partItemId} یافت نشد`,
-      })
-    }
-    if (needed > row.quantity) {
-      const label = row.serial
-        ? `${row.partName} (${row.serial})`
-        : row.partName
-      throw new ORPCError('BAD_REQUEST', {
-        message: `موجودی کافی برای «${label}» نیست (موجودی: ${row.quantity}، درخواستی: ${needed})`,
-      })
-    }
-  }
-
-  for (const [partItemId, needed] of neededById) {
-    const row = rowMap.get(partItemId)!
-    const newQty = row.quantity - needed
-    await tx
-      .update(partItems)
-      .set({
-        quantity: newQty,
-        totalPrice: row.cost * newQty,
-        sellTotalPrice: row.sellPrice * newQty,
-      })
-      .where(eq(partItems.id, partItemId))
-  }
+  await deductPartItems(tx, toolItems)
 
   await tx.insert(invoicePartUsages).values(
     toolItems.map(item => ({
@@ -92,26 +41,13 @@ export async function restoreInvoicePartUsages(tx: DbTx, invoiceId: number) {
     .from(invoicePartUsages)
     .where(eq(invoicePartUsages.invoiceId, invoiceId))
 
-  for (const usage of usages) {
-    const item = await tx
-      .select()
-      .from(partItems)
-      .where(eq(partItems.id, usage.partItemId))
-      .get()
-
-    if (!item)
-      continue
-
-    const newQty = item.quantity + usage.quantity
-    await tx
-      .update(partItems)
-      .set({
-        quantity: newQty,
-        totalPrice: item.cost * newQty,
-        sellTotalPrice: item.sellPrice * newQty,
-      })
-      .where(eq(partItems.id, item.id))
-  }
+  await restorePartItems(
+    tx,
+    usages.map(usage => ({
+      partItemId: usage.partItemId,
+      quantity: usage.quantity,
+    })),
+  )
 
   if (usages.length) {
     await tx

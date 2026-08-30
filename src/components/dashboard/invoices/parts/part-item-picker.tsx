@@ -1,5 +1,4 @@
-import type { Path } from 'react-hook-form'
-import type { InvoiceFormValues } from './types'
+import type { FieldValues, Path } from 'react-hook-form'
 import type { ApiClientOutputs } from '@/server/api/client'
 import { RiArrowDownSLine } from '@remixicon/react'
 import { useQuery } from '@tanstack/react-query'
@@ -17,21 +16,23 @@ import { apiClient } from '@/server/api/client'
 
 export type PartItemPickerRow = ApiClientOutputs['parts']['getPartItemsForPicker']['items'][number]
 
-interface PartItemPickerProps {
-  name: Path<InvoiceFormValues>
+interface PartItemPickerProps<T extends FieldValues> {
+  name: Path<T>
   errorId: string
   /** Other selected partItemIds on this form (for include when editing depleted stock). */
   includePartItemIds?: number[]
   onPartItemSelect?: (_item: PartItemPickerRow) => void
+  required?: boolean
 }
 
-export function PartItemPicker({
+export function PartItemPicker<T extends FieldValues>({
   name,
   errorId,
   includePartItemIds,
   onPartItemSelect,
-}: PartItemPickerProps) {
-  const { control } = useFormContext<InvoiceFormValues>()
+  required = true,
+}: PartItemPickerProps<T>) {
+  const { control } = useFormContext<T>()
   const [open, setOpen] = useState(false)
   const [searchTerm, setSearchTerm] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
@@ -75,14 +76,16 @@ export function PartItemPicker({
     <Controller
       name={name}
       control={control}
-      rules={{
-        validate: v => (v != null && v !== '') ? true : 'انتخاب زیرقطعه الزامی است',
-      }}
+      rules={required
+        ? {
+            validate: v => (v != null && v !== '') ? true : 'انتخاب زیرقطعه الزامی است',
+          }
+        : undefined}
       render={({ field, fieldState }) => {
         const triggerLabel = field.value == null
           ? 'انتخاب زیرقطعه'
           : (selected?.partLabel
-              ?? (typeof field.value === 'number' ? `شناسه ${field.value}` : 'در حال بارگذاری...'))
+            ?? (typeof field.value === 'number' ? `شناسه ${field.value}` : 'در حال بارگذاری...'))
 
         return (
           <div className="space-y-1">

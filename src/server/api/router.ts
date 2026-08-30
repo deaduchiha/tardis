@@ -10,6 +10,7 @@ import products from './handlers/products'
 import repairRequests from './handlers/repair-requests'
 import technicianMonitor from './handlers/technician-monitor'
 import user from './handlers/user'
+import workshopUsages from './handlers/workshop-usages'
 
 /** Business API served over LAN HTTP (host only). */
 export const router = {
@@ -21,6 +22,7 @@ export const router = {
   banks,
   invoices,
   repairRequests,
+  workshopUsages,
   technicianMonitor,
   analytics,
   backup,

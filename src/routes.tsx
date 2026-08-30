@@ -8,8 +8,8 @@ import InvoiceDetailPage from './routes/dashboard/invoices/detail-route'
 import InvoiceFormPage from './routes/dashboard/invoices/form-route'
 import InvoicesPage from './routes/dashboard/invoices/route'
 import DashboardLayout from './routes/dashboard/layout'
-import PartDetailPage from './routes/dashboard/parts/detail-route'
 import PartsAnalyticsPage from './routes/dashboard/parts/analytics-route'
+import PartDetailPage from './routes/dashboard/parts/detail-route'
 import PartsPage from './routes/dashboard/parts/route'
 import ProductDetailPage from './routes/dashboard/products/detail-route'
 import ProductsPage from './routes/dashboard/products/route'
@@ -19,6 +19,8 @@ import RepairRequestsPage from './routes/dashboard/repair-requests/route'
 import DashboardPage from './routes/dashboard/route'
 import Settings from './routes/dashboard/settings/route'
 import TechnicianMonitorPage from './routes/dashboard/technicians/monitor-route'
+import WorkshopUsageFormPage from './routes/dashboard/workshop-usages/form-route'
+import WorkshopUsagesPage from './routes/dashboard/workshop-usages/route'
 import LoginPage from './routes/route'
 
 export const router = createHashRouter([
@@ -105,6 +107,14 @@ export const router = createHashRouter([
       {
         path: '/dashboard/technicians/monitor',
         Component: TechnicianMonitorPage,
+      },
+      {
+        path: '/dashboard/workshop-usages',
+        Component: WorkshopUsagesPage,
+      },
+      {
+        path: '/dashboard/workshop-usages/new',
+        Component: WorkshopUsageFormPage,
       },
       {
         path: '/dashboard/banks',

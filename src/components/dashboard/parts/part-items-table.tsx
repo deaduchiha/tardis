@@ -1,11 +1,11 @@
 import type { ColumnDef, OnChangeFn, PaginationState } from '@tanstack/react-table'
 import type { PartItemRow } from './part-item-form'
-import { Pencil } from 'lucide-react'
 import {
   flexRender,
   getCoreRowModel,
   useReactTable,
 } from '@tanstack/react-table'
+import { Pencil } from 'lucide-react'
 import { useMemo } from 'react'
 import { formatRial } from '@/components/dashboard/analytics/parts/utils'
 import DeleteDialog from '@/components/delete-dialog'
@@ -30,14 +30,16 @@ interface PartItemsTableProps {
   onEditItem: (_item: PartItemRow) => void
   onDeleteItem: (_id: number) => void
   deleteMutationIsPending: boolean
+  canWrite?: boolean
 }
 
 function getColumns(props: {
   onEditItem: (_item: PartItemRow) => void
   onDeleteItem: (_id: number) => void
   deleteMutationIsPending: boolean
+  canWrite: boolean
 }): ColumnDef<PartItemRow>[] {
-  return [
+  const columns: ColumnDef<PartItemRow>[] = [
     {
       accessorKey: 'serial',
       header: 'شماره سریال',
@@ -100,7 +102,10 @@ function getColumns(props: {
         </div>
       ),
     },
-    {
+  ]
+
+  if (props.canWrite) {
+    columns.push({
       id: 'actions',
       header: 'عملیات',
       cell: ({ row }) => (
@@ -136,8 +141,10 @@ function getColumns(props: {
           />
         </div>
       ),
-    },
-  ]
+    })
+  }
+
+  return columns
 }
 
 export function PartItemsTable({
@@ -150,10 +157,11 @@ export function PartItemsTable({
   onEditItem,
   onDeleteItem,
   deleteMutationIsPending,
+  canWrite = true,
 }: PartItemsTableProps) {
   const columns = useMemo(
-    () => getColumns({ onEditItem, onDeleteItem, deleteMutationIsPending }),
-    [onEditItem, onDeleteItem, deleteMutationIsPending],
+    () => getColumns({ onEditItem, onDeleteItem, deleteMutationIsPending, canWrite }),
+    [onEditItem, onDeleteItem, deleteMutationIsPending, canWrite],
   )
 
   const table = useReactTable({

@@ -175,6 +175,27 @@ export const invoicePartUsages = sqliteTable('invoice_part_usages', {
 })
 
 /**
+ * مصرف کارگاه — کاهش موجودی زیرقطعه بدون فاکتور/مشتری.
+ * status: active | voided
+ */
+export const workshopPartUsages = sqliteTable('workshop_part_usages', {
+  id: integer().primaryKey({ autoIncrement: true }),
+  partItemId: integer().notNull().references(() => partItems.id),
+  quantity: integer().notNull().default(1),
+  unitPrice: integer().notNull().default(0),
+  totalPrice: integer().notNull().default(0),
+  usedByUserId: integer().notNull().references(() => users.id),
+  notes: text(),
+  /** محصول تعمیرشده — فقط زمینه؛ موجودی محصول تغییر نمی‌کند */
+  productId: integer().references(() => products.id),
+  status: text().notNull().default('active'),
+  voidedAt: integer({ mode: 'timestamp' }),
+  voidedByUserId: integer().references(() => users.id),
+  createdAt: integer({ mode: 'timestamp' }).notNull().$default(() => new Date()),
+  updatedAt: integer({ mode: 'timestamp' }).notNull().$onUpdate(() => new Date()),
+})
+
+/**
  * درخواست تکنسین (تعمیر یا سرویس) — قبل از پذیرش فاکتور واقعی ساخته نمی‌شود.
  * type: repair | service
  * status: pending | accepted | rejected
@@ -272,6 +293,7 @@ export const partItemsRelations = relations(partItems, ({ one, many }) => ({
     references: [parts.id],
   }),
   invoiceUsages: many(invoicePartUsages),
+  workshopUsages: many(workshopPartUsages),
 }))
 
 export const invoicePartUsagesRelations = relations(invoicePartUsages, ({ one }) => ({
@@ -286,6 +308,27 @@ export const invoicePartUsagesRelations = relations(invoicePartUsages, ({ one })
   usedByUser: one(users, {
     fields: [invoicePartUsages.usedByUserId],
     references: [users.id],
+  }),
+}))
+
+export const workshopPartUsagesRelations = relations(workshopPartUsages, ({ one }) => ({
+  partItem: one(partItems, {
+    fields: [workshopPartUsages.partItemId],
+    references: [partItems.id],
+  }),
+  usedByUser: one(users, {
+    fields: [workshopPartUsages.usedByUserId],
+    references: [users.id],
+    relationName: 'workshopUsageUsedBy',
+  }),
+  voidedByUser: one(users, {
+    fields: [workshopPartUsages.voidedByUserId],
+    references: [users.id],
+    relationName: 'workshopUsageVoidedBy',
+  }),
+  product: one(products, {
+    fields: [workshopPartUsages.productId],
+    references: [products.id],
   }),
 }))
 
@@ -342,6 +385,7 @@ export type ProductItem = typeof productItems.$inferSelect
 export type Part = typeof parts.$inferSelect
 export type PartItem = typeof partItems.$inferSelect
 export type InvoicePartUsage = typeof invoicePartUsages.$inferSelect
+export type WorkshopPartUsage = typeof workshopPartUsages.$inferSelect
 export type RepairRequest = typeof repairRequests.$inferSelect
 export type RepairRequestItem = typeof repairRequestItems.$inferSelect
 export type RepairRequestToolItem = typeof repairRequestToolItems.$inferSelect

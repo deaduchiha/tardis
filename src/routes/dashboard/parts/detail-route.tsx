@@ -1,7 +1,7 @@
 import type { OnChangeFn, PaginationState } from '@tanstack/react-table'
 import type { PartItemRow } from '@/components/dashboard/parts/part-item-form'
-import { ArrowRight, Plus } from 'lucide-react'
 import { useMutation, useQuery } from '@tanstack/react-query'
+import { ArrowRight, Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { toast } from 'sonner'
@@ -13,9 +13,11 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
+import { usePermission } from '@/hooks/use-permission'
 import { apiClient } from '@/server/api/client'
 
 function PartDetailPage() {
+  const canWrite = usePermission('page:parts:write')
   const params = useParams()
   const partId = params.partId ? Number(params.partId) : undefined
 
@@ -184,16 +186,18 @@ function PartDetailPage() {
                 سریال، هزینه و تعداد هر زیرقطعه را مدیریت کنید.
               </p>
             </div>
-            <Button
-              size="sm"
-              onClick={() => {
-                setEditItem(null)
-                setDialogOpen(true)
-              }}
-            >
-              <Plus className="size-4" />
-              <span className="mr-1">افزودن زیرقطعه</span>
-            </Button>
+            {canWrite && (
+              <Button
+                size="sm"
+                onClick={() => {
+                  setEditItem(null)
+                  setDialogOpen(true)
+                }}
+              >
+                <Plus className="size-4" />
+                <span className="mr-1">افزودن زیرقطعه</span>
+              </Button>
+            )}
           </CardHeader>
           <CardContent className="space-y-4">
             <DialogContent className="sm:max-w-md">
@@ -237,6 +241,7 @@ function PartDetailPage() {
                 deleteMutation.mutate({ id })
               }}
               deleteMutationIsPending={deleteMutation.isPending}
+              canWrite={canWrite}
             />
           </CardContent>
         </Card>

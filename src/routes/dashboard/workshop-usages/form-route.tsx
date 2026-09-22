@@ -25,7 +25,7 @@ export default function WorkshopUsageFormPage() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-3" dir="rtl">
+    <div className="w-full space-y-3" dir="rtl">
       <div className="flex flex-wrap items-center gap-3">
         <Button asChild variant="ghost" size="sm" className="-ms-2 h-8 px-2 text-muted-foreground">
           <Link to="/dashboard/workshop-usages" className="gap-1.5">

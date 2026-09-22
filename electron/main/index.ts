@@ -173,7 +173,6 @@ async function testHostHealth(url?: string) {
         status: res.status,
         body,
       }
-      logInfo('Host health check ok', { base, status: res.status, serverId: (body as { serverId?: string } | null)?.serverId })
       return result
     }
 

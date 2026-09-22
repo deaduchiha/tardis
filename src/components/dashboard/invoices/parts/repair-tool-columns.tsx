@@ -1,9 +1,9 @@
 import type { Path } from 'react-hook-form'
 import type { InvoiceFormValues } from './types'
 import type { FieldArrayTableColumn } from '@/components/field-array-table'
-import { useEffect } from 'react'
 import { Controller, useFormContext, useWatch } from 'react-hook-form'
 import { Input } from '@/components/ui/input'
+import { deriveRepairToolCost } from '@/lib/invoice-cost'
 import { PartItemPicker } from './part-item-picker'
 
 /** Sum repair tool line totals into invoice costAmount (مبلغ هزینه‌شده). */
@@ -15,17 +15,9 @@ function syncRepairCostAmountFromTools(
   if (values.type !== 'repair')
     return
 
-  const tools = values.repairToolItems ?? []
-  const total = tools.reduce((sum, item) => {
-    const qty = Number(item?.quantity) || 0
-    const unitCost = Number(item?.unitCost)
-    const unit = Number.isFinite(unitCost) && unitCost >= 0
-      ? unitCost
-      : Number(item?.unitPrice) || 0
-    return sum + qty * unit
-  }, 0)
-
-  setValue('costAmount', total, { shouldDirty: true })
+  const total = deriveRepairToolCost(values.repairToolItems ?? [])
+  if (total != null)
+    setValue('costAmount', total, { shouldDirty: true })
 }
 
 function RepairToolLineTotal({ index }: { index: number }) {
@@ -42,10 +34,6 @@ function RepairToolLineTotal({ index }: { index: number }) {
 export function useRepairToolColumns(): FieldArrayTableColumn[] {
   const { control, getValues, setValue } = useFormContext<InvoiceFormValues>()
   const toolItems = useWatch({ control, name: 'repairToolItems' }) ?? []
-
-  useEffect(() => {
-    syncRepairCostAmountFromTools(getValues, setValue)
-  }, [toolItems, getValues, setValue])
 
   const includePartItemIds = toolItems
     .map(t => t?.partItemId)

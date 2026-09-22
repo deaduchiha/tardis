@@ -42,7 +42,7 @@ export function listLanIpv4Addresses(): string[] {
     if (!entries)
       continue
     for (const entry of entries) {
-      if (entry.family !== 'IPv4' && entry.family !== 4)
+      if (entry.family !== 'IPv4')
         continue
       if (entry.internal)
         continue
@@ -106,8 +106,8 @@ export async function startNetworkServer(options: NetworkServerOptions): Promise
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, x-orpc-source')
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
 
-    const logDone = (status: number, path: string) => {
-      logInfo('HTTP', {
+    const logFailure = (status: number, path: string) => {
+      logError('HTTP request failed', {
         id: requestId,
         method: req.method,
         path,
@@ -120,7 +120,6 @@ export async function startNetworkServer(options: NetworkServerOptions): Promise
     if (req.method === 'OPTIONS') {
       res.statusCode = 204
       res.end()
-      logDone(204, req.url ?? '/')
       return
     }
 
@@ -130,7 +129,6 @@ export async function startNetworkServer(options: NetworkServerOptions): Promise
       res.statusCode = 200
       res.setHeader('Content-Type', 'application/json; charset=utf-8')
       res.end(JSON.stringify(buildHealthBody()))
-      logDone(200, url.pathname)
       return
     }
 
@@ -144,11 +142,7 @@ export async function startNetworkServer(options: NetworkServerOptions): Promise
         res.statusCode = 404
         res.setHeader('Content-Type', 'application/json; charset=utf-8')
         res.end(JSON.stringify({ error: 'Not found' }))
-        logDone(404, url.pathname)
-      }
-      else {
-        // Status already written by ORPC; use 200 as approximate success log.
-        logDone(res.statusCode || 200, url.pathname)
+        logFailure(404, url.pathname)
       }
     }
     catch (err) {
@@ -162,7 +156,7 @@ export async function startNetworkServer(options: NetworkServerOptions): Promise
         res.statusCode = 500
         res.setHeader('Content-Type', 'application/json; charset=utf-8')
         res.end(JSON.stringify({ error: 'Internal server error' }))
-        logDone(500, url.pathname)
+        logFailure(500, url.pathname)
       }
     }
   })

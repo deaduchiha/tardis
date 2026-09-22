@@ -284,16 +284,16 @@ export function InvoiceDetailView({ invoiceId }: { invoiceId: number }) {
           <div className="text-sm">
             {customer
               ? (
-                  <div className="space-y-1">
-                    <p className="font-semibold">{customer.name}</p>
-                    <p className="font-arad-en text-muted-foreground">{customer.phone ?? '—'}</p>
-                    {inv.customerId != null && (
-                      <Button asChild variant="link" className="h-auto px-0 text-xs">
-                        <Link to={`/dashboard/customers/${inv.customerId}`}>پروفایل مشتری</Link>
-                      </Button>
-                    )}
-                  </div>
-                )
+                <div className="space-y-1">
+                  <p className="font-semibold">{customer.name}</p>
+                  <p className="font-arad-en text-muted-foreground">{customer.phone ?? '—'}</p>
+                  {inv.customerId != null && (
+                    <Button asChild variant="link" className="h-auto px-0 text-xs">
+                      <Link to={`/dashboard/customers/${inv.customerId}`}>پروفایل مشتری</Link>
+                    </Button>
+                  )}
+                </div>
+              )
               : <span className="text-muted-foreground">بدون مشتری</span>}
           </div>
         </DetailSection>
@@ -338,7 +338,7 @@ export function InvoiceDetailView({ invoiceId }: { invoiceId: number }) {
               <span className="text-muted-foreground">پرداخت‌شده</span>
               <span>{formatCurrency(inv.paidAmount)}</span>
             </div>
-            {inv.type !== 'buy' && costAmount != null && costAmount > 0 && (
+            {inv.type !== 'buy' && costAmount != null && (
               <>
                 <Separator />
                 <div className="flex justify-between gap-4">

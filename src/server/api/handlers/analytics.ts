@@ -1,6 +1,8 @@
+import type { CostableInvoiceType } from '@/lib/invoice-cost'
 import { and, desc, eq, gte, isNull, lte, ne, or, sql } from 'drizzle-orm'
 import z from 'zod'
 import { formatCustomerName } from '@/lib/customer-name'
+import { calculateInvoiceProfit } from '@/lib/invoice-cost'
 import { requirePermission } from '@/server/api/middleware'
 import { db } from '@/server/db'
 import { banks, customers, invoiceItems, invoices, productItems, products } from '@/server/db/schema'
@@ -66,16 +68,20 @@ const getSummary = requirePermission('api:analytics')
       const discount = inv.discount ?? 0
       const paid = inv.paidAmount ?? 0
       const outstanding = total - paid
-      const costAmount = inv.costAmount ?? 0
+      const costAmount = inv.costAmount
       const isIncomeType = inv.type === 'sell' || inv.type === 'service' || (inv.type === 'repair' && !inv.repairIsConsumable)
-      const hasCost = (inv.type === 'sell' || inv.type === 'service' || inv.type === 'repair') && costAmount > 0
-      const profit = isIncomeType && hasCost ? total - costAmount : 0
+      const profit = calculateInvoiceProfit({
+        type: inv.type as CostableInvoiceType,
+        repairIsConsumable: inv.repairIsConsumable,
+        totalPrice: total,
+        costAmount,
+      })
 
       totalAmount += total
       totalDiscount += discount
       totalOutstanding += outstanding
 
-      if (inv.type === 'sell' || inv.type === 'service' || inv.type === 'repair')
+      if (isIncomeType && costAmount != null)
         totalCost += costAmount
       if (isIncomeType)
         totalIncomeAmount += total
@@ -97,7 +103,7 @@ const getSummary = requirePermission('api:analytics')
         }
       }
       byType[tKey].total += total
-      if (hasCost) {
+      if (profit != null && costAmount != null) {
         byType[tKey].cost += costAmount
         byType[tKey].profit += profit
       }
@@ -117,7 +123,7 @@ const getSummary = requirePermission('api:analytics')
         }
         byDay[dayKey].total += total
         byDay[dayKey].count += 1
-        if (hasCost) {
+        if (profit != null && costAmount != null) {
           byDay[dayKey].cost += costAmount
           byDay[dayKey].profit += profit
         }

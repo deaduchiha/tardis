@@ -2,10 +2,16 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { getDbPaths } from './platform-dir'
 
+let cachedLogFilePath: string | undefined
+
 export function getLogFilePath() {
+  if (cachedLogFilePath)
+    return cachedLogFilePath
+
   const dbPath = getDbPaths()
   const dir = path.dirname(dbPath)
-  return path.join(dir, 'app.log')
+  cachedLogFilePath = path.join(dir, 'app.log')
+  return cachedLogFilePath
 }
 
 /** Return the last `maxLines` of app.log (empty string if missing). */

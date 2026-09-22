@@ -35,33 +35,33 @@ function getColumns(refetch: () => void, canWrite: boolean): ColumnDef<IProduct>
   return [
     ...(canWrite
       ? [{
-          id: 'select',
-          header: ({ table }) => (
-            <input
-              type="checkbox"
-              checked={table.getIsAllPageRowsSelected()}
-              ref={(el) => {
-                if (el)
-                  el.indeterminate = table.getIsSomePageRowsSelected() && !table.getIsAllPageRowsSelected()
-              }}
-              onChange={e => table.toggleAllPageRowsSelected(e.target.checked)}
-              className="h-4 w-4 rounded border-input cursor-pointer"
-              aria-label="انتخاب همه"
-            />
-          ),
-          cell: ({ row }) => (
-            <input
-              type="checkbox"
-              checked={row.getIsSelected()}
-              onChange={e => row.toggleSelected(e.target.checked)}
-              onClick={e => e.stopPropagation()}
-              className="h-4 w-4 rounded border-input cursor-pointer"
-              aria-label={`انتخاب ردیف ${row.original.name}`}
-            />
-          ),
-          enableSorting: false,
-          enableHiding: false,
-        } satisfies ColumnDef<IProduct>]
+        id: 'select',
+        header: ({ table }) => (
+          <input
+            type="checkbox"
+            checked={table.getIsAllPageRowsSelected()}
+            ref={(el) => {
+              if (el)
+                el.indeterminate = table.getIsSomePageRowsSelected() && !table.getIsAllPageRowsSelected()
+            }}
+            onChange={e => table.toggleAllPageRowsSelected(e.target.checked)}
+            className="h-4 w-4 rounded border-input cursor-pointer"
+            aria-label="انتخاب همه"
+          />
+        ),
+        cell: ({ row }) => (
+          <input
+            type="checkbox"
+            checked={row.getIsSelected()}
+            onChange={e => row.toggleSelected(e.target.checked)}
+            onClick={e => e.stopPropagation()}
+            className="h-4 w-4 rounded border-input cursor-pointer"
+            aria-label={`انتخاب ردیف ${row.original.name}`}
+          />
+        ),
+        enableSorting: false,
+        enableHiding: false,
+      } satisfies ColumnDef<IProduct>]
       : []),
     {
       accessorKey: 'name',
@@ -93,13 +93,13 @@ function getColumns(refetch: () => void, canWrite: boolean): ColumnDef<IProduct>
           <div className="text-right text-xs">
             {hasSubProducts
               ? (
-                  <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
-                    بله
-                  </span>
-                )
+                <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
+                  بله
+                </span>
+              )
               : (
-                  <span className="text-muted-foreground">خیر</span>
-                )}
+                <span className="text-muted-foreground">خیر</span>
+              )}
           </div>
         )
       },
@@ -107,11 +107,18 @@ function getColumns(refetch: () => void, canWrite: boolean): ColumnDef<IProduct>
     {
       accessorKey: 'qty',
       header: 'موجودی',
-      cell: ({ row }) => (
-        <div className="text-right text-xs">
-          {row.getValue<number>('qty')?.toLocaleString('fa-IR') ?? 0}
-        </div>
-      ),
+      cell: ({ row }) => {
+        const hasSubProducts = Boolean((row.original as { hasSubProducts?: boolean | number }).hasSubProducts)
+        const quantity = hasSubProducts
+          ? (row.original as { unitCount?: number }).unitCount ?? 0
+          : row.original.qty ?? 0
+
+        return (
+          <div className="text-right text-xs">
+            {quantity.toLocaleString('fa-IR')}
+          </div>
+        )
+      },
     },
     {
       accessorKey: 'price',
@@ -124,8 +131,8 @@ function getColumns(refetch: () => void, canWrite: boolean): ColumnDef<IProduct>
             {hasSubProducts
               ? '۰'
               : (price != null
-                  ? new Intl.NumberFormat('fa-IR').format(price)
-                  : '-')}
+                ? new Intl.NumberFormat('fa-IR').format(price)
+                : '-')}
           </div>
         )
       },
@@ -413,9 +420,9 @@ function Products() {
                         {header.isPlaceholder
                           ? null
                           : flexRender(
-                              header.column.columnDef.header,
-                              header.getContext(),
-                            )}
+                            header.column.columnDef.header,
+                            header.getContext(),
+                          )}
                       </TableHead>
                     ))}
                   </TableRow>
@@ -424,32 +431,32 @@ function Products() {
               <TableBody>
                 {table.getRowModel().rows?.length
                   ? (
-                      table.getRowModel().rows.map(row => (
-                        <TableRow
-                          data-state={row.getIsSelected() && 'selected'}
-                          key={row.id}
-                        >
-                          {row.getVisibleCells().map(cell => (
-                            <TableCell key={cell.id}>
-                              {flexRender(
-                                cell.column.columnDef.cell,
-                                cell.getContext(),
-                              )}
-                            </TableCell>
-                          ))}
-                        </TableRow>
-                      ))
-                    )
-                  : (
-                      <TableRow>
-                        <TableCell
-                          className="h-24 text-center text-xs text-muted-foreground"
-                          colSpan={columns.length}
-                        >
-                          محصولی یافت نشد
-                        </TableCell>
+                    table.getRowModel().rows.map(row => (
+                      <TableRow
+                        data-state={row.getIsSelected() && 'selected'}
+                        key={row.id}
+                      >
+                        {row.getVisibleCells().map(cell => (
+                          <TableCell key={cell.id}>
+                            {flexRender(
+                              cell.column.columnDef.cell,
+                              cell.getContext(),
+                            )}
+                          </TableCell>
+                        ))}
                       </TableRow>
-                    )}
+                    ))
+                  )
+                  : (
+                    <TableRow>
+                      <TableCell
+                        className="h-24 text-center text-xs text-muted-foreground"
+                        colSpan={columns.length}
+                      >
+                        محصولی یافت نشد
+                      </TableCell>
+                    </TableRow>
+                  )}
               </TableBody>
             </Table>
             <TablePagination table={table} id="products-table" />

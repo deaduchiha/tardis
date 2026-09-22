@@ -25,10 +25,11 @@ const getProducts = authMiddleware
       const rows = await db
         .select({
           productId: productItems.productId,
-          unitCount: sql<number>`coalesce(sum(case when ${productItems.status} = 'in_stock' then 1 else 0 end), 0)`.as('unitCount'),
-          inventoryValue: sql<number>`coalesce(sum(case when ${productItems.status} = 'in_stock' then ${productItems.price} else 0 end), 0)`.as('inventoryValue'),
+          unitCount: sql<number>`coalesce(sum(case when ${productItems.status} = 'in_stock' and (${productItems.invoiceItemId} is null or ${invoiceItems.kind} <> 'sell') then 1 else 0 end), 0)`.as('unitCount'),
+          inventoryValue: sql<number>`coalesce(sum(case when ${productItems.status} = 'in_stock' and (${productItems.invoiceItemId} is null or ${invoiceItems.kind} <> 'sell') then ${productItems.price} else 0 end), 0)`.as('inventoryValue'),
         })
         .from(productItems)
+        .leftJoin(invoiceItems, eq(productItems.invoiceItemId, invoiceItems.id))
         .where(inArray(productItems.productId, subProductIds))
         .groupBy(productItems.productId)
 

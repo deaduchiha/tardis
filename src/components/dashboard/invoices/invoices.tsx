@@ -176,11 +176,11 @@ function getColumns(
           <div className="text-right text-xs">
             {customer
               ? (
-                  <div>
-                    <p className="font-bold">{customer.name}</p>
-                    <p className="text-muted-foreground">{customer.phone ?? '-'}</p>
-                  </div>
-                )
+                <div>
+                  <p className="font-bold">{customer.name}</p>
+                  <p className="text-muted-foreground">{customer.phone ?? '-'}</p>
+                </div>
+              )
               : '-'}
           </div>
         )
@@ -393,90 +393,9 @@ function Invoices() {
   const handleMarkPaidAndDelivered = async (_invoice: IInvoice) => {
     try {
       setIsMarking(true)
-      const detail = await api.invoices.getInvoice({ id: _invoice.id })
-
-      const serviceItems: { name: string, price: number }[] = []
-      const repairItems: { name: string, description: string, price: number }[] = []
-      const sellItems: ({
-        productId: number
-        qty: number
-        price: number
-        unitId?: number
-      } | {
-        customName: string
-        qty: number
-        price: number
-      })[] = []
-      const buyItems: { productId: number, qty: number, price: number }[] = []
-
-      for (const item of detail.items) {
-        if (item.kind === 'service') {
-          serviceItems.push({
-            name: item.name ?? '',
-            price: item.price ?? 0,
-          })
-        }
-        else if (item.kind === 'repair') {
-          repairItems.push({
-            name: item.name ?? '',
-            description: item.description ?? '',
-            price: item.price ?? 0,
-          })
-        }
-        else if (item.kind === 'sell') {
-          if (item.productId) {
-            sellItems.push({
-              productId: item.productId,
-              qty: item.qty ?? 1,
-              price: item.price ?? 0,
-              unitId: (item as any).unitId ?? undefined,
-            })
-          }
-          else {
-            const customName = item.productName?.trim() || item.name?.trim() || ''
-            if (customName) {
-              sellItems.push({
-                customName,
-                qty: item.qty ?? 1,
-                price: item.price ?? 0,
-              })
-            }
-          }
-        }
-        else if (item.kind === 'buy' && item.productId) {
-          buyItems.push({
-            productId: item.productId,
-            qty: item.qty ?? 1,
-            price: item.price ?? 0,
-          })
-        }
-      }
-
-      const now = new Date()
-
-      const invoice = detail.invoice as { costAmount?: number | null }
-      const repairToolItems = (detail.repairToolItems ?? []).map(t => ({
-        partItemId: t.partItemId,
-        quantity: t.quantity,
-        unitPrice: t.unitPrice,
-      }))
-      await api.invoices.createOrUpdateInvoice({
-        id: detail.invoice.id,
-        type: detail.invoice.type as any,
-        repairIsConsumable: detail.invoice.type === 'repair' ? !!detail.invoice.repairIsConsumable : undefined,
-        customerId: detail.invoice.customerId ?? undefined,
-        bankId: detail.invoice.bankId ?? undefined,
-        discount: detail.invoice.discount ?? 0,
-        paidAmount: detail.invoice.totalPrice ?? 0,
-        description: detail.invoice.description ?? undefined,
-        status: 'paid',
-        deliveryDate: now,
-        costAmount: (detail.invoice.type === 'sell' || detail.invoice.type === 'service' || detail.invoice.type === 'repair') ? (invoice.costAmount ?? undefined) : undefined,
-        serviceItems: serviceItems.length ? serviceItems : undefined,
-        repairItems: repairItems.length ? repairItems : undefined,
-        repairToolItems: repairToolItems.length ? repairToolItems : undefined,
-        sellItems: sellItems.length ? sellItems : undefined,
-        buyItems: buyItems.length ? buyItems : undefined,
+      await api.invoices.settleInvoice({
+        id: _invoice.id,
+        deliveryDate: new Date(),
       })
 
       toast.success('فاکتور به‌عنوان تسویه شده و تحویل‌شده ثبت شد')
@@ -621,9 +540,9 @@ function Invoices() {
                     {header.isPlaceholder
                       ? null
                       : flexRender(
-                          header.column.columnDef.header,
-                          header.getContext(),
-                        )}
+                        header.column.columnDef.header,
+                        header.getContext(),
+                      )}
                   </TableHead>
                 ))}
               </TableRow>
@@ -632,98 +551,98 @@ function Invoices() {
           <TableBody>
             {table.getRowModel().rows?.length
               ? (
-                  table.getRowModel().rows.map(row => (
-                    <TableRow
-                      data-state={row.getIsSelected() && 'selected'}
-                      key={row.id}
-                    >
-                      {row.getVisibleCells().map((cell) => {
-                        if (cell.column.id === 'actions') {
-                          const inv = row.original
-                          const isCanceled = inv.status === 'canceled'
-                          const isPaid = inv.status === 'paid'
-                          return (
-                            <TableCell key={cell.id}>
-                              <div className="flex items-center gap-2 text-xs">
-                                <Button
-                                  asChild
-                                  variant="outline"
-                                  size="icon-sm"
-                                  title="مشاهده"
-                                >
-                                  <Link to={`/dashboard/invoices/${inv.id}`}>
-                                    <RiEyeLine className="size-4" />
-                                  </Link>
-                                </Button>
-                                <Button
-                                  asChild
-                                  variant="outline"
-                                  size="icon-sm"
-                                  title="ویرایش"
-                                >
-                                  <Link to={`/dashboard/invoices/${inv.id}/edit`}>
-                                    <RiPencilLine className="size-4" />
-                                  </Link>
-                                </Button>
-
-                                {!isCanceled && (
-                                  <DeleteDialog
-                                    isPending={isCanceling}
-                                    title="لغو فاکتور"
-                                    description={() => (
-                                      <span>
-                                        آیا می‌خواهید فاکتور شماره
-                                        {' '}
-                                        <strong>{inv.id}</strong>
-                                        {' '}
-                                        را لغو کنید؟
-                                      </span>
-                                    )}
-                                    onConfirm={() => {
-                                      cancelInvoice({ id: inv.id })
-                                    }}
-                                  />
-                                )}
-
-                                {!isPaid && !isCanceled && (
-                                  <Button
-                                    variant="outline"
-                                    size="icon-sm"
-                                    disabled={isBusy}
-                                    onClick={() => {
-                                      void handleMarkPaidAndDelivered(inv)
-                                    }}
-                                  >
-                                    <RiCheckLine className="size-4" />
-                                  </Button>
-                                )}
-                              </div>
-                            </TableCell>
-                          )
-                        }
-
+                table.getRowModel().rows.map(row => (
+                  <TableRow
+                    data-state={row.getIsSelected() && 'selected'}
+                    key={row.id}
+                  >
+                    {row.getVisibleCells().map((cell) => {
+                      if (cell.column.id === 'actions') {
+                        const inv = row.original
+                        const isCanceled = inv.status === 'canceled'
+                        const isPaid = inv.status === 'paid'
                         return (
                           <TableCell key={cell.id}>
-                            {flexRender(
-                              cell.column.columnDef.cell,
-                              cell.getContext(),
-                            )}
+                            <div className="flex items-center gap-2 text-xs">
+                              <Button
+                                asChild
+                                variant="outline"
+                                size="icon-sm"
+                                title="مشاهده"
+                              >
+                                <Link to={`/dashboard/invoices/${inv.id}`}>
+                                  <RiEyeLine className="size-4" />
+                                </Link>
+                              </Button>
+                              <Button
+                                asChild
+                                variant="outline"
+                                size="icon-sm"
+                                title="ویرایش"
+                              >
+                                <Link to={`/dashboard/invoices/${inv.id}/edit`}>
+                                  <RiPencilLine className="size-4" />
+                                </Link>
+                              </Button>
+
+                              {!isCanceled && (
+                                <DeleteDialog
+                                  isPending={isCanceling}
+                                  title="لغو فاکتور"
+                                  description={() => (
+                                    <span>
+                                      آیا می‌خواهید فاکتور شماره
+                                      {' '}
+                                      <strong>{inv.id}</strong>
+                                      {' '}
+                                      را لغو کنید؟
+                                    </span>
+                                  )}
+                                  onConfirm={() => {
+                                    cancelInvoice({ id: inv.id })
+                                  }}
+                                />
+                              )}
+
+                              {!isPaid && !isCanceled && (
+                                <Button
+                                  variant="outline"
+                                  size="icon-sm"
+                                  disabled={isBusy}
+                                  onClick={() => {
+                                    void handleMarkPaidAndDelivered(inv)
+                                  }}
+                                >
+                                  <RiCheckLine className="size-4" />
+                                </Button>
+                              )}
+                            </div>
                           </TableCell>
                         )
-                      })}
-                    </TableRow>
-                  ))
-                )
-              : (
-                  <TableRow>
-                    <TableCell
-                      className="h-24 text-center text-xs text-muted-foreground"
-                      colSpan={columns.length}
-                    >
-                      فاکتوری یافت نشد
-                    </TableCell>
+                      }
+
+                      return (
+                        <TableCell key={cell.id}>
+                          {flexRender(
+                            cell.column.columnDef.cell,
+                            cell.getContext(),
+                          )}
+                        </TableCell>
+                      )
+                    })}
                   </TableRow>
-                )}
+                ))
+              )
+              : (
+                <TableRow>
+                  <TableCell
+                    className="h-24 text-center text-xs text-muted-foreground"
+                    colSpan={columns.length}
+                  >
+                    فاکتوری یافت نشد
+                  </TableCell>
+                </TableRow>
+              )}
           </TableBody>
         </Table>
         <TablePagination table={table} id="invoices-table" />

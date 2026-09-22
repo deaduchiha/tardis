@@ -2,6 +2,7 @@ import { ORPCError } from '@orpc/server'
 import { eq, inArray, like, or } from 'drizzle-orm'
 import z from 'zod'
 import { formatCustomerName } from '@/lib/customer-name'
+import { getInvoiceBalanceEffect, getSettlementBalanceDelta } from '@/server/api/handlers/invoice-balance'
 import { applyRepairToolItems, restoreInvoicePartUsages } from '@/server/api/handlers/invoice-repair'
 import { authMiddleware, requirePermission } from '@/server/api/middleware'
 import { db } from '@/server/db'
@@ -237,6 +238,71 @@ const getInvoice = authMiddleware
       items: itemsWithUnit,
       repairToolItems,
     }
+  })
+
+const settleInvoice = requirePermission('page:invoices')
+  .input(z.object({
+    id: z.coerce.number().int().min(1),
+    deliveryDate: z.coerce.date().optional(),
+  }))
+  .handler(async ({ input }) => {
+    return db.transaction(async (tx) => {
+      const invoice = await tx
+        .select()
+        .from(invoices)
+        .where(eq(invoices.id, input.id))
+        .get()
+
+      if (!invoice)
+        throw new ORPCError('NOT_FOUND', { message: 'Invoice not found' })
+
+      let balanceDelta: number
+      try {
+        balanceDelta = getSettlementBalanceDelta({
+          status: invoice.status,
+          type: invoice.type,
+          totalPrice: invoice.totalPrice ?? 0,
+          repairIsConsumable: invoice.repairIsConsumable,
+        })
+      }
+      catch {
+        throw new ORPCError('BAD_REQUEST', { message: 'فاکتور لغوشده قابل تسویه نیست' })
+      }
+
+      if (balanceDelta !== 0) {
+        if (invoice.bankId == null)
+          throw new ORPCError('BAD_REQUEST', { message: 'Bank is required' })
+
+        const bank = await tx
+          .select()
+          .from(banks)
+          .where(eq(banks.id, invoice.bankId))
+          .get()
+
+        if (!bank)
+          throw new ORPCError('BAD_REQUEST', { message: `Bank with id ${invoice.bankId} not found` })
+
+        await tx
+          .update(banks)
+          .set({ balance: bank.balance + balanceDelta })
+          .where(eq(banks.id, bank.id))
+      }
+
+      const [updated] = await tx
+        .update(invoices)
+        .set({
+          status: 'paid',
+          paidAmount: invoice.totalPrice ?? 0,
+          deliveryDate: input.deliveryDate ?? new Date(),
+        })
+        .where(eq(invoices.id, input.id))
+        .returning()
+
+      return {
+        success: true,
+        invoice: updated!,
+      }
+    })
   })
 
 const serviceItemSchema = z.object({
@@ -887,35 +953,17 @@ const createOrUpdateInvoice = requirePermission('page:invoices')
 
       // Income = positive (add to bank), expense = negative (subtract from bank).
       // Repair: consumable = expense (decrease balance), non-consumable = income (increase balance).
-      const computeSignedAmount = (
-        type: string,
-        paid: number,
-        repairIsConsumable?: boolean | number | null,
-      ) => {
-        if (paid <= 0)
-          return 0
-        if (type === 'sell' || type === 'service')
-          return paid
-        if (type === 'repair') {
-          const isConsumable = repairIsConsumable === true || repairIsConsumable === 1
-          return isConsumable ? -paid : paid
-        }
-        if (type === 'buy')
-          return -paid
-        return 0
-      }
-
       // Only paid invoices affect bank balance. Draft/canceled never applied to the bank.
       // Reverse previous invoice effect when updating (only if it was actually applied = status was 'paid').
       if (originalInvoice && originalInvoice.status === 'paid' && originalInvoice.bankId != null) {
         const previousRepairConsumable = originalInvoice.type === 'repair'
           ? Boolean(originalInvoice.repairIsConsumable)
           : false
-        const previousSigned = computeSignedAmount(
-          originalInvoice.type,
-          originalInvoice.paidAmount ?? 0,
-          previousRepairConsumable,
-        )
+        const previousSigned = getInvoiceBalanceEffect({
+          type: originalInvoice.type,
+          paidAmount: originalInvoice.paidAmount ?? 0,
+          repairIsConsumable: previousRepairConsumable,
+        })
         if (previousSigned !== 0) {
           bankBalanceChanges.set(
             originalInvoice.bankId,
@@ -930,11 +978,11 @@ const createOrUpdateInvoice = requirePermission('page:invoices')
         const repairConsumable = savedInvoice.type === 'repair'
           ? (input.repairIsConsumable !== undefined ? input.repairIsConsumable : Boolean(savedInvoice.repairIsConsumable))
           : false
-        const newSigned = computeSignedAmount(
-          savedInvoice.type,
-          savedInvoice.paidAmount ?? 0,
-          repairConsumable,
-        )
+        const newSigned = getInvoiceBalanceEffect({
+          type: savedInvoice.type,
+          paidAmount: savedInvoice.paidAmount ?? 0,
+          repairIsConsumable: repairConsumable,
+        })
         if (newSigned !== 0) {
           bankBalanceChanges.set(
             savedInvoice.bankId,
@@ -1184,6 +1232,7 @@ const getPrintPayload = authMiddleware
 export default {
   getInvoices,
   getInvoice,
+  settleInvoice,
   createOrUpdateInvoice,
   cancelInvoice,
   getPrintPayload,

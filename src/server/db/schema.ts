@@ -42,7 +42,8 @@ export const currencies = sqliteTable('currencies', {
  * Logical products (e.g., "PS5 Slim - 2016").
  *
  * - price: Suggested sale price / base price for UI and bulk price updates.
- *   The actual inventory value at the unit level is obtained by summing productItems.price (where status='in_stock').
+ * - boughtPrice: Acquisition cost for products that are not managed as physical units.
+ *   Unit-managed inventory uses productItems.boughtPrice instead.
  *
  * - qty: Aggregate inventory count maintained for compatibility with current logic:
  *   Updated via buy/sell logic in invoices.ts and kept in sync with the count of in_stock units in product_items.
@@ -55,6 +56,7 @@ export const products = sqliteTable('products', {
   // When true, this product is managed via physical units (product_items / serials)
   hasSubProducts: integer({ mode: 'boolean' }).notNull().default(false),
   qty: integer().notNull().default(0),
+  boughtPrice: integer().notNull().default(0),
   price: integer().notNull(),
   createdAt: integer({ mode: 'timestamp' }).notNull().$default(() => new Date()),
   updatedAt: integer({ mode: 'timestamp' }).notNull().$onUpdate(() => new Date()),

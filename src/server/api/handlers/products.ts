@@ -26,7 +26,7 @@ const getProducts = authMiddleware
         .select({
           productId: productItems.productId,
           unitCount: sql<number>`coalesce(sum(case when ${productItems.status} = 'in_stock' and (${productItems.invoiceItemId} is null or ${invoiceItems.kind} <> 'sell') then 1 else 0 end), 0)`.as('unitCount'),
-          inventoryValue: sql<number>`coalesce(sum(case when ${productItems.status} = 'in_stock' and (${productItems.invoiceItemId} is null or ${invoiceItems.kind} <> 'sell') then ${productItems.price} else 0 end), 0)`.as('inventoryValue'),
+          inventoryValue: sql<number>`coalesce(sum(case when ${productItems.status} = 'in_stock' and (${productItems.invoiceItemId} is null or ${invoiceItems.kind} <> 'sell') then ${productItems.boughtPrice} else 0 end), 0)`.as('inventoryValue'),
         })
         .from(productItems)
         .leftJoin(invoiceItems, eq(productItems.invoiceItemId, invoiceItems.id))
@@ -39,13 +39,13 @@ const getProducts = authMiddleware
     const data = items.map((p) => {
       const hasSub = (p as any).hasSubProducts
       const baseQty = p.qty ?? 0
-      const basePrice = p.price ?? 0
+      const baseBoughtPrice = p.boughtPrice ?? 0
 
       if (!hasSub) {
         return {
           ...p,
           unitCount: baseQty,
-          inventoryValue: baseQty * basePrice,
+          inventoryValue: baseQty * baseBoughtPrice,
         }
       }
 
@@ -138,6 +138,7 @@ const createOrUpdateProduct = requirePermission('page:products:write')
     category: z.enum(['secondHand', 'new', 'accessory']),
     hasSubProducts: z.boolean().optional(),
     qty: z.coerce.number().int().min(0).default(0),
+    boughtPrice: z.coerce.number().int().min(0).default(0),
     price: z.coerce.number().int().min(0),
   }))
   .handler(async ({ input }) => {
@@ -149,6 +150,7 @@ const createOrUpdateProduct = requirePermission('page:products:write')
           category: input.category,
           hasSubProducts: input.hasSubProducts ?? false,
           qty: input.qty,
+          boughtPrice: input.hasSubProducts ? 0 : input.boughtPrice,
           price: input.price,
         })
         .where(eq(products.id, input.id))
@@ -173,6 +175,7 @@ const createOrUpdateProduct = requirePermission('page:products:write')
         category: input.category,
         hasSubProducts: input.hasSubProducts ?? false,
         qty: input.qty,
+        boughtPrice: input.hasSubProducts ? 0 : input.boughtPrice,
         price: input.price,
       })
       .returning()
@@ -347,7 +350,7 @@ const getProductStats = authMiddleware
       const unitAgg = await db
         .select({
           count: sql<number>`count(*)`.as('count'),
-          value: sql<number>`coalesce(sum(${productItems.price}), 0)`.as('value'),
+          value: sql<number>`coalesce(sum(${productItems.boughtPrice}), 0)`.as('value'),
         })
         .from(productItems)
         .leftJoin(invoiceItems, eq(productItems.invoiceItemId, invoiceItems.id))
@@ -459,15 +462,15 @@ const getProductInvoices = authMiddleware
     const items = rows.map((row) => {
       const customer = row.customerId != null
         ? {
-            id: row.customerId,
+          id: row.customerId,
+          firstName: row.customerFirstName ?? '',
+          lastName: row.customerLastName ?? '',
+          phone: row.customerPhone ?? null,
+          name: formatCustomerName({
             firstName: row.customerFirstName ?? '',
             lastName: row.customerLastName ?? '',
-            phone: row.customerPhone ?? null,
-            name: formatCustomerName({
-              firstName: row.customerFirstName ?? '',
-              lastName: row.customerLastName ?? '',
-            }),
-          }
+          }),
+        }
         : null
 
       return {
@@ -540,8 +543,8 @@ const getProductUnits = authMiddleware
 
     const withAvailability = input.onlyAvailable
       ? (includeExtraCondition
-          ? or(availableOnlyCondition, includeExtraCondition)
-          : availableOnlyCondition)
+        ? or(availableOnlyCondition, includeExtraCondition)
+        : availableOnlyCondition)
       : input.stockFilter === 'in_stock'
         ? availableOnlyCondition
         : input.stockFilter === 'sold'
@@ -551,9 +554,9 @@ const getProductUnits = authMiddleware
     const searchTerm = input.search?.trim()
     const searchCondition = searchTerm
       ? or(
-          like(productItems.serialNumber, `%${searchTerm}%`),
-          like(productItems.description, `%${searchTerm}%`),
-        )
+        like(productItems.serialNumber, `%${searchTerm}%`),
+        like(productItems.description, `%${searchTerm}%`),
+      )
       : undefined
     const whereClause = searchCondition
       ? and(withAvailability, searchCondition)
@@ -587,11 +590,11 @@ const getProductUnits = authMiddleware
         : baseQuery,
       usePagination
         ? db
-            .select({ total: sql<number>`count(*)` })
-            .from(productItems)
-            .leftJoin(invoiceItems, eq(productItems.invoiceItemId, invoiceItems.id))
-            .where(whereClause)
-            .get()
+          .select({ total: sql<number>`count(*)` })
+          .from(productItems)
+          .leftJoin(invoiceItems, eq(productItems.invoiceItemId, invoiceItems.id))
+          .where(whereClause)
+          .get()
         : Promise.resolve(null),
     ])
 

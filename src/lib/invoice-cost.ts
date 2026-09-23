@@ -6,6 +6,8 @@ export interface SerializedSellCostLine {
   hasSubProducts?: boolean | null
   unitId?: number | null
   unitBoughtPrice?: number | null
+  quantity?: number | null
+  productBoughtPrice?: number | null
 }
 
 export interface RepairToolCostLine {
@@ -14,25 +16,69 @@ export interface RepairToolCostLine {
   unitCost?: number | null
 }
 
+export interface ResolvedSellCostLine {
+  productId: number
+  hasSubProducts: boolean
+  quantity: number
+  productBoughtPrice: number
+  unitId?: number | null
+  unitProductId?: number | null
+  unitBoughtPrice?: number | null
+}
+
 function isNonNegativeFinite(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0
 }
 
-/** Returns null when any populated sell line lacks a complete serialized cost basis. */
+/** Returns null when any populated sell line lacks a complete catalog cost basis. */
 export function deriveSerializedSellCost(lines: SerializedSellCostLine[]): number | null {
   const populated = lines.filter(line => line.isCustom || line.productId != null)
   if (populated.length === 0)
     return null
 
   const hasIncompleteLine = populated.some(line => line.isCustom
-    || !line.hasSubProducts
-    || line.unitId == null
-    || !isNonNegativeFinite(line.unitBoughtPrice))
+    || (line.hasSubProducts
+      ? line.unitId == null || !isNonNegativeFinite(line.unitBoughtPrice)
+      : !Number.isInteger(line.quantity) || line.quantity! < 1 || !isNonNegativeFinite(line.productBoughtPrice)))
   if (hasIncompleteLine) {
     return null
   }
 
-  return populated.reduce((total, line) => total + line.unitBoughtPrice!, 0)
+  return populated.reduce(
+    (total, line) => total + (line.hasSubProducts
+      ? line.unitBoughtPrice!
+      : line.quantity! * line.productBoughtPrice!),
+    0,
+  )
+}
+
+/** Validates resolved catalog lines and returns their authoritative acquisition cost. */
+export function deriveResolvedSellCost(lines: ResolvedSellCostLine[]): number | null {
+  if (lines.length === 0)
+    return null
+
+  const unitIds = lines.flatMap(line => line.unitId == null ? [] : [line.unitId])
+  if (new Set(unitIds).size !== unitIds.length)
+    throw new Error('A serialized unit cannot be used more than once')
+
+  let total = 0
+  for (const line of lines) {
+    if (!Number.isInteger(line.quantity) || line.quantity < 1)
+      throw new Error('Sell quantity must be a positive integer')
+    if (line.hasSubProducts) {
+      if (line.quantity !== 1)
+        throw new Error('Serialized sell quantity must be one')
+      if (line.unitId == null || line.unitProductId !== line.productId || !isNonNegativeFinite(line.unitBoughtPrice))
+        return null
+      total += line.unitBoughtPrice
+    }
+    else {
+      if (!isNonNegativeFinite(line.productBoughtPrice))
+        return null
+      total += line.quantity * line.productBoughtPrice
+    }
+  }
+  return total
 }
 
 /** Returns null for no tools or incomplete cost data; zero remains a known cost. */

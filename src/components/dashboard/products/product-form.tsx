@@ -32,6 +32,7 @@ interface ProductFormInput {
   category: 'secondHand' | 'new' | 'accessory'
   hasSubProducts: boolean
   qty: number
+  boughtPrice: number
   price: number
 }
 
@@ -49,6 +50,7 @@ function ProductForm({ product, onSuccess }: ProductFormProps) {
       category: (product?.category as ProductFormInput['category']) ?? 'secondHand',
       hasSubProducts: !!(product as any)?.hasSubProducts,
       qty: product?.qty ?? 0,
+      boughtPrice: product?.boughtPrice ?? 0,
       price: product?.price ?? 0,
     },
   })
@@ -73,6 +75,7 @@ function ProductForm({ product, onSuccess }: ProductFormProps) {
       category: values.category,
       hasSubProducts: values.hasSubProducts ?? false,
       qty: Number(values.qty) || 0,
+      boughtPrice: Number(values.boughtPrice) || 0,
       price: Number(values.price) || 0,
     })
   })
@@ -194,11 +197,48 @@ function ProductForm({ product, onSuccess }: ProductFormProps) {
           />
 
           <Controller
+            name="boughtPrice"
+            control={form.control}
+            rules={{ min: { value: 0, message: 'قیمت خرید نمی‌تواند منفی باشد' } }}
+            render={({ field, fieldState }) => (
+              <Field data-invalid={fieldState.invalid}>
+                <FieldLabel htmlFor="product-form-bought-price">قیمت خرید (تومان)</FieldLabel>
+                <FieldContent>
+                  <Input
+                    dir="ltr"
+                    id="product-form-bought-price"
+                    type="number"
+                    min={0}
+                    inputMode="numeric"
+                    value={field.value ?? 0}
+                    onChange={e => field.onChange(Number(e.target.value) || 0)}
+                    disabled={form.watch('hasSubProducts')}
+                    aria-invalid={fieldState.invalid}
+                  />
+                  {!!field.value && (
+                    <span className="text-xs text-muted-foreground mt-1" dir="ltr">
+                      {field.value.toLocaleString('fa')}
+                      {' '}
+                      تومان
+                    </span>
+                  )}
+                  {form.watch('hasSubProducts') && (
+                    <p className="mt-1 text-[11px] text-muted-foreground">
+                      قیمت خرید این محصول برای هر زیرمحصول جداگانه ثبت می‌شود.
+                    </p>
+                  )}
+                  <FieldError errors={fieldState.error ? [fieldState.error] : undefined} />
+                </FieldContent>
+              </Field>
+            )}
+          />
+
+          <Controller
             name="price"
             control={form.control}
             render={({ field, fieldState }) => (
               <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor="product-form-price">قیمت</FieldLabel>
+                <FieldLabel htmlFor="product-form-price">قیمت فروش (تومان)</FieldLabel>
                 <FieldContent>
                   <Input
                     id="product-form-price"
@@ -208,7 +248,7 @@ function ProductForm({ product, onSuccess }: ProductFormProps) {
                     onChange={e => field.onChange(Number(e.target.value) || 0)}
                     disabled={form.watch('hasSubProducts')}
                     aria-invalid={fieldState.invalid}
-                    className="text-right"
+                    dir="ltr"
                     placeholder="قیمت فروش"
                   />
                   {!form.watch('hasSubProducts') && !!field.value && (
@@ -243,7 +283,9 @@ function ProductForm({ product, onSuccess }: ProductFormProps) {
                 id: product?.id,
                 name: product?.name ?? '',
                 category: (product?.category as ProductFormInput['category']) ?? 'secondHand',
+                hasSubProducts: !!product?.hasSubProducts,
                 qty: product?.qty ?? 0,
+                boughtPrice: product?.boughtPrice ?? 0,
                 price: product?.price ?? 0,
               })}
           >

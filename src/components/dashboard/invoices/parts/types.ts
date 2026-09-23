@@ -72,6 +72,8 @@ export interface TradeItemValue {
    * Used to fill invoice costAmount (قیمت هزینه‌شده). Not sent to the API.
    */
   unitBoughtPrice?: number | null
+  /** Product-level acquisition cost for an ordinary catalog product. */
+  productBoughtPrice?: number | null
   /**
    * For buy invoices with products that have sub-products:
    * optional array of per-unit metadata (serial, description) to create
@@ -133,15 +135,17 @@ export function mapDetailToValues(
   const buyItems: TradeItemValue[] = []
 
   const repairToolItems: RepairToolItemValue[] = (
-    (detail as { repairToolItems?: {
-      partItemId: number
-      quantity: number
-      unitPrice: number
-      cost?: number | null
-      serial?: string | null
-      partName?: string
-      partLabel?: string
-    }[] }).repairToolItems ?? []
+    (detail as {
+      repairToolItems?: {
+        partItemId: number
+        quantity: number
+        unitPrice: number
+        cost?: number | null
+        serial?: string | null
+        partName?: string
+        partLabel?: string
+      }[]
+    }).repairToolItems ?? []
   ).map(t => ({
     partItemId: t.partItemId,
     quantity: t.quantity,
@@ -192,6 +196,8 @@ export function mapDetailToValues(
             : (((item as any).unitId ?? null) != null),
           unitSerialNumber: (item as any).unitSerialNumber ?? null,
           unitDescription: (item as any).unitDescription ?? null,
+          unitBoughtPrice: (item as any).unitBoughtPrice ?? null,
+          productBoughtPrice: (item as any).productBoughtPrice ?? null,
         })
       }
     }
@@ -216,9 +222,9 @@ export function mapDetailToValues(
           : hasUnits,
         unitsMeta: hasUnits
           ? units.map(u => ({
-              serialNumber: u.serialNumber ?? null,
-              description: u.description ?? null,
-            }))
+            serialNumber: u.serialNumber ?? null,
+            description: u.description ?? null,
+          }))
           : undefined,
       })
     }

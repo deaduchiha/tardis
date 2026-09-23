@@ -23,13 +23,13 @@ export function InvoiceForm({ invoice, onSuccess }: InvoiceFormProps) {
   const { data: invoiceDetail } = useQuery(
     invoice
       ? apiClient.invoices.getInvoice.queryOptions({
-          input: { id: invoice.id },
-        })
+        input: { id: invoice.id },
+      })
       : {
-          queryKey: ['invoices', 'detail', 'new'],
-          queryFn: async () => undefined,
-          enabled: false,
-        },
+        queryKey: ['invoices', 'detail', 'new'],
+        queryFn: async () => undefined,
+        enabled: false,
+      },
   )
 
   const { data: banksData } = useQuery(

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import {
   calculateInvoiceProfit,
+  deriveResolvedSellCost,
   deriveRepairToolCost,
   deriveSerializedSellCost,
   normalizeInvoiceCost,
@@ -20,9 +21,48 @@ describe('deriveSerializedSellCost', () => {
     ])).toBe(100_000)
   })
 
+  it('sums ordinary quantities and serialized unit costs together', () => {
+    expect(deriveSerializedSellCost([
+      { productId: 1, hasSubProducts: false, quantity: 3, productBoughtPrice: 20_000 },
+      { productId: 2, hasSubProducts: true, unitId: 21, unitBoughtPrice: 40_000 },
+    ])).toBe(100_000)
+  })
+
+  it('recalculates ordinary cost when quantity changes', () => {
+    const line = { productId: 1, hasSubProducts: false, productBoughtPrice: 12_500 }
+    expect(deriveSerializedSellCost([{ ...line, quantity: 1 }])).toBe(12_500)
+    expect(deriveSerializedSellCost([{ ...line, quantity: 4 }])).toBe(50_000)
+  })
+
+  it('returns null after a product or serialized unit is cleared', () => {
+    expect(deriveSerializedSellCost([
+      { productId: null, hasSubProducts: false, quantity: 1, productBoughtPrice: 10_000 },
+    ])).toBeNull()
+    expect(deriveSerializedSellCost([
+      { productId: 1, hasSubProducts: true, unitId: null, unitBoughtPrice: 10_000 },
+    ])).toBeNull()
+  })
+
+  it('returns the remaining cost after a row is removed', () => {
+    const lines = [
+      { productId: 1, hasSubProducts: false, quantity: 2, productBoughtPrice: 10_000 },
+      { productId: 2, hasSubProducts: true, unitId: 20, unitBoughtPrice: 30_000 },
+    ]
+    expect(deriveSerializedSellCost(lines)).toBe(50_000)
+    expect(deriveSerializedSellCost(lines.slice(1))).toBe(30_000)
+  })
+
+  it('treats zero as a known ordinary or serialized cost', () => {
+    expect(deriveSerializedSellCost([
+      { productId: 1, hasSubProducts: false, quantity: 2, productBoughtPrice: 0 },
+      { productId: 2, hasSubProducts: true, unitId: 20, unitBoughtPrice: 0 },
+    ])).toBe(0)
+  })
+
   it.each([
     ['custom line', { isCustom: true, productId: null }],
-    ['ordinary product', { productId: 1, hasSubProducts: false }],
+    ['ordinary product without cost', { productId: 1, hasSubProducts: false, quantity: 1 }],
+    ['ordinary product without quantity', { productId: 1, hasSubProducts: false, productBoughtPrice: 10 }],
     ['missing unit', { productId: 1, hasSubProducts: true, unitId: null, unitBoughtPrice: 10 }],
     ['missing bought price', { productId: 1, hasSubProducts: true, unitId: 1, unitBoughtPrice: null }],
     ['negative bought price', { productId: 1, hasSubProducts: true, unitId: 1, unitBoughtPrice: -1 }],
@@ -32,6 +72,54 @@ describe('deriveSerializedSellCost', () => {
       { productId: 2, hasSubProducts: true, unitId: 2, unitBoughtPrice: 50 },
       incompleteLine,
     ])).toBeNull()
+  })
+})
+
+describe('deriveResolvedSellCost', () => {
+  it('calculates ordinary, serialized, and mixed catalog sales', () => {
+    expect(deriveResolvedSellCost([
+      { productId: 1, hasSubProducts: false, quantity: 3, productBoughtPrice: 20 },
+    ])).toBe(60)
+    expect(deriveResolvedSellCost([
+      { productId: 2, hasSubProducts: true, quantity: 1, productBoughtPrice: 0, unitId: 21, unitProductId: 2, unitBoughtPrice: 40 },
+    ])).toBe(40)
+    expect(deriveResolvedSellCost([
+      { productId: 1, hasSubProducts: false, quantity: 3, productBoughtPrice: 20 },
+      { productId: 2, hasSubProducts: true, quantity: 1, productBoughtPrice: 0, unitId: 21, unitProductId: 2, unitBoughtPrice: 40 },
+    ])).toBe(100)
+  })
+
+  it('preserves known zero costs and returns null for no lines', () => {
+    expect(deriveResolvedSellCost([])).toBeNull()
+    expect(deriveResolvedSellCost([
+      { productId: 1, hasSubProducts: false, quantity: 2, productBoughtPrice: 0 },
+      { productId: 2, hasSubProducts: true, quantity: 1, productBoughtPrice: 0, unitId: 21, unitProductId: 2, unitBoughtPrice: 0 },
+    ])).toBe(0)
+  })
+
+  it('returns null for a missing or mismatched serialized unit', () => {
+    expect(deriveResolvedSellCost([
+      { productId: 2, hasSubProducts: true, quantity: 1, productBoughtPrice: 0, unitId: null },
+    ])).toBeNull()
+    expect(deriveResolvedSellCost([
+      { productId: 2, hasSubProducts: true, quantity: 1, productBoughtPrice: 0, unitId: 21, unitProductId: 3, unitBoughtPrice: 40 },
+    ])).toBeNull()
+  })
+
+  it('rejects duplicate serialized units', () => {
+    expect(() => deriveResolvedSellCost([
+      { productId: 2, hasSubProducts: true, quantity: 1, productBoughtPrice: 0, unitId: 21, unitProductId: 2, unitBoughtPrice: 40 },
+      { productId: 2, hasSubProducts: true, quantity: 1, productBoughtPrice: 0, unitId: 21, unitProductId: 2, unitBoughtPrice: 40 },
+    ])).toThrow('A serialized unit cannot be used more than once')
+  })
+
+  it.each([
+    ['zero ordinary quantity', { productId: 1, hasSubProducts: false, quantity: 0, productBoughtPrice: 20 }],
+    ['negative ordinary quantity', { productId: 1, hasSubProducts: false, quantity: -1, productBoughtPrice: 20 }],
+    ['fractional ordinary quantity', { productId: 1, hasSubProducts: false, quantity: 1.5, productBoughtPrice: 20 }],
+    ['serialized quantity above one', { productId: 2, hasSubProducts: true, quantity: 2, productBoughtPrice: 0, unitId: 21, unitProductId: 2, unitBoughtPrice: 40 }],
+  ] as const)('rejects %s', (_label, line) => {
+    expect(() => deriveResolvedSellCost([line])).toThrow()
   })
 })
 

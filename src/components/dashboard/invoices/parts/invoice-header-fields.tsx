@@ -291,7 +291,7 @@ export function InvoiceHeaderFields({ banks, isSubmitting, isEdit, onSubmitInten
                       className="text-right"
                       placeholder="مثلاً هزینه خرید یا تعمیر"
                     />
-                    {field.value && (
+                    {field.value != null && (
                       <p className="text-[11px] text-muted-foreground text-right">
                         {field.value.toLocaleString('fa')}
                         {' '}

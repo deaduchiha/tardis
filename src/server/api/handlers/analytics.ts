@@ -343,11 +343,11 @@ const getCategoryTotals = requirePermission('api:analytics')
 const getInventoryValueByCategory = requirePermission('api:analytics')
   .input(z.object({}))
   .handler(async () => {
-    // 1) Products without sub-products: value = qty * price
+    // 1) Products without sub-products: value = qty * acquisition cost
     const simpleRows = await db
       .select({
         category: products.category,
-        value: sql<number>`(${products.qty} * ${products.price})`.as('value'),
+        value: sql<number>`(${products.qty} * ${products.boughtPrice})`.as('value'),
       })
       .from(products)
       .where(eq(products.hasSubProducts, false))
@@ -356,7 +356,7 @@ const getInventoryValueByCategory = requirePermission('api:analytics')
     const subRows = await db
       .select({
         category: products.category,
-        value: sql<number>`coalesce(sum(${productItems.price}), 0)`.as('value'),
+        value: sql<number>`coalesce(sum(${productItems.boughtPrice}), 0)`.as('value'),
       })
       .from(products)
       .innerJoin(productItems, eq(productItems.productId, products.id))

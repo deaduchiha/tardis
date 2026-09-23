@@ -24,7 +24,7 @@ interface ProductPickerProps {
    * Called when a product is chosen from the list; use to e.g. set that row's price
    * from product.price or trigger other product-specific UI.
    */
-  onProductSelect?: (_product: Product) => void
+  onProductSelect?: (_product: Product | undefined) => void
   onSelect?: () => void
 }
 
@@ -59,8 +59,7 @@ export function ProductPicker({ name, errorId, onProductSelect, onSelect }: Prod
           value={field.value as number | null}
           onChange={(id, product) => {
             field.onChange(id)
-            if (product != null)
-              onProductSelect?.(product)
+            onProductSelect?.(product)
             onSelect?.()
           }}
           invalid={fieldState.invalid}
@@ -127,8 +126,8 @@ function ProductPickerUI({
   const triggerLabel = value == null
     ? 'انتخاب محصول'
     : (product
-        ? `${product.name} (موجودی: ${product.qty ?? 0})`
-        : 'در حال بارگذاری...')
+      ? `${product.name} (موجودی: ${product.qty ?? 0})`
+      : 'در حال بارگذاری...')
 
   return (
     <div className="space-y-1">

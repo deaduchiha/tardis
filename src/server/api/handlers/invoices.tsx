@@ -195,6 +195,8 @@ const getInvoice = authMiddleware
           unitSerialNumber: first?.serialNumber ?? null,
           unitPrice: first?.price ?? null,
           unitDescription: first?.description ?? null,
+          unitBoughtPrice: first?.boughtPrice ?? null,
+          productBoughtPrice: product?.boughtPrice ?? null,
           units,
           hasSubProducts,
         }
@@ -569,9 +571,11 @@ const createOrUpdateInvoice = requirePermission('page:invoices')
             ? input.repairIsConsumable
             : (originalInvoice?.repairIsConsumable ?? false)
 
-        const costAmountValue = (input.type === 'sell' || input.type === 'service' || input.type === 'repair')
+        const costAmountValue = input.type === 'sell'
           ? (input.costAmount ?? null)
-          : null
+          : (input.type === 'service' || input.type === 'repair')
+            ? (input.costAmount ?? null)
+            : null
 
         const [existing] = await tx
           .update(invoices)
@@ -605,9 +609,11 @@ const createOrUpdateInvoice = requirePermission('page:invoices')
           .where(eq(invoiceItems.invoiceId, invoiceId))
       }
       else {
-        const costAmountValue = (input.type === 'sell' || input.type === 'service' || input.type === 'repair')
+        const costAmountValue = input.type === 'sell'
           ? (input.costAmount ?? null)
-          : null
+          : (input.type === 'service' || input.type === 'repair')
+            ? (input.costAmount ?? null)
+            : null
 
         const [created] = await tx
           .insert(invoices)
@@ -817,22 +823,28 @@ const createOrUpdateInvoice = requirePermission('page:invoices')
       if (buyItems.length) {
         const buyInvoiceItems = insertedItems.filter(i => i.kind === 'buy')
         const unitsToInsert: (typeof productItems.$inferInsert)[] = []
+        const boughtProductIds = Array.from(new Set(buyInvoiceItems.flatMap(item => item.productId ? [item.productId] : [])))
+        const boughtProducts = boughtProductIds.length
+          ? await tx.select().from(products).where(inArray(products.id, boughtProductIds))
+          : []
+        const boughtProductMap = new Map(boughtProducts.map(product => [product.id, product]))
 
         for (const invItem of buyInvoiceItems) {
           const matchingBuy = buyItems.find(b => b.productId === invItem.productId)
-          if (!matchingBuy)
+          const product = invItem.productId ? boughtProductMap.get(invItem.productId) : undefined
+          if (!matchingBuy || !product?.hasSubProducts)
             continue
 
           const qty = matchingBuy.qty ?? 0
 
           if (matchingBuy.units && matchingBuy.units.length) {
             for (const u of matchingBuy.units) {
-              const unitPrice = u.price ?? matchingBuy.price
+              const unitPrice = u.price ?? product.price
               unitsToInsert.push({
                 productId: invItem.productId!,
                 serialNumber: u.serialNumber ?? null,
                 price: unitPrice,
-                boughtPrice: unitPrice,
+                boughtPrice: matchingBuy.price,
                 partnerPrice: null,
                 description: u.description ?? null,
                 status: 'in_stock',
@@ -849,7 +861,7 @@ const createOrUpdateInvoice = requirePermission('page:invoices')
               unitsToInsert.push({
                 productId: invItem.productId!,
                 serialNumber: null,
-                price: matchingBuy.price,
+                price: product.price,
                 boughtPrice: matchingBuy.price,
                 partnerPrice: null,
                 description: null,

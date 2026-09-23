@@ -39,13 +39,13 @@ function ProductDetailPage() {
   const { data: statsData, isLoading, refetch: refetchStats } = useQuery(
     productId
       ? apiClient.products.getProductStats.queryOptions({
-          input: { id: productId },
-        })
+        input: { id: productId },
+      })
       : {
-          queryKey: ['products', 'detail', 'invalid'],
-          queryFn: async () => undefined,
-          enabled: false,
-        },
+        queryKey: ['products', 'detail', 'invalid'],
+        queryFn: async () => undefined,
+        enabled: false,
+      },
   )
 
   const product = statsData?.product as Product | undefined
@@ -70,19 +70,19 @@ function ProductDetailPage() {
   } = useQuery(
     productId
       ? apiClient.products.getProductUnits.queryOptions({
-          input: {
-            productId,
-            search: debouncedUnitsSearch || undefined,
-            stockFilter: unitsStockFilter,
-            page: unitsPage,
-            pageSize: unitsPageSize,
-          },
-        })
-      : {
-          queryKey: ['products', 'units', 'invalid'],
-          queryFn: async () => undefined,
-          enabled: false,
+        input: {
+          productId,
+          search: debouncedUnitsSearch || undefined,
+          stockFilter: unitsStockFilter,
+          page: unitsPage,
+          pageSize: unitsPageSize,
         },
+      })
+      : {
+        queryKey: ['products', 'units', 'invalid'],
+        queryFn: async () => undefined,
+        enabled: false,
+      },
   )
 
   const units = (unitsData?.items ?? []) as (ProductUnit & { isSold?: boolean })[]
@@ -94,7 +94,7 @@ function ProductDetailPage() {
 
   const inventoryValue = product?.hasSubProducts
     ? totals?.inventoryValue ?? 0
-    : (product ? product.qty * product.price : 0)
+    : (product ? product.qty * product.boughtPrice : 0)
 
   const tablePagination: PaginationState = {
     pageIndex: unitsPage - 1,
@@ -173,6 +173,13 @@ function ProductDetailPage() {
                 <span>{unitCountInStock.toLocaleString('fa-IR')}</span>
               </div>
               <div>
+                <span className="font-semibold">قیمت خرید:</span>
+                {' '}
+                <span>
+                  {product.hasSubProducts ? 'بر اساس زیرمحصول‌ها' : `${formatRial(product.boughtPrice)} تومان`}
+                </span>
+              </div>
+              <div>
                 <span className="font-semibold">قیمت پیشنهادی فروش:</span>
                 {' '}
                 <span>
@@ -187,7 +194,7 @@ function ProductDetailPage() {
                 <span>{unitCountInStock.toLocaleString('fa-IR')}</span>
               </div>
               <div>
-                <span className="font-semibold">ارزش واقعی موجودی (بر اساس زیرمحصول‌ها):</span>
+                <span className="font-semibold">ارزش خرید موجودی:</span>
                 {' '}
                 <span>
                   {formatRial(inventoryValue)}

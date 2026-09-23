@@ -69,7 +69,7 @@ export function logInfo(...parts: unknown[]) {
   }
   // Always mirror to console for dev
 
-  console.log(...parts)
+  console.warn(...parts)
 }
 
 export function logError(...parts: unknown[]) {

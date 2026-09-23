@@ -27,7 +27,7 @@ export async function getLatestPricesFromTJGU() {
   const AED = extractPrice('price_aed')
   const IRT = 1
 
-  console.log({
+  console.warn({
     USD,
     EUR,
     AED,

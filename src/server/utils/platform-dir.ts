@@ -1,6 +1,6 @@
-/* eslint-disable node/prefer-global/process */
 import fs from 'node:fs'
 import { join } from 'node:path'
+import process from 'node:process'
 import envPaths from 'env-paths'
 
 function getAppPaths() {
@@ -21,7 +21,7 @@ export function getDbPaths() {
 
   const path = join(getAppPaths().data, `${appName}.db`)
 
-  console.log('Database path:', path)
+  console.warn('Database path:', path)
   return path
 }
 

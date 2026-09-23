@@ -1,3 +1,4 @@
+import { Buffer } from 'node:buffer'
 import { PNG } from 'pngjs'
 
 /** GAINSCHA GA-E200: 576 dots/line at 203dpi (72mm printable width). */

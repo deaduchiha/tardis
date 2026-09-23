@@ -2,7 +2,7 @@ import type { CostableInvoiceType } from '@/lib/invoice-cost'
 import { and, desc, eq, gte, isNull, lte, ne, or, sql } from 'drizzle-orm'
 import z from 'zod'
 import { formatCustomerName } from '@/lib/customer-name'
-import { calculateInvoiceProfit } from '@/lib/invoice-cost'
+import { summarizeInvoices } from '@/lib/invoice-analytics'
 import { requirePermission } from '@/server/api/middleware'
 import { db } from '@/server/db'
 import { banks, customers, invoiceItems, invoices, productItems, products } from '@/server/db/schema'
@@ -50,104 +50,15 @@ const getSummary = requirePermission('api:analytics')
       .from(invoices)
       .where(where)
 
-    let totalAmount = 0
-    let totalDiscount = 0
-    let totalOutstanding = 0
-    let totalIncome = 0
-    let totalExpense = 0
-    /** Sum of costAmount for sell/service/repair (optional field). */
-    let totalCost = 0
-    /** Sum of totalPrice for income types (sell, service, repair non-consumable). */
-    let totalIncomeAmount = 0
-
-    const byType: Record<string, { type: string, total: number, cost: number, profit: number }> = {}
-    const byDay: Record<string, { date: string, total: number, count: number, cost: number, profit: number }> = {}
-
-    for (const inv of list) {
-      const total = inv.totalPrice ?? 0
-      const discount = inv.discount ?? 0
-      const paid = inv.paidAmount ?? 0
-      const outstanding = total - paid
-      const costAmount = inv.costAmount
-      const isIncomeType = inv.type === 'sell' || inv.type === 'service' || (inv.type === 'repair' && !inv.repairIsConsumable)
-      const profit = calculateInvoiceProfit({
-        type: inv.type as CostableInvoiceType,
-        repairIsConsumable: inv.repairIsConsumable,
-        totalPrice: total,
-        costAmount,
-      })
-
-      totalAmount += total
-      totalDiscount += discount
-      totalOutstanding += outstanding
-
-      if (isIncomeType && costAmount != null)
-        totalCost += costAmount
-      if (isIncomeType)
-        totalIncomeAmount += total
-
-      // Income vs expense: consumable repair and buy = expense (decrease bank/analytics)
-      const isExpense = inv.type === 'buy' || (inv.type === 'repair' && Boolean(inv.repairIsConsumable))
-      if (isExpense)
-        totalExpense += paid
-      else
-        totalIncome += paid
-
-      const tKey = inv.type
-      if (!byType[tKey]) {
-        byType[tKey] = {
-          type: tKey,
-          total: 0,
-          cost: 0,
-          profit: 0,
-        }
-      }
-      byType[tKey].total += total
-      if (profit != null && costAmount != null) {
-        byType[tKey].cost += costAmount
-        byType[tKey].profit += profit
-      }
-
-      const created = inv.createdDate
-      if (created) {
-        const d = new Date(created)
-        const dayKey = d.toISOString().slice(0, 10)
-        if (!byDay[dayKey]) {
-          byDay[dayKey] = {
-            date: dayKey,
-            total: 0,
-            count: 0,
-            cost: 0,
-            profit: 0,
-          }
-        }
-        byDay[dayKey].total += total
-        byDay[dayKey].count += 1
-        if (profit != null && costAmount != null) {
-          byDay[dayKey].cost += costAmount
-          byDay[dayKey].profit += profit
-        }
-      }
-    }
-
-    // totalPaid as net cash flow (income - expense) so consumable repair and buy reduce it
-    const netPaid = totalIncome - totalExpense
-    const totalProfit = totalIncomeAmount - totalCost
+    const result = summarizeInvoices(list.map(inv => ({
+      ...inv,
+      type: inv.type as CostableInvoiceType,
+      status: inv.status as 'draft' | 'paid' | 'canceled',
+    })))
 
     return {
       success: true,
-      summary: {
-        totalAmount,
-        totalDiscount,
-        totalPaid: netPaid,
-        totalOutstanding,
-        totalIncome,
-        totalExpense,
-        totalCost,
-        totalProfit,
-      },
-      byType: Object.values(byType),
-      byDay: Object.values(byDay).sort((a, b) => a.date.localeCompare(b.date)),
+      ...result,
     }
   })
 

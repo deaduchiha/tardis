@@ -1,0 +1,158 @@
+import type { CostableInvoiceType } from './invoice-cost'
+import type { InvoiceStatus } from '@/server/api/handlers/invoice-balance'
+import { getInvoiceBalanceEffect } from '@/server/api/handlers/invoice-balance'
+import { calculateInvoiceProfit } from './invoice-cost'
+
+export interface AnalyticsInvoice {
+  type: CostableInvoiceType
+  status: InvoiceStatus
+  repairIsConsumable?: boolean | number | null
+  totalPrice?: number | null
+  discount?: number | null
+  paidAmount?: number | null
+  costAmount?: number | null
+  createdDate?: Date | string | number | null
+}
+
+export interface AnalyticsGroup {
+  total: number
+  count: number
+  cost: number
+  profit: number
+  income: number
+  expense: number
+}
+
+export interface InvoiceAnalyticsResult {
+  summary: {
+    totalAmount: number
+    totalDiscount: number
+    totalPaid: number
+    totalOutstanding: number
+    totalReceivable: number
+    totalPayable: number
+    totalIncome: number
+    totalExpense: number
+    totalCost: number
+    totalProfit: number
+    profitInvoiceCount: number
+    unknownCostInvoiceCount: number
+  }
+  byType: Array<AnalyticsGroup & { type: CostableInvoiceType }>
+  byDay: Array<AnalyticsGroup & { date: string }>
+}
+
+function createGroup(): AnalyticsGroup {
+  return { total: 0, count: 0, cost: 0, profit: 0, income: 0, expense: 0 }
+}
+
+function isExpenseInvoice(invoice: AnalyticsInvoice) {
+  return invoice.type === 'buy'
+    || (invoice.type === 'repair' && (invoice.repairIsConsumable === true || invoice.repairIsConsumable === 1))
+}
+
+function getDayKey(value: AnalyticsInvoice['createdDate']) {
+  if (value == null)
+    return null
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? null : date.toISOString().slice(0, 10)
+}
+
+export function summarizeInvoices(list: AnalyticsInvoice[]): InvoiceAnalyticsResult {
+  const summary = {
+    totalAmount: 0,
+    totalDiscount: 0,
+    totalPaid: 0,
+    totalOutstanding: 0,
+    totalReceivable: 0,
+    totalPayable: 0,
+    totalIncome: 0,
+    totalExpense: 0,
+    totalCost: 0,
+    totalProfit: 0,
+    profitInvoiceCount: 0,
+    unknownCostInvoiceCount: 0,
+  }
+  const byType = new Map<CostableInvoiceType, AnalyticsGroup>()
+  const byDay = new Map<string, AnalyticsGroup>()
+
+  for (const invoice of list) {
+    const total = invoice.totalPrice ?? 0
+    const discount = invoice.discount ?? 0
+    const paid = invoice.paidAmount ?? 0
+    const remaining = Math.max(0, total - paid)
+    const isExpense = isExpenseInvoice(invoice)
+    const cashEffect = invoice.status === 'paid'
+      ? getInvoiceBalanceEffect({
+          type: invoice.type,
+          paidAmount: paid,
+          repairIsConsumable: invoice.repairIsConsumable,
+        })
+      : 0
+    const profit = calculateInvoiceProfit({
+      type: invoice.type,
+      repairIsConsumable: invoice.repairIsConsumable,
+      totalPrice: total,
+      costAmount: invoice.costAmount,
+    })
+
+    summary.totalAmount += total
+    summary.totalDiscount += discount
+    if (isExpense)
+      summary.totalPayable += remaining
+    else
+      summary.totalReceivable += remaining
+
+    if (cashEffect >= 0)
+      summary.totalIncome += cashEffect
+    else
+      summary.totalExpense += -cashEffect
+
+    if (!isExpense) {
+      if (profit == null) {
+        summary.unknownCostInvoiceCount += 1
+      }
+      else {
+        summary.totalCost += invoice.costAmount ?? 0
+        summary.totalProfit += profit
+        summary.profitInvoiceCount += 1
+      }
+    }
+
+    const typeGroup = byType.get(invoice.type) ?? createGroup()
+    typeGroup.total += total
+    typeGroup.count += 1
+    typeGroup.income += cashEffect > 0 ? cashEffect : 0
+    typeGroup.expense += cashEffect < 0 ? -cashEffect : 0
+    if (profit != null) {
+      typeGroup.cost += invoice.costAmount ?? 0
+      typeGroup.profit += profit
+    }
+    byType.set(invoice.type, typeGroup)
+
+    const dayKey = getDayKey(invoice.createdDate)
+    if (dayKey) {
+      const dayGroup = byDay.get(dayKey) ?? createGroup()
+      dayGroup.total += total
+      dayGroup.count += 1
+      dayGroup.income += cashEffect > 0 ? cashEffect : 0
+      dayGroup.expense += cashEffect < 0 ? -cashEffect : 0
+      if (profit != null) {
+        dayGroup.cost += invoice.costAmount ?? 0
+        dayGroup.profit += profit
+      }
+      byDay.set(dayKey, dayGroup)
+    }
+  }
+
+  summary.totalPaid = summary.totalIncome - summary.totalExpense
+  summary.totalOutstanding = summary.totalReceivable - summary.totalPayable
+
+  return {
+    summary,
+    byType: [...byType].map(([type, group]) => ({ type, ...group })),
+    byDay: [...byDay]
+      .map(([date, group]) => ({ date, ...group }))
+      .sort((a, b) => a.date.localeCompare(b.date)),
+  }
+}

@@ -16,7 +16,7 @@ function AlertDialogTrigger({
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Trigger>) {
   return (
-    <AlertDialogPrimitive.Trigger data-slot="alert-dialog-trigger" className='*:[&_svg]:size-4' {...props} />
+    <AlertDialogPrimitive.Trigger data-slot="alert-dialog-trigger" className="*:[&_svg]:size-4" {...props} />
   )
 }
 

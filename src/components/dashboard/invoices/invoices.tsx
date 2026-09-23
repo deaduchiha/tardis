@@ -176,11 +176,11 @@ function getColumns(
           <div className="text-right text-xs">
             {customer
               ? (
-                <div>
-                  <p className="font-bold">{customer.name}</p>
-                  <p className="text-muted-foreground">{customer.phone ?? '-'}</p>
-                </div>
-              )
+                  <div>
+                    <p className="font-bold">{customer.name}</p>
+                    <p className="text-muted-foreground">{customer.phone ?? '-'}</p>
+                  </div>
+                )
               : '-'}
           </div>
         )
@@ -540,9 +540,9 @@ function Invoices() {
                     {header.isPlaceholder
                       ? null
                       : flexRender(
-                        header.column.columnDef.header,
-                        header.getContext(),
-                      )}
+                          header.column.columnDef.header,
+                          header.getContext(),
+                        )}
                   </TableHead>
                 ))}
               </TableRow>
@@ -551,98 +551,98 @@ function Invoices() {
           <TableBody>
             {table.getRowModel().rows?.length
               ? (
-                table.getRowModel().rows.map(row => (
-                  <TableRow
-                    data-state={row.getIsSelected() && 'selected'}
-                    key={row.id}
-                  >
-                    {row.getVisibleCells().map((cell) => {
-                      if (cell.column.id === 'actions') {
-                        const inv = row.original
-                        const isCanceled = inv.status === 'canceled'
-                        const isPaid = inv.status === 'paid'
-                        return (
-                          <TableCell key={cell.id}>
-                            <div className="flex items-center gap-2 text-xs">
-                              <Button
-                                asChild
-                                variant="outline"
-                                size="icon-sm"
-                                title="مشاهده"
-                              >
-                                <Link to={`/dashboard/invoices/${inv.id}`}>
-                                  <RiEyeLine className="size-4" />
-                                </Link>
-                              </Button>
-                              <Button
-                                asChild
-                                variant="outline"
-                                size="icon-sm"
-                                title="ویرایش"
-                              >
-                                <Link to={`/dashboard/invoices/${inv.id}/edit`}>
-                                  <RiPencilLine className="size-4" />
-                                </Link>
-                              </Button>
-
-                              {!isCanceled && (
-                                <DeleteDialog
-                                  isPending={isCanceling}
-                                  title="لغو فاکتور"
-                                  description={() => (
-                                    <span>
-                                      آیا می‌خواهید فاکتور شماره
-                                      {' '}
-                                      <strong>{inv.id}</strong>
-                                      {' '}
-                                      را لغو کنید؟
-                                    </span>
-                                  )}
-                                  onConfirm={() => {
-                                    cancelInvoice({ id: inv.id })
-                                  }}
-                                />
-                              )}
-
-                              {!isPaid && !isCanceled && (
+                  table.getRowModel().rows.map(row => (
+                    <TableRow
+                      data-state={row.getIsSelected() && 'selected'}
+                      key={row.id}
+                    >
+                      {row.getVisibleCells().map((cell) => {
+                        if (cell.column.id === 'actions') {
+                          const inv = row.original
+                          const isCanceled = inv.status === 'canceled'
+                          const isPaid = inv.status === 'paid'
+                          return (
+                            <TableCell key={cell.id}>
+                              <div className="flex items-center gap-2 text-xs">
                                 <Button
+                                  asChild
                                   variant="outline"
                                   size="icon-sm"
-                                  disabled={isBusy}
-                                  onClick={() => {
-                                    void handleMarkPaidAndDelivered(inv)
-                                  }}
+                                  title="مشاهده"
                                 >
-                                  <RiCheckLine className="size-4" />
+                                  <Link to={`/dashboard/invoices/${inv.id}`}>
+                                    <RiEyeLine className="size-4" />
+                                  </Link>
                                 </Button>
-                              )}
-                            </div>
+                                <Button
+                                  asChild
+                                  variant="outline"
+                                  size="icon-sm"
+                                  title="ویرایش"
+                                >
+                                  <Link to={`/dashboard/invoices/${inv.id}/edit`}>
+                                    <RiPencilLine className="size-4" />
+                                  </Link>
+                                </Button>
+
+                                {!isCanceled && (
+                                  <DeleteDialog
+                                    isPending={isCanceling}
+                                    title="لغو فاکتور"
+                                    description={() => (
+                                      <span>
+                                        آیا می‌خواهید فاکتور شماره
+                                        {' '}
+                                        <strong>{inv.id}</strong>
+                                        {' '}
+                                        را لغو کنید؟
+                                      </span>
+                                    )}
+                                    onConfirm={() => {
+                                      cancelInvoice({ id: inv.id })
+                                    }}
+                                  />
+                                )}
+
+                                {!isPaid && !isCanceled && (
+                                  <Button
+                                    variant="outline"
+                                    size="icon-sm"
+                                    disabled={isBusy}
+                                    onClick={() => {
+                                      void handleMarkPaidAndDelivered(inv)
+                                    }}
+                                  >
+                                    <RiCheckLine className="size-4" />
+                                  </Button>
+                                )}
+                              </div>
+                            </TableCell>
+                          )
+                        }
+
+                        return (
+                          <TableCell key={cell.id}>
+                            {flexRender(
+                              cell.column.columnDef.cell,
+                              cell.getContext(),
+                            )}
                           </TableCell>
                         )
-                      }
-
-                      return (
-                        <TableCell key={cell.id}>
-                          {flexRender(
-                            cell.column.columnDef.cell,
-                            cell.getContext(),
-                          )}
-                        </TableCell>
-                      )
-                    })}
-                  </TableRow>
-                ))
-              )
+                      })}
+                    </TableRow>
+                  ))
+                )
               : (
-                <TableRow>
-                  <TableCell
-                    className="h-24 text-center text-xs text-muted-foreground"
-                    colSpan={columns.length}
-                  >
-                    فاکتوری یافت نشد
-                  </TableCell>
-                </TableRow>
-              )}
+                  <TableRow>
+                    <TableCell
+                      className="h-24 text-center text-xs text-muted-foreground"
+                      colSpan={columns.length}
+                    >
+                      فاکتوری یافت نشد
+                    </TableCell>
+                  </TableRow>
+                )}
           </TableBody>
         </Table>
         <TablePagination table={table} id="invoices-table" />

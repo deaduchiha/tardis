@@ -49,10 +49,10 @@ function mapDetailToValues(detail: RepairRequestDetail): InvoiceFormValues {
   const type = detail.request.type === 'service' ? 'service' : 'repair'
   const mappedItems = detail.items.length
     ? detail.items.map(i => ({
-      name: i.name,
-      description: i.description,
-      price: i.price,
-    }))
+        name: i.name,
+        description: i.description,
+        price: i.price,
+      }))
     : []
 
   return {
@@ -67,27 +67,27 @@ function mapDetailToValues(detail: RepairRequestDetail): InvoiceFormValues {
     description: detail.request.description ?? '',
     serviceItems: type === 'service'
       ? (mappedItems.length
-        ? mappedItems.map(i => ({ name: i.name, price: i.price }))
-        : [{ name: '', price: null }])
+          ? mappedItems.map(i => ({ name: i.name, price: i.price }))
+          : [{ name: '', price: null }])
       : [],
     repairItems: type === 'repair'
       ? (mappedItems.length
-        ? mappedItems.map(i => ({
-          name: i.name,
-          description: i.description,
-          price: i.price,
-        }))
-        : [{ name: '', description: '', price: null }])
+          ? mappedItems.map(i => ({
+              name: i.name,
+              description: i.description,
+              price: i.price,
+            }))
+          : [{ name: '', description: '', price: null }])
       : [],
     repairToolItems: type === 'repair'
       ? (detail.repairToolItems ?? []).map(t => ({
-        partItemId: t.partItemId,
-        quantity: t.quantity,
-        unitPrice: t.unitPrice,
-        unitCost: t.cost ?? null,
-        serial: t.serial,
-        partLabel: t.partLabel,
-      }))
+          partItemId: t.partItemId,
+          quantity: t.quantity,
+          unitPrice: t.unitPrice,
+          unitCost: t.cost ?? null,
+          serial: t.serial,
+          partLabel: t.partLabel,
+        }))
       : [],
     sellItems: [],
     buyItems: [],
@@ -108,10 +108,10 @@ export function RepairRequestForm({ requestId, onSuccess }: RepairRequestFormPro
     requestId
       ? apiClient.repairRequests.get.queryOptions({ input: { id: requestId } })
       : {
-        queryKey: ['repair-requests', 'new'],
-        queryFn: async () => undefined,
-        enabled: false,
-      },
+          queryKey: ['repair-requests', 'new'],
+          queryFn: async () => undefined,
+          enabled: false,
+        },
   )
 
   const { data: banksData } = useQuery(
@@ -186,21 +186,21 @@ export function RepairRequestForm({ requestId, onSuccess }: RepairRequestFormPro
 
     const repairItems = type === 'repair'
       ? formValues.repairItems
-        .filter(i => i.name.trim())
-        .map(i => ({
-          name: i.name.trim(),
-          description: i.description.trim(),
-          price: sanitizeNumber(i.price) ?? 0,
-        }))
+          .filter(i => i.name.trim())
+          .map(i => ({
+            name: i.name.trim(),
+            description: i.description.trim(),
+            price: sanitizeNumber(i.price) ?? 0,
+          }))
       : undefined
 
     const serviceItems = type === 'service'
       ? formValues.serviceItems
-        .filter(i => i.name.trim())
-        .map(i => ({
-          name: i.name.trim(),
-          price: sanitizeNumber(i.price) ?? 0,
-        }))
+          .filter(i => i.name.trim())
+          .map(i => ({
+            name: i.name.trim(),
+            price: sanitizeNumber(i.price) ?? 0,
+          }))
       : undefined
 
     if (type === 'repair' && !repairItems?.length) {
@@ -231,12 +231,12 @@ export function RepairRequestForm({ requestId, onSuccess }: RepairRequestFormPro
       serviceItems,
       repairToolItems: type === 'repair'
         ? formValues.repairToolItems
-          .filter(i => i.partItemId != null && (i.quantity ?? 0) > 0)
-          .map(i => ({
-            partItemId: i.partItemId!,
-            quantity: sanitizeNumber(i.quantity) ?? 1,
-            unitPrice: sanitizeNumber(i.unitPrice) ?? 0,
-          }))
+            .filter(i => i.partItemId != null && (i.quantity ?? 0) > 0)
+            .map(i => ({
+              partItemId: i.partItemId!,
+              quantity: sanitizeNumber(i.quantity) ?? 1,
+              unitPrice: sanitizeNumber(i.unitPrice) ?? 0,
+            }))
         : undefined,
     })
   })

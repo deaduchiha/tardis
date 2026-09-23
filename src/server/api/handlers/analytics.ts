@@ -143,7 +143,7 @@ const getProductAnalytics = requirePermission('api:analytics')
     const soldQty = sql<number>`coalesce(sum(${invoiceItems.qty}), 0)`.as('soldQty')
     const soldAmount = sql<number>`coalesce(sum(${invoiceItems.totalPrice}), 0)`.as('soldAmount')
 
-    type ProductRow = {
+    interface ProductRow {
       id: number
       name: string
       category: string | null

@@ -372,67 +372,67 @@ export function DashboardHome() {
       </div>
 
       {canInvoices && (
-      <Card className={sectionCardClass}>
-        <CardHeader className="flex flex-row items-center justify-between gap-2">
-          <div>
-            <CardTitle className="text-base">آخرین فاکتورها</CardTitle>
-            <p className="text-xs text-muted-foreground">۶ فاکتور اخیر ثبت‌شده</p>
-          </div>
-          <Button asChild variant="outline" size="sm">
-            <Link to="/dashboard/invoices">مشاهده همه</Link>
-          </Button>
-        </CardHeader>
-        <CardContent className="p-0 sm:p-0">
-          {recentLoading
-            ? (
-              <div className="flex h-32 items-center justify-center text-sm text-muted-foreground">
-                در حال بارگذاری...
-              </div>
-            )
-            : recentInvoices.length === 0
+        <Card className={sectionCardClass}>
+          <CardHeader className="flex flex-row items-center justify-between gap-2">
+            <div>
+              <CardTitle className="text-base">آخرین فاکتورها</CardTitle>
+              <p className="text-xs text-muted-foreground">۶ فاکتور اخیر ثبت‌شده</p>
+            </div>
+            <Button asChild variant="outline" size="sm">
+              <Link to="/dashboard/invoices">مشاهده همه</Link>
+            </Button>
+          </CardHeader>
+          <CardContent className="p-0 sm:p-0">
+            {recentLoading
               ? (
-                <div className="flex h-32 items-center justify-center rounded-lg border border-dashed border-border/60 bg-muted/20 text-sm text-muted-foreground">
-                  هنوز فاکتوری ثبت نشده است.
-                </div>
-              )
-              : (
-                <Table className="border" dir="rtl">
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead className="text-right">#</TableHead>
-                      <TableHead className="text-right">نوع</TableHead>
-                      <TableHead className="text-right">مشتری</TableHead>
-                      <TableHead className="text-right">وضعیت</TableHead>
-                      <TableHead className="text-right">مبلغ</TableHead>
-                      <TableHead className="text-right">تاریخ</TableHead>
-                      <TableHead className="w-16 text-right" />
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {recentInvoices.map(inv => (
-                      <TableRow key={inv.id}>
-                        <TableCell className="text-xs font-medium">{inv.id}</TableCell>
-                        <TableCell className="text-xs">{invoiceTypeLabel(inv.type)}</TableCell>
-                        <TableCell className="text-xs">
-                          {inv.customer?.name ?? '—'}
-                        </TableCell>
-                        <TableCell>{statusBadge(inv.status)}</TableCell>
-                        <TableCell className="text-xs">{formatCurrency(inv.totalPrice)}</TableCell>
-                        <TableCell className="text-xs" dir="ltr">
-                          {inv.createdDate?.toLocaleDateString('fa-IR') ?? '—'}
-                        </TableCell>
-                        <TableCell>
-                          <Button asChild variant="ghost" size="sm" className="h-7 px-2 text-xs">
-                            <Link to={`/dashboard/invoices/${inv.id}`}>جزئیات</Link>
-                          </Button>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              )}
-        </CardContent>
-      </Card>
+                  <div className="flex h-32 items-center justify-center text-sm text-muted-foreground">
+                    در حال بارگذاری...
+                  </div>
+                )
+              : recentInvoices.length === 0
+                ? (
+                    <div className="flex h-32 items-center justify-center rounded-lg border border-dashed border-border/60 bg-muted/20 text-sm text-muted-foreground">
+                      هنوز فاکتوری ثبت نشده است.
+                    </div>
+                  )
+                : (
+                    <Table className="border" dir="rtl">
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead className="text-right">#</TableHead>
+                          <TableHead className="text-right">نوع</TableHead>
+                          <TableHead className="text-right">مشتری</TableHead>
+                          <TableHead className="text-right">وضعیت</TableHead>
+                          <TableHead className="text-right">مبلغ</TableHead>
+                          <TableHead className="text-right">تاریخ</TableHead>
+                          <TableHead className="w-16 text-right" />
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {recentInvoices.map(inv => (
+                          <TableRow key={inv.id}>
+                            <TableCell className="text-xs font-medium">{inv.id}</TableCell>
+                            <TableCell className="text-xs">{invoiceTypeLabel(inv.type)}</TableCell>
+                            <TableCell className="text-xs">
+                              {inv.customer?.name ?? '—'}
+                            </TableCell>
+                            <TableCell>{statusBadge(inv.status)}</TableCell>
+                            <TableCell className="text-xs">{formatCurrency(inv.totalPrice)}</TableCell>
+                            <TableCell className="text-xs" dir="ltr">
+                              {inv.createdDate?.toLocaleDateString('fa-IR') ?? '—'}
+                            </TableCell>
+                            <TableCell>
+                              <Button asChild variant="ghost" size="sm" className="h-7 px-2 text-xs">
+                                <Link to={`/dashboard/invoices/${inv.id}`}>جزئیات</Link>
+                              </Button>
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  )}
+          </CardContent>
+        </Card>
       )}
     </div>
   )

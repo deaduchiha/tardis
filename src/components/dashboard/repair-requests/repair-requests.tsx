@@ -1,5 +1,6 @@
 import type { ColumnDef, PaginationState } from '@tanstack/react-table'
 import type { ApiClientOutputs } from '@/server/api/client'
+import type { AuthUser } from '@/server/utils/session'
 import { RiAddLine, RiEyeLine, RiPencilLine } from '@remixicon/react'
 import { useQuery } from '@tanstack/react-query'
 import {
@@ -24,7 +25,6 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { hasPermission, isRole } from '@/constants/permissions'
-import type { AuthUser } from '@/server/utils/session'
 import { apiClient } from '@/server/api/client'
 
 type Row = ApiClientOutputs['repairRequests']['list']['data'][number]

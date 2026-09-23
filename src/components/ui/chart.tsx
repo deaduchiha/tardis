@@ -96,13 +96,13 @@ function ChartStyle({ id, config }: { id: string, config: ChartConfig }) {
             ([theme, prefix]) => `
 ${prefix} [data-chart=${id}] {
 ${colorConfig
-                .map(([key, itemConfig]) => {
-                  const color
-                    = itemConfig.theme?.[theme as keyof typeof itemConfig.theme]
-                    ?? itemConfig.color
-                  return color ? `  --color-${key}: ${color};` : null
-                })
-                .join('\n')}
+      .map(([key, itemConfig]) => {
+        const color
+          = itemConfig.theme?.[theme as keyof typeof itemConfig.theme]
+            ?? itemConfig.color
+        return color ? `  --color-${key}: ${color};` : null
+      })
+      .join('\n')}
 }
 `,
           )
@@ -212,58 +212,58 @@ function ChartTooltipContent({
               >
                 {formatter && item?.value !== undefined && item.name
                   ? (
-                    formatter(item.value, item.name, item, index, item.payload)
-                  )
+                      formatter(item.value, item.name, item, index, item.payload)
+                    )
                   : (
-                    <>
-                      {itemConfig?.icon
-                        ? (
-                          <itemConfig.icon />
-                        )
-                        : (
-                          !hideIndicator && (
-                            <div
-                              className={cn(
-                                'shrink-0 rounded-[2px] border-(--color-border) bg-(--color-bg)',
-                                {
-                                  'h-2.5 w-2.5': indicator === 'dot',
-                                  'w-1': indicator === 'line',
-                                  'w-0 border-[1.5px] border-dashed bg-transparent':
+                      <>
+                        {itemConfig?.icon
+                          ? (
+                              <itemConfig.icon />
+                            )
+                          : (
+                              !hideIndicator && (
+                                <div
+                                  className={cn(
+                                    'shrink-0 rounded-[2px] border-(--color-border) bg-(--color-bg)',
+                                    {
+                                      'h-2.5 w-2.5': indicator === 'dot',
+                                      'w-1': indicator === 'line',
+                                      'w-0 border-[1.5px] border-dashed bg-transparent':
                                     indicator === 'dashed',
-                                  'my-0.5': nestLabel && indicator === 'dashed',
-                                },
-                              )}
-                              style={
-                                {
-                                  '--color-bg': indicatorColor,
-                                  '--color-border': indicatorColor,
-                                } as React.CSSProperties
-                              }
-                            />
-                          )
-                        )}
-                      <div
-                        className={cn(
-                          'flex flex-1 justify-between leading-none',
-                          nestLabel ? 'items-end' : 'items-center',
-                        )}
-                      >
-                        <div className="grid gap-1.5">
-                          {nestLabel ? tooltipLabel : null}
-                          <span className="text-muted-foreground">
-                            {itemConfig?.label ?? item.name}
-                          </span>
+                                      'my-0.5': nestLabel && indicator === 'dashed',
+                                    },
+                                  )}
+                                  style={
+                                    {
+                                      '--color-bg': indicatorColor,
+                                      '--color-border': indicatorColor,
+                                    } as React.CSSProperties
+                                  }
+                                />
+                              )
+                            )}
+                        <div
+                          className={cn(
+                            'flex flex-1 justify-between leading-none',
+                            nestLabel ? 'items-end' : 'items-center',
+                          )}
+                        >
+                          <div className="grid gap-1.5">
+                            {nestLabel ? tooltipLabel : null}
+                            <span className="text-muted-foreground">
+                              {itemConfig?.label ?? item.name}
+                            </span>
+                          </div>
+                          {item.value != null && (
+                            <span className="font-mono font-medium text-foreground  s">
+                              {typeof item.value === 'number'
+                                ? item.value.toLocaleString()
+                                : String(item.value)}
+                            </span>
+                          )}
                         </div>
-                        {item.value != null && (
-                          <span className="font-mono font-medium text-foreground  s">
-                            {typeof item.value === 'number'
-                              ? item.value.toLocaleString()
-                              : String(item.value)}
-                          </span>
-                        )}
-                      </div>
-                    </>
-                  )}
+                      </>
+                    )}
               </div>
             )
           })}
@@ -313,16 +313,16 @@ function ChartLegendContent({
             >
               {itemConfig?.icon && !hideIcon
                 ? (
-                  <itemConfig.icon />
-                )
+                    <itemConfig.icon />
+                  )
                 : (
-                  <div
-                    className="h-2 w-2 shrink-0 rounded-[2px]"
-                    style={{
-                      backgroundColor: item.color,
-                    }}
-                  />
-                )}
+                    <div
+                      className="h-2 w-2 shrink-0 rounded-[2px]"
+                      style={{
+                        backgroundColor: item.color,
+                      }}
+                    />
+                  )}
               {itemConfig?.label}
             </div>
           )

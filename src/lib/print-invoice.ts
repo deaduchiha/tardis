@@ -1,7 +1,7 @@
 import type { ReceiptCopy } from '@/lib/receipt-copy'
 import { DEFAULT_APP_DISPLAY_NAME } from '@/hooks/use-branding'
-import { getReceiptCopyDefaults } from '@/lib/receipt-copy'
 import { getDefaultPrinterName } from '@/lib/printer-settings'
+import { getReceiptCopyDefaults } from '@/lib/receipt-copy'
 import { api, localApi } from '@/server/api/client'
 
 export type InvoicePrintPayload = Awaited<

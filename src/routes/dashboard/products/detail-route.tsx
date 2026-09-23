@@ -17,10 +17,10 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { apiClient } from '@/server/api/client'
 import { usePermission } from '@/hooks/use-permission'
-import { ProductUnitForm } from './product-unit-form'
+import { apiClient } from '@/server/api/client'
 import { ProductInvoicesSection } from './product-invoices-table'
+import { ProductUnitForm } from './product-unit-form'
 import { ProductUnitsTable } from './product-units-table'
 
 type ProductStats = ApiClientOutputs['products']['getProductStats']

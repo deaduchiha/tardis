@@ -1,11 +1,11 @@
+import type { AuthUser } from '@/server/utils/session'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
 import { Link, useNavigate, useRouteLoaderData } from 'react-router'
 import { toast } from 'sonner'
-import { useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Textarea } from '@/components/ui/textarea'
 import {
   Table,
   TableBody,
@@ -14,8 +14,8 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { Textarea } from '@/components/ui/textarea'
 import { hasPermission, isRole } from '@/constants/permissions'
-import type { AuthUser } from '@/server/utils/session'
 import { apiClient } from '@/server/api/client'
 
 function formatCurrency(value: number | null | undefined) {

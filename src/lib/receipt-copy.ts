@@ -79,8 +79,9 @@ export function saveReceiptCopyDefaults(copy: ReceiptCopy, options?: {
     showDescription: copy.showDescription,
   }
 
-  if (options?.persistStoreName)
+  if (options?.persistStoreName) {
     payload.storeNameOverride = copy.storeName.trim()
+  }
   else {
     const existing = readStored()
     if (existing.storeNameOverride)

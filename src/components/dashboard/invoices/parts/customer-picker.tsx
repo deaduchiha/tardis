@@ -17,8 +17,8 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover'
-import { apiClient } from '@/server/api/client'
 import { formatCustomerName } from '@/lib/customer-name'
+import { apiClient } from '@/server/api/client'
 
 type Customer = ApiClientOutputs['customers']['getCustomers']['data'][number]
 

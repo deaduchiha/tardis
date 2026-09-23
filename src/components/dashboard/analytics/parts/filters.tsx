@@ -11,8 +11,8 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { cn, parseLocalDate, toLocalDateString } from '@/lib/utils'
 import { formatCustomerName } from '@/lib/customer-name'
+import { cn, parseLocalDate, toLocalDateString } from '@/lib/utils'
 import { apiClient } from '@/server/api/client'
 
 type InvoiceTypeFilter = 'all' | 'sell' | 'service' | 'repair' | 'buy'

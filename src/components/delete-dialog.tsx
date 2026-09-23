@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { Trash } from 'lucide-react'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -12,12 +13,11 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
-import { Trash } from 'lucide-react'
 
 function DeleteDialog({ title, description, onConfirm, isPending }: { title: string, description: () => ReactNode, onConfirm: () => void, isPending?: boolean }) {
   return (
     <AlertDialog>
-      <AlertDialogTrigger  >
+      <AlertDialogTrigger>
         <Button variant="destructive" size="icon-sm">
           <Trash className={cn(isPending && 'animate-pulse')} />
         </Button>

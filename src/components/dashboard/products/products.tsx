@@ -26,8 +26,8 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { apiClient } from '@/server/api/client'
 import { usePermission } from '@/hooks/use-permission'
+import { apiClient } from '@/server/api/client'
 import { BulkPriceDialog } from './bulk-price-dialog'
 import ProductForm from './product-form'
 
@@ -93,13 +93,13 @@ function getColumns(refetch: () => void, canWrite: boolean): ColumnDef<IProduct>
           <div className="text-right text-xs">
             {hasSubProducts
               ? (
-                <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
-                  بله
-                </span>
-              )
+                  <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
+                    بله
+                  </span>
+                )
               : (
-                <span className="text-muted-foreground">خیر</span>
-              )}
+                  <span className="text-muted-foreground">خیر</span>
+                )}
           </div>
         )
       },
@@ -131,8 +131,8 @@ function getColumns(refetch: () => void, canWrite: boolean): ColumnDef<IProduct>
             {hasSubProducts
               ? '۰'
               : (price != null
-                ? new Intl.NumberFormat('fa-IR').format(price)
-                : '-')}
+                  ? new Intl.NumberFormat('fa-IR').format(price)
+                  : '-')}
           </div>
         )
       },
@@ -420,9 +420,9 @@ function Products() {
                         {header.isPlaceholder
                           ? null
                           : flexRender(
-                            header.column.columnDef.header,
-                            header.getContext(),
-                          )}
+                              header.column.columnDef.header,
+                              header.getContext(),
+                            )}
                       </TableHead>
                     ))}
                   </TableRow>
@@ -431,32 +431,32 @@ function Products() {
               <TableBody>
                 {table.getRowModel().rows?.length
                   ? (
-                    table.getRowModel().rows.map(row => (
-                      <TableRow
-                        data-state={row.getIsSelected() && 'selected'}
-                        key={row.id}
-                      >
-                        {row.getVisibleCells().map(cell => (
-                          <TableCell key={cell.id}>
-                            {flexRender(
-                              cell.column.columnDef.cell,
-                              cell.getContext(),
-                            )}
-                          </TableCell>
-                        ))}
-                      </TableRow>
-                    ))
-                  )
+                      table.getRowModel().rows.map(row => (
+                        <TableRow
+                          data-state={row.getIsSelected() && 'selected'}
+                          key={row.id}
+                        >
+                          {row.getVisibleCells().map(cell => (
+                            <TableCell key={cell.id}>
+                              {flexRender(
+                                cell.column.columnDef.cell,
+                                cell.getContext(),
+                              )}
+                            </TableCell>
+                          ))}
+                        </TableRow>
+                      ))
+                    )
                   : (
-                    <TableRow>
-                      <TableCell
-                        className="h-24 text-center text-xs text-muted-foreground"
-                        colSpan={columns.length}
-                      >
-                        محصولی یافت نشد
-                      </TableCell>
-                    </TableRow>
-                  )}
+                      <TableRow>
+                        <TableCell
+                          className="h-24 text-center text-xs text-muted-foreground"
+                          colSpan={columns.length}
+                        >
+                          محصولی یافت نشد
+                        </TableCell>
+                      </TableRow>
+                    )}
               </TableBody>
             </Table>
             <TablePagination table={table} id="products-table" />

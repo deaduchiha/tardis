@@ -76,7 +76,7 @@ export function AnalyticsCategoryTotals({
     ? 'محصولات متفرقه موجودی انبار ندارند.'
     : activeCategory
       ? `نمایش موجودی دسته «${getProductCategoryLabel(activeCategory)}»`
-      : 'مجموع ارزش فعلی موجودی انبار (قیمت × تعداد یا جمع واحدهای در انبار)'
+      : 'مجموع ارزش فعلی موجودی انبار بر اساس قیمت فروش (قیمت فروش × تعداد یا جمع واحدهای در انبار)'
 
   return (
     <AnalyticsPanel

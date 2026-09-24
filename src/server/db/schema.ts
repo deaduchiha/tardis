@@ -42,6 +42,8 @@ export const currencies = sqliteTable('currencies', {
  * Logical products (e.g., "PS5 Slim - 2016").
  *
  * - price: Suggested sale price / base price for UI and bulk price updates.
+ *   Inventory value (ارزش فروش موجودی) uses this for simple products, and
+ *   sum of in-stock productItems.price for unit-managed products.
  * - boughtPrice: Acquisition cost for products that are not managed as physical units.
  *   Unit-managed inventory uses productItems.boughtPrice instead.
  *

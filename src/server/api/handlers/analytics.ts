@@ -339,24 +339,24 @@ const getCategoryTotals = requirePermission('api:analytics')
     }
   })
 
-/** Current inventory value per category (stock value, not sales). */
+/** Current inventory value per category (stock at sell price, not acquisition cost). */
 const getInventoryValueByCategory = requirePermission('api:analytics')
   .input(z.object({}))
   .handler(async () => {
-    // 1) Products without sub-products: value = qty * acquisition cost
+    // 1) Products without sub-products: value = qty * sell price
     const simpleRows = await db
       .select({
         category: products.category,
-        value: sql<number>`(${products.qty} * ${products.boughtPrice})`.as('value'),
+        value: sql<number>`(${products.qty} * ${products.price})`.as('value'),
       })
       .from(products)
       .where(eq(products.hasSubProducts, false))
 
-    // 2) Products with sub-products: value = sum of in_stock product_items (including units from buy invoices)
+    // 2) Products with sub-products: value = sum of in_stock unit sell prices
     const subRows = await db
       .select({
         category: products.category,
-        value: sql<number>`coalesce(sum(${productItems.boughtPrice}), 0)`.as('value'),
+        value: sql<number>`coalesce(sum(${productItems.price}), 0)`.as('value'),
       })
       .from(products)
       .innerJoin(productItems, eq(productItems.productId, products.id))

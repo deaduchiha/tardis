@@ -92,9 +92,8 @@ function ProductDetailPage() {
     ? totals?.unitCountInStock ?? 0
     : product?.qty ?? 0
 
-  const inventoryValue = product?.hasSubProducts
-    ? totals?.inventoryValue ?? 0
-    : (product ? product.qty * product.boughtPrice : 0)
+  const inventoryValue = totals?.inventoryValue
+    ?? (product ? product.qty * product.price : 0)
 
   const tablePagination: PaginationState = {
     pageIndex: unitsPage - 1,
@@ -194,7 +193,7 @@ function ProductDetailPage() {
                 <span>{unitCountInStock.toLocaleString('fa-IR')}</span>
               </div>
               <div>
-                <span className="font-semibold">ارزش خرید موجودی:</span>
+                <span className="font-semibold">ارزش فروش موجودی:</span>
                 {' '}
                 <span>
                   {formatRial(inventoryValue)}

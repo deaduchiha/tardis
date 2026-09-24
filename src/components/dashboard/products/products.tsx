@@ -151,16 +151,12 @@ function getColumns(refetch: () => void, canWrite: boolean): ColumnDef<IProduct>
     },
     {
       id: 'totalPrice',
-      header: 'ارزش خرید موجودی',
+      header: 'ارزش فروش موجودی',
       cell: ({ row }) => {
-        const hasSubProducts = (row.original as any).hasSubProducts
-        const inventoryValue = (row.original as any).inventoryValue ?? 0
-        const qty = row.original.qty ?? 0
-        const boughtPrice = row.original.boughtPrice ?? 0
-        const total = hasSubProducts ? inventoryValue : qty * boughtPrice
+        const inventoryValue = (row.original as { inventoryValue?: number }).inventoryValue ?? 0
         return (
           <div className="text-right text-xs">
-            {new Intl.NumberFormat('fa-IR').format(total)}
+            {new Intl.NumberFormat('fa-IR').format(inventoryValue)}
             {' '}
             <span className="text-[11px] text-muted-foreground">تومان</span>
           </div>

@@ -26,7 +26,7 @@ const getProducts = authMiddleware
         .select({
           productId: productItems.productId,
           unitCount: sql<number>`coalesce(sum(case when ${productItems.status} = 'in_stock' and (${productItems.invoiceItemId} is null or ${invoiceItems.kind} <> 'sell') then 1 else 0 end), 0)`.as('unitCount'),
-          inventoryValue: sql<number>`coalesce(sum(case when ${productItems.status} = 'in_stock' and (${productItems.invoiceItemId} is null or ${invoiceItems.kind} <> 'sell') then ${productItems.boughtPrice} else 0 end), 0)`.as('inventoryValue'),
+          inventoryValue: sql<number>`coalesce(sum(case when ${productItems.status} = 'in_stock' and (${productItems.invoiceItemId} is null or ${invoiceItems.kind} <> 'sell') then ${productItems.price} else 0 end), 0)`.as('inventoryValue'),
         })
         .from(productItems)
         .leftJoin(invoiceItems, eq(productItems.invoiceItemId, invoiceItems.id))
@@ -39,13 +39,13 @@ const getProducts = authMiddleware
     const data = items.map((p) => {
       const hasSub = (p as any).hasSubProducts
       const baseQty = p.qty ?? 0
-      const baseBoughtPrice = p.boughtPrice ?? 0
+      const baseSellPrice = p.price ?? 0
 
       if (!hasSub) {
         return {
           ...p,
           unitCount: baseQty,
-          inventoryValue: baseQty * baseBoughtPrice,
+          inventoryValue: baseQty * baseSellPrice,
         }
       }
 
@@ -350,7 +350,7 @@ const getProductStats = authMiddleware
       const unitAgg = await db
         .select({
           count: sql<number>`count(*)`.as('count'),
-          value: sql<number>`coalesce(sum(${productItems.boughtPrice}), 0)`.as('value'),
+          value: sql<number>`coalesce(sum(${productItems.price}), 0)`.as('value'),
         })
         .from(productItems)
         .leftJoin(invoiceItems, eq(productItems.invoiceItemId, invoiceItems.id))
@@ -367,6 +367,10 @@ const getProductStats = authMiddleware
         .get()
       unitCountInStock = Number(unitAgg?.count ?? 0)
       inventoryValue = Number(unitAgg?.value ?? 0)
+    }
+    else {
+      unitCountInStock = product.qty ?? 0
+      inventoryValue = unitCountInStock * (product.price ?? 0)
     }
 
     return {

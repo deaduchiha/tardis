@@ -1,252 +1,147 @@
 import type { ChartConfig } from '@/components/ui/chart'
-import {
-  Area,
-  AreaChart,
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  XAxis,
-  YAxis,
-} from 'recharts'
-import {
-  ChartContainer,
-  ChartTooltip,
-  ChartTooltipContent,
-} from '@/components/ui/chart'
+import type { InvoiceAnalyticsResult } from '@/lib/invoice-analytics'
+import { useId, useMemo, useState } from 'react'
+import { Area, Bar, BarChart, CartesianGrid, ComposedChart, Line, ReferenceLine, XAxis, YAxis } from 'recharts'
+import { Button } from '@/components/ui/button'
+import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart'
+import { Skeleton } from '@/components/ui/skeleton'
+import { buildTrend } from '@/lib/analytics-periods'
 import { AnalyticsEmptyState, AnalyticsPanel } from './shared'
 import { formatChartDateKey, formatRial, getInvoiceTypeLabel } from './utils'
 
-interface AnalyticsSummaryChartsProps {
+const config = {
+  revenue: { label: 'فروش و خدمات', color: 'var(--chart-1)' },
+  profit: { label: 'سود ثبت‌شده', color: 'var(--chart-2)' },
+  count: { label: 'تعداد فاکتور', color: 'var(--chart-3)' },
+  previous: { label: 'بازه قبل', color: 'var(--muted-foreground)' },
+  income: { label: 'دریافت وجه', color: 'var(--chart-2)' },
+  expense: { label: 'پرداخت وجه', color: 'var(--chart-4)' },
+  total: { label: 'مبلغ فاکتور', color: 'var(--chart-1)' },
+} satisfies ChartConfig
+
+function compact(value: number) {
+  return new Intl.NumberFormat('fa-IR', { notation: 'compact', maximumFractionDigits: 1 }).format(value)
+}
+
+export function AnalyticsSummaryCharts({ summaryLoading, byDay, byType, previousDays, from, to, previousFrom, previousTo }: {
   summaryLoading: boolean
-  byDay: { date: string, total: number, count: number, cost?: number, profit?: number }[]
-  byType: { type: string, total: number, cost?: number, profit?: number }[]
-}
-
-const CHART_HEIGHT = 'h-[300px]'
-
-const dayAmountChartConfig = {
-  total: {
-    label: 'مبلغ',
-    color: 'var(--chart-1)',
-  },
-} satisfies ChartConfig
-
-const dayCountChartConfig = {
-  count: {
-    label: 'تعداد فاکتور',
-    color: 'var(--chart-2)',
-  },
-} satisfies ChartConfig
-
-const typeChartConfig = {
-  total: {
-    label: 'مبلغ',
-    color: 'var(--chart-3)',
-  },
-  cost: {
-    label: 'هزینه',
-    color: 'var(--chart-5)',
-  },
-  profit: {
-    label: 'سود',
-    color: 'var(--chart-2)',
-  },
-  sell: { label: 'فروش', color: 'var(--chart-1)' },
-  service: { label: 'خدمات', color: 'var(--chart-2)' },
-  repair: { label: 'تعمیر', color: 'var(--chart-3)' },
-  buy: { label: 'خرید', color: 'var(--chart-4)' },
-} satisfies ChartConfig
-
-const dayCostProfitChartConfig = {
-  cost: { label: 'هزینه (مبلغ تمام‌شده)', color: 'var(--chart-5)' },
-  profit: { label: 'سود', color: 'var(--chart-2)' },
-} satisfies ChartConfig
-
-function getTypeBarColor(type: string) {
-  const key = type as keyof typeof typeChartConfig
-  if (key in typeChartConfig && key !== 'total' && key !== 'cost' && key !== 'profit')
-    return `var(--color-${key})`
-  return 'var(--color-total)'
-}
-
-export function AnalyticsSummaryCharts(props: AnalyticsSummaryChartsProps) {
-  const { summaryLoading, byDay, byType } = props
-
-  const dayChartData = byDay.map(d => ({
-    ...d,
-    label: formatChartDateKey(d.date),
-  }))
-
-  const typeChartData = byType.map(t => ({
-    ...t,
-    label: getInvoiceTypeLabel(t.type),
-  }))
-
-  const emptyDay = dayChartData.length === 0
-  const emptyType = typeChartData.length === 0
-  const hasCostProfitByDay = byDay.some(d => (d.cost ?? 0) > 0 || (d.profit ?? 0) !== 0)
-  const hasCostByType = typeChartData.some(t => (t.cost ?? 0) > 0)
-  const hasProfitByType = typeChartData.some(t => (t.profit ?? 0) !== 0)
-
+  byDay: InvoiceAnalyticsResult['byDay']
+  byType: InvoiceAnalyticsResult['byType']
+  previousDays?: InvoiceAnalyticsResult['byDay']
+  from: string
+  to: string
+  previousFrom?: string
+  previousTo?: string
+}) {
+  const [metric, setMetric] = useState<'revenue' | 'profit' | 'count'>('revenue')
+  const gradientId = `analytics-${useId().replaceAll(':', '')}`
+  const trend = useMemo(() => buildTrend(byDay, from, to), [byDay, from, to])
+  const previous = useMemo(() => previousDays ? buildTrend(previousDays, previousFrom ?? '', previousTo ?? '', trend.bucketDays).data : [], [previousDays, previousFrom, previousTo, trend.bucketDays])
+  const data = trend.data.map((row, index) => ({ ...row, label: formatChartDateKey(row.date), previous: previousDays ? previous[index]?.[metric] ?? 0 : undefined, previousDate: previous[index]?.date }))
+  const types = byType.map(row => ({ ...row, label: getInvoiceTypeLabel(row.type) }))
+  const loading = <Skeleton className="h-[280px] w-full" />
+  const empty = <AnalyticsEmptyState message="داده‌ای برای این بازه وجود ندارد." className="h-[280px]" />
+  const moneyTooltip = (
+    <ChartTooltipContent formatter={(value, name) => (
+      <div className="flex w-full justify-between gap-4" dir="rtl">
+        <span>{name}</span>
+        <strong>
+          {formatRial(Number(value))}
+          {' '}
+          تومان
+        </strong>
+      </div>
+    )}
+    />
+  )
+  const axes = (
+    <>
+      <CartesianGrid vertical={false} />
+      <XAxis dataKey="label" tickLine={false} axisLine={false} minTickGap={32} tickMargin={10} />
+      <YAxis tickFormatter={compact} tickLine={false} axisLine={false} width={65} />
+    </>
+  )
   return (
-    <div className="space-y-4">
-      <AnalyticsPanel
-        title="روند مبلغ فاکتورها در زمان"
-        description="مجموع مبلغ فاکتورها به تفکیک تاریخ"
-      >
+    <div className="grid gap-4 lg:grid-cols-2">
+      <AnalyticsPanel title="روند عملکرد" description={`${metric === 'count' ? 'تعداد فاکتور' : 'مبالغ به تومان'} · ${trend.bucketDays === 1 ? 'روزانه' : `بازه‌های ${formatRial(trend.bucketDays)} روزه`} · مقایسه بر اساس موقعیت زمانی در دو بازه`} className="lg:col-span-2">
+        <div className="mb-5 flex flex-wrap gap-2" aria-label="معیار نمودار">
+          {(['revenue', 'profit', 'count'] as const).map(key => <Button key={key} size="sm" variant={metric === key ? 'default' : 'outline'} aria-pressed={metric === key} onClick={() => setMetric(key)}>{config[key].label}</Button>)}
+        </div>
         {summaryLoading
-          ? (
-              <AnalyticsEmptyState message="در حال بارگذاری..." className={CHART_HEIGHT} />
-            )
-          : emptyDay
-            ? (
-                <AnalyticsEmptyState message="داده‌ای برای این بازه وجود ندارد." className={CHART_HEIGHT} />
-              )
+          ? loading
+          : byDay.length === 0 && !previousDays?.length
+            ? empty
             : (
-                <ChartContainer config={dayAmountChartConfig} className={`${CHART_HEIGHT} w-full`}>
-                  <AreaChart data={dayChartData} margin={{ left: 8, right: 8 }}>
-                    <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-                    <XAxis dataKey="label" tick={{ fontSize: 11 }} />
-                    <YAxis
-                      tickFormatter={v => formatRial(v as number)}
-                      tick={{ fontSize: 11 }}
-                      width={72}
+                <ChartContainer config={config} className="h-[320px] w-full" dir="ltr" aria-label={`روند ${config[metric].label}`}>
+                  <ComposedChart accessibilityLayer data={data} margin={{ top: 10, right: 12, left: 0, bottom: 8 }}>
+                    <defs>
+                      <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor={`var(--color-${metric})`} stopOpacity={0.3} />
+                        <stop offset="95%" stopColor={`var(--color-${metric})`} stopOpacity={0.02} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid vertical={false} />
+                    <XAxis dataKey="label" tickLine={false} axisLine={false} minTickGap={32} tickMargin={10} />
+                    <YAxis tickFormatter={compact} allowDecimals={metric !== 'count'} tickLine={false} axisLine={false} width={65} />
+                    <ReferenceLine y={0} />
+                    <ChartTooltip content={(
+                      <ChartTooltipContent
+                        labelFormatter={(_, payload) => (
+                          <span dir="rtl">
+                            {payload[0]?.payload.label}
+                            {payload[0]?.payload.previousDate && ` · بازه قبل: ${formatChartDateKey(payload[0].payload.previousDate)}`}
+                          </span>
+                        )}
+                        formatter={(value, name) => (
+                          <div className="flex w-full justify-between gap-4" dir="rtl">
+                            <span>{name}</span>
+                            <strong>
+                              {formatRial(Number(value))}
+                              {' '}
+                              {metric === 'count' ? 'فاکتور' : 'تومان'}
+                            </strong>
+                          </div>
+                        )}
+                      />
+                    )}
                     />
-                    <ChartTooltip
-                      content={(
-                        <ChartTooltipContent
-                          formatter={(value, name) => `${name || 'مبلغ'}: ${formatRial(Number(value))} تومان`}
-                          labelFormatter={label => `تاریخ: ${label}`}
-                        />
-                      )}
-                    />
-                    <Area
-                      type="monotone"
-                      dataKey="total"
-                      name="مبلغ"
-                      stroke="var(--color-total)"
-                      fill="var(--color-total)"
-                      fillOpacity={0.3}
-                      strokeWidth={2}
-                    />
-                  </AreaChart>
+                    {metric === 'count' ? <Bar dataKey={metric} name={config[metric].label} fill={`var(--color-${metric})`} radius={4} /> : <Area type="linear" dataKey={metric} name={config[metric].label} stroke={`var(--color-${metric})`} fill={`url(#${gradientId})`} strokeWidth={2} />}
+                    {previousDays && <Line type="linear" dataKey="previous" name="بازه قبل" stroke="var(--color-previous)" strokeDasharray="5 5" dot={false} strokeWidth={2} />}
+                    <ChartLegend content={<ChartLegendContent />} />
+                  </ComposedChart>
                 </ChartContainer>
               )}
       </AnalyticsPanel>
-
-      <AnalyticsPanel
-        title="تعداد فاکتورها در زمان"
-        description="تعداد فاکتورهای ثبت‌شده به تفکیک تاریخ"
-      >
+      <AnalyticsPanel title="دریافت و پرداخت وجه" description="بر اساس تاریخ فاکتور، نه تاریخ تراکنش بانکی · فقط فاکتورهای پرداخت‌شده">
         {summaryLoading
-          ? (
-              <AnalyticsEmptyState message="در حال بارگذاری..." className={CHART_HEIGHT} />
-            )
-          : emptyDay
-            ? (
-                <AnalyticsEmptyState message="داده‌ای برای این بازه وجود ندارد." className={CHART_HEIGHT} />
-              )
+          ? loading
+          : byDay.length === 0
+            ? empty
             : (
-                <ChartContainer config={dayCountChartConfig} className={`${CHART_HEIGHT} w-full`}>
-                  <AreaChart data={dayChartData} margin={{ left: 8, right: 8 }}>
-                    <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-                    <XAxis dataKey="label" tick={{ fontSize: 11 }} />
-                    <YAxis tick={{ fontSize: 11 }} width={36} />
-                    <ChartTooltip
-                      content={(
-                        <ChartTooltipContent
-                          formatter={(value, name) => `${name || 'تعداد فاکتور'}: ${value} فاکتور`}
-                          labelFormatter={label => `تاریخ: ${label}`}
-                        />
-                      )}
-                    />
-                    <Area
-                      type="monotone"
-                      dataKey="count"
-                      name="تعداد فاکتور"
-                      stroke="var(--color-count)"
-                      fill="var(--color-count)"
-                      fillOpacity={0.3}
-                      strokeWidth={2}
-                    />
-                  </AreaChart>
-                </ChartContainer>
-              )}
-      </AnalyticsPanel>
-
-      {hasCostProfitByDay && (
-        <AnalyticsPanel
-          title="روند هزینه و سود در زمان"
-          description="مجموع مبلغ تمام‌شده و سود تخمینی به تفکیک تاریخ (فقط فاکتورهای دارای مبلغ تمام‌شده)"
-        >
-          {summaryLoading
-            ? (
-                <AnalyticsEmptyState message="در حال بارگذاری..." className={CHART_HEIGHT} />
-              )
-            : (
-                <ChartContainer config={dayCostProfitChartConfig} className={`${CHART_HEIGHT} w-full`}>
-                  <BarChart data={dayChartData} margin={{ left: 8, right: 8 }}>
-                    <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-                    <XAxis dataKey="label" tick={{ fontSize: 11 }} />
-                    <YAxis
-                      tickFormatter={v => formatRial(v as number)}
-                      tick={{ fontSize: 11 }}
-                      width={72}
-                    />
-                    <ChartTooltip
-                      content={(
-                        <ChartTooltipContent
-                          formatter={(value, name) => `${name || 'مبلغ'}: ${formatRial(Number(value))} تومان`}
-                          labelFormatter={label => `تاریخ: ${label}`}
-                        />
-                      )}
-                    />
-                    <Bar dataKey="cost" fill="var(--color-cost)" name="هزینه (مبلغ تمام‌شده)" radius={[4, 4, 0, 0]} />
-                    <Bar dataKey="profit" fill="var(--color-profit)" name="سود" radius={[4, 4, 0, 0]} />
+                <ChartContainer config={config} className="h-[280px] w-full" dir="ltr">
+                  <BarChart accessibilityLayer data={data}>
+                    {axes}
+                    <ChartTooltip content={moneyTooltip} />
+                    <Bar dataKey="income" name="دریافت وجه" fill="var(--color-income)" radius={4} />
+                    <Bar dataKey="expense" name="پرداخت وجه" fill="var(--color-expense)" radius={4} />
+                    <ChartLegend content={<ChartLegendContent />} />
                   </BarChart>
                 </ChartContainer>
               )}
-        </AnalyticsPanel>
-      )}
-
-      <AnalyticsPanel
-        title="مبلغ فاکتورها بر اساس نوع"
-        description="مجموع مبلغ هر نوع فاکتور در بازه انتخابی (هزینه و سود در صورت ثبت مبلغ تمام‌شده)"
-      >
+      </AnalyticsPanel>
+      <AnalyticsPanel title="مبلغ فاکتورها بر اساس نوع" description="خرید و تعمیر مصرفی، درآمد فروش محسوب نمی‌شوند">
         {summaryLoading
-          ? (
-              <AnalyticsEmptyState message="در حال بارگذاری..." className={CHART_HEIGHT} />
-            )
-          : emptyType
-            ? (
-                <AnalyticsEmptyState message="داده‌ای برای این بازه وجود ندارد." className={CHART_HEIGHT} />
-              )
+          ? loading
+          : types.length === 0
+            ? empty
             : (
-                <ChartContainer config={typeChartConfig} className={`${CHART_HEIGHT} w-full`}>
-                  <BarChart data={typeChartData} margin={{ left: 8, right: 8 }}>
-                    <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-                    <XAxis dataKey="label" tick={{ fontSize: 11 }} />
-                    <YAxis tickFormatter={v => formatRial(v)} tick={{ fontSize: 11 }} width={72} />
-                    <ChartTooltip
-                      content={(
-                        <ChartTooltipContent
-                          formatter={(value, name) => `${name || 'مبلغ'}: ${formatRial(Number(value))} تومان`}
-                          labelFormatter={label => `نوع: ${label}`}
-                        />
-                      )}
-                    />
-                    <Bar dataKey="total" name="مبلغ" radius={[4, 4, 0, 0]}>
-                      {typeChartData.map(entry => (
-                        <Cell key={entry.type} fill={getTypeBarColor(entry.type)} />
-                      ))}
-                    </Bar>
-                    {hasCostByType && (
-                      <Bar dataKey="cost" fill="var(--color-cost)" name="هزینه" radius={[4, 4, 0, 0]} />
-                    )}
-                    {hasProfitByType && (
-                      <Bar dataKey="profit" fill="var(--color-profit)" name="سود" radius={[4, 4, 0, 0]} />
-                    )}
+                <ChartContainer config={config} className="h-[280px] w-full" dir="ltr">
+                  <BarChart accessibilityLayer data={types} layout="vertical" margin={{ left: 20, right: 16 }}>
+                    <CartesianGrid horizontal={false} />
+                    <XAxis type="number" tickFormatter={compact} tickLine={false} axisLine={false} />
+                    <YAxis dataKey="label" type="category" tickLine={false} axisLine={false} width={65} />
+                    <ChartTooltip content={moneyTooltip} />
+                    <Bar dataKey="total" name="مبلغ فاکتور" fill="var(--color-total)" radius={4} />
                   </BarChart>
                 </ChartContainer>
               )}

@@ -83,25 +83,25 @@ function CustomerListPanel({
     <AnalyticsPanel title={title}>
       {loading
         ? (
-            <AnalyticsEmptyState message="در حال بارگذاری..." className="h-32" />
-          )
+          <AnalyticsEmptyState message="در حال بارگذاری..." className="h-32" />
+        )
         : rows.length === 0
           ? (
-              <AnalyticsEmptyState message={emptyMessage} className="h-32" />
-            )
+            <AnalyticsEmptyState message={emptyMessage} className="h-32" />
+          )
           : (
-              <ul className="space-y-2">
-                {rows.map((row, index) => (
-                  <CustomerListRow
-                    key={row.id}
-                    row={row}
-                    index={index}
-                    rankVariant={rankVariant}
-                    amountVariant={amountVariant}
-                  />
-                ))}
-              </ul>
-            )}
+            <ul className="space-y-2">
+              {rows.map((row, index) => (
+                <CustomerListRow
+                  key={row.id}
+                  row={row}
+                  index={index}
+                  rankVariant={rankVariant}
+                  amountVariant={amountVariant}
+                />
+              ))}
+            </ul>
+          )}
     </AnalyticsPanel>
   )
 }
@@ -138,65 +138,55 @@ export function AnalyticsTopCustomersAndProducts(
         amountVariant="sky"
       />
 
-      <AnalyticsPanel title={productsTitle} className="lg:col-span-2">
+      <AnalyticsPanel title={productsTitle} description="مرتب‌شده بر اساس مبلغ ردیف‌های فروش، قبل از تخفیف فاکتور؛ موجودی فعلی مستقل از بازه است." className="lg:col-span-2">
         {productsLoading
           ? (
-              <AnalyticsEmptyState message="در حال بارگذاری..." className="h-40" />
-            )
+            <AnalyticsEmptyState message="در حال بارگذاری..." className="h-40" />
+          )
           : topProducts.length === 0
             ? (
-                <AnalyticsEmptyState message="محصول فروشی در این بازه وجود ندارد." className="h-40" />
-              )
+              <AnalyticsEmptyState message="محصول فروشی در این بازه وجود ندارد." className="h-40" />
+            )
             : (
-                <ul className="space-y-2" dir="rtl">
-                  {topProducts.map((row, index) => (
-                    <li
-                      key={row.id}
-                      className="flex items-center justify-between rounded-lg border bg-background/60 px-3 py-2.5 text-xs ring-1 ring-border/30"
-                    >
-                      <div className="flex items-center gap-2.5">
-                        <AnalyticsRankBadge rank={index + 1} variant="orange" />
-                        <div className="flex flex-col gap-0.5">
-                          <span className="font-semibold text-foreground">
-                            {row.name}
-                          </span>
-                          <span className="text-[10px] text-muted-foreground">
-                            {getProductCategoryLabel(row.category)}
-                          </span>
-                        </div>
-                      </div>
-                      <div className="flex flex-col items-end gap-1">
-                        <div className="flex flex-wrap justify-end gap-1">
-                          <AnalyticsMetricPill
-                            variant="emerald"
-                            label="فروش"
-                            value={row.soldQty}
-                          />
-                          <AnalyticsMetricPill
-                            variant="sky"
-                            label="مبلغ"
-                            value={`${formatRial(row.soldAmount)} تومان`}
-                          />
-                        </div>
-                        <span className="text-[10px] text-muted-foreground">
-                          موجودی فعلی:
-                          {' '}
-                          <span className="font-semibold">
-                            {row.currentQty}
-                          </span>
-                          {row.currentQty != null && row.currentQty <= 3 && (
-                            <AnalyticsMetricPill
-                              variant="destructive"
-                              value="موجودی کم"
-                              className="ms-2"
-                            />
-                          )}
-                        </span>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
+              <div className="overflow-x-auto">
+                <table className="w-full text-right text-sm">
+                  <caption className="sr-only">محصولات برتر بر اساس مبلغ ردیف‌های فروش قبل از تخفیف فاکتور</caption>
+                  <thead>
+                    <tr className="border-b text-xs text-muted-foreground">
+                      <th className="p-3" scope="col">رتبه</th>
+                      <th className="p-3" scope="col">محصول</th>
+                      <th className="p-3" scope="col">دسته</th>
+                      <th className="p-3" scope="col">تعداد فروش</th>
+                      <th className="p-3" scope="col">مبلغ فروش (تومان)</th>
+                      <th className="p-3" scope="col">میانگین قیمت فروش (تومان)</th>
+                      <th className="p-3" scope="col">موجودی فعلی</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {topProducts.map((row, index) => (
+                      <tr key={row.id} className="border-b last:border-0 hover:bg-muted/30">
+                        <td className="p-3  ">{formatRial(index + 1)}</td>
+                        <td className="min-w-40 p-3"><Link to={row.id > 0 ? `/dashboard/products/${row.id}` : '/dashboard/invoices'} className="font-medium text-primary hover:underline">{row.name}</Link></td>
+                        <td className="whitespace-nowrap p-3 text-muted-foreground">{getProductCategoryLabel(row.category)}</td>
+                        <td className="p-3  ">{formatRial(row.soldQty)}</td>
+                        <td className="whitespace-nowrap p-3  ">{formatRial(row.soldAmount)}</td>
+                        <td className="whitespace-nowrap p-3  ">{row.soldQty > 0 ? formatRial(Math.round(row.soldAmount / row.soldQty)) : '—'}</td>
+                        <td className="whitespace-nowrap p-3  ">
+                          {row.id < 0
+                            ? 'تعریف نشده'
+                            : (
+                              <>
+                                <span>{formatRial(row.currentQty)}</span>
+                                {row.currentQty <= 3 && <AnalyticsMetricPill variant="destructive" value={row.currentQty <= 0 ? 'ناموجود' : 'موجودی کم'} className="ms-2" />}
+                              </>
+                            )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
       </AnalyticsPanel>
     </div>
   )

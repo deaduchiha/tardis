@@ -1,5 +1,5 @@
 import type { CostableInvoiceType } from '@/lib/invoice-cost'
-import { and, desc, eq, gte, isNull, lte, ne, or, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gte, isNull, lte, ne, or, sql } from 'drizzle-orm'
 import z from 'zod'
 import { formatCustomerName } from '@/lib/customer-name'
 import { summarizeInvoices } from '@/lib/invoice-analytics'
@@ -15,6 +15,8 @@ const analyticsFilterInput = z.object({
   status: z.enum(['draft', 'paid', 'canceled']).optional(),
   customerId: z.coerce.number().int().optional(),
   bankId: z.coerce.number().int().optional(),
+}).refine(input => !input.fromDate || !input.toDate || input.fromDate <= input.toDate, {
+  message: 'Start date must precede end date',
 })
 
 function buildInvoiceConditions(input: z.infer<typeof analyticsFilterInput>) {
@@ -59,12 +61,23 @@ const getSummary = requirePermission('api:analytics')
     return {
       success: true,
       ...result,
+      attention: list
+        .filter(inv => inv.totalPrice > inv.paidAmount || (inv.costAmount == null && (inv.type === 'sell' || inv.type === 'service' || (inv.type === 'repair' && !inv.repairIsConsumable))))
+        .sort((a, b) => b.createdDate.getTime() - a.createdDate.getTime())
+        .slice(0, 8)
+        .map(inv => ({
+          id: inv.id,
+          type: inv.type,
+          outstanding: Math.max(0, inv.totalPrice - inv.paidAmount),
+          isExpense: inv.type === 'buy' || (inv.type === 'repair' && !!inv.repairIsConsumable),
+          missingCost: inv.costAmount == null && (inv.type === 'sell' || inv.type === 'service' || (inv.type === 'repair' && !inv.repairIsConsumable)),
+        })),
     }
   })
 
 const getCustomerAnalytics = requirePermission('api:analytics')
   .input(
-    analyticsFilterInput.extend({
+    analyticsFilterInput.safeExtend({
       limit: z.coerce.number().int().min(1).max(200).optional(),
       /** When true, only partners; when false, only non-partners; when undefined, all. */
       isPartner: z.boolean().optional(),
@@ -128,7 +141,7 @@ const getCustomerAnalytics = requirePermission('api:analytics')
 
 const getProductAnalytics = requirePermission('api:analytics')
   .input(
-    analyticsFilterInput.extend({
+    analyticsFilterInput.safeExtend({
       limit: z.coerce.number().int().min(1).max(200).optional(),
       productCategory: z.enum(['secondHand', 'new', 'accessory', 'other']).optional(),
     }),
@@ -233,7 +246,7 @@ const getProductAnalytics = requirePermission('api:analytics')
 
 const getBankAnalytics = requirePermission('api:analytics')
   .input(
-    analyticsFilterInput.extend({
+    analyticsFilterInput.safeExtend({
       limit: z.coerce.number().int().min(1).max(200).optional(),
     }),
   )
@@ -249,6 +262,7 @@ const getBankAnalytics = requirePermission('api:analytics')
     const totalIn = sql<number>`
       coalesce(sum(
         case
+          when ${invoices.status} != 'paid' then 0
           when ${invoices.type} in ('sell','service') then ${invoices.paidAmount}
           when ${invoices.type} = 'repair' and (${invoices.repairIsConsumable} = 0 or ${invoices.repairIsConsumable} is null) then ${invoices.paidAmount}
           when ${invoices.type} = 'repair' and ${invoices.repairIsConsumable} = 1 then -${invoices.paidAmount}
@@ -341,8 +355,8 @@ const getCategoryTotals = requirePermission('api:analytics')
 
 /** Current inventory value per category (stock at sell price, not acquisition cost). */
 const getInventoryValueByCategory = requirePermission('api:analytics')
-  .input(z.object({}))
-  .handler(async () => {
+  .input(z.object({ productCategory: z.enum(['secondHand', 'new', 'accessory', 'other']).optional() }))
+  .handler(async ({ input }) => {
     // 1) Products without sub-products: value = qty * sell price
     const simpleRows = await db
       .select({
@@ -396,10 +410,16 @@ const getInventoryValueByCategory = requirePermission('api:analytics')
     for (const row of subRows)
       add(row.category, row.value)
 
+    const lowStock = await db.select({ id: products.id, name: products.name, category: products.category, qty: products.qty })
+      .from(products)
+      .where(and(lte(products.qty, 3), input.productCategory ? eq(products.category, input.productCategory) : undefined))
+      .orderBy(asc(products.qty), asc(products.name))
+      .limit(20)
     return {
       success: true,
       byCategory,
       total,
+      lowStock,
     }
   })
 

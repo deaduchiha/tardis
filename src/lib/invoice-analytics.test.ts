@@ -23,6 +23,8 @@ describe('summarizeInvoices', () => {
     expect(summarizeInvoices([])).toEqual({
       summary: {
         totalAmount: 0,
+        totalRevenue: 0,
+        knownCostRevenue: 0,
         totalDiscount: 0,
         totalPaid: 0,
         totalOutstanding: 0,
@@ -90,6 +92,8 @@ describe('summarizeInvoices', () => {
       invoice({ type: 'repair', repairIsConsumable: true, totalPrice: 120, costAmount: 30 }),
     ])
 
+    expect(result.summary.totalRevenue).toBe(880)
+    expect(result.summary.knownCostRevenue).toBe(380)
     expect(result.summary.totalCost).toBe(150)
     expect(result.summary.totalProfit).toBe(230)
     expect(result.summary.profitInvoiceCount).toBe(3)
@@ -110,6 +114,7 @@ describe('summarizeInvoices', () => {
         count: 2,
         cost: 20,
         profit: 80,
+        revenue: 150,
         income: 130,
         expense: 0,
       },
@@ -119,13 +124,14 @@ describe('summarizeInvoices', () => {
         count: 1,
         cost: 0,
         profit: 0,
+        revenue: 0,
         income: 0,
         expense: 40,
       },
     ])
   })
 
-  it('groups valid dates by UTC day and sorts them chronologically', () => {
+  it('groups valid dates by Tehran day and sorts them chronologically', () => {
     const result = summarizeInvoices([
       invoice({ createdDate: dayTwo, totalPrice: 50, costAmount: 10 }),
       invoice({ createdDate: 'invalid', totalPrice: 999, costAmount: 1 }),
@@ -135,10 +141,10 @@ describe('summarizeInvoices', () => {
 
     expect(result.byDay.map(day => day.date)).toEqual(['2026-09-20', '2026-09-21'])
     expect(result.byDay[0]).toMatchObject({
-      total: 140,
-      count: 2,
-      cost: 30,
-      profit: 110,
+      total: 100,
+      count: 1,
+      cost: 25,
+      profit: 75,
     })
   })
 

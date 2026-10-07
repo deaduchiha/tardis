@@ -66,7 +66,7 @@ export function AnalyticsCategoryTotals({
 
   if (loading) {
     return (
-      <AnalyticsPanel title="ارزش موجودی به تفکیک دسته محصول">
+      <AnalyticsPanel title="ارزش فروش موجودی فعلی">
         <AnalyticsEmptyState message="در حال بارگذاری..." className="h-[220px]" />
       </AnalyticsPanel>
     )
@@ -76,11 +76,11 @@ export function AnalyticsCategoryTotals({
     ? 'محصولات متفرقه موجودی انبار ندارند.'
     : activeCategory
       ? `نمایش موجودی دسته «${getProductCategoryLabel(activeCategory)}»`
-      : 'مجموع ارزش فعلی موجودی انبار بر اساس قیمت فروش (قیمت فروش × تعداد یا جمع واحدهای در انبار)'
+      : 'مستقل از تاریخ، مشتری و بانک؛ ارزش فروش موجودی فعلی، نه بهای خرید (قیمت فروش × تعداد یا جمع واحدهای در انبار)'
 
   return (
     <AnalyticsPanel
-      title="ارزش موجودی به تفکیک دسته محصول"
+      title="ارزش فروش موجودی فعلی"
       description={description}
     >
       <div className="space-y-4">
@@ -126,10 +126,10 @@ export function AnalyticsCategoryTotals({
 
                 {hasAnyValue
                   ? (
-                      <ChartContainer config={categoryChartConfig} className="h-[200px] w-full">
-                        <BarChart data={chartData} margin={{ left: 8, right: 8 }}>
-                          <XAxis dataKey="name" tick={{ fontSize: 11 }} />
-                          <YAxis tickFormatter={v => formatRial(v)} tick={{ fontSize: 11 }} width={72} />
+                      <ChartContainer config={categoryChartConfig} className="h-[200px] w-full" dir="ltr">
+                        <BarChart accessibilityLayer data={chartData} margin={{ left: 8, right: 8 }}>
+                          <XAxis dataKey="name" tick={{ fontSize: 11 }} tickLine={false} axisLine={false} />
+                          <YAxis tickFormatter={v => new Intl.NumberFormat('fa-IR', { notation: 'compact', maximumFractionDigits: 1 }).format(v)} tick={{ fontSize: 11 }} tickLine={false} axisLine={false} width={72} />
                           <ChartTooltip
                             content={(
                               <ChartTooltipContent

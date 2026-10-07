@@ -1,6 +1,7 @@
+import { getDatePreset } from '@/lib/analytics-periods'
+
 export function getDefaultDateRange() {
-  // Default: no date limit (show all analytics)
-  return { from: '', to: '' }
+  return getDatePreset('month')
 }
 
 export function formatRial(v: number) {
@@ -11,11 +12,11 @@ export function formatChartDateKey(dateKey: string) {
   if (!dateKey)
     return '-'
 
-  const d = new Date(dateKey)
+  const d = new Date(`${dateKey}T12:00:00Z`)
   if (Number.isNaN(d.getTime()))
     return dateKey
 
-  return d.toLocaleDateString('fa-IR')
+  return d.toLocaleDateString('fa-IR', { timeZone: 'Asia/Tehran' })
 }
 
 export function getInvoiceTypeLabel(type: string | null | undefined) {
@@ -75,5 +76,5 @@ export function formatLastInvoiceDate(value: unknown) {
   if (!d || Number.isNaN(d.getTime()))
     return '-'
 
-  return d.toLocaleDateString('fa-IR')
+  return d.toLocaleDateString('fa-IR', { timeZone: 'Asia/Tehran' })
 }

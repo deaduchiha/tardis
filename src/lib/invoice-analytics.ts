@@ -1,6 +1,7 @@
 import type { CostableInvoiceType } from './invoice-cost'
 import type { InvoiceStatus } from '@/server/api/handlers/invoice-balance'
 import { getInvoiceBalanceEffect } from '@/server/api/handlers/invoice-balance'
+import { getTehranDayKey } from './analytics-periods'
 import { calculateInvoiceProfit } from './invoice-cost'
 
 export interface AnalyticsInvoice {
@@ -19,6 +20,7 @@ export interface AnalyticsGroup {
   count: number
   cost: number
   profit: number
+  revenue: number
   income: number
   expense: number
 }
@@ -26,6 +28,8 @@ export interface AnalyticsGroup {
 export interface InvoiceAnalyticsResult {
   summary: {
     totalAmount: number
+    totalRevenue: number
+    knownCostRevenue: number
     totalDiscount: number
     totalPaid: number
     totalOutstanding: number
@@ -43,7 +47,7 @@ export interface InvoiceAnalyticsResult {
 }
 
 function createGroup(): AnalyticsGroup {
-  return { total: 0, count: 0, cost: 0, profit: 0, income: 0, expense: 0 }
+  return { total: 0, count: 0, cost: 0, profit: 0, revenue: 0, income: 0, expense: 0 }
 }
 
 function isExpenseInvoice(invoice: AnalyticsInvoice) {
@@ -55,12 +59,14 @@ function getDayKey(value: AnalyticsInvoice['createdDate']) {
   if (value == null)
     return null
   const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? null : date.toISOString().slice(0, 10)
+  return Number.isNaN(date.getTime()) ? null : getTehranDayKey(date)
 }
 
 export function summarizeInvoices(list: AnalyticsInvoice[]): InvoiceAnalyticsResult {
   const summary = {
     totalAmount: 0,
+    totalRevenue: 0,
+    knownCostRevenue: 0,
     totalDiscount: 0,
     totalPaid: 0,
     totalOutstanding: 0,
@@ -97,6 +103,8 @@ export function summarizeInvoices(list: AnalyticsInvoice[]): InvoiceAnalyticsRes
     })
 
     summary.totalAmount += total
+    if (!isExpense)
+      summary.totalRevenue += total
     summary.totalDiscount += discount
     if (isExpense)
       summary.totalPayable += remaining
@@ -113,6 +121,7 @@ export function summarizeInvoices(list: AnalyticsInvoice[]): InvoiceAnalyticsRes
         summary.unknownCostInvoiceCount += 1
       }
       else {
+        summary.knownCostRevenue += total
         summary.totalCost += invoice.costAmount ?? 0
         summary.totalProfit += profit
         summary.profitInvoiceCount += 1
@@ -121,6 +130,7 @@ export function summarizeInvoices(list: AnalyticsInvoice[]): InvoiceAnalyticsRes
 
     const typeGroup = byType.get(invoice.type) ?? createGroup()
     typeGroup.total += total
+    typeGroup.revenue += isExpense ? 0 : total
     typeGroup.count += 1
     typeGroup.income += cashEffect > 0 ? cashEffect : 0
     typeGroup.expense += cashEffect < 0 ? -cashEffect : 0
@@ -134,6 +144,7 @@ export function summarizeInvoices(list: AnalyticsInvoice[]): InvoiceAnalyticsRes
     if (dayKey) {
       const dayGroup = byDay.get(dayKey) ?? createGroup()
       dayGroup.total += total
+      dayGroup.revenue += isExpense ? 0 : total
       dayGroup.count += 1
       dayGroup.income += cashEffect > 0 ? cashEffect : 0
       dayGroup.expense += cashEffect < 0 ? -cashEffect : 0

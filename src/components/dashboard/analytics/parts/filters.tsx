@@ -62,7 +62,6 @@ export function AnalyticsFilters(props: AnalyticsFiltersProps) {
   const [customerPopoverOpen, setCustomerPopoverOpen] = useState(false)
   const [customerSearch, setCustomerSearch] = useState('')
   const [debouncedCustomerSearch, setDebouncedCustomerSearch] = useState('')
-  const [customerFilterLabel, setCustomerFilterLabel] = useState<string | null>(null)
 
   useEffect(() => {
     const t = setTimeout(
@@ -86,16 +85,19 @@ export function AnalyticsFilters(props: AnalyticsFiltersProps) {
 
   const searchResults = (customerSearchData?.data ?? customersOptions)
 
-  const currentCustomerFromOptions = customersOptions.find(
+  const currentCustomerFromOptions = [...searchResults, ...customersOptions].find(
     c => customerFilter !== 'all' && c.id === customerFilter,
   )
-
+  const selectedCustomer = useQuery({
+    ...apiClient.customers.getCustomer.queryOptions({ input: { id: customerFilter === 'all' ? 1 : customerFilter } }),
+    enabled: customerFilter !== 'all' && !currentCustomerFromOptions,
+  })
+  const currentCustomer = currentCustomerFromOptions ?? selectedCustomer.data?.customer
   const customerLabel = customerFilter === 'all'
     ? 'همه مشتریان'
-    : customerFilterLabel
-      ?? (currentCustomerFromOptions
-        ? `${formatCustomerName(currentCustomerFromOptions)}${currentCustomerFromOptions.phone ? ` - ${currentCustomerFromOptions.phone}` : ''}`
-        : 'در حال بارگذاری...')
+    : currentCustomer
+      ? `${formatCustomerName(currentCustomer)}${currentCustomer.phone ? ` - ${currentCustomer.phone}` : ''}`
+      : `مشتری ${customerFilter}`
 
   const formatFilterDate = (date: string) =>
     date ? parseLocalDate(date).toLocaleDateString('fa-IR') : null
@@ -258,7 +260,6 @@ export function AnalyticsFilters(props: AnalyticsFiltersProps) {
                   className="flex w-full cursor-pointer items-center rounded-sm px-2 py-2 text-right hover:bg-muted"
                   onClick={() => {
                     onCustomerFilterChange('all')
-                    setCustomerFilterLabel(null)
                     setCustomerPopoverOpen(false)
                   }}
                 >
@@ -281,9 +282,6 @@ export function AnalyticsFilters(props: AnalyticsFiltersProps) {
                     className="flex w-full cursor-pointer items-center rounded-sm px-2 py-2 text-right hover:bg-muted"
                     onClick={() => {
                       onCustomerFilterChange(c.id)
-                      setCustomerFilterLabel(
-                        `${formatCustomerName(c)}${c.phone ? ` - ${c.phone}` : ''}`,
-                      )
                       setCustomerPopoverOpen(false)
                     }}
                   >
@@ -322,7 +320,7 @@ export function AnalyticsFilters(props: AnalyticsFiltersProps) {
           </Select>
         </div>
         <div className="flex flex-col gap-1 text-xs">
-          <span>دسته‌بندی محصول</span>
+          <span>دسته محصول (فقط محصولات و موجودی)</span>
           <Select
             value={productCategoryFilter}
             onValueChange={v => onProductCategoryFilterChange(v as ProductCategoryFilter)}

@@ -245,6 +245,21 @@ export const repairRequestToolItems = sqliteTable('repair_request_tool_items', {
   totalPrice: integer().notNull().default(0),
 })
 
+/**
+ * ثبت چک‌ها — مستقل از فاکتور / بانک / مشتری.
+ * status: pending | cleared | bounced — پس از ثبت از لیست مدیریت می‌شود
+ */
+export const checks = sqliteTable('checks', {
+  id: integer().primaryKey({ autoIncrement: true }),
+  checkDate: integer({ mode: 'timestamp' }).notNull(),
+  amount: integer().notNull(),
+  status: text().notNull().default('pending'),
+  notes: text(),
+  createdByUserId: integer().notNull().references(() => users.id),
+  createdAt: integer({ mode: 'timestamp' }).notNull().$default(() => new Date()),
+  updatedAt: integer({ mode: 'timestamp' }).notNull().$onUpdate(() => new Date()),
+})
+
 // Relations definitions
 export const usersRelations = relations(users, () => ({}))
 
@@ -381,6 +396,13 @@ export const repairRequestToolItemsRelations = relations(repairRequestToolItems,
   }),
 }))
 
+export const checksRelations = relations(checks, ({ one }) => ({
+  createdBy: one(users, {
+    fields: [checks.createdByUserId],
+    references: [users.id],
+  }),
+}))
+
 export type User = typeof users.$inferSelect
 export type Customer = typeof customers.$inferSelect
 export type Currency = typeof currencies.$inferSelect
@@ -396,3 +418,4 @@ export type RepairRequestToolItem = typeof repairRequestToolItems.$inferSelect
 export type Bank = typeof banks.$inferSelect
 export type Invoice = typeof invoices.$inferSelect
 export type InvoiceItem = typeof invoiceItems.$inferSelect
+export type Check = typeof checks.$inferSelect

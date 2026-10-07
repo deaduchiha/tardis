@@ -23,6 +23,8 @@ export const PERMISSIONS = {
   'page:technician-monitor': ['sudo', 'admin'],
   'page:analytics': ['sudo', 'admin'],
   'page:banks': ['sudo', 'admin'],
+  /** ثبت و مدیریت چک‌ها — ادمین و حسابدار */
+  'page:checks': ['sudo', 'admin', 'accountant'],
   'page:settings': ['sudo', 'admin', 'accountant'],
   /** عیب‌یابی چاپ و لاگ‌های محلی — فقط sudo */
   'page:diagnostics': ['sudo'],
@@ -58,6 +60,7 @@ export const PATH_PERMISSIONS: ReadonlyArray<{
   { path: '/dashboard/technicians', permission: 'page:technician-monitor' },
   { path: '/dashboard/workshop-usages', permission: 'page:workshop-usages' },
   { path: '/dashboard/banks', permission: 'page:banks' },
+  { path: '/dashboard/checks', permission: 'page:checks' },
   { path: '/dashboard/settings', permission: 'page:settings' },
   { path: '/dashboard/customers', permission: 'page:customers' },
   { path: '/dashboard/invoices', permission: 'page:invoices' },

@@ -7,6 +7,7 @@ interface AnalyticsPanelProps {
   description?: string
   className?: string
   children: ReactNode
+  action?: ReactNode
 }
 
 export function AnalyticsPanel({
@@ -14,16 +15,18 @@ export function AnalyticsPanel({
   description,
   className,
   children,
+  action,
 }: AnalyticsPanelProps) {
   return (
-    <Card className={cn('shadow-sm ring-1 ring-border/50', className)}>
-      <CardHeader>
-        <CardTitle className="text-base">{title}</CardTitle>
-        {description && (
-          <p className="text-xs text-muted-foreground">{description}</p>
-        )}
+    <Card className={cn('min-w-0 gap-4 py-5', className)}>
+      <CardHeader className="flex flex-row items-start justify-between gap-4 px-5">
+        <div className="min-w-0 space-y-1.5">
+          <CardTitle className="text-sm font-semibold"><h2>{title}</h2></CardTitle>
+          {description && <p className="text-xs leading-relaxed text-muted-foreground">{description}</p>}
+        </div>
+        {action && <div className="shrink-0">{action}</div>}
       </CardHeader>
-      <CardContent>{children}</CardContent>
+      <CardContent className="px-5">{children}</CardContent>
     </Card>
   )
 }

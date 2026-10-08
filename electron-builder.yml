@@ -57,4 +57,5 @@ publish:
   provider: github
   owner: deaduchiha
   repo: tardis
+  private: true
   releaseType: release

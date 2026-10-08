@@ -18,6 +18,14 @@ contextBridge.exposeInMainWorld('electronAPI', {
   pickLogo: () => ipcRenderer.invoke('app-config:pick-logo'),
   clearLogo: () => ipcRenderer.invoke('app-config:clear-logo'),
   getUpdateStatus: () => ipcRenderer.invoke('app-update:get-status') as Promise<AppUpdateStatus>,
+  getUpdateAuthState: () => ipcRenderer.invoke('app-update:get-auth-state') as Promise<{
+    configured: boolean
+    source: 'env' | 'file' | 'none'
+  }>,
+  setGithubUpdateToken: (token: string | null) => ipcRenderer.invoke('app-update:set-github-token', token) as Promise<{
+    configured: boolean
+    source: 'env' | 'file' | 'none'
+  }>,
   checkForUpdates: () => ipcRenderer.invoke('app-update:check') as Promise<AppUpdateStatus>,
   installUpdate: () => ipcRenderer.invoke('app-update:install') as Promise<{ ok: boolean, error?: string }>,
   onUpdateStatus: (callback: (status: AppUpdateStatus) => void) => {

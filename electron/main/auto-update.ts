@@ -1,8 +1,18 @@
 import type { BrowserWindow, MessageBoxOptions } from 'electron'
 import type { AppUpdateStatus } from '../shared/update-types'
 import { app, dialog, ipcMain } from 'electron'
-import { autoUpdater } from 'electron-updater'
+import electronUpdater from 'electron-updater'
 import { logError, logInfo } from '@/server/utils/logger'
+import {
+  getGithubUpdateAuthState,
+  resolveGithubUpdateToken,
+  saveGithubUpdateToken,
+} from './update-auth'
+
+const { autoUpdater } = electronUpdater
+
+const GITHUB_OWNER = 'deaduchiha'
+const GITHUB_REPO = 'tardis'
 
 export type { AppUpdateStatus }
 
@@ -67,6 +77,25 @@ async function checkForUpdates(manual: boolean) {
     return next
   }
 
+  if (!configurePrivateGithubFeed()) {
+    const next: AppUpdateStatus = {
+      status: 'error',
+      message: 'برای مخزن خصوصی GitHub باید توکن به‌روزرسانی تنظیم شود (متغیر محیطی TARDIS_GH_UPDATE_TOKEN یا تنظیمات sudo).',
+    }
+    emitStatus(next)
+    if (manual) {
+      await showUpdateDialog({
+        type: 'warning',
+        title: 'توکن به‌روزرسانی',
+        message: 'برنامه نمی‌تواند نسخه جدید را از GitHub خصوصی بخواند.',
+        detail: 'یک Personal Access Token با دسترسی فقط خواندن Releases بسازید و در تنظیمات sudo ذخیره کنید، یا روی PC متغیر TARDIS_GH_UPDATE_TOKEN را تنظیم کنید.',
+        buttons: ['باشه'],
+        noLink: true,
+      })
+    }
+    return next
+  }
+
   emitStatus({ status: 'checking' })
   try {
     const result = await autoUpdater.checkForUpdates()
@@ -99,12 +128,35 @@ async function checkForUpdates(manual: boolean) {
   }
 }
 
+function configurePrivateGithubFeed() {
+  const token = resolveGithubUpdateToken()
+  if (!token) {
+    logInfo('Auto-update: no GitHub token (private repo)', getGithubUpdateAuthState())
+    return false
+  }
+
+  autoUpdater.setFeedURL({
+    provider: 'github',
+    owner: GITHUB_OWNER,
+    repo: GITHUB_REPO,
+    private: true,
+    token,
+  })
+  return true
+}
+
 function registerIpc() {
   if (ipcRegistered)
     return
   ipcRegistered = true
 
   ipcMain.handle('app-update:get-status', () => currentStatus)
+  ipcMain.handle('app-update:get-auth-state', () => getGithubUpdateAuthState())
+  ipcMain.handle('app-update:set-github-token', (_event, token: string | null) => {
+    const state = saveGithubUpdateToken(token)
+    configurePrivateGithubFeed()
+    return state
+  })
   ipcMain.handle('app-update:check', () => checkForUpdates(true))
   ipcMain.handle('app-update:install', () => {
     if (currentStatus.status !== 'downloaded')
@@ -131,6 +183,15 @@ export function setupAutoUpdater(getWindow: () => BrowserWindow | null) {
   autoUpdater.autoDownload = true
   autoUpdater.autoInstallOnAppQuit = true
   autoUpdater.allowPrerelease = false
+
+  const auth = getGithubUpdateAuthState()
+  if (!auth.configured) {
+    emitStatus({
+      status: 'disabled',
+      reason: 'مخزن GitHub خصوصی است — توکن به‌روزرسانی تنظیم نشده است.',
+    })
+    logInfo('Auto-updater waiting for GitHub token', auth)
+  }
 
   autoUpdater.on('checking-for-update', () => {
     emitStatus({ status: 'checking' })
@@ -171,6 +232,7 @@ export function setupAutoUpdater(getWindow: () => BrowserWindow | null) {
 
   // Delay so the window is up before network/update UI work starts
   setTimeout(() => {
-    void checkForUpdates(false)
+    if (resolveGithubUpdateToken())
+      void checkForUpdates(false)
   }, 8_000)
 }

@@ -1,4 +1,4 @@
-import type { AppUpdateStatus } from '@/server/api/client'
+import type { AppUpdateStatus, UpdateAuthState } from '@/server/api/client'
 import { RiFileCopyLine, RiRefreshLine } from '@remixicon/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
@@ -51,6 +51,9 @@ function SystemSettings() {
   const [testing, setTesting] = useState(false)
   const [updateStatus, setUpdateStatus] = useState<AppUpdateStatus>({ status: 'idle' })
   const [checkingUpdate, setCheckingUpdate] = useState(false)
+  const [updateAuth, setUpdateAuth] = useState<UpdateAuthState>({ configured: false, source: 'none' })
+  const [githubTokenInput, setGithubTokenInput] = useState('')
+  const [savingUpdateToken, setSavingUpdateToken] = useState(false)
 
   const { data: appVersion } = useQuery({
     queryKey: ['app-version'],
@@ -68,6 +71,12 @@ function SystemSettings() {
       return
     void window.electronAPI.getUpdateStatus().then(setUpdateStatus)
     return window.electronAPI.onUpdateStatus?.(setUpdateStatus)
+  }, [])
+
+  useEffect(() => {
+    if (!window.electronAPI?.getUpdateAuthState)
+      return
+    void window.electronAPI.getUpdateAuthState().then(setUpdateAuth)
   }, [])
 
   useEffect(() => {
@@ -212,6 +221,32 @@ function SystemSettings() {
       toast.error(result.error ?? 'نصب به‌روزرسانی ناموفق بود')
   }
 
+  const updateAuthLabel = updateAuth.configured
+    ? updateAuth.source === 'env'
+      ? 'توکن از متغیر محیطی (TARDIS_GH_UPDATE_TOKEN یا GH_TOKEN) خوانده می‌شود.'
+      : 'توکن GitHub در این سیستم ذخیره شده است.'
+    : 'برای مخزن خصوصی، یک PAT با دسترسی فقط خواندن Releases لازم است.'
+
+  const handleSaveUpdateToken = async () => {
+    if (!window.electronAPI?.setGithubUpdateToken)
+      return
+    setSavingUpdateToken(true)
+    try {
+      const state = await window.electronAPI.setGithubUpdateToken(
+        githubTokenInput.trim() || null,
+      )
+      setUpdateAuth(state)
+      setGithubTokenInput('')
+      toast.success(state.configured ? 'توکن به‌روزرسانی ذخیره شد' : 'توکن حذف شد')
+    }
+    catch {
+      toast.error('ذخیره توکن ناموفق بود')
+    }
+    finally {
+      setSavingUpdateToken(false)
+    }
+  }
+
   return (
     <Card className="w-full text-right">
       <CardHeader>
@@ -299,7 +334,44 @@ function SystemSettings() {
               <div>
                 <h3 className="text-sm font-medium">به‌روزرسانی برنامه</h3>
                 <p className="mt-0.5 text-[11px] text-muted-foreground">
-                  نسخه نصب‌شده از GitHub Releases بررسی و در صورت وجود نسخه جدید دانلود می‌شود.
+                  نسخه نصب‌شده از GitHub Releases (مخزن خصوصی) بررسی و در صورت وجود نسخه جدید دانلود می‌شود.
+                </p>
+              </div>
+              <div className="space-y-1.5 rounded-lg border border-border/60 bg-muted/20 p-3">
+                <p className="text-[11px] font-medium">احراز هویت GitHub</p>
+                <p className="text-[11px] text-muted-foreground">{updateAuthLabel}</p>
+                {updateAuth.source !== 'env' && (
+                  <div className="flex flex-col gap-2 sm:flex-row">
+                    <Input
+                      type="password"
+                      className="font-mono text-left"
+                      dir="ltr"
+                      autoComplete="off"
+                      placeholder="ghp_… یا github_pat_…"
+                      value={githubTokenInput}
+                      onChange={e => setGithubTokenInput(e.target.value)}
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={savingUpdateToken}
+                      onClick={handleSaveUpdateToken}
+                    >
+                      {githubTokenInput.trim() ? 'ذخیره توکن' : 'حذف توکن ذخیره‌شده'}
+                    </Button>
+                  </div>
+                )}
+                <p className="text-[10px] text-muted-foreground">
+                  توکن فقط روی همین PC در
+                  {' '}
+                  <span className="font-mono" dir="ltr">tardis-update-auth.json</span>
+                  {' '}
+                  نگه‌داری می‌شود. برای استقرار گروهی می‌توانید متغیر
+                  {' '}
+                  <span className="font-mono" dir="ltr">TARDIS_GH_UPDATE_TOKEN</span>
+                  {' '}
+                  را در Windows تنظیم کنید.
                 </p>
               </div>
               <p className="text-[11px]">

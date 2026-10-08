@@ -41,6 +41,10 @@ export type AppUpdateStatus
     | { status: 'downloaded', version: string }
     | { status: 'error', message: string }
 
+export type UpdateAuthState
+  = | { configured: true, source: 'env' | 'file' }
+    | { configured: false, source: 'none' }
+
 declare global {
   interface Window {
     electronAPI?: {
@@ -93,6 +97,8 @@ declare global {
         logoFileName?: string
       }>
       getUpdateStatus: () => Promise<AppUpdateStatus>
+      getUpdateAuthState: () => Promise<UpdateAuthState>
+      setGithubUpdateToken: (token: string | null) => Promise<UpdateAuthState>
       checkForUpdates: () => Promise<AppUpdateStatus>
       installUpdate: () => Promise<{ ok: boolean, error?: string }>
       onUpdateStatus: (callback: (status: AppUpdateStatus) => void) => () => void

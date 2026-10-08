@@ -1,3 +1,4 @@
+import type { AppUpdateStatus } from '../shared/update-types'
 import { contextBridge, ipcRenderer } from 'electron'
 
 contextBridge.exposeInMainWorld('electronAPI', {
@@ -16,6 +17,18 @@ contextBridge.exposeInMainWorld('electronAPI', {
   getBranding: () => ipcRenderer.invoke('app-config:get-branding'),
   pickLogo: () => ipcRenderer.invoke('app-config:pick-logo'),
   clearLogo: () => ipcRenderer.invoke('app-config:clear-logo'),
+  getUpdateStatus: () => ipcRenderer.invoke('app-update:get-status') as Promise<AppUpdateStatus>,
+  checkForUpdates: () => ipcRenderer.invoke('app-update:check') as Promise<AppUpdateStatus>,
+  installUpdate: () => ipcRenderer.invoke('app-update:install') as Promise<{ ok: boolean, error?: string }>,
+  onUpdateStatus: (callback: (status: AppUpdateStatus) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, status: AppUpdateStatus) => {
+      callback(status)
+    }
+    ipcRenderer.on('app-update:status', listener)
+    return () => {
+      ipcRenderer.removeListener('app-update:status', listener)
+    }
+  },
 })
 
 window.addEventListener('message', (event) => {

@@ -1,9 +1,13 @@
+import type { AppUpdateStatus } from '@/server/api/client'
 import { useQuery } from '@tanstack/react-query'
+import { useEffect, useState } from 'react'
 import { isVersionOlder, readHealthVersions } from '@/lib/app-version'
 import { cn } from '@/lib/utils'
 
 /** Persistent banner when the host API is unreachable, or a newer host build is available. */
 export function ConnectionBanner() {
+  const [updateStatus, setUpdateStatus] = useState<AppUpdateStatus | null>(null)
+
   const { data: health } = useQuery({
     queryKey: ['host-health'],
     queryFn: async () => {
@@ -26,6 +30,67 @@ export function ConnectionBanner() {
     staleTime: Infinity,
     retry: false,
   })
+
+  useEffect(() => {
+    if (!window.electronAPI?.getUpdateStatus)
+      return
+    void window.electronAPI.getUpdateStatus().then(setUpdateStatus)
+    return window.electronAPI.onUpdateStatus?.(setUpdateStatus)
+  }, [])
+
+  if (updateStatus?.status === 'downloaded') {
+    return (
+      <div
+        className={cn(
+          'border-b border-emerald-500/40 bg-emerald-500/10 px-4 py-2 text-center text-xs text-emerald-900 dark:text-emerald-200',
+        )}
+        role="status"
+      >
+        نسخه
+        {' '}
+        <span className="font-mono" dir="ltr">{updateStatus.version}</span>
+        {' '}
+        دانلود شد و آماده نصب است.
+        {' '}
+        <button
+          type="button"
+          className="underline underline-offset-2"
+          onClick={() => {
+            void window.electronAPI?.installUpdate()
+          }}
+        >
+          ری‌استارت و نصب
+        </button>
+      </div>
+    )
+  }
+
+  if (updateStatus?.status === 'downloading') {
+    return (
+      <div
+        className={cn(
+          'border-b border-amber-500/40 bg-amber-500/10 px-4 py-2 text-center text-xs text-amber-900 dark:text-amber-200',
+        )}
+        role="status"
+      >
+        در حال دانلود به‌روزرسانی
+        {updateStatus.version
+          ? (
+              <>
+                {' '}
+                <span className="font-mono" dir="ltr">{updateStatus.version}</span>
+              </>
+            )
+          : null}
+        …
+        {' '}
+        <span className="font-mono" dir="ltr">
+          {updateStatus.percent}
+          %
+        </span>
+      </div>
+    )
+  }
 
   if (health && !health.ok) {
     return (

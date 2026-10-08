@@ -1,3 +1,4 @@
+import type { AppUpdateStatus } from '@/server/api/client'
 import { RiFileCopyLine, RiRefreshLine } from '@remixicon/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
@@ -48,6 +49,26 @@ function SystemSettings() {
   const [hostPort, setHostPort] = useState('4317')
   const [displayName, setDisplayName] = useState('')
   const [testing, setTesting] = useState(false)
+  const [updateStatus, setUpdateStatus] = useState<AppUpdateStatus>({ status: 'idle' })
+  const [checkingUpdate, setCheckingUpdate] = useState(false)
+
+  const { data: appVersion } = useQuery({
+    queryKey: ['app-version'],
+    queryFn: async () => {
+      if (!window.electronAPI?.getAppVersion)
+        return null
+      return window.electronAPI.getAppVersion()
+    },
+    staleTime: Infinity,
+    retry: false,
+  })
+
+  useEffect(() => {
+    if (!window.electronAPI?.getUpdateStatus)
+      return
+    void window.electronAPI.getUpdateStatus().then(setUpdateStatus)
+    return window.electronAPI.onUpdateStatus?.(setUpdateStatus)
+  }, [])
 
   useEffect(() => {
     if (config?.displayName)
@@ -141,6 +162,56 @@ function SystemSettings() {
     toast.success('لوگو به حالت پیش‌فرض برگشت')
   }
 
+  const updateStatusLabel = (() => {
+    switch (updateStatus.status) {
+      case 'checking':
+        return 'در حال بررسی…'
+      case 'available':
+        return `نسخه ${updateStatus.version} در دسترس است و در حال دانلود است.`
+      case 'downloading':
+        return `در حال دانلود${updateStatus.version ? ` نسخه ${updateStatus.version}` : ''}… ${updateStatus.percent}%`
+      case 'downloaded':
+        return `نسخه ${updateStatus.version} آماده نصب است.`
+      case 'not-available':
+        return 'برنامه به‌روز است.'
+      case 'disabled':
+        return updateStatus.reason
+      case 'error':
+        return updateStatus.message
+      default:
+        return 'برای بررسی نسخه جدید از دکمه زیر استفاده کنید.'
+    }
+  })()
+
+  const handleCheckUpdate = async () => {
+    if (!window.electronAPI?.checkForUpdates)
+      return
+    setCheckingUpdate(true)
+    try {
+      const status = await window.electronAPI.checkForUpdates()
+      setUpdateStatus(status)
+      if (status.status === 'not-available')
+        toast.success('برنامه به‌روز است')
+      else if (status.status === 'available' || status.status === 'downloading')
+        toast.message(`نسخه ${'version' in status && status.version ? status.version : ''} در حال دریافت است`)
+      else if (status.status === 'downloaded')
+        toast.success(`نسخه ${status.version} آماده نصب است`)
+      else if (status.status === 'disabled')
+        toast.message(status.reason)
+      else if (status.status === 'error')
+        toast.error(status.message)
+    }
+    finally {
+      setCheckingUpdate(false)
+    }
+  }
+
+  const handleInstallUpdate = async () => {
+    const result = await window.electronAPI?.installUpdate()
+    if (result && !result.ok)
+      toast.error(result.error ?? 'نصب به‌روزرسانی ناموفق بود')
+  }
+
   return (
     <Card className="w-full text-right">
       <CardHeader>
@@ -219,6 +290,46 @@ function SystemSettings() {
               </p>
             </div>
           </section>
+        )}
+
+        {canMode && (
+          <>
+            <Separator />
+            <section className="space-y-3">
+              <div>
+                <h3 className="text-sm font-medium">به‌روزرسانی برنامه</h3>
+                <p className="mt-0.5 text-[11px] text-muted-foreground">
+                  نسخه نصب‌شده از GitHub Releases بررسی و در صورت وجود نسخه جدید دانلود می‌شود.
+                </p>
+              </div>
+              <p className="text-[11px]">
+                <span className="text-muted-foreground">نسخه فعلی: </span>
+                <span className="font-mono" dir="ltr">{appVersion ?? '—'}</span>
+              </p>
+              <p className="text-[11px] text-muted-foreground">{updateStatusLabel}</p>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={checkingUpdate || updateStatus.status === 'checking' || updateStatus.status === 'downloading'}
+                  onClick={handleCheckUpdate}
+                >
+                  <RiRefreshLine className="size-4" />
+                  <span className="mr-1">بررسی به‌روزرسانی</span>
+                </Button>
+                {updateStatus.status === 'downloaded' && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={handleInstallUpdate}
+                  >
+                    ری‌استارت و نصب
+                  </Button>
+                )}
+              </div>
+            </section>
+          </>
         )}
 
         {canMode && canConnection && <Separator />}

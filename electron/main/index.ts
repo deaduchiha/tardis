@@ -26,6 +26,7 @@ import {
   windowsFirewallAllowCommand,
   writeAppConfig,
 } from './app-config'
+import { setupAutoUpdater } from './auto-update'
 
 const execFileAsync = promisify(execFile)
 
@@ -289,6 +290,7 @@ app.whenReady().then(async () => {
 
   createWindow()
   applyAppIcon()
+  setupAutoUpdater(() => mainWindow)
 
   ipcMain.on('start-orpc-server', async (event) => {
     const [serverPort] = event.ports

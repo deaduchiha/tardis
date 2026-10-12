@@ -10,7 +10,7 @@ export const PERMISSIONS = {
   'page:products:write': ['sudo', 'admin', 'accountant'],
   'page:parts': ['sudo', 'admin', 'accountant', 'technician'],
   /** تعریف، ویرایش و حذف قطعه — تکنسین فقط مشاهده می‌کند */
-  'page:parts:write': ['sudo', 'admin', 'accountant'],
+  'page:parts:write': ['sudo', 'admin', 'accountant', 'technician'],
   'page:repair-requests': ['sudo', 'admin', 'accountant', 'technician'],
   /** ثبت درخواست تعمیر — فقط تکنسین */
   'page:repair-requests:create': ['technician'],

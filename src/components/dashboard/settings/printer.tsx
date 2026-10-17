@@ -1,7 +1,7 @@
 import type { ReceiptCopy } from '@/lib/receipt-copy'
 import { RiFileCopyLine, RiPrinterLine, RiRefreshLine } from '@remixicon/react'
-import { useMutation, useQuery } from '@tanstack/react-query'
-import { useEffect, useMemo, useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -15,64 +15,47 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
-import { useBranding } from '@/hooks/use-branding'
 import { usePermission } from '@/hooks/use-permission'
 import { usePrinters } from '@/hooks/use-printers'
 import {
-  getDefaultPrinterName,
-  setDefaultPrinterName,
-} from '@/lib/printer-settings'
-import {
-  clearReceiptCopyDefaults,
-  getReceiptCopyDefaults,
-  saveReceiptCopyDefaults,
+  clearLegacyPrintSettings,
+  mergeReceiptCopy,
+  readLegacyPrintSettings,
+  toStoredReceiptCopy,
 } from '@/lib/receipt-copy'
 import { buildSampleReceiptProps } from '@/lib/sample-receipt'
-import { localApi, localApiClient } from '@/server/api/client'
+import { api, apiClient } from '@/server/api/client'
 import { InvoiceReceiptBody } from '@/server/api/handlers/invoice-templates/invoice-print'
 
-const SYSTEM_DEFAULT_VALUE = '__system__'
+const NONE_VALUE = '__none__'
 const RECEIPT_WIDTH_PX = 576
 const PREVIEW_SCALE = 0.48
 
 function PrintDiagnosticsPanel({
   selectedPrinter,
-  storeName,
 }: {
   selectedPrinter: string
-  storeName: string
 }) {
-  const savedName = selectedPrinter === SYSTEM_DEFAULT_VALUE ? null : selectedPrinter
+  const selectedName = selectedPrinter === NONE_VALUE ? null : selectedPrinter
 
   const diagnosticsQuery = useQuery({
-    ...localApiClient.printers.getDiagnostics.queryOptions({
-      input: { savedPrinterName: savedName },
-    }),
+    ...apiClient.printers.getDiagnostics.queryOptions(),
     staleTime: 15_000,
   })
 
   const logsQuery = useQuery({
-    ...localApiClient.printers.getLocalLogs.queryOptions({
+    ...apiClient.printers.getLocalLogs.queryOptions({
       input: { maxLines: 200 },
     }),
     staleTime: 5_000,
   })
 
   const testPrintMutation = useMutation({
-    mutationFn: async () => {
-      const printerName = savedName
-        ?? diagnosticsQuery.data?.resolvedPrinterName
-        ?? diagnosticsQuery.data?.printers[0]?.name
-      if (!printerName) {
-        throw new Error('چاپگری برای تست انتخاب نشده است. ابتدا چاپگر را انتخاب و ذخیره کنید.')
-      }
-      return localApi.printers.testPrint({
-        printerName,
-        storeName,
-      })
-    },
-    onSuccess: () => {
-      toast.success('چاپ آزمایشی ارسال شد')
+    mutationFn: async () => api.printers.testPrint(
+      selectedName ? { printerName: selectedName } : undefined,
+    ),
+    onSuccess: (result) => {
+      toast.success(`چاپ آزمایشی روی «${result?.printerName}» در سیستم میزبان ارسال شد`)
       void logsQuery.refetch()
     },
     onError: (err: Error) => {
@@ -107,7 +90,7 @@ function PrintDiagnosticsPanel({
         <div>
           <p className="text-sm font-medium">عیب‌یابی چاپ (sudo)</p>
           <p className="mt-0.5 text-[11px] text-muted-foreground">
-            وضعیت چاپگر محلی، بک‌اند حرارتی و آخرین خطوط
+            وضعیت چاپگرهای سیستم میزبان، بک‌اند حرارتی و آخرین خطوط
             {' '}
             <span className="font-mono text-[10px]">app.log</span>
           </p>
@@ -170,7 +153,7 @@ function PrintDiagnosticsPanel({
                   </p>
                   <p className="sm:col-span-2">
                     <span className="text-muted-foreground">چاپگر ذخیره‌شده: </span>
-                    {diag.savedPrinterName ?? '— (پیش‌فرض سیستم)'}
+                    {diag.savedPrinterName ?? '— (انتخاب نشده)'}
                   </p>
                   <p className="sm:col-span-2">
                     <span className="text-muted-foreground">تطبیق نام: </span>
@@ -195,7 +178,11 @@ function PrintDiagnosticsPanel({
                         )}
                   </p>
                   <p className="sm:col-span-2">
-                    <span className="text-muted-foreground">چاپگرهای سیستم: </span>
+                    <span className="text-muted-foreground">کارهای در صف چاپ: </span>
+                    <span className="font-mono tabular-nums">{diag.queuedJobs}</span>
+                  </p>
+                  <p className="sm:col-span-2">
+                    <span className="text-muted-foreground">چاپگرهای میزبان: </span>
                     {diag.printers.length === 0
                       ? 'هیچ'
                       : diag.printers.map(p => p.displayName || p.name).join(' · ')}
@@ -241,38 +228,89 @@ function PrintDiagnosticsPanel({
 
 function PrinterSettings() {
   const canDiagnostics = usePermission('page:diagnostics')
-  const { displayName } = useBranding()
+  const canEdit = usePermission('api:print:settings')
+  const queryClient = useQueryClient()
   const { printers, isLoading, isError, refetch } = usePrinters()
-  const [selected, setSelected] = useState<string>(
-    () => getDefaultPrinterName() ?? SYSTEM_DEFAULT_VALUE,
-  )
-  const [copy, setCopy] = useState<ReceiptCopy>(() => getReceiptCopyDefaults(displayName))
+  const settingsQuery = useQuery(apiClient.printers.getSettings.queryOptions())
+  const settings = settingsQuery.data
+  const brandingName = settings?.brandingName ?? ''
+
+  const [selected, setSelected] = useState<string>(NONE_VALUE)
+  const [copy, setCopy] = useState(() => mergeReceiptCopy(null, ''))
 
   useEffect(() => {
-    setCopy(getReceiptCopyDefaults(displayName))
-  }, [displayName])
+    if (!settings)
+      return
+    setSelected(settings.printerName ?? NONE_VALUE)
+    setCopy(settings.copy)
+  }, [settings])
+
+  const saveMutation = useMutation({
+    mutationFn: (input: Parameters<typeof api.printers.saveSettings>[0]) => api.printers.saveSettings(input),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: apiClient.printers.key() })
+    },
+    onError: (err: Error) => {
+      toast.error(err.message || 'ذخیره تنظیمات چاپ ناموفق بود')
+    },
+  })
+
+  // One-time move of old per-PC settings (localStorage) into the shared host settings
+  const migratedRef = useRef(false)
+  useEffect(() => {
+    if (migratedRef.current || !settings || isLoading)
+      return
+    migratedRef.current = true
+    const legacy = readLegacyPrintSettings()
+    if (!legacy)
+      return
+    if (settings.saved || !canEdit) {
+      clearLegacyPrintSettings()
+      return
+    }
+    // A client's own printer name means nothing on the host; keep it only if the host has it
+    const printerName = legacy.printerName && printers.some(p => p.name === legacy.printerName)
+      ? legacy.printerName
+      : null
+    saveMutation.mutate(
+      { printerName, copy: legacy.copy ?? {} },
+      {
+        onSuccess: () => {
+          clearLegacyPrintSettings()
+          toast.info('تنظیمات چاپ قبلی این سیستم به تنظیمات مشترک میزبان منتقل شد')
+        },
+      },
+    )
+  }, [settings, isLoading, printers, canEdit, saveMutation])
 
   const previewProps = useMemo(() => buildSampleReceiptProps(copy), [copy])
 
   const handleSavePrinter = () => {
-    const name = selected === SYSTEM_DEFAULT_VALUE ? null : selected
-    setDefaultPrinterName(name)
-    toast.success(
-      name
-        ? `چاپگر پیش‌فرض روی «${name}» تنظیم شد`
-        : 'چاپگر پیش‌فرض به حالت سیستم بازگردانده شد',
+    const name = selected === NONE_VALUE ? null : selected
+    saveMutation.mutate(
+      { printerName: name, copy: settings?.stored ?? {} },
+      {
+        onSuccess: () => {
+          toast.success(name
+            ? `چاپگر میزبان روی «${name}» تنظیم شد — همه سیستم‌ها با این چاپگر چاپ می‌کنند`
+            : 'چاپگر میزبان پاک شد')
+        },
+      },
     )
   }
 
   const handleSaveCopy = () => {
-    saveReceiptCopyDefaults(copy, { persistStoreName: true })
-    toast.success('متن رسید ذخیره شد')
+    saveMutation.mutate(
+      { printerName: settings?.printerName ?? null, copy: toStoredReceiptCopy(copy, brandingName) },
+      { onSuccess: () => toast.success('متن رسید برای همه سیستم‌ها ذخیره شد') },
+    )
   }
 
   const handleResetCopy = () => {
-    clearReceiptCopyDefaults()
-    setCopy(getReceiptCopyDefaults(displayName))
-    toast.success('متن رسید به پیش‌فرض برگشت')
+    saveMutation.mutate(
+      { printerName: settings?.printerName ?? null, copy: {} },
+      { onSuccess: () => toast.success('متن رسید به پیش‌فرض برگشت') },
+    )
   }
 
   const patch = <K extends keyof ReceiptCopy>(key: K, value: ReceiptCopy[K]) => {
@@ -284,22 +322,30 @@ function PrinterSettings() {
       <CardHeader>
         <CardTitle>چاپگر و رسید</CardTitle>
         <p className="mt-1 text-xs text-muted-foreground">
-          چاپگر پیش‌فرض و متن رسید را تنظیم کنید. برای چاپ حرارتی، چاپگر را با نام انتخاب کنید
-          (نه «پیش‌فرض سیستم»). پیش‌نمایش با فونت آراد و دادهٔ نمونه به‌روز می‌شود.
+          همه چاپ‌ها (از همین سیستم و از سیستم‌های کلاینت) روی چاپگر متصل به
+          {' '}
+          <strong>سیستم میزبان</strong>
+          {' '}
+          انجام می‌شود. این تنظیمات یک‌بار روی میزبان ذخیره می‌شود و برای همه سیستم‌ها یکسان است.
         </p>
+        {!canEdit && (
+          <p className="mt-1 text-[11px] text-amber-700 dark:text-amber-400">
+            فقط مدیر یا ادمین می‌تواند چاپگر و متن رسید را تغییر دهد.
+          </p>
+        )}
       </CardHeader>
       <CardContent className="space-y-6 p-0 pb-0">
         <div className="space-y-3 px-4 sm:px-6">
-          <p className="text-sm font-medium">چاپگر پیش‌فرض</p>
+          <p className="text-sm font-medium">چاپگر سیستم میزبان</p>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:gap-3">
             <div className="flex-1 space-y-1.5">
               <label className="text-xs font-medium" htmlFor="default-printer">
-                چاپگر
+                چاپگرهای متصل به میزبان
               </label>
               <Select
                 value={selected}
                 onValueChange={setSelected}
-                disabled={isLoading}
+                disabled={isLoading || !canEdit}
               >
                 <SelectTrigger id="default-printer" className="w-full text-right">
                   <SelectValue
@@ -308,10 +354,10 @@ function PrinterSettings() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
-                    <SelectItem value={SYSTEM_DEFAULT_VALUE}>
-                      پیش‌فرض سیستم
+                    <SelectItem value={NONE_VALUE}>
+                      انتخاب نشده
                     </SelectItem>
-                    {selected !== SYSTEM_DEFAULT_VALUE
+                    {selected !== NONE_VALUE
                       && !printers.some(p => p.name === selected) && (
                       <SelectItem value={selected}>
                         {selected}
@@ -329,12 +375,12 @@ function PrinterSettings() {
               </Select>
               {isError && (
                 <p className="text-[11px] text-destructive">
-                  دریافت لیست چاپگرها ناموفق بود. دوباره تلاش کنید.
+                  دریافت لیست چاپگرهای میزبان ناموفق بود. اتصال به میزبان را بررسی کنید.
                 </p>
               )}
               {!isLoading && !isError && printers.length === 0 && (
                 <p className="text-[11px] text-muted-foreground">
-                  چاپگری یافت نشد. اتصال چاپگر را بررسی کنید.
+                  روی سیستم میزبان چاپگری یافت نشد. اتصال چاپگر به میزبان را بررسی کنید.
                 </p>
               )}
             </div>
@@ -350,7 +396,12 @@ function PrinterSettings() {
                 <RiRefreshLine className="size-4" />
                 <span className="mr-1">بروزرسانی</span>
               </Button>
-              <Button type="button" size="sm" onClick={handleSavePrinter}>
+              <Button
+                type="button"
+                size="sm"
+                onClick={handleSavePrinter}
+                disabled={!canEdit || saveMutation.isPending}
+              >
                 <RiPrinterLine className="size-4" />
                 <span className="mr-1">ذخیره</span>
               </Button>
@@ -362,7 +413,7 @@ function PrinterSettings() {
           <div className="px-4 pt-4 sm:px-6">
             <p className="text-sm font-medium">متن رسید</p>
             <p className="mt-0.5 text-[11px] text-muted-foreground">
-              این متن‌ها هنگام چاپ فاکتور واقعی استفاده می‌شوند.
+              این متن‌ها هنگام چاپ فاکتور از همه سیستم‌ها استفاده می‌شوند.
             </p>
           </div>
           <div className="mt-3 grid grid-cols-1 lg:grid-cols-[minmax(260px,340px)_1fr]">
@@ -422,10 +473,21 @@ function PrinterSettings() {
                 <span>نمایش توضیحات فاکتور روی رسید</span>
               </label>
               <div className="flex flex-wrap justify-end gap-2 pt-1">
-                <Button type="button" variant="ghost" size="sm" onClick={handleResetCopy}>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={handleResetCopy}
+                  disabled={!canEdit || saveMutation.isPending}
+                >
                   بازگردانی پیش‌فرض
                 </Button>
-                <Button type="button" size="sm" onClick={handleSaveCopy}>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={handleSaveCopy}
+                  disabled={!canEdit || saveMutation.isPending}
+                >
                   ذخیره متن رسید
                 </Button>
               </div>
@@ -455,10 +517,7 @@ function PrinterSettings() {
         </div>
 
         {canDiagnostics && (
-          <PrintDiagnosticsPanel
-            selectedPrinter={selected}
-            storeName={copy.storeName}
-          />
+          <PrintDiagnosticsPanel selectedPrinter={selected} />
         )}
       </CardContent>
     </Card>

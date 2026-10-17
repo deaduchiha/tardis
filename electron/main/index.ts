@@ -4,13 +4,9 @@ import { execFile } from 'node:child_process'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { electronApp, is, optimizer } from '@electron-toolkit/utils'
-import { onError, ORPCError, ValidationError } from '@orpc/server'
-import { RPCHandler } from '@orpc/server/message-port'
-import { RequestHeadersPlugin } from '@orpc/server/plugins'
 import { app, BrowserWindow, ipcMain, nativeImage, powerMonitor, powerSaveBlocker, shell } from 'electron'
-import z from 'zod'
 import icon from '@/public/icon.png?asset'
-import { localRouter } from '@/server/api/router'
+import { setBrandingNameProvider } from '@/server/api/handlers/print-settings'
 import { initializeDb } from '@/server/db'
 import { startNetworkServer } from '@/server/network'
 import { DISCOVERY_PORT, startDiscoveryResponder } from '@/server/network/discovery'
@@ -32,38 +28,6 @@ import { setupAutoUpdater } from './auto-update'
 import { connectToHost, discoverAllHosts, reconnectToHost } from './host-connection'
 
 const execFileAsync = promisify(execFile)
-
-const localHandler = new RPCHandler(localRouter, {
-  plugins: [
-    new RequestHeadersPlugin(),
-  ],
-  clientInterceptors: [
-    onError((error) => {
-      if (
-        error instanceof ORPCError
-        && error.code === 'BAD_REQUEST'
-        && error.cause instanceof ValidationError
-      ) {
-        const zodError = new z.ZodError(error.cause.issues as z.core.$ZodIssue[])
-        throw new ORPCError('INPUT_VALIDATION_FAILED', {
-          status: 422,
-          message: z.prettifyError(zodError),
-          data: z.flattenError(zodError),
-          cause: error.cause,
-        })
-      }
-    }),
-  ],
-  interceptors: [
-    onError((error) => {
-      const message = error instanceof Error ? error.message : String(error)
-      const cause = error instanceof ORPCError && error.cause instanceof Error
-        ? error.cause.message
-        : undefined
-      logError('ORPC Local Server Error:', message, cause ? `cause=${cause}` : '')
-    }),
-  ],
-})
 
 let mainWindow: BrowserWindow | null
 let networkClose: (() => Promise<void>) | null = null
@@ -235,6 +199,8 @@ app.whenReady().then(async () => {
     logInfo('First run — waiting for setup screen', { hostId: config.hostId })
   }
   else if (config.mode === 'host') {
+    // Receipts printed for every PC use the host's branding name
+    setBrandingNameProvider(() => getBrandingInfo().displayName)
     try {
       await initializeDb()
       const network = await startNetworkServer({
@@ -368,13 +334,6 @@ app.whenReady().then(async () => {
   createWindow()
   applyAppIcon()
   setupAutoUpdater(() => mainWindow)
-
-  ipcMain.on('start-orpc-server', async (event) => {
-    const [serverPort] = event.ports
-    localHandler.upgrade(serverPort)
-    serverPort.start()
-    logInfo('Local ORPC (printers) started')
-  })
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {

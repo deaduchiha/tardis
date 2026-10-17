@@ -1,8 +1,7 @@
 import type { InferRouterInputs, InferRouterOutputs, RouterClient } from '@orpc/server'
-import type { LocalRouter, Router } from '@/server/api/router'
+import type { Router } from '@/server/api/router'
 import { createORPCClient } from '@orpc/client'
 import { RPCLink as FetchRPCLink } from '@orpc/client/fetch'
-import { RPCLink as MessagePortRPCLink } from '@orpc/client/message-port'
 import { createTanstackQueryUtils } from '@orpc/tanstack-query'
 import { getAuthToken } from '@/lib/auth'
 import { isLikelyNetworkError } from '@/lib/network-error'
@@ -190,18 +189,6 @@ const httpLink = new FetchRPCLink({
 
 export const api: RouterClient<Router> = createORPCClient(httpLink)
 export const apiClient = createTanstackQueryUtils(api)
-
-/** Local Electron message-port client for printers / local print only. */
-const { port1: clientPort, port2: serverPort } = new MessageChannel()
-window.postMessage('start-orpc-client', '*', [serverPort])
-
-const localLink = new MessagePortRPCLink({
-  port: clientPort,
-})
-clientPort.start()
-
-export const localApi: RouterClient<LocalRouter> = createORPCClient(localLink)
-export const localApiClient = createTanstackQueryUtils(localApi)
 
 export type ApiClientInputs = InferRouterInputs<Router>
 export type ApiClientOutputs = InferRouterOutputs<Router>

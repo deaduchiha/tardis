@@ -3,6 +3,7 @@
 import type { Rectangle, WebContentsPrintOptions } from 'electron'
 import type { ReactNode } from 'react'
 import { execFile } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { mkdir, unlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -57,7 +58,7 @@ async function prepareReceiptRenderFiles(
   pageFormat: PrintPageFormat,
   useAradFont: boolean,
 ) {
-  const dir = join(tmpdir(), 'tardis-print', `job-${Date.now()}`)
+  const dir = join(tmpdir(), 'tardis-print', `job-${randomUUID()}`)
   await mkdir(dir, { recursive: true })
 
   let template = renderToStaticMarkup(content)
@@ -321,7 +322,7 @@ function normalizePngForThermal(png: Buffer) {
 async function printEscPosRaw(png: Buffer, printerName: string) {
   const normalizedPng = normalizePngForThermal(png)
   const escpos = pngToEscPosRaster(normalizedPng)
-  const filePath = join(tmpdir(), `tardis-receipt-${Date.now()}.bin`)
+  const filePath = join(tmpdir(), `tardis-receipt-${randomUUID()}.bin`)
   await writeFile(filePath, escpos)
 
   try {

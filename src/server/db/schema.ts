@@ -94,6 +94,13 @@ export const invoices = sqliteTable('invoices', {
   updatedAt: integer({ mode: 'timestamp' }).notNull().$onUpdate(() => new Date()),
 })
 
+/** Shared app-wide settings stored on the host (JSON values), e.g. `print`. */
+export const appSettings = sqliteTable('app_settings', {
+  key: text().primaryKey(),
+  value: text().notNull(),
+  updatedAt: integer({ mode: 'timestamp' }).notNull().$default(() => new Date()).$onUpdate(() => new Date()),
+})
+
 /** One-off seed job flags (e.g. contacts_imported). Used to run imports only once. */
 export const seedFlags = sqliteTable('_seed_flags', {
   flag: text().primaryKey(),

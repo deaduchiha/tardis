@@ -33,7 +33,7 @@ let server: Server
 let port: number
 
 beforeAll(async () => {
-  server = createServer((req, res) => {
+  server = createServer((_req, res) => {
     res.setHeader('Content-Type', 'application/json')
     res.end(JSON.stringify({ product: 'tardis', hostId: 'paired-host', hostName: null, serverVersion: '1.5.0' }))
   })

@@ -43,11 +43,3 @@ contextBridge.exposeInMainWorld('electronAPI', {
     }
   },
 })
-
-window.addEventListener('message', (event) => {
-  if (event.data === 'start-orpc-client') {
-    const [serverPort] = event.ports
-    if (serverPort)
-      ipcRenderer.postMessage('start-orpc-server', null, [serverPort])
-  }
-})

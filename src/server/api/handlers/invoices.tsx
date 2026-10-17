@@ -574,8 +574,8 @@ const createOrUpdateInvoice = requirePermission('page:invoices')
         const costAmountValue = input.type === 'sell'
           ? (input.costAmount ?? null)
           : (input.type === 'service' || input.type === 'repair')
-            ? (input.costAmount ?? null)
-            : null
+              ? (input.costAmount ?? null)
+              : null
 
         const [existing] = await tx
           .update(invoices)
@@ -612,8 +612,8 @@ const createOrUpdateInvoice = requirePermission('page:invoices')
         const costAmountValue = input.type === 'sell'
           ? (input.costAmount ?? null)
           : (input.type === 'service' || input.type === 'repair')
-            ? (input.costAmount ?? null)
-            : null
+              ? (input.costAmount ?? null)
+              : null
 
         const [created] = await tx
           .insert(invoices)
@@ -1160,86 +1160,91 @@ function formatPrintDate(d: Date | null | undefined) {
   return d.toLocaleDateString('fa-IR', { dateStyle: 'medium' })
 }
 
-/** Serializable print payload for the local Electron print pipeline. */
+/** Serializable receipt payload for an invoice (used by host-side printing). */
+export async function buildInvoicePrintPayload(id: number) {
+  const invoice = await db
+    .select()
+    .from(invoices)
+    .where(eq(invoices.id, id))
+    .get()
+
+  if (!invoice) {
+    throw new ORPCError('NOT_FOUND', {
+      message: 'Invoice not found',
+    })
+  }
+
+  let customerName = '—'
+  let customerPhone = '—'
+  if (invoice.customerId != null) {
+    const row = await db
+      .select({
+        firstName: customers.firstName,
+        lastName: customers.lastName,
+        phone: customers.phone,
+      })
+      .from(customers)
+      .where(eq(customers.id, invoice.customerId))
+      .get()
+    if (row) {
+      customerName = formatCustomerName(row) || '—'
+      customerPhone = row.phone ?? '—'
+    }
+  }
+
+  const items = await db
+    .select()
+    .from(invoiceItems)
+    .where(eq(invoiceItems.invoiceId, invoice.id))
+
+  const printItems = items.map((item) => {
+    const qty = item.qty ?? 1
+    const price = item.price ?? 0
+    const title = item.kind === 'sell' || item.kind === 'buy'
+      ? (item.productName?.trim() || item.name?.trim() || '—')
+      : (item.name?.trim() || '—')
+    return {
+      title,
+      description: item.description?.trim() || null,
+      qty,
+      price,
+      total: item.totalPrice ?? qty * price,
+    }
+  })
+
+  const itemsTotal = printItems.reduce((sum, i) => sum + i.total, 0)
+  const discount = invoice.discount ?? 0
+  const totalPrice = invoice.totalPrice ?? Math.max(0, itemsTotal - discount)
+  const paidAmount = invoice.paidAmount ?? 0
+
+  return {
+    id: invoice.id,
+    typeLabel: TYPE_LABELS[invoice.type] ?? invoice.type,
+    createdDate: formatPrintDate(invoice.createdDate),
+    customerName,
+    customerPhone,
+    description: invoice.description?.trim() || '',
+    items: printItems,
+    itemsTotal,
+    discount,
+    totalPrice,
+    paidAmount,
+    remaining: Math.max(0, totalPrice - paidAmount),
+    costAmount: invoice.costAmount ?? null,
+  }
+}
+
+export type InvoicePrintPayload = Awaited<ReturnType<typeof buildInvoicePrintPayload>>
+
+/** Serializable print payload for an invoice. */
 const getPrintPayload = authMiddleware
   .input(z.object({
     id: z.coerce.number().int().min(1),
   }))
-  .handler(async ({ input }) => {
-    const invoice = await db
-      .select()
-      .from(invoices)
-      .where(eq(invoices.id, input.id))
-      .get()
-
-    if (!invoice) {
-      throw new ORPCError('NOT_FOUND', {
-        message: 'Invoice not found',
-      })
-    }
-
-    let customerName = '—'
-    let customerPhone = '—'
-    if (invoice.customerId != null) {
-      const row = await db
-        .select({
-          firstName: customers.firstName,
-          lastName: customers.lastName,
-          phone: customers.phone,
-        })
-        .from(customers)
-        .where(eq(customers.id, invoice.customerId))
-        .get()
-      if (row) {
-        customerName = formatCustomerName(row) || '—'
-        customerPhone = row.phone ?? '—'
-      }
-    }
-
-    const items = await db
-      .select()
-      .from(invoiceItems)
-      .where(eq(invoiceItems.invoiceId, invoice.id))
-
-    const printItems = items.map((item) => {
-      const qty = item.qty ?? 1
-      const price = item.price ?? 0
-      const title = item.kind === 'sell' || item.kind === 'buy'
-        ? (item.productName?.trim() || item.name?.trim() || '—')
-        : (item.name?.trim() || '—')
-      return {
-        title,
-        description: item.description?.trim() || null,
-        qty,
-        price,
-        total: item.totalPrice ?? qty * price,
-      }
-    })
-
-    const itemsTotal = printItems.reduce((sum, i) => sum + i.total, 0)
-    const discount = invoice.discount ?? 0
-    const totalPrice = invoice.totalPrice ?? Math.max(0, itemsTotal - discount)
-    const paidAmount = invoice.paidAmount ?? 0
-
-    return {
-      success: true as const,
-      payload: {
-        id: invoice.id,
-        typeLabel: TYPE_LABELS[invoice.type] ?? invoice.type,
-        createdDate: formatPrintDate(invoice.createdDate),
-        customerName,
-        customerPhone,
-        description: invoice.description?.trim() || '',
-        items: printItems,
-        itemsTotal,
-        discount,
-        totalPrice,
-        paidAmount,
-        remaining: Math.max(0, totalPrice - paidAmount),
-        costAmount: invoice.costAmount ?? null,
-      },
-    }
-  })
+  .handler(async ({ input }) => ({
+    success: true as const,
+    payload: await buildInvoicePrintPayload(input.id),
+  }))
 
 export default {
   getInvoices,

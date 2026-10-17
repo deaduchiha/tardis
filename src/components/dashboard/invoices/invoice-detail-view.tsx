@@ -25,7 +25,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { printInvoiceLocally } from '@/lib/print-invoice'
+import { printInvoice } from '@/lib/print-invoice'
 import { cn } from '@/lib/utils'
 import { apiClient } from '@/server/api/client'
 
@@ -189,9 +189,9 @@ export function InvoiceDetailView({ invoiceId }: { invoiceId: number }) {
   const bank = inv?.bankId != null ? banks.find(b => b.id === inv.bankId) : undefined
 
   const printMutation = useMutation({
-    mutationFn: (id: number) => printInvoiceLocally(id),
+    mutationFn: (id: number) => printInvoice(id),
     onSuccess() {
-      toast.success('فاکتور برای چاپ ارسال شد')
+      toast.success('فاکتور به چاپگر سیستم میزبان ارسال شد')
     },
     onError(err: { message?: string }) {
       toast.error(err.message ?? 'خطا در چاپ فاکتور')

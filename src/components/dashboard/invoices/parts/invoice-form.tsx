@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react'
 import { FormProvider, useForm } from 'react-hook-form'
 import { toast } from 'sonner'
 import { FieldGroup } from '@/components/ui/field'
-import { printInvoiceLocally } from '@/lib/print-invoice'
+import { printInvoice } from '@/lib/print-invoice'
 import { parseLocalDate, toLocalDateString } from '@/lib/utils'
 import { apiClient } from '@/server/api/client'
 import { InvoiceHeaderFields } from './invoice-header-fields'
@@ -23,13 +23,13 @@ export function InvoiceForm({ invoice, onSuccess }: InvoiceFormProps) {
   const { data: invoiceDetail } = useQuery(
     invoice
       ? apiClient.invoices.getInvoice.queryOptions({
-        input: { id: invoice.id },
-      })
+          input: { id: invoice.id },
+        })
       : {
-        queryKey: ['invoices', 'detail', 'new'],
-        queryFn: async () => undefined,
-        enabled: false,
-      },
+          queryKey: ['invoices', 'detail', 'new'],
+          queryFn: async () => undefined,
+          enabled: false,
+        },
   )
 
   const { data: banksData } = useQuery(
@@ -64,8 +64,8 @@ export function InvoiceForm({ invoice, onSuccess }: InvoiceFormProps) {
 
         if (submitIntentRef.current === 'saveAndPrint') {
           try {
-            await printInvoiceLocally(invoiceId)
-            toast.success('فاکتور برای چاپ ارسال شد')
+            await printInvoice(invoiceId)
+            toast.success('فاکتور به چاپگر سیستم میزبان ارسال شد')
           }
           catch (error: any) {
             toast.error(error?.message ?? 'ثبت شد ولی چاپ ناموفق بود')

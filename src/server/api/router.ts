@@ -28,14 +28,7 @@ export const router = {
   technicianMonitor,
   analytics,
   backup,
-}
-export type Router = typeof router
-
-/**
- * Local Electron message-port procedures (printers / print).
- * Available on every machine; must not depend on a local operational DB.
- */
-export const localRouter = {
+  /** Host printers — every PC prints through the host */
   printers,
 }
-export type LocalRouter = typeof localRouter
+export type Router = typeof router

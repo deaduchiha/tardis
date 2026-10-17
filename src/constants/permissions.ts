@@ -31,6 +31,10 @@ export const PERMISSIONS = {
   'api:analytics': ['sudo', 'admin'],
   'api:technician-monitor': ['sudo', 'admin'],
   'api:diagnostics': ['sudo'],
+  /** Print invoices on the host's printer */
+  'api:print': ['sudo', 'admin', 'accountant'],
+  /** Choose the host printer and edit shared receipt text */
+  'api:print:settings': ['sudo', 'admin'],
   /** Bank list/detail — needed by invoice / repair-request forms */
   'api:banks:read': ['sudo', 'admin', 'accountant', 'technician'],
   'api:banks:write': ['sudo', 'admin'],

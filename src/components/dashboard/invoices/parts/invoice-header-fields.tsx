@@ -284,7 +284,7 @@ export function InvoiceHeaderFields({
                     }
                     className="text-right"
                   />
-                  {field.value && (
+                  {!!field.value && (
                     <p className="text-[11px] text-muted-foreground text-right">
                       {field.value.toLocaleString('fa')} <span>تومان</span>
                     </p>
@@ -337,9 +337,7 @@ export function InvoiceHeaderFields({
           {(values.type === 'service' || values.type === 'repair') &&
             values.costSource !== 'manual' && (
               <div className="grid gap-3 rounded-lg border border-dashed p-3 sm:col-span-2">
-                <p className="text-xs font-medium">
-                  هزینه تأمین‌کننده (داخلی — روی فاکتور مشتری نمایش داده نمی‌شود)
-                </p>
+                <p className="text-xs font-medium">هزینه تأمین‌کننده (اختیاری)</p>
                 <Controller
                   name="internalCostAmount"
                   control={control}
@@ -356,7 +354,7 @@ export function InvoiceHeaderFields({
                             field.onChange(e.target.value === '' ? null : Number(e.target.value))
                           }
                           className="text-right"
-                          placeholder="مثلاً هزینه بیرون‌سپاری"
+                          placeholder="هزینه تأمین‌کننده"
                         />
                       </FieldContent>
                     </Field>
@@ -428,7 +426,7 @@ export function InvoiceHeaderFields({
                     aria-invalid={fieldState.invalid}
                     aria-describedby={fieldState.error ? 'invoice-paidAmount-error' : undefined}
                   />
-                  {field.value && (
+                  {!!field.value && (
                     <p className="text-[11px] text-muted-foreground text-right">
                       {field.value.toLocaleString('fa')} <span>تومان</span>
                     </p>

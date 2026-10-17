@@ -33,7 +33,7 @@ type IInvoice = ApiClientOutputs['invoices']['getInvoices']['data'][number];
 type IBank = ApiClientOutputs['banks']['getBanks']['data'][number];
 
 type InvoiceTypeFilter = 'all' | 'sell' | 'service' | 'repair' | 'buy';
-type InvoiceStatusFilter = 'all' | 'draft' | 'paid' | 'canceled';
+type InvoiceStatusFilter = 'all' | 'draft' | 'posted' | 'paid' | 'canceled';
 
 interface InvoicesListQuery {
   q: string;
@@ -49,7 +49,7 @@ const DEFAULT_PAGE_SIZE = 50;
 const LIST_PARAM_KEYS = ['q', 'type', 'status', 'bankId', 'page', 'pageSize'] as const;
 
 const TYPE_VALUES = new Set<InvoiceTypeFilter>(['all', 'sell', 'service', 'repair', 'buy']);
-const STATUS_VALUES = new Set<InvoiceStatusFilter>(['all', 'draft', 'paid', 'canceled']);
+const STATUS_VALUES = new Set<InvoiceStatusFilter>(['all', 'draft', 'posted', 'paid', 'canceled']);
 
 function parsePositiveInt(raw: string | null, fallback: number) {
   if (!raw) return fallback;
@@ -249,6 +249,7 @@ function getColumns(
           string,
           { label: string; variant: 'outline' | 'default' | 'destructive' | 'secondary' }
         > = {
+          posted: { label: 'ثبت نهایی', variant: 'outline' },
           draft: { label: 'پیش‌نویس', variant: 'outline' },
           paid: { label: 'تسویه شده', variant: 'default' },
           canceled: { label: 'لغو شده', variant: 'destructive' },
@@ -463,6 +464,7 @@ function Invoices() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">همه وضعیت‌ها</SelectItem>
+              <SelectItem value="posted">ثبت نهایی خرید</SelectItem>
               <SelectItem value="draft">پیش‌نویس</SelectItem>
               <SelectItem value="paid">تسویه شده</SelectItem>
               <SelectItem value="canceled">لغو شده</SelectItem>

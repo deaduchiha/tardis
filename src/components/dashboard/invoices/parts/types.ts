@@ -1,3 +1,4 @@
+import type { SupplierOption } from '@/components/dashboard/purchases/pickers';
 import type { ApiClientInputs, ApiClientOutputs } from '@/server/api/client';
 import { formatDateForInput } from '@/lib/utils';
 
@@ -86,6 +87,7 @@ export interface TradeItemValue {
 }
 
 export interface InvoiceFormValues {
+  costSource?: 'manual' | 'derived';
   type: InvoiceType;
   repairIsConsumable: boolean;
   customerId: number | null;
@@ -95,6 +97,10 @@ export interface InvoiceFormValues {
   paidAmount: number | null;
   /** Optional cost amount; only for sell, service, repair. */
   costAmount: number | null;
+  /** Internal supplier cost (service, repair). Saved as a linked supplier bill; never shown to the customer. */
+  internalCostAmount: number | null;
+  internalCostSupplier: SupplierOption | null;
+  internalCostDescription: string;
   description: string;
   serviceItems: ServiceItemValue[];
   repairItems: RepairItemValue[];
@@ -111,6 +117,7 @@ export function mapDetailToValues(
 
   const base: InvoiceFormValues = {
     type: baseType,
+    costSource: invoice?.costSource ?? 'derived',
     repairIsConsumable: !!invoice?.repairIsConsumable,
     customerId: invoice?.customerId ?? null,
     bankId: invoice?.bankId ?? null,
@@ -118,6 +125,9 @@ export function mapDetailToValues(
     discount: invoice?.discount ?? 0,
     paidAmount: invoice?.paidAmount ?? 0,
     costAmount: (invoice as { costAmount?: number | null })?.costAmount ?? null,
+    internalCostAmount: null,
+    internalCostSupplier: null,
+    internalCostDescription: '',
     description: invoice?.description ?? '',
     serviceItems: [],
     repairItems: [],
@@ -240,12 +250,21 @@ export function mapDetailToValues(
 
   return {
     ...base,
+    costSource: detail.invoice.costSource,
     repairIsConsumable:
       detail.invoice != null ? !!detail.invoice.repairIsConsumable : base.repairIsConsumable,
     costAmount:
       detail.invoice != null
         ? ((detail.invoice as { costAmount?: number | null }).costAmount ?? null)
         : base.costAmount,
+    internalCostAmount: detail.jobCost?.internalCost?.amount ?? null,
+    internalCostSupplier: detail.jobCost?.internalCost?.supplierId
+      ? {
+          id: detail.jobCost.internalCost.supplierId,
+          name: detail.jobCost.internalCost.supplierName ?? '',
+        }
+      : null,
+    internalCostDescription: detail.jobCost?.internalCost?.description ?? '',
     serviceItems,
     repairItems,
     repairToolItems,

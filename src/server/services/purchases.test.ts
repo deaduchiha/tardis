@@ -18,7 +18,8 @@ import {
   payPurchase,
   productCostInfo,
   purchaseSummary,
-  savePurchase,
+  savePurchase as savePurchaseCommand,
+  voidPayment,
 } from './purchases';
 
 let db: AppDb;
@@ -76,13 +77,22 @@ const bankBalance = async (id = bankId) =>
 const units = (id = phoneId) =>
   db.select().from(productItems).where(eq(productItems.productId, id));
 
-function buy(overrides: Partial<PurchaseInput> = {}): PurchaseInput {
+function buy(overrides: Partial<PurchaseInput> & { paidAmount?: number } = {}): PurchaseInput {
+  const { paidAmount, ...fields } = overrides;
   return {
     supplierId,
     bankId,
     lines: [{ productId: cableId, qty: 10, unitCost: 120_000 }],
-    ...overrides,
+    ...fields,
+    ...(paidAmount
+      ? { initialPayment: { amount: paidAmount, bankId, clientRequestId: crypto.randomUUID() } }
+      : {}),
   };
+}
+
+async function savePurchase(database: AppDb, input: PurchaseInput) {
+  const current = input.id ? await getPurchase(database, Number(input.id)) : null;
+  return savePurchaseCommand(database, { ...input, expectedRevision: current?.revision });
 }
 
 async function expectError(promise: Promise<unknown>, text: string) {
@@ -102,7 +112,7 @@ describe('savePurchase — create', () => {
     expect(p.boughtPrice).toBe(110_000); // (10×100k + 10×120k) / 20
     expect(p.lastBoughtPrice).toBe(120_000);
     expect(p.lastBoughtAt).toBeInstanceOf(Date);
-    expect(totals).toMatchObject({ total: 1_200_000, remaining: 1_200_000, status: 'draft' });
+    expect(totals).toMatchObject({ total: 1_200_000, remaining: 1_200_000, status: 'posted' });
     expect(await bankBalance()).toBe(10_000_000);
 
     const saved = await getPurchase(db, id);
@@ -123,7 +133,7 @@ describe('savePurchase — create', () => {
       total: 1_000_000,
       paid: 600_000,
       remaining: 400_000,
-      status: 'paid',
+      status: 'posted',
     });
     expect(await bankBalance()).toBe(9_400_000);
   });
@@ -270,7 +280,7 @@ describe('savePurchase — validation', () => {
     };
 
     await expectError(
-      savePurchase(db, buy({ id, lines: [{ productId: cableId, qty: 1, unitCost: 1 }] })),
+      savePurchase(db, buy({ id, lines: [{ productId: cableId, qty: 1, unitCost: 400_000 }] })),
       'فروخته',
     );
 
@@ -313,12 +323,12 @@ describe('savePurchase — edit', () => {
     expect(await product(phoneId)).toMatchObject({ qty: 2, boughtPrice: 7_500_000 });
   });
 
-  it('reverses the previous payment and applies the new one (also across banks)', async () => {
+  it('editing a bill leaves existing payments and bank balances unchanged', async () => {
     const { id } = await savePurchase(db, buy({ paidAmount: 1_000_000 }));
+    await savePurchase(db, buy({ id, bankId: bank2Id, description: 'edited' }));
     expect(await bankBalance()).toBe(9_000_000);
-    await savePurchase(db, buy({ id, bankId: bank2Id, paidAmount: 200_000 }));
-    expect(await bankBalance()).toBe(10_000_000);
-    expect(await bankBalance(bank2Id)).toBe(4_800_000);
+    expect(await bankBalance(bank2Id)).toBe(5_000_000);
+    expect((await getPurchase(db, id)).paidAmount).toBe(1_000_000);
   });
 
   it('header-only edit keeps units intact even after one was sold', async () => {
@@ -354,7 +364,6 @@ describe('savePurchase — edit', () => {
       buy({
         id,
         description: 'یادداشت جدید',
-        paidAmount: 500_000,
         lines: current.lines.map((l) => ({
           productId: l.productId,
           qty: l.qty,
@@ -395,6 +404,9 @@ describe('cancelPurchase', () => {
         ],
       }),
     );
+    await expectError(cancelPurchase(db, id), 'پرداخت');
+    const payment = (await getPurchase(db, id)).payments[0]!.payment;
+    await voidPayment(db, payment.id);
     await cancelPurchase(db, id);
     expect(await product(cableId)).toMatchObject({
       qty: 10,
@@ -415,7 +427,7 @@ describe('cancelPurchase', () => {
     );
     await db.update(products).set({ qty: 5 }).where(eq(products.id, cableId)); // 15 sold
     await expectError(cancelPurchase(db, id), 'موجودی');
-    expect((await getPurchase(db, id)).status).toBe('draft');
+    expect((await getPurchase(db, id)).status).toBe('posted');
   });
 });
 
@@ -425,22 +437,22 @@ describe('payPurchase', () => {
     const first = await payPurchase(db, { id, amount: 200_000, bankId: bank2Id });
     expect(first.remaining).toBe(1_000_000);
     expect(await bankBalance(bank2Id)).toBe(4_800_000);
-    const second = await payPurchase(db, { id });
+    const second = await payPurchase(db, { id, bankId: bank2Id });
     expect(second.remaining).toBe(0);
     expect(await bankBalance(bank2Id)).toBe(3_800_000);
     expect(await getPurchase(db, id)).toMatchObject({
       paidAmount: 1_200_000,
       remaining: 0,
-      status: 'paid',
+      status: 'posted',
     });
   });
 
   it('validates amount, bank and state', async () => {
     const { id } = await savePurchase(db, buy({ paidAmount: 100 }));
     await expectError(payPurchase(db, { id, amount: 2_000_000 }), 'بیشتر از مانده');
-    await expectError(payPurchase(db, { id, amount: 1, bankId: bank2Id }), 'همان حساب');
+    await payPurchase(db, { id, amount: 1, bankId: bank2Id });
     await payPurchase(db, { id });
-    await expectError(payPurchase(db, { id }), 'کامل پرداخت');
+    await expectError(payPurchase(db, { id }), 'مبلغ');
   });
 });
 

@@ -1,4 +1,3 @@
-/* eslint-disable node/prefer-global/process */
 import type { AppConfig } from './app-config';
 import { execFile } from 'node:child_process';
 import { join } from 'node:path';
@@ -68,8 +67,10 @@ function createWindow() {
     title: branding.displayName,
     ...(image.isEmpty() ? {} : { icon: image }),
     webPreferences: {
-      preload: join(__dirname, '../preload/index.mjs'),
-      sandbox: false,
+      preload: join(import.meta.dirname, '../preload/index.cjs'),
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false,
     },
   });
 
@@ -77,15 +78,37 @@ function createWindow() {
     mainWindow?.show();
   });
 
-  mainWindow.webContents.setWindowOpenHandler((details) => {
-    shell.openExternal(details.url);
+  mainWindow.on('closed', () => {
+    mainWindow = null;
+  });
+
+  // Never open new windows in-app; hand web links to the system browser
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (isExternalWebUrl(url)) void shell.openExternal(url);
     return { action: 'deny' };
   });
 
+  // The renderer is a hash-routed SPA, so any real navigation is unexpected
+  mainWindow.webContents.on('will-navigate', (event, url) => {
+    event.preventDefault();
+    if (isExternalWebUrl(url)) void shell.openExternal(url);
+  });
+
   if (is.dev && process.env.ELECTRON_RENDERER_URL) {
-    mainWindow.loadURL('http://localhost:5173/#/dashboard');
+    void mainWindow.loadURL(`${process.env.ELECTRON_RENDERER_URL}#/dashboard`);
   } else {
-    mainWindow.loadURL(`file://${join(__dirname, '../renderer/index.html')}#/dashboard`);
+    void mainWindow.loadFile(join(import.meta.dirname, '../renderer/index.html'), {
+      hash: '/dashboard',
+    });
+  }
+}
+
+function isExternalWebUrl(url: string) {
+  try {
+    const { protocol } = new URL(url);
+    return protocol === 'https:' || protocol === 'http:';
+  } catch {
+    return false;
   }
 }
 
@@ -194,7 +217,22 @@ async function testHostHealth(url?: string) {
   }
 }
 
-app.whenReady().then(async () => {
+// A second instance would fight over the API/discovery ports and the DB
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (!mainWindow) return;
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.focus();
+  });
+
+  void app.whenReady().then(bootstrap);
+}
+
+async function bootstrap() {
+  electronApp.setAppUserModelId('com.nikzad-softwares.tardis');
+
   const config = readAppConfig();
 
   if (!config.setupCompleted) {
@@ -245,8 +283,6 @@ app.whenReady().then(async () => {
   powerMonitor.on('resume', () => {
     if (readAppConfig().mode === 'client') void reconnectToHost();
   });
-
-  electronApp.setAppUserModelId('com.nikzad-softwares.tardis');
 
   app.on('browser-window-created', (_, window) => {
     optimizer.watchWindowShortcuts(window);
@@ -308,12 +344,14 @@ app.whenReady().then(async () => {
         message?: string;
         apiBaseUrl?: string;
         context?: string;
+        stack?: string;
       },
     ) => {
       logError('Client network error', {
         context: payload?.context ?? 'renderer',
         apiBaseUrl: payload?.apiBaseUrl ?? null,
         message: payload?.message ?? 'unknown',
+        stack: payload?.stack,
       });
       return { ok: true as const };
     },
@@ -340,7 +378,7 @@ app.whenReady().then(async () => {
       applyAppIcon();
     }
   });
-});
+}
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {
@@ -348,12 +386,19 @@ app.on('window-all-closed', () => {
   }
 });
 
-app.on('before-quit', () => {
-  void networkClose?.().catch(() => {});
-  void discoveryClose?.().catch(() => {});
+// Release the API port and discovery socket before exiting (bounded, so quit never hangs)
+let cleanupStarted = false;
+app.on('before-quit', (event) => {
+  if (cleanupStarted || (!networkClose && !discoveryClose)) return;
+  event.preventDefault();
+  cleanupStarted = true;
+  const timeout = new Promise((resolve) => setTimeout(resolve, 3_000));
+  void Promise.race([Promise.allSettled([networkClose?.(), discoveryClose?.()]), timeout]).finally(
+    () => app.quit(),
+  );
 });
 
 function relaunch() {
   app.relaunch();
-  app.exit(0);
+  app.quit();
 }

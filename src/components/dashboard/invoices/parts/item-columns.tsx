@@ -893,6 +893,7 @@ function BuyProductCell({ index, namePrefix }: { index: number; namePrefix: stri
         name={productFieldName}
         errorId={`buy-${index}-productId-error`}
         onProductSelect={(product) => {
+          if (!product) return;
           setValue(`${namePrefix}.${index}.price` as Path<InvoiceFormValues>, product.price);
           setValue(hasSubFieldName, (product as any).hasSubProducts as any);
           setValue(unitsMetaFieldName, undefined as any);

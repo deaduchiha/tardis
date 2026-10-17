@@ -97,7 +97,7 @@ function getColumns(refetch: () => void, canWrite: boolean): ColumnDef<IPart>[] 
 
         return (
           <div className="flex items-center gap-2 text-xs">
-            <Button asChild variant="outline" size="xs">
+            <Button variant="outline" size="xs">
               <Link to={`/dashboard/parts/${row.original.id}`}>مشاهده</Link>
             </Button>
 
@@ -278,7 +278,7 @@ export default function Parts() {
             </TableBody>
           </Table>
 
-          <TablePagination table={table} />
+          <TablePagination id="parts-table" table={table} />
         </CardContent>
       </Card>
     </Dialog>
@@ -286,7 +286,7 @@ export default function Parts() {
 }
 
 declare module '@tanstack/react-table' {
-  export interface TableMeta<_TData extends RowData> {
+  export interface TableMeta<TData extends RowData> {
     setEditPart?: (_part: IPart | undefined) => void;
     setDialogOpen?: (_open: boolean) => void;
   }

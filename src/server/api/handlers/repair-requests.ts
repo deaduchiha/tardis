@@ -129,6 +129,7 @@ const listRepairRequests = requirePermission('page:repair-requests')
       const { createdByName, ...rest } = row;
       return {
         ...rest,
+        costAmount: isReviewer(role ?? '') ? rest.costAmount : null,
         createdBy: { id: row.createdByUserId, name: createdByName },
         customer: row.customerId != null ? (customerMap.get(row.customerId) ?? null) : null,
       };
@@ -233,6 +234,7 @@ const getRepairRequest = requirePermission('page:repair-requests')
       success: true,
       request: {
         ...request,
+        costAmount: isReviewer(role ?? '') ? request.costAmount : null,
         customer,
         createdBy: creator ?? { id: request.createdByUserId, name: '—' },
         reviewedBy: reviewer ?? null,
@@ -240,6 +242,7 @@ const getRepairRequest = requirePermission('page:repair-requests')
       items,
       repairToolItems: toolRows.map((t) => ({
         ...t,
+        cost: isReviewer(role ?? '') ? t.cost : null,
         partLabel: t.serial ? `${t.partName} — ${t.serial}` : t.partName,
       })),
     };

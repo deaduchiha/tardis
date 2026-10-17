@@ -1,10 +1,9 @@
-/* eslint-disable node/prefer-global/process */
 import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { networkInterfaces } from 'node:os';
 import { onError, ORPCError, ValidationError } from '@orpc/server';
 import { RPCHandler } from '@orpc/server/node';
-import { RequestHeadersPlugin } from '@orpc/server/plugins';
+import { CORSPlugin, RequestHeadersPlugin } from '@orpc/server/plugins';
 import { app } from 'electron';
 import z from 'zod';
 import { router } from '@/server/api/router';
@@ -72,7 +71,16 @@ export async function startNetworkServer(options: NetworkServerOptions): Promise
   const port = options.port;
 
   const rpcHandler = new RPCHandler(router, {
-    plugins: [new RequestHeadersPlugin()],
+    plugins: [
+      // Renderer origin is `null` (file://) in production and the Vite dev server in dev
+      new CORSPlugin({
+        origin: (origin) => origin,
+        allowMethods: ['GET', 'POST', 'OPTIONS'],
+        allowHeaders: ['Content-Type', 'Authorization'],
+        exposeHeaders: ['X-Request-Id'],
+      }),
+      new RequestHeadersPlugin(),
+    ],
     clientInterceptors: [
       onError((error) => {
         if (
@@ -102,9 +110,6 @@ export async function startNetworkServer(options: NetworkServerOptions): Promise
     const startedAt = Date.now();
     const remoteAddress = req.socket.remoteAddress ?? 'unknown';
     res.setHeader('X-Request-Id', requestId);
-    res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, x-orpc-source');
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
 
     const logFailure = (status: number, path: string) => {
       logError('HTTP request failed', {
@@ -116,12 +121,6 @@ export async function startNetworkServer(options: NetworkServerOptions): Promise
         ms: Date.now() - startedAt,
       });
     };
-
-    if (req.method === 'OPTIONS') {
-      res.statusCode = 204;
-      res.end();
-      return;
-    }
 
     const url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`);
 
@@ -185,6 +184,8 @@ export async function startNetworkServer(options: NetworkServerOptions): Promise
     close: () =>
       new Promise((resolve, reject) => {
         server.close((err) => (err ? reject(err) : resolve()));
+        // Keep-alive sockets from LAN clients would otherwise hold close() open
+        server.closeAllConnections();
       }),
   };
 }

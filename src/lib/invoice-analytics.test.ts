@@ -34,6 +34,9 @@ describe('summarizeInvoices', () => {
         totalExpense: 0,
         totalCost: 0,
         totalProfit: 0,
+        overhead: 0,
+        legacyRepairExpense: 0,
+        netProfit: 0,
         profitInvoiceCount: 0,
         unknownCostInvoiceCount: 0,
       },
@@ -43,14 +46,17 @@ describe('summarizeInvoices', () => {
   });
 
   it('classifies paid invoice cash direction consistently', () => {
-    const result = summarizeInvoices([
-      invoice({ type: 'sell', paidAmount: 100 }),
-      invoice({ type: 'service', paidAmount: 80 }),
-      invoice({ type: 'repair', repairIsConsumable: false, paidAmount: 60 }),
-      invoice({ type: 'repair', repairIsConsumable: true, paidAmount: 30 }),
-      invoice({ type: 'repair', repairIsConsumable: 1, paidAmount: 20 }),
-      invoice({ type: 'buy', paidAmount: 50, costAmount: null }),
-    ]);
+    const result = summarizeInvoices(
+      [
+        invoice({ type: 'sell', paidAmount: 100 }),
+        invoice({ type: 'service', paidAmount: 80 }),
+        invoice({ type: 'repair', repairIsConsumable: false, paidAmount: 60 }),
+        invoice({ type: 'repair', repairIsConsumable: true, paidAmount: 30 }),
+        invoice({ type: 'repair', repairIsConsumable: 1, paidAmount: 20 }),
+        invoice({ type: 'buy', status: 'posted', paidAmount: 50, costAmount: null }),
+      ],
+      [{ kind: 'payment', amount: 50, paidAt: dayOne, status: 'active', bankId: 1 }],
+    );
 
     expect(result.summary.totalIncome).toBe(240);
     expect(result.summary.totalExpense).toBe(100);
@@ -73,7 +79,7 @@ describe('summarizeInvoices', () => {
     const result = summarizeInvoices([
       invoice({ type: 'sell', totalPrice: 100, paidAmount: 25 }),
       invoice({ type: 'service', totalPrice: 50, paidAmount: 70 }),
-      invoice({ type: 'buy', totalPrice: 90, paidAmount: 30, costAmount: null }),
+      invoice({ type: 'buy', status: 'posted', totalPrice: 90, paidAmount: 30, costAmount: null }),
       invoice({ type: 'repair', repairIsConsumable: true, totalPrice: 40, paidAmount: 10 }),
     ]);
 
@@ -88,7 +94,7 @@ describe('summarizeInvoices', () => {
       invoice({ type: 'service', totalPrice: 200, costAmount: 50 }),
       invoice({ type: 'repair', repairIsConsumable: false, totalPrice: 80, costAmount: 100 }),
       invoice({ type: 'sell', totalPrice: 500, costAmount: null }),
-      invoice({ type: 'buy', totalPrice: 300, costAmount: null }),
+      invoice({ type: 'buy', status: 'posted', totalPrice: 300, costAmount: null }),
       invoice({ type: 'repair', repairIsConsumable: true, totalPrice: 120, costAmount: 30 }),
     ]);
 
@@ -101,11 +107,20 @@ describe('summarizeInvoices', () => {
   });
 
   it('aggregates type groups with volume, cash, cost, and known profit', () => {
-    const result = summarizeInvoices([
-      invoice({ type: 'sell', totalPrice: 100, paidAmount: 80, costAmount: 20 }),
-      invoice({ type: 'sell', totalPrice: 50, paidAmount: 50, costAmount: null }),
-      invoice({ type: 'buy', totalPrice: 70, paidAmount: 40, costAmount: null }),
-    ]);
+    const result = summarizeInvoices(
+      [
+        invoice({ type: 'sell', totalPrice: 100, paidAmount: 80, costAmount: 20 }),
+        invoice({ type: 'sell', totalPrice: 50, paidAmount: 50, costAmount: null }),
+        invoice({
+          type: 'buy',
+          status: 'posted',
+          totalPrice: 70,
+          paidAmount: 40,
+          costAmount: null,
+        }),
+      ],
+      [{ kind: 'payment', amount: 40, paidAt: dayOne, status: 'active', bankId: 1 }],
+    );
 
     expect(result.byType).toEqual([
       {
@@ -161,11 +176,53 @@ describe('summarizeInvoices', () => {
 
   it('produces the same summary and day groups regardless of input order', () => {
     const first = invoice({ type: 'sell', createdDate: dayOne });
-    const second = invoice({ type: 'buy', createdDate: dayTwo, costAmount: null });
+    const second = invoice({
+      type: 'buy',
+      status: 'posted',
+      createdDate: dayTwo,
+      costAmount: null,
+    });
     const forward = summarizeInvoices([first, second]);
     const reversed = summarizeInvoices([second, first]);
 
     expect(reversed.summary).toEqual(forward.summary);
     expect(reversed.byDay).toEqual(forward.byDay);
+  });
+});
+
+it('uses supplier payment dates for cash, excludes voided/external payments, and separates overhead from gross profit', () => {
+  const result = summarizeInvoices(
+    [
+      invoice({ type: 'repair', totalPrice: 2000, costAmount: 1000 }),
+      invoice({
+        type: 'buy',
+        status: 'posted',
+        totalPrice: 600,
+        paidAmount: 200,
+        costAmount: null,
+      }),
+      invoice({ type: 'buy', status: 'draft', totalPrice: 9999, costAmount: null }),
+      invoice({ type: 'repair', repairIsConsumable: true, totalPrice: 100, paidAmount: 0 }),
+    ],
+    [
+      { kind: 'payment', amount: 300, paidAt: dayTwo, status: 'active', bankId: 1 },
+      { kind: 'refund', amount: 100, paidAt: dayTwo, status: 'active', bankId: 2 },
+      { kind: 'payment', amount: 999, paidAt: dayTwo, status: 'voided', bankId: 1 },
+      { kind: 'payment', amount: 888, paidAt: dayTwo, status: 'active', bankId: null },
+    ],
+    50,
+  );
+  expect(result.summary).toMatchObject({
+    totalProfit: 1000,
+    overhead: 150,
+    legacyRepairExpense: 100,
+    netProfit: 850,
+    totalExpense: 300,
+    totalPayable: 500,
+  });
+  expect(result.byDay.find((d) => d.date === '2026-09-21')).toMatchObject({
+    income: 100,
+    expense: 300,
+    total: 0,
   });
 });

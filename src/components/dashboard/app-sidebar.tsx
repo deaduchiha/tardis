@@ -57,12 +57,12 @@ function SidebarNavLink({
 
   return (
     <SidebarMenuItem>
-      <SidebarMenuButton asChild isActive={isActive} tooltip={page.label}>
-        <Link to={page.path}>
+      <Link to={page.path}>
+        <SidebarMenuButton isActive={isActive} tooltip={page.label}>
           <Icon />
           <span>{page.label}</span>
-        </Link>
-      </SidebarMenuButton>
+        </SidebarMenuButton>
+      </Link>
     </SidebarMenuItem>
   );
 }
@@ -102,12 +102,12 @@ function SidebarNavGroupItem({ group }: { group: DashboardNavGroup }) {
               const ChildIcon = page.Icon;
               return (
                 <SidebarMenuSubItem key={page.path}>
-                  <SidebarMenuSubButton asChild isActive={isActive}>
-                    <Link to={page.path}>
+                  <Link to={page.path}>
+                    <SidebarMenuSubButton isActive={isActive}>
                       <ChildIcon />
                       <span>{page.label}</span>
-                    </Link>
-                  </SidebarMenuSubButton>
+                    </SidebarMenuSubButton>
+                  </Link>
                 </SidebarMenuSubItem>
               );
             })}
@@ -124,7 +124,7 @@ function BrandHeader({ user }: { user: AuthUser | null }) {
 
   return (
     <div className="flex items-center gap-3 px-2 py-1.5 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
-      <div className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
+      <div className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-lg dark:bg-white bg-gray-300 text-sidebar-primary-foreground">
         <img src={logoSrc} alt="" className="size-4 object-contain" aria-hidden />
       </div>
       <div className="grid min-w-0 flex-1 text-start leading-tight group-data-[collapsible=icon]:hidden">

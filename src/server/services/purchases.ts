@@ -184,6 +184,8 @@ async function recordPaymentTx(tx: Db, input: z.infer<typeof paymentInputSchema>
       bad('شناسه درخواست پرداخت قبلاً با اطلاعات متفاوت استفاده شده است');
     return { success: true as const, invoice, remaining: invoice.totalPrice - invoice.paidAmount };
   }
+  if (input.amount <= 0 || !Number.isSafeInteger(input.amount))
+    bad('مبلغ پرداخت باید بیشتر از صفر باشد');
   if (invoice.status !== 'posted') bad('پرداخت فقط برای خرید ثبت نهایی شده مجاز است');
   if (
     input.kind === 'refund'
@@ -196,9 +198,17 @@ async function recordPaymentTx(tx: Db, input: z.infer<typeof paymentInputSchema>
         : 'مبلغ پرداختی بیشتر از مانده است',
     );
   await adjustBank(tx, input.bankId, (input.kind === 'refund' ? 1 : -1) * input.amount);
-  await tx
-    .insert(supplierPayments)
-    .values({ ...input, invoiceId: input.id, createdByUserId: userId ?? null });
+  await tx.insert(supplierPayments).values({
+    invoiceId: input.id,
+    kind: input.kind,
+    amount: input.amount,
+    bankId: input.bankId,
+    paidAt: input.paidAt,
+    reference: input.reference,
+    notes: input.notes,
+    clientRequestId: input.clientRequestId,
+    createdByUserId: userId ?? null,
+  });
   const updated = await recomputeBillPaid(tx, input.id);
   return {
     success: true as const,
@@ -237,7 +247,8 @@ export async function voidPayment(database: AppDb, paymentId: number, userId?: n
       invoice.paidAmount + (payment.kind === 'refund' ? payment.amount : -payment.amount);
     if (nextPaid < 0 || nextPaid > invoice.totalPrice || invoice.status !== 'posted')
       bad('ابطال این پرداخت مانده نامعتبر ایجاد می‌کند؛ ابتدا پرداخت‌های وابسته را اصلاح کنید');
-    await adjustBank(tx, payment.bankId, (payment.kind === 'refund' ? -1 : 1) * payment.amount);
+    if (payment.bankId != null)
+      await adjustBank(tx, payment.bankId, (payment.kind === 'refund' ? -1 : 1) * payment.amount);
     await tx
       .update(supplierPayments)
       .set({ status: 'voided', voidedAt: new Date(), voidedByUserId: userId ?? null })
@@ -274,6 +285,8 @@ function unchanged(
     return (
       old.kind === 'buy_part' &&
       old.partId === line.partId &&
+      (parseLineMeta(old.description).serial ?? null) === (line.serial ?? null) &&
+      (parseLineMeta(old.description).sellPrice ?? 0) === line.sellPrice &&
       old.qty === line.qty &&
       old.price === line.unitCost
     );
@@ -338,284 +351,343 @@ async function reverseLine(tx: Db, line: typeof invoiceItems.$inferSelect) {
     await tx.delete(partItems).where(eq(partItems.id, lot.id));
   }
 }
-export async function savePurchase(database: AppDb, rawInput: PurchaseInput, userId?: number) {
+/** Runs inside the caller's transaction, so other writes (e.g. a service invoice) can commit with it. */
+export async function savePurchaseTx(tx: Db, rawInput: PurchaseInput, userId?: number) {
   const input = purchaseInputSchema.parse(rawInput);
-  return database.transaction(async (tx) => {
-    if (!input.id && input.clientRequestId) {
-      const duplicate = await tx
-        .select({ id: invoices.id })
-        .from(invoices)
-        .where(eq(invoices.clientRequestId, input.clientRequestId))
-        .get();
-      if (duplicate) {
-        const p = await getPurchase(tx, duplicate.id);
-        return {
-          id: p.id,
-          totals: {
-            subtotal: p.totalPrice + p.discount,
-            total: p.totalPrice,
-            discount: p.discount,
-            paid: p.paidAmount,
-            remaining: p.remaining,
-            status: p.status,
-          },
-        };
-      }
+  if (!input.id && input.clientRequestId) {
+    const duplicate = await tx
+      .select({ id: invoices.id })
+      .from(invoices)
+      .where(eq(invoices.clientRequestId, input.clientRequestId))
+      .get();
+    if (duplicate) {
+      const p = await getPurchase(tx, duplicate.id);
+      return {
+        id: p.id,
+        totals: {
+          subtotal: p.totalPrice + p.discount,
+          total: p.totalPrice,
+          discount: p.discount,
+          paid: p.paidAmount,
+          remaining: p.remaining,
+          status: p.status,
+        },
+      };
     }
-    const existing = input.id ? await loadPurchase(tx, input.id) : null;
-    if (existing?.invoice.status === 'canceled') bad('خرید لغوشده قابل ویرایش نیست');
-    if (existing && input.expectedRevision !== existing.invoice.revision)
-      throw new ORPCError('CONFLICT', { message: 'خرید تغییر کرده است؛ صفحه را تازه کنید' });
-    if (existing && input.initialPayment) bad('پرداخت‌ها را از بخش تاریخچه ثبت کنید');
-    if (existing?.invoice.status === 'posted' && !input.post)
-      bad('خرید ثبت نهایی شده به پیش‌نویس برنمی‌گردد');
-    const paid = existing?.invoice.paidAmount ?? input.initialPayment?.amount ?? 0;
-    const totalsResult = purchaseTotals(
-      input.lines.map((l) => (l.type === 'service' ? { qty: 1, unitCost: l.amount } : l)),
-      input.discount,
-      paid,
-    );
-    if (!totalsResult.ok) bad(TOTALS_ERROR_MESSAGES[totalsResult.error]);
-    const totals = totalsResult.totals;
-    if (!input.post && input.initialPayment) bad('پیش‌نویس قابل پرداخت نیست');
-    if (
-      input.bankId &&
-      !(await tx.select({ id: banks.id }).from(banks).where(eq(banks.id, input.bankId)).get())
-    )
-      bad('حساب بانکی پیدا نشد');
-    if (
-      input.supplierId &&
-      !(await tx
-        .select({ id: customers.id })
-        .from(customers)
-        .where(eq(customers.id, input.supplierId))
-        .get())
-    )
-      bad('تأمین‌کننده پیدا نشد');
-    const productIds = input.lines.flatMap((l) => (l.type === 'product' ? [l.productId] : []));
-    const productMap = await loadProducts(tx, productIds);
-    const allSerials: string[] = [];
-    for (const line of input.lines) {
-      if (line.type === 'product') {
-        const product = productMap.get(line.productId);
-        if (!product) bad('کالا پیدا نشد');
-        if (!product.hasSubProducts && line.serials?.length) bad('این کالا سریالی نیست');
-        if (line.serials?.length && line.serials.length !== line.qty)
-          bad('تعداد سریال‌ها با تعداد برابر نیست');
-        allSerials.push(...(line.serials ?? []).map((s) => s.toUpperCase()));
-      } else if (line.type === 'part') {
-        if (!(await tx.select({ id: parts.id }).from(parts).where(eq(parts.id, line.partId)).get()))
-          bad('قطعه پیدا نشد');
-        if (line.serial && line.qty !== 1) bad('قطعه سریالی باید تعداد یک داشته باشد');
-      } else if (line.jobInvoiceId) {
-        const job = await tx
-          .select()
-          .from(invoices)
-          .where(eq(invoices.id, line.jobInvoiceId))
-          .get();
-        const previouslyLinked = existing?.lines.some((l) => l.jobInvoiceId === line.jobInvoiceId);
-        if (
-          !job ||
-          !['service', 'repair'].includes(job.type) ||
-          job.repairIsConsumable ||
-          (job.status === 'canceled' && !previouslyLinked)
-        )
-          bad('فاکتور انتخاب‌شده برای تخصیص هزینه معتبر نیست');
-      }
+  }
+  const existing = input.id ? await loadPurchase(tx, input.id) : null;
+  if (existing?.invoice.status === 'canceled') bad('خرید لغوشده قابل ویرایش نیست');
+  if (existing && input.expectedRevision !== existing.invoice.revision)
+    throw new ORPCError('CONFLICT', { message: 'خرید تغییر کرده است؛ صفحه را تازه کنید' });
+  if (existing && input.initialPayment) bad('پرداخت‌ها را از بخش تاریخچه ثبت کنید');
+  if (existing?.invoice.status === 'posted' && !input.post)
+    bad('خرید ثبت نهایی شده به پیش‌نویس برنمی‌گردد');
+  const lineIds = input.lines.flatMap((l) => (l.id ? [l.id] : []));
+  if (
+    lineIds.length !== new Set(lineIds).size ||
+    lineIds.some((id) => !existing?.lines.some((l) => l.id === id))
+  )
+    bad('شناسه ردیف خرید معتبر نیست');
+  const paid = existing?.invoice.paidAmount ?? input.initialPayment?.amount ?? 0;
+  const totalsResult = purchaseTotals(
+    input.lines.map((l) => (l.type === 'service' ? { qty: 1, unitCost: l.amount } : l)),
+    input.discount,
+    paid,
+  );
+  if (!totalsResult.ok) bad(TOTALS_ERROR_MESSAGES[totalsResult.error]);
+  const totals = totalsResult.totals;
+  if (![totals.subtotal, totals.total].every(Number.isSafeInteger))
+    bad('جمع خرید بیشتر از محدوده مجاز است');
+  if (!input.post && input.initialPayment) bad('پیش‌نویس قابل پرداخت نیست');
+  if (
+    input.bankId &&
+    !(await tx.select({ id: banks.id }).from(banks).where(eq(banks.id, input.bankId)).get())
+  )
+    bad('حساب بانکی پیدا نشد');
+  if (
+    input.supplierId &&
+    !(await tx
+      .select({ id: customers.id })
+      .from(customers)
+      .where(eq(customers.id, input.supplierId))
+      .get())
+  )
+    bad('تأمین‌کننده پیدا نشد');
+  const productIds = input.lines.flatMap((l) => (l.type === 'product' ? [l.productId] : []));
+  const productMap = await loadProducts(tx, productIds);
+  const allSerials: string[] = [];
+  for (const [lineIndex, line] of input.lines.entries()) {
+    const oldLine = line.id
+      ? existing?.lines.find((l) => l.id === line.id)
+      : existing?.lines[lineIndex];
+    const same = oldLine && unchanged(oldLine, line, existing!.units);
+    if (line.type === 'product') {
+      const product = productMap.get(line.productId);
+      if (!product) bad('کالا پیدا نشد');
+      if (!product.hasSubProducts && line.serials?.length) bad('این کالا سریالی نیست');
+      if (!same && line.serials?.length && line.serials.length !== line.qty)
+        bad('تعداد سریال‌ها با تعداد برابر نیست');
+      allSerials.push(...(line.serials ?? []).map((s) => s.toUpperCase()));
+    } else if (line.type === 'part') {
+      if (!(await tx.select({ id: parts.id }).from(parts).where(eq(parts.id, line.partId)).get()))
+        bad('قطعه پیدا نشد');
+      if (line.serial && line.qty !== 1) bad('قطعه سریالی باید تعداد یک داشته باشد');
+    } else if (line.jobInvoiceId) {
+      const job = await tx.select().from(invoices).where(eq(invoices.id, line.jobInvoiceId)).get();
+      const previouslyLinked = existing?.lines.some((l) => l.jobInvoiceId === line.jobInvoiceId);
+      if (
+        !job ||
+        !['service', 'repair'].includes(job.type) ||
+        job.repairIsConsumable ||
+        (job.status === 'canceled' && !previouslyLinked)
+      )
+        bad('فاکتور انتخاب‌شده برای تخصیص هزینه معتبر نیست');
     }
-    if (new Set(allSerials).size !== allSerials.length) bad('سریال تکراری در فرم');
-    const status = input.post ? 'posted' : 'draft';
-    const header = {
-      type: 'buy',
-      customerId: input.supplierId ?? null,
-      bankId: existing?.invoice.bankId ?? input.bankId ?? input.initialPayment?.bankId ?? null,
-      createdDate: input.createdDate ?? existing?.invoice.createdDate ?? new Date(),
-      description: input.description || null,
-      discount: totals.discount,
-      totalPrice: totals.total,
-      status,
-      costAmount: null,
-      postedAt: input.post ? (existing?.invoice.postedAt ?? new Date()) : null,
-      revision: (existing?.invoice.revision ?? -1) + 1,
-    };
-    let invoiceId: number;
-    if (existing) {
-      await tx.update(invoices).set(header).where(eq(invoices.id, existing.invoice.id));
-      invoiceId = existing.invoice.id;
-    } else {
-      const [created] = await tx
-        .insert(invoices)
-        .values({ ...header, clientRequestId: input.clientRequestId ?? crypto.randomUUID() })
+  }
+  if (new Set(allSerials).size !== allSerials.length) bad('سریال تکراری در فرم');
+  const status = input.post ? 'posted' : 'draft';
+  const header = {
+    type: 'buy',
+    customerId: input.supplierId ?? null,
+    bankId: existing?.invoice.bankId ?? input.bankId ?? input.initialPayment?.bankId ?? null,
+    createdDate: input.createdDate ?? existing?.invoice.createdDate ?? new Date(),
+    description: input.description || null,
+    discount: totals.discount,
+    totalPrice: totals.total,
+    status,
+    costAmount: null,
+    postedAt: input.post ? (existing?.invoice.postedAt ?? new Date()) : null,
+    revision: (existing?.invoice.revision ?? -1) + 1,
+  };
+  let invoiceId: number;
+  if (existing) {
+    await tx.update(invoices).set(header).where(eq(invoices.id, existing.invoice.id));
+    invoiceId = existing.invoice.id;
+  } else {
+    const [created] = await tx
+      .insert(invoices)
+      .values({ ...header, clientRequestId: input.clientRequestId ?? crypto.randomUUID() })
+      .returning();
+    invoiceId = created!.id;
+  }
+  const keep = new Map<number, typeof invoiceItems.$inferSelect>();
+  input.lines.forEach((line, i) => {
+    const old = line.id ? existing?.lines.find((l) => l.id === line.id) : existing?.lines[i];
+    if (old && unchanged(old, line, existing!.units) && existing!.invoice.status === status)
+      keep.set(i, old);
+  });
+  for (const old of existing?.lines ?? []) {
+    if ([...keep.values()].some((l) => l.id === old.id)) continue;
+    if (existing!.invoice.status === 'posted') await reverseLine(tx, old);
+    await tx.delete(invoiceItems).where(eq(invoiceItems.id, old.id));
+  }
+  for (const [i, line] of input.lines.entries()) {
+    if (keep.has(i)) continue;
+    if (line.type === 'product') {
+      const product = (await loadProducts(tx, [line.productId])).get(line.productId)!;
+      if (input.post && line.serials?.length) {
+        const taken = await tx
+          .select({ id: productItems.id })
+          .from(productItems)
+          .where(
+            inArray(
+              sql`upper(${productItems.serialNumber})`,
+              line.serials.map((s) => s.toUpperCase()),
+            ),
+          )
+          .limit(1);
+        if (taken.length) bad('این سریال قبلاً ثبت شده است');
+      }
+      const [item] = await tx
+        .insert(invoiceItems)
+        .values({
+          invoiceId,
+          kind: 'buy',
+          productId: product.id,
+          productName: product.name,
+          qty: line.qty,
+          price: line.unitCost,
+          totalPrice: line.qty * line.unitCost,
+          // Draft serials are retained until posting; no physical units exist yet.
+          description: JSON.stringify({
+            serials: line.serials ?? [],
+            newSellPrice: line.newSellPrice ?? null,
+          }),
+        })
         .returning();
-      invoiceId = created!.id;
-    }
-    const keep = new Map<number, typeof invoiceItems.$inferSelect>();
-    input.lines.forEach((line, i) => {
-      const old = line.id ? existing?.lines.find((l) => l.id === line.id) : existing?.lines[i];
-      if (old && unchanged(old, line, existing!.units) && existing!.invoice.status === status)
-        keep.set(i, old);
-    });
-    for (const old of existing?.lines ?? []) {
-      if ([...keep.values()].some((l) => l.id === old.id)) continue;
-      if (existing!.invoice.status === 'posted') await reverseLine(tx, old);
-      await tx.delete(invoiceItems).where(eq(invoiceItems.id, old.id));
-    }
-    for (const [i, line] of input.lines.entries()) {
-      if (keep.has(i)) continue;
-      if (line.type === 'product') {
-        const product = (await loadProducts(tx, [line.productId])).get(line.productId)!;
-        if (input.post && line.serials?.length) {
-          const taken = await tx
-            .select({ id: productItems.id })
-            .from(productItems)
-            .where(
-              inArray(
-                sql`upper(${productItems.serialNumber})`,
-                line.serials.map((s) => s.toUpperCase()),
-              ),
-            )
-            .limit(1);
-          if (taken.length) bad('این سریال قبلاً ثبت شده است');
-        }
-        const [item] = await tx
-          .insert(invoiceItems)
-          .values({
-            invoiceId,
-            kind: 'buy',
-            productId: product.id,
-            productName: product.name,
-            qty: line.qty,
-            price: line.unitCost,
-            totalPrice: line.qty * line.unitCost,
-            // Draft serials are retained until posting; no physical units exist yet.
-            description: JSON.stringify({
-              serials: line.serials ?? [],
-              newSellPrice: line.newSellPrice ?? null,
-            }),
-          })
-          .returning();
-        if (input.post) {
-          const next = applyPurchase(
-            { onHand: product.qty, avgCost: product.boughtPrice },
-            { qty: line.qty, unitCost: line.unitCost },
-          );
-          await tx
-            .update(products)
-            .set({ qty: next.onHand, boughtPrice: next.avgCost })
-            .where(eq(products.id, product.id));
-          if (product.hasSubProducts) {
-            await tx
-              .insert(productItems)
-              .values(
-                Array.from({ length: line.qty }, (_, n) => ({
-                  productId: product.id,
-                  serialNumber: line.serials?.[n] ?? null,
-                  price: line.newSellPrice ?? product.price,
-                  boughtPrice: line.unitCost,
-                  status: 'in_stock',
-                  invoiceItemId: item!.id,
-                })),
-              );
-          }
-        }
-      } else if (line.type === 'part') {
-        const part = await tx.select().from(parts).where(eq(parts.id, line.partId)).get();
-        const [item] = await tx
-          .insert(invoiceItems)
-          .values({
-            invoiceId,
-            kind: 'buy_part',
-            partId: line.partId,
-            productName: part!.name,
-            qty: line.qty,
-            price: line.unitCost,
-            totalPrice: line.qty * line.unitCost,
-            description: JSON.stringify({ sellPrice: line.sellPrice, serial: line.serial ?? null }),
-          })
-          .returning();
-        if (input.post) {
-          const [lot] = await tx
-            .insert(partItems)
-            .values({
-              partId: line.partId,
-              sourceInvoiceItemId: item!.id,
-              serial: line.serial ?? null,
-              quantity: line.qty,
-              cost: line.unitCost,
-              sellPrice: line.sellPrice,
-              totalPrice: line.qty * line.unitCost,
-              sellTotalPrice: line.qty * line.sellPrice,
-            })
-            .returning();
-          await tx
-            .update(invoiceItems)
-            .set({ partItemId: lot!.id })
-            .where(eq(invoiceItems.id, item!.id));
-        }
-      } else {
-        await tx
-          .insert(invoiceItems)
-          .values({
-            invoiceId,
-            kind: 'buy_service',
-            name: line.name,
-            description: line.description,
-            qty: 1,
-            price: line.amount,
-            totalPrice: line.amount,
-            jobInvoiceId: line.jobInvoiceId ?? null,
-          });
-      }
-    }
-    for (const line of input.lines) {
-      if (input.post && line.type === 'product' && line.newSellPrice != null)
+      if (input.post) {
+        const next = applyPurchase(
+          { onHand: product.qty, avgCost: product.boughtPrice },
+          { qty: line.qty, unitCost: line.unitCost },
+        );
         await tx
           .update(products)
-          .set({ price: line.newSellPrice })
-          .where(eq(products.id, line.productId));
+          .set({ qty: next.onHand, boughtPrice: next.avgCost })
+          .where(eq(products.id, product.id));
+        if (product.hasSubProducts) {
+          await tx.insert(productItems).values(
+            Array.from({ length: line.qty }, (_, n) => ({
+              productId: product.id,
+              serialNumber: line.serials?.[n] ?? null,
+              price: line.newSellPrice ?? product.price,
+              boughtPrice: line.unitCost,
+              status: 'in_stock',
+              invoiceItemId: item!.id,
+            })),
+          );
+        }
+      }
+    } else if (line.type === 'part') {
+      const part = await tx.select().from(parts).where(eq(parts.id, line.partId)).get();
+      const [item] = await tx
+        .insert(invoiceItems)
+        .values({
+          invoiceId,
+          kind: 'buy_part',
+          partId: line.partId,
+          productName: part!.name,
+          qty: line.qty,
+          price: line.unitCost,
+          totalPrice: line.qty * line.unitCost,
+          description: JSON.stringify({ sellPrice: line.sellPrice, serial: line.serial ?? null }),
+        })
+        .returning();
+      if (input.post) {
+        const [lot] = await tx
+          .insert(partItems)
+          .values({
+            partId: line.partId,
+            sourceInvoiceItemId: item!.id,
+            serial: line.serial ?? null,
+            quantity: line.qty,
+            cost: line.unitCost,
+            sellPrice: line.sellPrice,
+            totalPrice: line.qty * line.unitCost,
+            sellTotalPrice: line.qty * line.sellPrice,
+          })
+          .returning();
+        await tx
+          .update(invoiceItems)
+          .set({ partItemId: lot!.id })
+          .where(eq(invoiceItems.id, item!.id));
+      }
+    } else {
+      await tx.insert(invoiceItems).values({
+        invoiceId,
+        kind: 'buy_service',
+        name: line.name,
+        description: line.description,
+        qty: 1,
+        price: line.amount,
+        totalPrice: line.amount,
+        jobInvoiceId: line.jobInvoiceId ?? null,
+      });
     }
-    if (input.initialPayment)
-      await recordPaymentTx(
-        tx,
-        { ...input.initialPayment, id: invoiceId, kind: 'payment' },
-        userId,
-      );
-    await refreshLastBought(tx, [
-      ...productIds,
-      ...(existing?.lines.flatMap((l) => (l.productId ? [l.productId] : [])) ?? []),
-    ]);
-    await recomputeJobCost(tx, [
-      ...input.lines.flatMap((l) =>
-        l.type === 'service' && l.jobInvoiceId ? [l.jobInvoiceId] : [],
-      ),
-      ...(existing?.lines.flatMap((l) => (l.jobInvoiceId ? [l.jobInvoiceId] : [])) ?? []),
-    ]);
-    return { id: invoiceId, totals: { ...totals, status } };
-  });
+  }
+  for (const line of input.lines) {
+    if (input.post && line.type === 'product' && line.newSellPrice != null)
+      await tx
+        .update(products)
+        .set({ price: line.newSellPrice })
+        .where(eq(products.id, line.productId));
+  }
+  if (input.initialPayment)
+    await recordPaymentTx(tx, { ...input.initialPayment, id: invoiceId, kind: 'payment' }, userId);
+  await refreshLastBought(tx, [
+    ...productIds,
+    ...(existing?.lines.flatMap((l) => (l.productId ? [l.productId] : [])) ?? []),
+  ]);
+  await recomputeJobCost(tx, [
+    ...input.lines.flatMap((l) => (l.type === 'service' && l.jobInvoiceId ? [l.jobInvoiceId] : [])),
+    ...(existing?.lines.flatMap((l) => (l.jobInvoiceId ? [l.jobInvoiceId] : [])) ?? []),
+  ]);
+  return { id: invoiceId, totals: { ...totals, status } };
 }
+
+export async function savePurchase(database: AppDb, rawInput: PurchaseInput, userId?: number) {
+  return database.transaction((tx) => savePurchaseTx(tx, rawInput, userId));
+}
+
+export async function cancelPurchaseTx(tx: Db, purchaseId: number) {
+  const existing = await loadPurchase(tx, purchaseId);
+  if (existing.invoice.status === 'canceled') bad('این خرید قبلاً لغو شده است');
+  if (existing.invoice.paidAmount !== 0) bad('ابتدا پرداخت‌ها را مسترد یا باطل کنید');
+  if (existing.invoice.status === 'posted') {
+    for (const line of existing.lines) await reverseLine(tx, line);
+  }
+  await tx
+    .update(invoices)
+    .set({ status: 'canceled', revision: sql`${invoices.revision} + 1` })
+    .where(eq(invoices.id, purchaseId));
+  await refreshLastBought(
+    tx,
+    existing.lines.flatMap((l) => (l.productId ? [l.productId] : [])),
+  );
+  await recomputeJobCost(
+    tx,
+    existing.lines.flatMap((l) => (l.jobInvoiceId ? [l.jobInvoiceId] : [])),
+  );
+  return { success: true as const };
+}
+
 export async function cancelPurchase(database: AppDb, purchaseId: number) {
-  return database.transaction(async (tx) => {
-    const existing = await loadPurchase(tx, purchaseId);
-    if (existing.invoice.status === 'canceled') bad('این خرید قبلاً لغو شده است');
-    if (existing.invoice.paidAmount !== 0) bad('ابتدا پرداخت‌ها را مسترد یا باطل کنید');
-    if (existing.invoice.status === 'posted') {
-      for (const line of existing.lines) await reverseLine(tx, line);
-    }
-    await tx
-      .update(invoices)
-      .set({ status: 'canceled', revision: sql`${invoices.revision} + 1` })
-      .where(eq(invoices.id, purchaseId));
-    await refreshLastBought(
-      tx,
-      existing.lines.flatMap((l) => (l.productId ? [l.productId] : [])),
-    );
-    await recomputeJobCost(
-      tx,
-      existing.lines.flatMap((l) => (l.jobInvoiceId ? [l.jobInvoiceId] : [])),
-    );
-    return { success: true as const };
-  });
+  return database.transaction((tx) => cancelPurchaseTx(tx, purchaseId));
 }
+
+/**
+ * Keeps one posted supplier bill per job for the cost typed on its service/repair invoice.
+ * The bill is found by a `job-cost:<jobId>:` request-id prefix, so manual bills for the same job are untouched.
+ * `cost` null or 0 cancels the active bill (refused by cancelPurchaseTx while payments exist).
+ */
+export async function syncJobInternalCost(
+  tx: Db,
+  jobId: number,
+  cost: { supplierId?: number | null; amount: number; description?: string } | null,
+  userId?: number,
+) {
+  const active = await tx
+    .select({ id: invoices.id, revision: invoices.revision })
+    .from(invoices)
+    .where(
+      and(
+        eq(invoices.type, 'buy'),
+        ne(invoices.status, 'canceled'),
+        like(invoices.clientRequestId, `job-cost:${jobId}:%`),
+      ),
+    )
+    .get();
+  if (!cost || cost.amount === 0) {
+    if (active) await cancelPurchaseTx(tx, active.id);
+    return;
+  }
+  const line = {
+    type: 'service' as const,
+    name: cost.description?.trim() || 'هزینه تأمین‌کننده',
+    amount: cost.amount,
+    jobInvoiceId: jobId,
+  };
+  const supplierId = cost.supplierId ?? null;
+  if (active) {
+    await savePurchaseTx(
+      tx,
+      { id: active.id, expectedRevision: active.revision, supplierId, post: true, lines: [line] },
+      userId,
+    );
+    return;
+  }
+  // New random key on every new bill: a canceled bill keeps its key and must not be deduped back
+  await savePurchaseTx(
+    tx,
+    {
+      supplierId,
+      post: true,
+      clientRequestId: `job-cost:${jobId}:${crypto.randomUUID()}`,
+      lines: [line],
+    },
+    userId,
+  );
+}
+
 export const payPurchaseSchema = paymentInputSchema
   .omit({ amount: true, bankId: true, clientRequestId: true })
   .extend({
@@ -698,7 +770,7 @@ export async function listPurchases(database: Db, rawInput: z.input<typeof listP
         like(customers.firstName, q),
         like(customers.lastName, q),
         like(sql`${customers.firstName} || ' ' || ${customers.lastName}`, q),
-        sql`exists (select 1 from ${invoiceItems} where ${invoiceItems.invoiceId} = ${invoices.id} and ${invoiceItems.productName} like ${q})`,
+        sql`exists (select 1 from ${invoiceItems} where ${invoiceItems.invoiceId} = ${invoices.id} and (${invoiceItems.productName} like ${q} or ${invoiceItems.name} like ${q}))`,
         ...(Number.isInteger(asNumber) && asNumber > 0 ? [eq(invoices.id, asNumber)] : []),
       )!,
     );
@@ -1001,6 +1073,34 @@ export async function purchaseSummary(
       ),
     );
 
+  const byKind = await database
+    .select({
+      kind: invoiceItems.kind,
+      amount: sql<number>`coalesce(sum(${invoiceItems.totalPrice}), 0)`,
+    })
+    .from(invoiceItems)
+    .innerJoin(invoices, eq(invoices.id, invoiceItems.invoiceId))
+    .where(where)
+    .groupBy(invoiceItems.kind);
+  const [cash] = await database
+    .select({
+      amount: sql<number>`coalesce(sum(case when ${supplierPayments.kind} = 'refund' then -${supplierPayments.amount} else ${supplierPayments.amount} end), 0)`,
+    })
+    .from(supplierPayments)
+    .where(
+      and(
+        eq(supplierPayments.status, 'active'),
+        sql`${supplierPayments.bankId} is not null`,
+        input.from ? gte(supplierPayments.paidAt, input.from) : undefined,
+        input.to ? lte(supplierPayments.paidAt, input.to) : undefined,
+      ),
+    );
+  const [partStock] = await database
+    .select({
+      atCost: sql<number>`coalesce(sum(${partItems.quantity} * ${partItems.cost}), 0)`,
+      atSell: sql<number>`coalesce(sum(${partItems.quantity} * ${partItems.sellPrice}), 0)`,
+    })
+    .from(partItems);
   const amount = Number(totals?.amount ?? 0);
   const paid = Number(totals?.paid ?? 0);
   return {
@@ -1008,6 +1108,8 @@ export async function purchaseSummary(
     amount,
     paid,
     payable: amount - paid,
+    cashPaid: Number(cash?.amount ?? 0),
+    byKind: byKind.map((r) => ({ kind: r.kind, amount: Number(r.amount) })),
     topProducts: topProducts.map((p) => ({
       ...p,
       qty: Number(p.qty),
@@ -1022,8 +1124,14 @@ export async function purchaseSummary(
     })),
     byDay: byDay.map((d) => ({ ...d, amount: Number(d.amount), count: Number(d.count) })),
     stockValue: {
-      atCost: Number(simpleStock?.atCost ?? 0) + Number(unitStock?.atCost ?? 0),
-      atSell: Number(simpleStock?.atSell ?? 0) + Number(unitStock?.atSell ?? 0),
+      atCost:
+        Number(simpleStock?.atCost ?? 0) +
+        Number(unitStock?.atCost ?? 0) +
+        Number(partStock?.atCost ?? 0),
+      atSell:
+        Number(simpleStock?.atSell ?? 0) +
+        Number(unitStock?.atSell ?? 0) +
+        Number(partStock?.atSell ?? 0),
     },
   };
 }

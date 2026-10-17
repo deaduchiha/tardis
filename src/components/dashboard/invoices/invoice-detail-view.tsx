@@ -25,6 +25,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { usePermission } from '@/hooks/use-permission';
 import { printInvoice } from '@/lib/print-invoice';
 import { cn } from '@/lib/utils';
 import { apiClient } from '@/server/api/client';
@@ -163,6 +164,7 @@ function getSellSubProductDetail(item: DetailItem): null | {
 }
 
 export function InvoiceDetailView({ invoiceId }: { invoiceId: number }) {
+  const canAddCost = usePermission('page:purchases');
   const { data, isLoading, isError, error } = useQuery(
     apiClient.invoices.getInvoice.queryOptions({
       input: { id: invoiceId },
@@ -274,6 +276,70 @@ export function InvoiceDetailView({ invoiceId }: { invoiceId: number }) {
         </div>
       </div>
 
+      {inv.repairIsConsumable && (
+        <p className="rounded-lg border p-3 text-sm">
+          هزینه تعمیر قدیمی — هزینه‌های جدید را از خرید تأمین‌کننده ثبت کنید.
+        </p>
+      )}
+      {data?.jobCost && (
+        <DetailSection title="هزینه و سود ناخالص کار" icon={RiMoneyDollarCircleLine}>
+          {data.jobCost.costSource === 'manual' && (
+            <p className="mb-3 text-xs text-muted-foreground">
+              هزینه دستی (قدیمی) مبنای سود است؛ جزئیات زیر اطلاعات تکمیلی هستند. هزینه مصرف‌های قدیمی
+              تخمینی است.
+            </p>
+          )}
+          <dl className="grid gap-3 text-sm md:grid-cols-3">
+            <div>
+              <dt>مبلغ مشتری</dt>
+              <dd>{formatCurrency(data.jobCost.customerTotal)}</dd>
+            </div>
+            <div>
+              <dt>قطعات مصرفی</dt>
+              <dd>{formatCurrency(data.jobCost.partsCost)}</dd>
+            </div>
+            <div>
+              <dt>خدمات تأمین‌کننده</dt>
+              <dd>{formatCurrency(data.jobCost.outsourcedCost)}</dd>
+            </div>
+            <div>
+              <dt>جمع هزینه مستقیم</dt>
+              <dd>{formatCurrency(data.jobCost.directCost)}</dd>
+            </div>
+            <div>
+              <dt>هزینه مبنای سود</dt>
+              <dd>{formatCurrency(data.jobCost.effectiveCost)}</dd>
+            </div>
+            <div>
+              <dt>سود ناخالص</dt>
+              <dd>{formatCurrency(data.jobCost.grossProfit)}</dd>
+            </div>
+          </dl>
+          <ul className="my-3 space-y-1 text-xs">
+            {data.jobCost.partLines.map((l) => (
+              <li key={`p${l.id}`}>
+                {l.name} × {l.quantity} ·{' '}
+                {formatCurrency(l.unitCost == null ? null : l.quantity * l.unitCost)}
+              </li>
+            ))}
+            {data.jobCost.supplierLines.map((l) => (
+              <li key={`s${l.id}`}>
+                <Link className="underline" to={`/dashboard/purchases/${l.invoiceId}`}>
+                  خرید #{l.invoiceId}: {l.name}
+                </Link>{' '}
+                · {formatCurrency(l.amount)}
+              </li>
+            ))}
+          </ul>
+          {canAddCost && inv.status !== 'canceled' && (
+            <Button asChild variant="outline" size="sm">
+              <Link to={`/dashboard/purchases/new?jobInvoiceId=${inv.id}`}>
+                افزودن هزینه تأمین‌کننده
+              </Link>
+            </Button>
+          )}
+        </DetailSection>
+      )}
       <div className="grid gap-4 sm:grid-cols-2">
         <DetailSection title="مشتری" icon={RiUser3Line}>
           <div className="text-sm">

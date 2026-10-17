@@ -1,8 +1,18 @@
 import type { PayTarget } from './pay-dialog';
 import { RiFileCopyLine, RiPencilLine, RiWallet3Line } from '@remixicon/react';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -16,7 +26,10 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { formatMoney } from '@/lib/purchases/money';
-import { apiClient } from '@/server/api/client';
+import { usePermission } from '@/hooks/use-permission';
+import { queryClient } from '@/query-client';
+import { toast } from 'sonner';
+import { api, apiClient } from '@/server/api/client';
 import { PayPurchaseDialog } from './pay-dialog';
 import { PurchaseStatusBadge } from './purchases-list';
 
@@ -33,6 +46,32 @@ export function PurchaseDetail({ id }: { id: number }) {
     isError,
     error,
   } = useQuery(apiClient.purchases.get.queryOptions({ input: { id } }));
+  const canVoid = usePermission('api:purchases:void-payment');
+  const [voidId, setVoidId] = useState<number | null>(null);
+  const refresh = () => {
+    for (const key of [
+      apiClient.purchases.key(),
+      apiClient.parts.key(),
+      apiClient.products.key(),
+      apiClient.banks.key(),
+      apiClient.invoices.key(),
+      apiClient.analytics.key(),
+    ])
+      void queryClient.invalidateQueries({ queryKey: key });
+  };
+  const post = useMutation({
+    mutationFn: () => api.purchases.post({ id, expectedRevision: p!.revision }),
+    onSuccess: refresh,
+    onError: (e: Error) => toast.error(e.message),
+  });
+  const voidMutation = useMutation({
+    mutationFn: (paymentId: number) => api.purchases.payments.void({ id: paymentId }),
+    onSuccess: () => {
+      setVoidId(null);
+      refresh();
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
   const [payTarget, setPayTarget] = useState<PayTarget | null>(null);
 
   if (isLoading) return <Skeleton className="h-64 w-full" />;
@@ -54,7 +93,10 @@ export function PurchaseDetail({ id }: { id: number }) {
           <div className="space-y-1">
             <CardTitle className="flex items-center gap-2 text-base">
               {p.supplier?.name ?? 'بدون تأمین‌کننده'}
-              <PurchaseStatusBadge row={p} />
+              <Badge variant="outline">
+                {p.status === 'posted' ? 'ثبت نهایی' : p.status === 'draft' ? 'پیش‌نویس' : 'لغوشده'}
+              </Badge>
+              {p.status === 'posted' && <PurchaseStatusBadge row={p} />}
             </CardTitle>
             <p className="text-xs text-muted-foreground">
               {new Date(p.createdDate).toLocaleDateString('fa-IR', { dateStyle: 'full' })}
@@ -64,7 +106,29 @@ export function PurchaseDetail({ id }: { id: number }) {
             {p.description && <p className="text-sm">{p.description}</p>}
           </div>
           <div className="flex flex-wrap gap-2">
-            {active && p.remaining > 0 && (
+            {p.status === 'draft' && (
+              <Button size="sm" disabled={post.isPending} onClick={() => post.mutate()}>
+                ثبت نهایی و دریافت موجودی
+              </Button>
+            )}
+            {p.status === 'posted' && p.paidAmount > 0 && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() =>
+                  setPayTarget({
+                    id: p.id,
+                    remaining: p.remaining,
+                    paidAmount: p.paidAmount,
+                    bankId: p.bank?.id ?? null,
+                    mode: 'refund',
+                  })
+                }
+              >
+                ثبت استرداد وجه
+              </Button>
+            )}
+            {p.status === 'posted' && p.remaining > 0 && (
               <Button
                 size="sm"
                 onClick={() =>
@@ -115,12 +179,34 @@ export function PurchaseDetail({ id }: { id: number }) {
               {p.lines.map((line) => (
                 <TableRow key={line.id} className="align-top">
                   <TableCell>
-                    <Link
-                      to={`/dashboard/products/${line.productId}`}
-                      className="font-medium hover:underline"
-                    >
-                      {line.productName}
-                    </Link>
+                    <Badge variant="outline" className="me-2">
+                      {line.type === 'part' ? 'قطعه' : line.type === 'service' ? 'خدمت' : 'کالا'}
+                    </Badge>
+                    {line.type === 'service' ? (
+                      <span className="font-medium">{line.productName}</span>
+                    ) : (
+                      <Link
+                        to={
+                          line.type === 'part'
+                            ? `/dashboard/parts/${line.partId}`
+                            : `/dashboard/products/${line.productId}`
+                        }
+                        className="font-medium hover:underline"
+                      >
+                        {line.productName}
+                      </Link>
+                    )}
+                    {line.jobInvoiceId && (
+                      <Link
+                        className="ms-2 text-xs underline"
+                        to={`/dashboard/invoices/${line.jobInvoiceId}`}
+                      >
+                        فاکتور #{line.jobInvoiceId}
+                      </Link>
+                    )}
+                    {line.description && (
+                      <p className="text-xs text-muted-foreground">{line.description}</p>
+                    )}
                     {line.units.length > 0 && (
                       <ul
                         className="mt-1.5 flex flex-wrap gap-1"
@@ -161,6 +247,76 @@ export function PurchaseDetail({ id }: { id: number }) {
         </CardContent>
       </Card>
 
+      <Card>
+        <CardHeader>
+          <CardTitle>تاریخچه پرداخت و استرداد</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>تاریخ</TableHead>
+                <TableHead>نوع / وضعیت</TableHead>
+                <TableHead>حساب / پیگیری</TableHead>
+                <TableHead>مبلغ (تومان)</TableHead>
+                <TableHead>عملیات</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {p.payments.map(({ payment: r, bankName }) => (
+                <TableRow key={r.id} className={r.status === 'voided' ? 'opacity-50' : ''}>
+                  <TableCell>{new Date(r.paidAt).toLocaleDateString('fa-IR')}</TableCell>
+                  <TableCell>
+                    {r.kind === 'refund' ? 'استرداد' : 'پرداخت'}{' '}
+                    {r.status === 'voided' && '· باطل‌شده'}{' '}
+                    {r.isLegacy && <Badge variant="outline">قدیمی / تخمینی</Badge>}
+                  </TableCell>
+                  <TableCell>
+                    {bankName ?? 'خارج از سیستم'}
+                    <p className="text-xs">{r.reference}</p>
+                    <p className="text-xs text-muted-foreground">{r.notes}</p>
+                  </TableCell>
+                  <TableCell>{formatMoney(r.amount)}</TableCell>
+                  <TableCell>
+                    {canVoid && r.status === 'active' && p.status === 'posted' && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={voidMutation.isPending}
+                        onClick={() => setVoidId(r.id)}
+                      >
+                        ابطال
+                      </Button>
+                    )}
+                  </TableCell>
+                </TableRow>
+              ))}
+              {!p.payments.length && (
+                <TableRow>
+                  <TableCell colSpan={5}>پرداختی ثبت نشده است.</TableCell>
+                </TableRow>
+              )}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+      <AlertDialog open={voidId != null} onOpenChange={(open) => !open && setVoidId(null)}>
+        <AlertDialogContent dir="rtl">
+          <AlertDialogHeader>
+            <AlertDialogTitle>ابطال پرداخت</AlertDialogTitle>
+            <AlertDialogDescription>
+              اثر این پرداخت از حساب بانکی برگردانده می‌شود. برای پول برگشتی واقعی از ثبت استرداد
+              استفاده کنید.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>انصراف</AlertDialogCancel>
+            <AlertDialogAction onClick={() => voidId && voidMutation.mutate(voidId)}>
+              ابطال پرداخت
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <PayPurchaseDialog target={payTarget} onClose={() => setPayTarget(null)} />
     </div>
   );

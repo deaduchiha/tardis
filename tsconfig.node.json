@@ -10,9 +10,10 @@
     "noEmit": true
   },
   "include": [
-    "drizzle.config.mts",
+    "drizzle.config.ts",
     "electron.vite.config.*",
     "electron/**/*",
+    "scripts/**/*.ts",
     "src/server/**/*.ts",
     "src/server/**/*.tsx",
     "src/lib/**/*.ts",

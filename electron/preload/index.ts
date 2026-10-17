@@ -14,8 +14,12 @@ contextBridge.exposeInMainWorld('electronAPI', {
   restartApp: () => ipcRenderer.invoke('app-config:restart'),
   getAppVersion: () => ipcRenderer.invoke('app-config:get-app-version') as Promise<string>,
   getNetworkDiagnostics: () => ipcRenderer.invoke('app-config:get-network-diagnostics'),
-  logClientError: (payload: { message?: string; apiBaseUrl?: string; context?: string }) =>
-    ipcRenderer.invoke('app-config:log-client-error', payload),
+  logClientError: (payload: {
+    message?: string;
+    apiBaseUrl?: string;
+    context?: string;
+    stack?: string;
+  }) => ipcRenderer.invoke('app-config:log-client-error', payload),
   getBranding: () => ipcRenderer.invoke('app-config:get-branding'),
   pickLogo: () => ipcRenderer.invoke('app-config:pick-logo'),
   clearLogo: () => ipcRenderer.invoke('app-config:clear-logo'),

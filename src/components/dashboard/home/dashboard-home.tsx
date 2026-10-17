@@ -11,7 +11,7 @@ import {
   RiWallet3Line,
 } from '@remixicon/react';
 import { useQuery } from '@tanstack/react-query';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useRouteLoaderData } from 'react-router';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -32,8 +32,7 @@ import { apiClient } from '@/server/api/client';
 
 const sectionCardClass = 'border border-border/60 shadow-none ring-0';
 
-function getTodayBounds() {
-  const now = new Date();
+function getTodayBounds(now: Date) {
   return {
     start: new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0),
     end: new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999),
@@ -140,8 +139,8 @@ export function DashboardHome() {
   const isAdmin = role === 'admin' || role === 'sudo';
   const { displayName } = useBranding();
 
-  const { start: todayStart, end: todayEnd } = useMemo(() => getTodayBounds(), []);
-  const now = new Date();
+  const [now] = useState(() => new Date());
+  const { start: todayStart, end: todayEnd } = useMemo(() => getTodayBounds(now), [now]);
   const dateLabel = now.toLocaleDateString('fa-IR', {
     weekday: 'long',
     year: 'numeric',

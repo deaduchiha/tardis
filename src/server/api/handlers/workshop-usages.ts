@@ -29,7 +29,7 @@ const listWorkshopUsages = requirePermission('page:workshop-usages')
   .handler(async ({ input, context }) => {
     const role = isRole(context.user?.role) ? context.user.role : null;
     const userId = context.user?.id;
-    const conditions = [];
+    const conditions: ReturnType<typeof eq>[] = [];
 
     if (isTechnicianOnly(role) && userId != null)
       conditions.push(eq(workshopPartUsages.usedByUserId, userId));

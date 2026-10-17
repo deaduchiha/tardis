@@ -101,6 +101,7 @@ declare global {
         message?: string;
         apiBaseUrl?: string;
         context?: string;
+        stack?: string;
       }) => Promise<{ ok: boolean }>;
       getBranding: () => Promise<{
         displayName: string;

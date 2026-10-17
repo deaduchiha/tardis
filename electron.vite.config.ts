@@ -3,39 +3,32 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'electron-vite';
 
+const root = import.meta.dirname;
+const outDir = (name: string) => resolve(root, 'dist-electron', name);
+
 export default defineConfig({
   main: {
+    resolve: { tsconfigPaths: true },
     build: {
-      outDir: 'dist-electron/main',
-      lib: {
-        entry: resolve(__dirname, 'electron/main/index.ts'),
-      },
-    },
-    resolve: {
-      tsconfigPaths: true,
+      outDir: outDir('main'),
+      lib: { entry: resolve(root, 'electron/main/index.ts') },
     },
   },
   preload: {
+    resolve: { tsconfigPaths: true },
     build: {
-      outDir: 'dist-electron/preload',
-      lib: {
-        entry: resolve(__dirname, 'electron/preload/index.ts'),
-      },
-    },
-    resolve: {
-      tsconfigPaths: true,
+      outDir: outDir('preload'),
+      lib: { entry: resolve(root, 'electron/preload/index.ts') },
+      // Sandboxed preload scripts cannot be ES modules
+      rolldownOptions: { output: { format: 'cjs', entryFileNames: '[name].cjs' } },
     },
   },
   renderer: {
-    root: 'src',
+    root: resolve(root, 'src'),
+    resolve: { tsconfigPaths: true },
     build: {
-      outDir: 'dist-electron/renderer',
-      rollupOptions: {
-        input: './src/index.html',
-      },
-    },
-    resolve: {
-      tsconfigPaths: true,
+      outDir: outDir('renderer'),
+      rolldownOptions: { input: resolve(root, 'src/index.html') },
     },
     plugins: [react(), tailwindcss()],
   },

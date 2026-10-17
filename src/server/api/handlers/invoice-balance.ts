@@ -1,4 +1,4 @@
-export type InvoiceStatus = 'draft' | 'paid' | 'canceled';
+export type InvoiceStatus = 'draft' | 'paid' | 'posted' | 'canceled';
 export type InvoiceType = 'sell' | 'service' | 'repair' | 'buy';
 
 interface BalanceEffectInput {

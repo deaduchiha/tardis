@@ -33,14 +33,15 @@ const compact = new Intl.NumberFormat('fa-IR', { notation: 'compact', maximumFra
 
 export function PurchasesReport() {
   const [range, setRange] = useState<Range>('90d');
+  const [reportNow] = useState(() => new Date());
   const from = useMemo(() => {
     const days = RANGES.find((r) => r.value === range)?.days;
     if (!days) return undefined;
-    const d = new Date();
+    const d = new Date(reportNow);
     d.setHours(0, 0, 0, 0);
     d.setDate(d.getDate() - days + 1);
     return d;
-  }, [range]);
+  }, [range, reportNow]);
 
   const { data, isLoading } = useQuery(
     apiClient.purchases.summary.queryOptions({ input: from ? { from } : {} }),
@@ -69,7 +70,11 @@ export function PurchasesReport() {
           value={data?.amount}
           sub={data ? `${data.count.toLocaleString('fa-IR')} فاکتور` : undefined}
         />
-        <Stat label="پرداخت‌شده" value={data?.paid} />
+        <Stat
+          label="خروج خالص وجه در بازه"
+          value={data?.cashPaid}
+          sub="بر اساس تاریخ پرداخت / استرداد"
+        />
         <Stat label="مانده بدهی" value={data?.payable} />
         <Stat
           label="سود بالقوه موجودی"
@@ -78,6 +83,20 @@ export function PurchasesReport() {
         />
       </section>
 
+      <section className="grid gap-3 sm:grid-cols-3" aria-label="خرید بر اساس نوع">
+        <Stat label="خرید کالا" value={data?.byKind.find((r) => r.kind === 'buy')?.amount ?? 0} />
+        <Stat
+          label="خرید قطعه"
+          value={data?.byKind.find((r) => r.kind === 'buy_part')?.amount ?? 0}
+        />
+        <Stat
+          label="خدمات خریداری‌شده"
+          value={data?.byKind.find((r) => r.kind === 'buy_service')?.amount ?? 0}
+        />
+      </section>
+      <p className="text-xs text-muted-foreground">
+        مبالغ نوع اقلام پیش از تخفیف کلی است. هزینه واحد و هزینه کار بر اساس مبلغ ردیف محاسبه می‌شود.
+      </p>
       <Card>
         <CardHeader>
           <CardTitle className="text-base">روند خرید ماهانه</CardTitle>

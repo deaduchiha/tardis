@@ -1,7 +1,7 @@
 import type { Role } from '@/constants/permissions';
-import { relations } from 'drizzle-orm';
+import { relations, sql } from 'drizzle-orm';
 import type { AnySQLiteColumn } from 'drizzle-orm/sqlite-core';
-import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { check, index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 import { passwordText } from '../utils/password';
 
 export const users = sqliteTable('users', {
@@ -147,26 +147,30 @@ export const seedFlags = sqliteTable('_seed_flags', {
   flag: text().primaryKey(),
 });
 
-export const invoiceItems = sqliteTable('invoice_items', {
-  id: integer().primaryKey({ autoIncrement: true }),
-  invoiceId: integer()
-    .notNull()
-    .references(() => invoices.id),
-  // kind: service | repair | sell | buy
-  kind: text().notNull(),
-  partId: integer().references((): AnySQLiteColumn => parts.id),
-  partItemId: integer().references((): AnySQLiteColumn => partItems.id),
-  jobInvoiceId: integer().references(() => invoices.id),
-  // For service/repair items
-  name: text(),
-  description: text(),
-  // For sell/buy items
-  productId: integer().references(() => products.id),
-  productName: text(),
-  qty: integer().notNull().default(1),
-  price: integer().notNull().default(0),
-  totalPrice: integer().notNull().default(0),
-});
+export const invoiceItems = sqliteTable(
+  'invoice_items',
+  {
+    id: integer().primaryKey({ autoIncrement: true }),
+    invoiceId: integer()
+      .notNull()
+      .references(() => invoices.id),
+    // kind: service | repair | sell | buy
+    kind: text().notNull(),
+    partId: integer().references((): AnySQLiteColumn => parts.id),
+    partItemId: integer().references((): AnySQLiteColumn => partItems.id),
+    jobInvoiceId: integer().references(() => invoices.id),
+    // For service/repair items
+    name: text(),
+    description: text(),
+    // For sell/buy items
+    productId: integer().references(() => products.id),
+    productName: text(),
+    qty: integer().notNull().default(1),
+    price: integer().notNull().default(0),
+    totalPrice: integer().notNull().default(0),
+  },
+  (table) => [index('invoice_items_job_idx').on(table.jobInvoiceId)],
+);
 
 export const supplierPayments = sqliteTable(
   'supplier_payments',
@@ -193,7 +197,13 @@ export const supplierPayments = sqliteTable(
       .notNull()
       .$default(() => new Date()),
   },
-  (table) => [index('supplier_payments_invoice_status_idx').on(table.invoiceId, table.status)],
+  (table) => [
+    index('supplier_payments_invoice_status_idx').on(table.invoiceId, table.status),
+    check('supplier_payment_positive', sql`${table.amount} > 0`),
+    check('supplier_payment_kind', sql`${table.kind} in ('payment', 'refund')`),
+    check('supplier_payment_status', sql`${table.status} in ('active', 'voided')`),
+    check('supplier_payment_bank', sql`${table.bankId} is not null or ${table.isLegacy} = 1`),
+  ],
 );
 
 /**

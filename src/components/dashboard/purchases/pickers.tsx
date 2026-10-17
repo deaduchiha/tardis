@@ -175,9 +175,9 @@ function CreateSupplierDialog({
         className="sm:max-w-sm"
         dir="rtl"
         // Don't hand focus back to the (closed) picker — an Enter keypress would reopen it
-        onCloseAutoFocus={(e) => {
-          e.preventDefault();
+        finalFocus={() => {
           onAfterClose?.();
+          return false;
         }}
       >
         <form
@@ -393,9 +393,9 @@ function CreateProductDialog({
       <DialogContent
         className="sm:max-w-sm"
         dir="rtl"
-        onCloseAutoFocus={(e) => {
-          e.preventDefault();
+        finalFocus={() => {
           onAfterClose?.();
+          return false;
         }}
       >
         <form

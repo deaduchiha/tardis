@@ -155,7 +155,10 @@ function valuesFromPurchase(
         newSellPrice:
           l.type === 'part'
             ? l.sellPrice
-            : (i?.sellPrice ?? l.currentSellPrice ?? l.newSellPrice ?? null),
+            : ((p.status === 'draft' ? l.newSellPrice : null) ??
+              i?.sellPrice ??
+              l.currentSellPrice ??
+              null),
         serialsText:
           mode === 'edit'
             ? (p.status === 'draft'
@@ -181,6 +184,8 @@ export function PurchaseForm({ purchase, repeatFrom, onSaved }: PurchaseFormProp
   const [clientRequestId, setClientRequestId] = useState(() => crypto.randomUUID());
   const [paymentRequestId, setPaymentRequestId] = useState(() => crypto.randomUUID());
   const postRef = useRef(true);
+  const sourceInitialized = useRef<string | null>(null);
+  const [loadedRevision, setLoadedRevision] = useState(purchase?.revision);
   const isEdit = !!purchase;
   const summaryRef = useRef<HTMLDivElement>(null);
   const submitIntentRef = useRef<'view' | 'new'>('view');
@@ -217,9 +222,14 @@ export function PurchaseForm({ purchase, repeatFrom, onSaved }: PurchaseFormProp
     enabled: sourceProductIds.length > 0,
   });
   useEffect(() => {
-    if (source && (sourceInfo || sourceProductIds.length === 0))
-      reset(valuesFromPurchase(source, sourceInfo ?? [], purchase ? 'edit' : 'repeat'));
-  }, [source, sourceInfo, purchase, reset]);
+    if (!source || (!sourceInfo && sourceProductIds.length > 0)) return;
+    const sourceKey = `${source.id}:${purchase ? source.revision : 'repeat'}`;
+    if (sourceInitialized.current === sourceKey || (sourceInitialized.current && formState.isDirty))
+      return;
+    reset(valuesFromPurchase(source, sourceInfo ?? [], purchase ? 'edit' : 'repeat'));
+    setLoadedRevision(purchase?.revision);
+    sourceInitialized.current = sourceKey;
+  }, [source, sourceInfo, purchase, reset, sourceProductIds.length, formState.isDirty]);
 
   // Default bank: the only / first account
   useEffect(() => {
@@ -261,7 +271,9 @@ export function PurchaseForm({ purchase, repeatFrom, onSaved }: PurchaseFormProp
     }
     const info = await queryClient.fetchQuery(
       apiClient.purchases.costInfo.queryOptions({
-        input: { productIds: last.lines.map((l) => l.productId) },
+        input: {
+          productIds: last.lines.filter((l) => l.type === 'product').map((l) => l.productId),
+        },
       }),
     );
     const values = valuesFromPurchase(last, info, 'repeat');
@@ -273,7 +285,7 @@ export function PurchaseForm({ purchase, repeatFrom, onSaved }: PurchaseFormProp
     mutationFn: (values: PurchaseFormValues) =>
       api.purchases.save({
         id: purchase?.id,
-        expectedRevision: purchase?.revision,
+        expectedRevision: loadedRevision,
         clientRequestId,
         post: postRef.current,
         supplierId: values.supplier?.id ?? null,
@@ -332,6 +344,8 @@ export function PurchaseForm({ purchase, repeatFrom, onSaved }: PurchaseFormProp
       void queryClient.invalidateQueries({ queryKey: apiClient.products.key() });
       void queryClient.invalidateQueries({ queryKey: apiClient.banks.key() });
       void queryClient.invalidateQueries({ queryKey: apiClient.invoices.key() });
+      void queryClient.invalidateQueries({ queryKey: apiClient.parts.key() });
+      void queryClient.invalidateQueries({ queryKey: apiClient.analytics.key() });
       toast.success(
         isEdit
           ? `خرید #${result.id} به‌روزرسانی شد`
@@ -343,9 +357,11 @@ export function PurchaseForm({ purchase, repeatFrom, onSaved }: PurchaseFormProp
         setPaymentRequestId(crypto.randomUUID());
         requestAnimationFrame(() => document.getElementById(`${formId}-supplier`)?.focus());
       }
+      postRef.current = true;
       onSaved(result.id, submitIntentRef.current);
     },
     onError: (err: Error) => {
+      postRef.current = true;
       setErrorList([{ id: `${formId}-lines`, message: err.message || 'ثبت خرید ناموفق بود' }]);
       requestAnimationFrame(() => summaryRef.current?.focus());
     },
@@ -362,6 +378,7 @@ export function PurchaseForm({ purchase, repeatFrom, onSaved }: PurchaseFormProp
   };
 
   const onInvalid = (errs: FieldErrors<PurchaseFormValues>) => {
+    postRef.current = true;
     const list: { id: string; message: string }[] = [];
     if (errs.bankId)
       list.push({
@@ -370,7 +387,7 @@ export function PurchaseForm({ purchase, repeatFrom, onSaved }: PurchaseFormProp
       });
     errs.lines?.forEach?.((lineErr, i) => {
       if (!lineErr) return;
-      for (const key of ['product', 'qty', 'unitCost', 'serialsText'] as const) {
+      for (const key of ['product', 'part', 'name', 'qty', 'unitCost', 'serialsText'] as const) {
         const e = lineErr[key];
         if (e?.message)
           list.push({
@@ -390,7 +407,9 @@ export function PurchaseForm({ purchase, repeatFrom, onSaved }: PurchaseFormProp
 
   // Ctrl/⌘+Enter = save, +Shift = save and start a new purchase — anywhere on the page
   const submitRef = useRef(submit);
-  submitRef.current = submit;
+  useEffect(() => {
+    submitRef.current = submit;
+  });
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (
@@ -399,6 +418,7 @@ export function PurchaseForm({ purchase, repeatFrom, onSaved }: PurchaseFormProp
         !document.querySelector('[role=dialog][data-state=open]')
       ) {
         e.preventDefault();
+        postRef.current = true;
         submitRef.current(e.shiftKey && !isEdit ? 'new' : 'view');
       }
     };
@@ -823,7 +843,13 @@ export function PurchaseForm({ purchase, repeatFrom, onSaved }: PurchaseFormProp
               ثبت و خرید بعدی
             </Button>
           )}
-          <Button type="submit" disabled={save.isPending || formState.isSubmitting}>
+          <Button
+            type="submit"
+            onClick={() => {
+              postRef.current = true;
+            }}
+            disabled={save.isPending || formState.isSubmitting}
+          >
             {save.isPending ? 'در حال ثبت…' : isEdit ? 'ذخیره تغییرات' : 'ثبت خرید'}
           </Button>
         </div>

@@ -4,7 +4,14 @@ import z from 'zod';
 import { authMiddleware, requirePermission } from '@/server/api/middleware';
 import { db } from '@/server/db';
 import { listQueryInputSchema, runListQuery } from '@/server/db/list-query';
-import { invoicePartUsages, partItems, parts, users, workshopPartUsages } from '@/server/db/schema';
+import {
+  invoiceItems,
+  invoicePartUsages,
+  partItems,
+  parts,
+  users,
+  workshopPartUsages,
+} from '@/server/db/schema';
 
 async function aggregatesForPartIds(partIds: number[]) {
   if (partIds.length === 0) {
@@ -140,6 +147,13 @@ const deletePart = requirePermission('page:parts:write')
     }),
   )
   .handler(async ({ input }) => {
+    const purchasedLot = await db
+      .select()
+      .from(partItems)
+      .where(and(eq(partItems.partId, input.id), sql`${partItems.sourceInvoiceItemId} is not null`))
+      .limit(1);
+    if (purchasedLot.length)
+      throw new ORPCError('BAD_REQUEST', { message: 'این قطعه به خرید تأمین‌کننده مرتبط است' });
     const [part] = await db.delete(parts).where(eq(parts.id, input.id)).returning();
 
     if (!part) {
@@ -192,9 +206,22 @@ const getPartItems = authMiddleware
       .offset(offset)
       .all();
 
+    const sourceIds = items.flatMap((i) => (i.sourceInvoiceItemId ? [i.sourceInvoiceItemId] : []));
+    const sources = sourceIds.length
+      ? await db
+          .select({ id: invoiceItems.id, invoiceId: invoiceItems.invoiceId })
+          .from(invoiceItems)
+          .where(inArray(invoiceItems.id, sourceIds))
+      : [];
+    const sourceMap = new Map(sources.map((i) => [i.id, i.invoiceId]));
     return {
       success: true,
-      items,
+      items: items.map((i) => ({
+        ...i,
+        sourceInvoiceId: i.sourceInvoiceItemId
+          ? (sourceMap.get(i.sourceInvoiceItemId) ?? null)
+          : null,
+      })),
       pagination: {
         page: input.page,
         pageSize: input.pageSize,
@@ -212,7 +239,7 @@ const createOrUpdatePartItem = requirePermission('page:parts:write')
       serial: z.string().trim().optional().nullable(),
       cost: z.coerce.number().int().min(0, 'قیمت خرید نمی‌تواند منفی باشد'),
       sellPrice: z.coerce.number().int().min(0, 'قیمت فروش نمی‌تواند منفی باشد'),
-      quantity: z.coerce.number().int().min(1, 'تعداد باید حداقل ۱ باشد'),
+      quantity: z.coerce.number().int().min(0, 'تعداد نمی‌تواند منفی باشد'),
     }),
   )
   .handler(async ({ input }) => {
@@ -228,6 +255,8 @@ const createOrUpdatePartItem = requirePermission('page:parts:write')
       });
     }
 
+    if (!input.id && input.quantity < 1)
+      throw new ORPCError('BAD_REQUEST', { message: 'تعداد باید حداقل ۱ باشد' });
     const serial = input.serial?.trim() ? input.serial.trim() : null;
     const totalPrice = input.cost * input.quantity;
     const sellTotalPrice = input.sellPrice * input.quantity;
@@ -391,7 +420,7 @@ const getUsageAnalytics = authMiddleware
     }),
   )
   .handler(async ({ input }) => {
-    const invoiceConds = [];
+    const invoiceConds: ReturnType<typeof eq>[] = [];
     if (input.fromDate) invoiceConds.push(gte(invoicePartUsages.createdAt, input.fromDate));
     if (input.toDate) invoiceConds.push(lte(invoicePartUsages.createdAt, input.toDate));
     if (input.userId) invoiceConds.push(eq(invoicePartUsages.usedByUserId, input.userId));

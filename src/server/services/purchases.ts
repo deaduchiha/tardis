@@ -184,6 +184,8 @@ async function recordPaymentTx(tx: Db, input: z.infer<typeof paymentInputSchema>
       bad('شناسه درخواست پرداخت قبلاً با اطلاعات متفاوت استفاده شده است');
     return { success: true as const, invoice, remaining: invoice.totalPrice - invoice.paidAmount };
   }
+  if (input.amount <= 0 || !Number.isSafeInteger(input.amount))
+    bad('مبلغ پرداخت باید بیشتر از صفر باشد');
   if (invoice.status !== 'posted') bad('پرداخت فقط برای خرید ثبت نهایی شده مجاز است');
   if (
     input.kind === 'refund'
@@ -196,9 +198,17 @@ async function recordPaymentTx(tx: Db, input: z.infer<typeof paymentInputSchema>
         : 'مبلغ پرداختی بیشتر از مانده است',
     );
   await adjustBank(tx, input.bankId, (input.kind === 'refund' ? 1 : -1) * input.amount);
-  await tx
-    .insert(supplierPayments)
-    .values({ ...input, invoiceId: input.id, createdByUserId: userId ?? null });
+  await tx.insert(supplierPayments).values({
+    invoiceId: input.id,
+    kind: input.kind,
+    amount: input.amount,
+    bankId: input.bankId,
+    paidAt: input.paidAt,
+    reference: input.reference,
+    notes: input.notes,
+    clientRequestId: input.clientRequestId,
+    createdByUserId: userId ?? null,
+  });
   const updated = await recomputeBillPaid(tx, input.id);
   return {
     success: true as const,
@@ -237,7 +247,8 @@ export async function voidPayment(database: AppDb, paymentId: number, userId?: n
       invoice.paidAmount + (payment.kind === 'refund' ? payment.amount : -payment.amount);
     if (nextPaid < 0 || nextPaid > invoice.totalPrice || invoice.status !== 'posted')
       bad('ابطال این پرداخت مانده نامعتبر ایجاد می‌کند؛ ابتدا پرداخت‌های وابسته را اصلاح کنید');
-    await adjustBank(tx, payment.bankId, (payment.kind === 'refund' ? -1 : 1) * payment.amount);
+    if (payment.bankId != null)
+      await adjustBank(tx, payment.bankId, (payment.kind === 'refund' ? -1 : 1) * payment.amount);
     await tx
       .update(supplierPayments)
       .set({ status: 'voided', voidedAt: new Date(), voidedByUserId: userId ?? null })
@@ -274,6 +285,8 @@ function unchanged(
     return (
       old.kind === 'buy_part' &&
       old.partId === line.partId &&
+      (parseLineMeta(old.description).serial ?? null) === (line.serial ?? null) &&
+      (parseLineMeta(old.description).sellPrice ?? 0) === line.sellPrice &&
       old.qty === line.qty &&
       old.price === line.unitCost
     );
@@ -369,6 +382,12 @@ export async function savePurchase(database: AppDb, rawInput: PurchaseInput, use
     if (existing && input.initialPayment) bad('پرداخت‌ها را از بخش تاریخچه ثبت کنید');
     if (existing?.invoice.status === 'posted' && !input.post)
       bad('خرید ثبت نهایی شده به پیش‌نویس برنمی‌گردد');
+    const lineIds = input.lines.flatMap((l) => (l.id ? [l.id] : []));
+    if (
+      lineIds.length !== new Set(lineIds).size ||
+      lineIds.some((id) => !existing?.lines.some((l) => l.id === id))
+    )
+      bad('شناسه ردیف خرید معتبر نیست');
     const paid = existing?.invoice.paidAmount ?? input.initialPayment?.amount ?? 0;
     const totalsResult = purchaseTotals(
       input.lines.map((l) => (l.type === 'service' ? { qty: 1, unitCost: l.amount } : l)),
@@ -377,6 +396,8 @@ export async function savePurchase(database: AppDb, rawInput: PurchaseInput, use
     );
     if (!totalsResult.ok) bad(TOTALS_ERROR_MESSAGES[totalsResult.error]);
     const totals = totalsResult.totals;
+    if (![totals.subtotal, totals.total].every(Number.isSafeInteger))
+      bad('جمع خرید بیشتر از محدوده مجاز است');
     if (!input.post && input.initialPayment) bad('پیش‌نویس قابل پرداخت نیست');
     if (
       input.bankId &&
@@ -395,12 +416,16 @@ export async function savePurchase(database: AppDb, rawInput: PurchaseInput, use
     const productIds = input.lines.flatMap((l) => (l.type === 'product' ? [l.productId] : []));
     const productMap = await loadProducts(tx, productIds);
     const allSerials: string[] = [];
-    for (const line of input.lines) {
+    for (const [lineIndex, line] of input.lines.entries()) {
+      const oldLine = line.id
+        ? existing?.lines.find((l) => l.id === line.id)
+        : existing?.lines[lineIndex];
+      const same = oldLine && unchanged(oldLine, line, existing!.units);
       if (line.type === 'product') {
         const product = productMap.get(line.productId);
         if (!product) bad('کالا پیدا نشد');
         if (!product.hasSubProducts && line.serials?.length) bad('این کالا سریالی نیست');
-        if (line.serials?.length && line.serials.length !== line.qty)
+        if (!same && line.serials?.length && line.serials.length !== line.qty)
           bad('تعداد سریال‌ها با تعداد برابر نیست');
         allSerials.push(...(line.serials ?? []).map((s) => s.toUpperCase()));
       } else if (line.type === 'part') {
@@ -504,18 +529,16 @@ export async function savePurchase(database: AppDb, rawInput: PurchaseInput, use
             .set({ qty: next.onHand, boughtPrice: next.avgCost })
             .where(eq(products.id, product.id));
           if (product.hasSubProducts) {
-            await tx
-              .insert(productItems)
-              .values(
-                Array.from({ length: line.qty }, (_, n) => ({
-                  productId: product.id,
-                  serialNumber: line.serials?.[n] ?? null,
-                  price: line.newSellPrice ?? product.price,
-                  boughtPrice: line.unitCost,
-                  status: 'in_stock',
-                  invoiceItemId: item!.id,
-                })),
-              );
+            await tx.insert(productItems).values(
+              Array.from({ length: line.qty }, (_, n) => ({
+                productId: product.id,
+                serialNumber: line.serials?.[n] ?? null,
+                price: line.newSellPrice ?? product.price,
+                boughtPrice: line.unitCost,
+                status: 'in_stock',
+                invoiceItemId: item!.id,
+              })),
+            );
           }
         }
       } else if (line.type === 'part') {
@@ -553,18 +576,16 @@ export async function savePurchase(database: AppDb, rawInput: PurchaseInput, use
             .where(eq(invoiceItems.id, item!.id));
         }
       } else {
-        await tx
-          .insert(invoiceItems)
-          .values({
-            invoiceId,
-            kind: 'buy_service',
-            name: line.name,
-            description: line.description,
-            qty: 1,
-            price: line.amount,
-            totalPrice: line.amount,
-            jobInvoiceId: line.jobInvoiceId ?? null,
-          });
+        await tx.insert(invoiceItems).values({
+          invoiceId,
+          kind: 'buy_service',
+          name: line.name,
+          description: line.description,
+          qty: 1,
+          price: line.amount,
+          totalPrice: line.amount,
+          jobInvoiceId: line.jobInvoiceId ?? null,
+        });
       }
     }
     for (const line of input.lines) {
@@ -698,7 +719,7 @@ export async function listPurchases(database: Db, rawInput: z.input<typeof listP
         like(customers.firstName, q),
         like(customers.lastName, q),
         like(sql`${customers.firstName} || ' ' || ${customers.lastName}`, q),
-        sql`exists (select 1 from ${invoiceItems} where ${invoiceItems.invoiceId} = ${invoices.id} and ${invoiceItems.productName} like ${q})`,
+        sql`exists (select 1 from ${invoiceItems} where ${invoiceItems.invoiceId} = ${invoices.id} and (${invoiceItems.productName} like ${q} or ${invoiceItems.name} like ${q}))`,
         ...(Number.isInteger(asNumber) && asNumber > 0 ? [eq(invoices.id, asNumber)] : []),
       )!,
     );
@@ -1001,6 +1022,34 @@ export async function purchaseSummary(
       ),
     );
 
+  const byKind = await database
+    .select({
+      kind: invoiceItems.kind,
+      amount: sql<number>`coalesce(sum(${invoiceItems.totalPrice}), 0)`,
+    })
+    .from(invoiceItems)
+    .innerJoin(invoices, eq(invoices.id, invoiceItems.invoiceId))
+    .where(where)
+    .groupBy(invoiceItems.kind);
+  const [cash] = await database
+    .select({
+      amount: sql<number>`coalesce(sum(case when ${supplierPayments.kind} = 'refund' then -${supplierPayments.amount} else ${supplierPayments.amount} end), 0)`,
+    })
+    .from(supplierPayments)
+    .where(
+      and(
+        eq(supplierPayments.status, 'active'),
+        sql`${supplierPayments.bankId} is not null`,
+        input.from ? gte(supplierPayments.paidAt, input.from) : undefined,
+        input.to ? lte(supplierPayments.paidAt, input.to) : undefined,
+      ),
+    );
+  const [partStock] = await database
+    .select({
+      atCost: sql<number>`coalesce(sum(${partItems.quantity} * ${partItems.cost}), 0)`,
+      atSell: sql<number>`coalesce(sum(${partItems.quantity} * ${partItems.sellPrice}), 0)`,
+    })
+    .from(partItems);
   const amount = Number(totals?.amount ?? 0);
   const paid = Number(totals?.paid ?? 0);
   return {
@@ -1008,6 +1057,8 @@ export async function purchaseSummary(
     amount,
     paid,
     payable: amount - paid,
+    cashPaid: Number(cash?.amount ?? 0),
+    byKind: byKind.map((r) => ({ kind: r.kind, amount: Number(r.amount) })),
     topProducts: topProducts.map((p) => ({
       ...p,
       qty: Number(p.qty),
@@ -1022,8 +1073,14 @@ export async function purchaseSummary(
     })),
     byDay: byDay.map((d) => ({ ...d, amount: Number(d.amount), count: Number(d.count) })),
     stockValue: {
-      atCost: Number(simpleStock?.atCost ?? 0) + Number(unitStock?.atCost ?? 0),
-      atSell: Number(simpleStock?.atSell ?? 0) + Number(unitStock?.atSell ?? 0),
+      atCost:
+        Number(simpleStock?.atCost ?? 0) +
+        Number(unitStock?.atCost ?? 0) +
+        Number(partStock?.atCost ?? 0),
+      atSell:
+        Number(simpleStock?.atSell ?? 0) +
+        Number(unitStock?.atSell ?? 0) +
+        Number(partStock?.atSell ?? 0),
     },
   };
 }

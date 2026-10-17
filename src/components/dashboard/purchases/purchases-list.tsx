@@ -34,6 +34,13 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   Table,
@@ -128,6 +135,7 @@ export function PurchasesList() {
   const navigate = useNavigate();
   const searchRef = useRef<HTMLInputElement>(null);
   const [status, setStatus] = useState<StatusFilter>('all');
+  const [lineType, setLineType] = useState<'all' | 'product' | 'part' | 'service'>('all');
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounced(search.trim(), 300);
   const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 25 });
@@ -156,7 +164,7 @@ export function PurchasesList() {
 
   useEffect(() => {
     setPagination((p) => ({ ...p, pageIndex: 0 }));
-  }, [status, debouncedSearch]);
+  }, [status, debouncedSearch, lineType]);
 
   const sort = sorting[0];
   const { data, isLoading, isFetching, isError } = useQuery({
@@ -165,6 +173,7 @@ export function PurchasesList() {
         page: pagination.pageIndex + 1,
         pageSize: pagination.pageSize,
         status,
+        lineType: lineType === 'all' ? undefined : lineType,
         ...(debouncedSearch ? { search: debouncedSearch } : {}),
         sort: {
           field: (sort?.id as SortField) ?? 'createdDate',
@@ -263,6 +272,7 @@ export function PurchasesList() {
               {formatMoney(row.original.remaining)}
             </span>
             <div>
+              {row.original.status === 'posted' && <Badge variant="outline">ثبت نهایی</Badge>}
               <PurchaseStatusBadge row={row.original} />
             </div>
           </div>
@@ -386,6 +396,17 @@ export function PurchasesList() {
           ))}
         </div>
         <div className="flex flex-1 items-center justify-end gap-2">
+          <Select value={lineType} onValueChange={(v) => setLineType(v as typeof lineType)}>
+            <SelectTrigger className="w-40" aria-label="نوع اقلام">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">همه اقلام</SelectItem>
+              <SelectItem value="product">کالا</SelectItem>
+              <SelectItem value="part">قطعه</SelectItem>
+              <SelectItem value="service">خدمت</SelectItem>
+            </SelectContent>
+          </Select>
           <div className="relative w-full max-w-xs">
             <RiSearchLine
               className="pointer-events-none absolute inset-y-0 start-2.5 my-auto size-4 text-muted-foreground"

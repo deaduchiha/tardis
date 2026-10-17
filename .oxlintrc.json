@@ -7,10 +7,22 @@
     "perf": "warn"
   },
   "rules": {
+    "react/react-in-jsx-scope": "off",
+    "import/no-unassigned-import": "off",
+    "react/incompatible-library": "warn",
+    "react/set-state-in-effect": "warn",
+    "react/exhaustive-effect-dependencies": "off",
     "react-hooks/exhaustive-deps": "error",
-    "react/jsx-key": "error",
-    "no-console": "warn"
+    "react/jsx-key": "error"
   },
+  "overrides": [
+    {
+      "files": ["scripts/**", "**/*.test.ts", "**/*.test.tsx"],
+      "rules": {
+        "no-console": "off"
+      }
+    }
+  ],
   "env": {
     "browser": true,
     "node": true,

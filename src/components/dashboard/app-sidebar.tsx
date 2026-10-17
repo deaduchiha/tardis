@@ -57,12 +57,12 @@ function SidebarNavLink({
 
   return (
     <SidebarMenuItem>
-      <SidebarMenuButton asChild isActive={isActive} tooltip={page.label}>
-        <Link to={page.path}>
+      <Link to={page.path}>
+        <SidebarMenuButton isActive={isActive} tooltip={page.label}>
           <Icon />
           <span>{page.label}</span>
-        </Link>
-      </SidebarMenuButton>
+        </SidebarMenuButton>
+      </Link>
     </SidebarMenuItem>
   );
 }
@@ -102,12 +102,12 @@ function SidebarNavGroupItem({ group }: { group: DashboardNavGroup }) {
               const ChildIcon = page.Icon;
               return (
                 <SidebarMenuSubItem key={page.path}>
-                  <SidebarMenuSubButton asChild isActive={isActive}>
-                    <Link to={page.path}>
+                  <Link to={page.path}>
+                    <SidebarMenuSubButton isActive={isActive}>
                       <ChildIcon />
                       <span>{page.label}</span>
-                    </Link>
-                  </SidebarMenuSubButton>
+                    </SidebarMenuSubButton>
+                  </Link>
                 </SidebarMenuSubItem>
               );
             })}

@@ -2,6 +2,7 @@ import type { ApiClientOutputs } from '@/server/api/client';
 import { useMutation } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
+import { Link } from 'react-router';
 import { toast } from 'sonner';
 import { formatRial } from '@/components/dashboard/analytics/parts/utils';
 import { Button } from '@/components/ui/button';
@@ -50,7 +51,7 @@ export function PartItemForm({ partId, item, onSuccess }: PartItemFormProps) {
       Number.isNaN(qty) ||
       cost < 0 ||
       sellPrice < 0 ||
-      qty < 1
+      qty < 0
     ) {
       return null;
     }
@@ -87,7 +88,11 @@ export function PartItemForm({ partId, item, onSuccess }: PartItemFormProps) {
     }
 
     const quantity = Number(values.quantity);
-    if (values.quantity.trim() === '' || Number.isNaN(quantity) || quantity < 1) {
+    if (
+      values.quantity.trim() === '' ||
+      Number.isNaN(quantity) ||
+      quantity < (item?.sourceInvoiceItemId ? 0 : 1)
+    ) {
       form.setError('quantity', { message: 'تعداد باید حداقل ۱ باشد' });
       return;
     }
@@ -111,6 +116,15 @@ export function PartItemForm({ partId, item, onSuccess }: PartItemFormProps) {
         </DialogDescription>
       </DialogHeader>
 
+      {item?.sourceInvoiceId && (
+        <p className="text-xs text-muted-foreground">
+          موجودی و بهای خرید از{' '}
+          <Link className="underline" to={`/dashboard/purchases/${item.sourceInvoiceId}`}>
+            خرید #{item.sourceInvoiceId}
+          </Link>{' '}
+          مدیریت می‌شود.
+        </p>
+      )}
       <form id="part-item-form" onSubmit={onSubmit} className="space-y-4">
         <FieldGroup className="grid gap-4 sm:grid-cols-2">
           <Controller
@@ -123,6 +137,7 @@ export function PartItemForm({ partId, item, onSuccess }: PartItemFormProps) {
                   <Input
                     {...field}
                     id="part-item-serial"
+                    readOnly={!!item?.sourceInvoiceItemId}
                     className="text-right font-arad-en"
                     placeholder="مثلاً SN-001"
                     aria-invalid={fieldState.invalid}
@@ -144,6 +159,7 @@ export function PartItemForm({ partId, item, onSuccess }: PartItemFormProps) {
                   <Input
                     {...field}
                     id="part-item-cost"
+                    readOnly={!!item?.sourceInvoiceItemId}
                     type="number"
                     inputMode="numeric"
                     min={0}
@@ -190,9 +206,10 @@ export function PartItemForm({ partId, item, onSuccess }: PartItemFormProps) {
                   <Input
                     {...field}
                     id="part-item-qty"
+                    readOnly={!!item?.sourceInvoiceItemId}
                     type="number"
                     inputMode="numeric"
-                    min={1}
+                    min={item?.sourceInvoiceItemId ? 0 : 1}
                     className="text-right"
                     aria-invalid={fieldState.invalid}
                   />

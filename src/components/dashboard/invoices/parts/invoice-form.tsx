@@ -6,7 +6,7 @@ import type {
   InvoiceListItem,
 } from './types';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useEffect, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import { FormProvider, useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { FieldGroup } from '@/components/ui/field';
@@ -24,7 +24,7 @@ interface InvoiceFormProps {
 }
 
 export function InvoiceForm({ invoice, onSuccess }: InvoiceFormProps) {
-  const submitIntentRef = useRef<'save' | 'saveAndPrint'>('save');
+  const [submitIntent, setSubmitIntent] = useState<'save' | 'saveAndPrint'>('save');
 
   const { data: invoiceDetail } = useQuery(
     invoice
@@ -67,7 +67,7 @@ export function InvoiceForm({ invoice, onSuccess }: InvoiceFormProps) {
         toast.success(`فاکتور با موفقیت ${invoice ? 'به‌روزرسانی' : 'ایجاد'} شد`);
         const invoiceId = data.invoice.id;
 
-        if (submitIntentRef.current === 'saveAndPrint') {
+        if (submitIntent === 'saveAndPrint') {
           try {
             await printInvoice(invoiceId);
             toast.success('فاکتور به چاپگر سیستم میزبان ارسال شد');
@@ -227,7 +227,7 @@ export function InvoiceForm({ invoice, onSuccess }: InvoiceFormProps) {
             isSubmitting={mutation.isPending}
             isEdit={!!invoice}
             onSubmitIntent={(intent) => {
-              submitIntentRef.current = intent;
+              setSubmitIntent(intent);
             }}
           />
         </FieldGroup>

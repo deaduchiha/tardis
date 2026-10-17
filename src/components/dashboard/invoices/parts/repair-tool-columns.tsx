@@ -12,7 +12,7 @@ function syncRepairCostAmountFromTools(
   setValue: ReturnType<typeof useFormContext<InvoiceFormValues>>['setValue'],
 ) {
   const values = getValues();
-  if (values.type !== 'repair') return;
+  if (values.type !== 'repair' || values.costSource !== 'manual') return;
 
   const total = deriveRepairToolCost(values.repairToolItems ?? []);
   if (total != null) setValue('costAmount', total, { shouldDirty: true });

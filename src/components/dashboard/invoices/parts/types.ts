@@ -86,6 +86,7 @@ export interface TradeItemValue {
 }
 
 export interface InvoiceFormValues {
+  costSource?: 'manual' | 'derived';
   type: InvoiceType;
   repairIsConsumable: boolean;
   customerId: number | null;
@@ -111,6 +112,7 @@ export function mapDetailToValues(
 
   const base: InvoiceFormValues = {
     type: baseType,
+    costSource: invoice?.costSource ?? 'derived',
     repairIsConsumable: !!invoice?.repairIsConsumable,
     customerId: invoice?.customerId ?? null,
     bankId: invoice?.bankId ?? null,
@@ -240,6 +242,7 @@ export function mapDetailToValues(
 
   return {
     ...base,
+    costSource: detail.invoice.costSource,
     repairIsConsumable:
       detail.invoice != null ? !!detail.invoice.repairIsConsumable : base.repairIsConsumable,
     costAmount:

@@ -1,4 +1,5 @@
 import { ORPCError } from '@orpc/server';
+import type { SQL } from 'drizzle-orm';
 import { and, count, desc, eq, gte, lte } from 'drizzle-orm';
 import z from 'zod';
 import { requirePermission } from '@/server/api/middleware';
@@ -29,7 +30,7 @@ const listChecks = requirePermission('page:checks')
     }),
   )
   .handler(async ({ input }) => {
-    const conditions = [];
+    const conditions: SQL[] = [];
     if (input.status !== 'all') conditions.push(eq(checks.status, input.status));
     if (input.fromDate) conditions.push(gte(checks.checkDate, input.fromDate));
     if (input.toDate) conditions.push(lte(checks.checkDate, input.toDate));

@@ -202,7 +202,7 @@ export function PartItemsTable({
           )}
         </TableBody>
       </Table>
-      <TablePagination table={table} />
+      <TablePagination id="part-items" table={table} />
     </div>
   );
 }

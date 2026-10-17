@@ -387,7 +387,7 @@ export function RepairRequestForm({ requestId, onSuccess }: RepairRequestFormPro
                   )}
                 />
 
-                {requestType === 'repair' && (
+                {requestType === 'repair' && !!detail?.request.repairIsConsumable && (
                   <Controller
                     name="repairIsConsumable"
                     control={control}
@@ -403,6 +403,7 @@ export function RepairRequestForm({ requestId, onSuccess }: RepairRequestFormPro
                         <span className="text-xs font-medium">تعمیر مصرفی</span>
                         <input
                           type="checkbox"
+                          disabled
                           checked={field.value}
                           onChange={(e) => field.onChange(e.target.checked)}
                           className="size-4 shrink-0 rounded border-input accent-primary"

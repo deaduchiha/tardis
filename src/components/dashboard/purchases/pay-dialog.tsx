@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useEffect, useId, useState } from 'react';
+import { useId, useState } from 'react';
 import { toast } from 'sonner';
 import { MoneyInput } from '@/components/money-input';
 import { Button } from '@/components/ui/button';
@@ -35,21 +35,17 @@ export interface PayTarget {
 }
 
 /** Pay all or part of what is owed on a purchase. */
-export function PayPurchaseDialog({
-  target,
-  onClose,
-}: {
-  target: PayTarget | null;
-  onClose: () => void;
-}) {
+function PaymentForm({ target, onClose }: { target: PayTarget | null; onClose: () => void }) {
   const formId = useId();
-  const [amount, setAmount] = useState<number | null>(null);
-  const [bankId, setBankId] = useState<number | null>(null);
+  const [amount, setAmount] = useState<number | null>(() =>
+    target?.mode === 'refund' ? target.paidAmount : (target?.remaining ?? null),
+  );
+  const [bankId, setBankId] = useState<number | null>(() => target?.bankId ?? null);
   const [error, setError] = useState<string | null>(null);
-  const [paidAt, setPaidAt] = useState(formatDateForInput(new Date()));
+  const [paidAt, setPaidAt] = useState(() => formatDateForInput(new Date()));
   const [reference, setReference] = useState('');
   const [notes, setNotes] = useState('');
-  const [requestId, setRequestId] = useState(() => crypto.randomUUID());
+  const [requestId] = useState(() => crypto.randomUUID());
   const refund = target?.mode === 'refund';
 
   const { data: banksData } = useQuery({
@@ -58,18 +54,6 @@ export function PayPurchaseDialog({
     }),
     enabled: target != null,
   });
-
-  useEffect(() => {
-    if (target) {
-      setAmount(target.mode === 'refund' ? target.paidAmount : target.remaining);
-      setRequestId(crypto.randomUUID());
-      setPaidAt(formatDateForInput(new Date()));
-      setReference('');
-      setNotes('');
-      setBankId(target.bankId);
-      setError(null);
-    }
-  }, [target]);
 
   const pay = useMutation({
     mutationFn: () =>
@@ -211,5 +195,14 @@ export function PayPurchaseDialog({
         </form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+export function PayPurchaseDialog(props: { target: PayTarget | null; onClose: () => void }) {
+  return (
+    <PaymentForm
+      key={props.target ? `${props.target.id}-${props.target.mode ?? 'payment'}` : 'closed'}
+      {...props}
+    />
   );
 }

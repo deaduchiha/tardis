@@ -1,3 +1,4 @@
+import type { InvoiceStatus, InvoiceType } from './invoice-balance';
 import { ORPCError } from '@orpc/server';
 import { eq, inArray, like, or } from 'drizzle-orm';
 import z from 'zod';
@@ -270,8 +271,8 @@ const settleInvoice = requirePermission('page:invoices')
       let balanceDelta: number;
       try {
         balanceDelta = getSettlementBalanceDelta({
-          status: invoice.status,
-          type: invoice.type,
+          status: invoice.status as InvoiceStatus,
+          type: invoice.type as InvoiceType,
           totalPrice: invoice.totalPrice ?? 0,
           repairIsConsumable: invoice.repairIsConsumable,
         });
@@ -435,9 +436,14 @@ const createOrUpdateInvoice = requirePermission('page:invoices')
 
       if (originalInvoice?.type === 'buy')
         throw new ORPCError('BAD_REQUEST', { message: 'خرید را از بخش خریدها ویرایش کنید' });
+      if (originalInvoice?.repairIsConsumable && input.type !== 'repair')
+        throw new ORPCError('BAD_REQUEST', { message: 'نوع هزینه تعمیر قدیمی قابل تغییر نیست' });
       if (originalInvoice?.status === 'canceled')
         throw new ORPCError('BAD_REQUEST', { message: 'فاکتور لغوشده قابل ویرایش نیست' });
-      if (Boolean(input.repairIsConsumable) !== Boolean(originalInvoice?.repairIsConsumable))
+      if (
+        input.repairIsConsumable !== undefined &&
+        Boolean(input.repairIsConsumable) !== Boolean(originalInvoice?.repairIsConsumable)
+      )
         throw new ORPCError('BAD_REQUEST', {
           message: 'هزینه تعمیر جدید را از بخش خریدها ثبت کنید؛ نوع هزینه قدیمی قابل تغییر نیست',
         });
@@ -447,6 +453,25 @@ const createOrUpdateInvoice = requirePermission('page:invoices')
         (!originalInvoice || originalInvoice.costSource === 'derived');
       if (input.buyItems?.length || (input.type !== 'sell' && input.sellItems?.length))
         throw new ORPCError('BAD_REQUEST', { message: 'نوع اقلام با نوع فاکتور مطابقت ندارد' });
+      if (input.status === 'canceled')
+        throw new ORPCError('BAD_REQUEST', {
+          message: 'برای لغو فاکتور از عملیات لغو استفاده کنید',
+        });
+      if (
+        originalInvoice &&
+        ['service', 'repair'].includes(originalInvoice.type) &&
+        !['service', 'repair'].includes(input.type)
+      ) {
+        const linked = await tx
+          .select({ id: invoiceItems.id })
+          .from(invoiceItems)
+          .where(eq(invoiceItems.jobInvoiceId, originalInvoice.id))
+          .limit(1);
+        if (linked.length)
+          throw new ORPCError('BAD_REQUEST', {
+            message: 'این کار هزینه تأمین‌کننده دارد؛ نوع فاکتور قابل تغییر نیست',
+          });
+      }
       if (!input.bankId) {
         throw new ORPCError('BAD_REQUEST', { message: 'Bank is required' });
       }
@@ -921,6 +946,8 @@ const createOrUpdateInvoice = requirePermission('page:invoices')
       if (repairToolItems.length) {
         await applyRepairToolItems(tx, invoiceId, repairToolItems, context.user?.id, costSnapshots);
       }
+      // Derived job cost must reflect the usages just written (and any linked supplier lines)
+      await recomputeJobCost(tx, [invoiceId]);
 
       // Update product stock based on sell / buy (on create: apply new; on update: reverse original then apply new = delta only)
       if (
@@ -1003,7 +1030,7 @@ const createOrUpdateInvoice = requirePermission('page:invoices')
         const previousRepairConsumable =
           originalInvoice.type === 'repair' ? Boolean(originalInvoice.repairIsConsumable) : false;
         const previousSigned = getInvoiceBalanceEffect({
-          type: originalInvoice.type,
+          type: originalInvoice.type as InvoiceType,
           paidAmount: originalInvoice.paidAmount ?? 0,
           repairIsConsumable: previousRepairConsumable,
         });
@@ -1025,7 +1052,7 @@ const createOrUpdateInvoice = requirePermission('page:invoices')
               : Boolean(savedInvoice.repairIsConsumable)
             : false;
         const newSigned = getInvoiceBalanceEffect({
-          type: savedInvoice.type,
+          type: savedInvoice.type as InvoiceType,
           paidAmount: savedInvoice.paidAmount ?? 0,
           repairIsConsumable: repairConsumable,
         });
@@ -1229,7 +1256,7 @@ export async function buildInvoicePrintPayload(id: number) {
     const qty = item.qty ?? 1;
     const price = item.price ?? 0;
     const title =
-      item.kind === 'sell' || item.kind === 'buy'
+      item.kind === 'sell' || item.kind === 'buy' || item.kind === 'buy_part'
         ? item.productName?.trim() || item.name?.trim() || '—'
         : item.name?.trim() || '—';
     return {

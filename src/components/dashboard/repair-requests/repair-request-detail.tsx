@@ -142,10 +142,12 @@ export function RepairRequestDetail({ requestId }: { requestId: number }) {
               <span>نهایی</span>
               <span>{formatCurrency(req.totalPrice)}</span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">هزینه‌شده</span>
-              <span>{formatCurrency(req.costAmount)}</span>
-            </div>
+            {canReview && (
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">هزینه‌شده</span>
+                <span>{formatCurrency(req.costAmount)}</span>
+              </div>
+            )}
             <p className="pt-2 text-[11px] text-muted-foreground">
               {req.type === 'service'
                 ? 'نوع: سرویس'
@@ -232,7 +234,7 @@ export function RepairRequestDetail({ requestId }: { requestId: number }) {
         </Card>
       )}
 
-      {req.status === 'accepted' && req.acceptedInvoiceId != null && (
+      {canReview && req.status === 'accepted' && req.acceptedInvoiceId != null && (
         <Button asChild variant="outline">
           <Link to={`/dashboard/invoices/${req.acceptedInvoiceId}`}>
             مشاهده فاکتور #{req.acceptedInvoiceId}

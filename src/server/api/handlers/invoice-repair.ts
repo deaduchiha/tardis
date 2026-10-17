@@ -72,6 +72,10 @@ export async function createInvoiceFromRequestPayload(
   },
   usedByUserId: number | null | undefined,
 ) {
+  if (payload.repairIsConsumable)
+    throw new ORPCError('BAD_REQUEST', {
+      message: 'هزینه تعمیر جدید را به‌صورت خرید خدمات از تأمین‌کننده ثبت کنید',
+    });
   if (!payload.items.length) {
     throw new ORPCError('BAD_REQUEST', {
       message:

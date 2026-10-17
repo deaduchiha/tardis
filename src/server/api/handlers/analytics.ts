@@ -4,6 +4,7 @@ import z from 'zod';
 import { formatCustomerName } from '@/lib/customer-name';
 import { summarizeInvoices } from '@/lib/invoice-analytics';
 import { requirePermission } from '@/server/api/middleware';
+import { getSupplierOverhead } from '@/server/services/job-cost';
 import { db } from '@/server/db';
 import {
   banks,
@@ -12,7 +13,18 @@ import {
   invoices,
   productItems,
   products,
+  supplierPayments,
+  workshopPartUsages,
 } from '@/server/db/schema';
+
+export interface ProductRow {
+  id: number;
+  name: string;
+  category: string | null;
+  currentQty: number;
+  soldQty: number;
+  soldAmount: number;
+}
 
 const analyticsFilterInput = z
   .object({
@@ -20,7 +32,7 @@ const analyticsFilterInput = z
     fromDate: z.coerce.date().optional(),
     toDate: z.coerce.date().optional(),
     type: z.enum(['sell', 'service', 'repair', 'buy']).optional(),
-    status: z.enum(['draft', 'paid', 'canceled']).optional(),
+    status: z.enum(['draft', 'posted', 'paid', 'canceled']).optional(),
     customerId: z.coerce.number().int().optional(),
     bankId: z.coerce.number().int().optional(),
   })
@@ -29,7 +41,7 @@ const analyticsFilterInput = z
   });
 
 function buildInvoiceConditions(input: z.infer<typeof analyticsFilterInput>) {
-  const conds: any[] = [];
+  const conds: any[] = [or(ne(invoices.type, 'buy'), eq(invoices.status, 'posted'))];
 
   if (input.fromDate != null) conds.push(gte(invoices.createdDate, input.fromDate));
   if (input.toDate != null) conds.push(lte(invoices.createdDate, input.toDate));
@@ -52,18 +64,56 @@ const getSummary = requirePermission('api:analytics')
 
     const list = await db.select().from(invoices).where(where);
 
+    // Cash uses payment dates, independently of the supplier bill's date and header bank.
+    const paymentRows = await db
+      .select({ payment: supplierPayments })
+      .from(supplierPayments)
+      .innerJoin(invoices, eq(invoices.id, supplierPayments.invoiceId))
+      .where(
+        and(
+          eq(supplierPayments.status, 'active'),
+          input.fromDate ? gte(supplierPayments.paidAt, input.fromDate) : undefined,
+          input.toDate ? lte(supplierPayments.paidAt, input.toDate) : undefined,
+          input.customerId ? eq(invoices.customerId, input.customerId) : undefined,
+          input.bankId ? eq(supplierPayments.bankId, input.bankId) : undefined,
+          input.type && input.type !== 'buy' ? sql`0` : undefined,
+          input.status ? eq(invoices.status, input.status) : undefined,
+        ),
+      );
+    const overhead = await getSupplierOverhead(db, input.fromDate, input.toDate);
+    const [workshop] = await db
+      .select({
+        amount: sql<number>`coalesce(sum(${workshopPartUsages.quantity} * ${workshopPartUsages.unitCost}), 0)`,
+      })
+      .from(workshopPartUsages)
+      .where(
+        and(
+          eq(workshopPartUsages.status, 'active'),
+          input.fromDate ? gte(workshopPartUsages.createdAt, input.fromDate) : undefined,
+          input.toDate ? lte(workshopPartUsages.createdAt, input.toDate) : undefined,
+        ),
+      );
+    const overheadTotal =
+      !input.type && !input.customerId && !input.bankId
+        ? overhead.unlinkedServices + overhead.canceledJobs + Number(workshop?.amount ?? 0)
+        : 0;
     const result = summarizeInvoices(
       list.map((inv) => ({
         ...inv,
         type: inv.type as CostableInvoiceType,
-        status: inv.status as 'draft' | 'paid' | 'canceled',
+        status: inv.status as 'draft' | 'posted' | 'paid' | 'canceled',
       })),
+      paymentRows.map((r) => r.payment),
+      overheadTotal,
     );
 
     return {
       success: true,
       ...result,
       attention: list
+        .filter(
+          (inv) => inv.status !== 'canceled' && (inv.type !== 'buy' || inv.status === 'posted'),
+        )
         .filter(
           (inv) =>
             inv.totalPrice > inv.paidAmount ||
@@ -161,15 +211,6 @@ const getProductAnalytics = requirePermission('api:analytics')
 
     const soldQty = sql<number>`coalesce(sum(${invoiceItems.qty}), 0)`.as('soldQty');
     const soldAmount = sql<number>`coalesce(sum(${invoiceItems.totalPrice}), 0)`.as('soldAmount');
-
-    interface ProductRow {
-      id: number;
-      name: string;
-      category: string | null;
-      currentQty: number;
-      soldQty: number;
-      soldAmount: number;
-    }
 
     const data: ProductRow[] = [];
 
@@ -274,7 +315,7 @@ const getBankAnalytics = requirePermission('api:analytics')
           when ${invoices.type} in ('sell','service') then ${invoices.paidAmount}
           when ${invoices.type} = 'repair' and (${invoices.repairIsConsumable} = 0 or ${invoices.repairIsConsumable} is null) then ${invoices.paidAmount}
           when ${invoices.type} = 'repair' and ${invoices.repairIsConsumable} = 1 then -${invoices.paidAmount}
-          when ${invoices.type} = 'buy' then -${invoices.paidAmount}
+          when ${invoices.type} = 'buy' then 0
           else 0
         end
       ), 0)
@@ -291,13 +332,38 @@ const getBankAnalytics = requirePermission('api:analytics')
       .from(banks)
       .leftJoin(invoices, allConds)
       .groupBy(banks.id)
-      .orderBy(desc(totalIn))
-      .limit(limit);
+      .orderBy(desc(totalIn));
 
-    return {
-      success: true,
-      data: rows,
-    };
+    const paymentRows = await db
+      .select({
+        bankId: supplierPayments.bankId,
+        amount: supplierPayments.amount,
+        kind: supplierPayments.kind,
+      })
+      .from(supplierPayments)
+      .innerJoin(invoices, eq(invoices.id, supplierPayments.invoiceId))
+      .where(
+        and(
+          eq(supplierPayments.status, 'active'),
+          input.fromDate ? gte(supplierPayments.paidAt, input.fromDate) : undefined,
+          input.toDate ? lte(supplierPayments.paidAt, input.toDate) : undefined,
+          input.customerId ? eq(invoices.customerId, input.customerId) : undefined,
+          input.bankId ? eq(supplierPayments.bankId, input.bankId) : undefined,
+          input.type && input.type !== 'buy' ? sql`0` : undefined,
+          input.status ? eq(invoices.status, input.status) : undefined,
+        ),
+      );
+    const data = rows
+      .map((row) => ({
+        ...row,
+        totalIn:
+          Number(row.totalIn) +
+          paymentRows
+            .filter((p) => p.bankId === row.id)
+            .reduce((s, p) => s + (p.kind === 'refund' ? p.amount : -p.amount), 0),
+      }))
+      .sort((a, b) => b.totalIn - a.totalIn);
+    return { success: true, data: data.slice(0, limit) };
   });
 
 const getCategoryTotals = requirePermission('api:analytics')

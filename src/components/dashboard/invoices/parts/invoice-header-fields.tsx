@@ -45,8 +45,7 @@ export function InvoiceHeaderFields({
     paidAmount,
   } = values;
 
-  const showCostAmount =
-    values.type === 'sell' || values.type === 'service' || values.type === 'repair';
+  const showCostAmount = values.type === 'sell' || values.costSource === 'manual';
 
   const itemsTotal = useMemo(() => {
     const sTotal = serviceItems.reduce((sum, i) => sum + (sanitizeNumber(i.price) ?? 0), 0);
@@ -142,7 +141,7 @@ export function InvoiceHeaderFields({
                 </Field>
               )}
             />
-            {values.type === 'repair' && (
+            {values.type === 'repair' && isEdit && values.repairIsConsumable && (
               <Controller
                 name="repairIsConsumable"
                 control={control}
@@ -153,6 +152,7 @@ export function InvoiceHeaderFields({
                   >
                     <input
                       type="checkbox"
+                      disabled
                       id="invoice-repair-consumable"
                       checked={field.value}
                       onChange={(e) => field.onChange(e.target.checked)}
@@ -293,6 +293,16 @@ export function InvoiceHeaderFields({
             )}
           />
 
+          {!showCostAmount && (values.type === 'service' || values.type === 'repair') && (
+            <p className="text-xs text-muted-foreground">
+              هزینه قطعات و خدمات تأمین‌کننده به‌صورت خودکار در جزئیات فاکتور محاسبه می‌شود. قطعات
+              فعلی:{' '}
+              {(values.repairToolItems ?? [])
+                .reduce((sum, l) => sum + (l.quantity ?? 0) * (l.unitCost ?? 0), 0)
+                .toLocaleString('fa-IR')}{' '}
+              تومان
+            </p>
+          )}
           {showCostAmount && (
             <Controller
               name="costAmount"

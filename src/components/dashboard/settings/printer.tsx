@@ -317,7 +317,11 @@ function PrinterSettings() {
               <label className="text-xs font-medium" htmlFor="default-printer">
                 چاپگرهای متصل به میزبان
               </label>
-              <Select value={selected} onValueChange={setSelected} disabled={isLoading || !canEdit}>
+              <Select
+                value={selected}
+                onValueChange={(value) => setSelected(value ?? '')}
+                disabled={isLoading || !canEdit}
+              >
                 <SelectTrigger id="default-printer" className="w-full text-right">
                   <SelectValue placeholder={isLoading ? 'در حال بارگذاری…' : 'انتخاب چاپگر'} />
                 </SelectTrigger>

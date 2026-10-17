@@ -13,6 +13,7 @@ z.config({
         message: 'این فیلد اجباری است',
       };
     }
+    return undefined;
   },
 });
 

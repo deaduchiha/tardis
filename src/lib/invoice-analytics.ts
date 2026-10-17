@@ -39,6 +39,9 @@ export interface InvoiceAnalyticsResult {
     totalExpense: number;
     totalCost: number;
     totalProfit: number;
+    overhead: number;
+    legacyRepairExpense: number;
+    netProfit: number;
     profitInvoiceCount: number;
     unknownCostInvoiceCount: number;
   };
@@ -64,7 +67,19 @@ function getDayKey(value: AnalyticsInvoice['createdDate']) {
   return Number.isNaN(date.getTime()) ? null : getTehranDayKey(date);
 }
 
-export function summarizeInvoices(list: AnalyticsInvoice[]): InvoiceAnalyticsResult {
+export interface AnalyticsSupplierPayment {
+  kind: 'payment' | 'refund';
+  amount: number;
+  paidAt: Date | string | number;
+  status: 'active' | 'voided';
+  bankId?: number | null;
+}
+
+export function summarizeInvoices(
+  list: AnalyticsInvoice[],
+  payments: AnalyticsSupplierPayment[] = [],
+  overhead = 0,
+): InvoiceAnalyticsResult {
   const summary = {
     totalAmount: 0,
     totalRevenue: 0,
@@ -78,6 +93,9 @@ export function summarizeInvoices(list: AnalyticsInvoice[]): InvoiceAnalyticsRes
     totalExpense: 0,
     totalCost: 0,
     totalProfit: 0,
+    overhead,
+    legacyRepairExpense: 0,
+    netProfit: 0,
     profitInvoiceCount: 0,
     unknownCostInvoiceCount: 0,
   };
@@ -85,6 +103,8 @@ export function summarizeInvoices(list: AnalyticsInvoice[]): InvoiceAnalyticsRes
   const byDay = new Map<string, AnalyticsGroup>();
 
   for (const invoice of list) {
+    if (invoice.status === 'canceled' || (invoice.type === 'buy' && invoice.status !== 'posted'))
+      continue;
     const total = invoice.totalPrice ?? 0;
     const discount = invoice.discount ?? 0;
     const paid = invoice.paidAmount ?? 0;
@@ -105,6 +125,8 @@ export function summarizeInvoices(list: AnalyticsInvoice[]): InvoiceAnalyticsRes
       costAmount: invoice.costAmount,
     });
 
+    if (invoice.type === 'repair' && invoice.repairIsConsumable)
+      summary.legacyRepairExpense += total;
     summary.totalAmount += total;
     if (!isExpense) summary.totalRevenue += total;
     summary.totalDiscount += discount;
@@ -153,6 +175,25 @@ export function summarizeInvoices(list: AnalyticsInvoice[]): InvoiceAnalyticsRes
     }
   }
 
+  for (const payment of payments) {
+    if (payment.status !== 'active' || payment.bankId == null) continue;
+    const effect = payment.kind === 'refund' ? payment.amount : -payment.amount;
+    if (effect > 0) summary.totalIncome += effect;
+    else summary.totalExpense -= effect;
+    const typeGroup = byType.get('buy') ?? createGroup();
+    typeGroup.income += Math.max(0, effect);
+    typeGroup.expense += Math.max(0, -effect);
+    byType.set('buy', typeGroup);
+    const dayKey = getDayKey(payment.paidAt);
+    if (dayKey) {
+      const group = byDay.get(dayKey) ?? createGroup();
+      group.income += Math.max(0, effect);
+      group.expense += Math.max(0, -effect);
+      byDay.set(dayKey, group);
+    }
+  }
+  summary.overhead += summary.legacyRepairExpense;
+  summary.netProfit = summary.totalProfit - summary.overhead;
   summary.totalPaid = summary.totalIncome - summary.totalExpense;
   summary.totalOutstanding = summary.totalReceivable - summary.totalPayable;
 

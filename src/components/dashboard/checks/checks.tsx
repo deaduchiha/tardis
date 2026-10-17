@@ -292,7 +292,7 @@ export default function ChecksList() {
       accessorKey: 'checkDate',
       header: 'تاریخ چک',
       cell: ({ row }) => (
-        <span className="text-xs" dir="ltr">{formatDate(row.original.checkDate)}</span>
+        <span className="text-xs">{formatDate(row.original.checkDate)}</span>
       ),
     },
     {

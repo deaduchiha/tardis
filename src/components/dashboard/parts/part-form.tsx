@@ -1,33 +1,22 @@
-import type { ApiClientOutputs } from '@/server/api/client'
-import { useMutation } from '@tanstack/react-query'
-import { Controller, useForm } from 'react-hook-form'
-import { toast } from 'sonner'
-import { Button } from '@/components/ui/button'
-import {
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
-import {
-  Field,
-  FieldContent,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-} from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
-import { apiClient } from '@/server/api/client'
+import type { ApiClientOutputs } from '@/server/api/client';
+import { useMutation } from '@tanstack/react-query';
+import { Controller, useForm } from 'react-hook-form';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Field, FieldContent, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
+import { apiClient } from '@/server/api/client';
 
-export type IPart = ApiClientOutputs['parts']['getParts']['data'][number]
+export type IPart = ApiClientOutputs['parts']['getParts']['data'][number];
 
 interface PartFormProps {
-  part?: IPart
-  onSuccess?: () => void
+  part?: IPart;
+  onSuccess?: () => void;
 }
 
 interface PartFormInput {
-  name: string
+  name: string;
 }
 
 function PartForm({ part, onSuccess }: PartFormProps) {
@@ -35,27 +24,27 @@ function PartForm({ part, onSuccess }: PartFormProps) {
     defaultValues: {
       name: part?.name ?? '',
     },
-  })
+  });
 
   const mutation = useMutation(
     apiClient.parts.createOrUpdatePart.mutationOptions({
       onSuccess() {
-        toast.success(`قطعه با موفقیت ${part ? 'به‌روزرسانی' : 'ایجاد'} شد`)
-        onSuccess?.()
+        toast.success(`قطعه با موفقیت ${part ? 'به‌روزرسانی' : 'ایجاد'} شد`);
+        onSuccess?.();
       },
       onError(error: { message?: string }) {
-        toast.error(error.message ?? 'خطا در ثبت قطعه')
+        toast.error(error.message ?? 'خطا در ثبت قطعه');
       },
       meta: { form },
     }),
-  )
+  );
 
   const onSubmit = form.handleSubmit((values) => {
     mutation.mutate({
       id: part?.id,
       name: values.name.trim(),
-    })
-  })
+    });
+  });
 
   return (
     <>
@@ -94,12 +83,16 @@ function PartForm({ part, onSuccess }: PartFormProps) {
       <DialogFooter>
         <Button type="submit" form="part-form" disabled={mutation.isPending}>
           {mutation.isPending
-            ? (part ? 'در حال ذخیره…' : 'در حال ایجاد…')
-            : (part ? 'ذخیره تغییرات' : 'ایجاد قطعه')}
+            ? part
+              ? 'در حال ذخیره…'
+              : 'در حال ایجاد…'
+            : part
+              ? 'ذخیره تغییرات'
+              : 'ایجاد قطعه'}
         </Button>
       </DialogFooter>
     </>
-  )
+  );
 }
 
-export default PartForm
+export default PartForm;

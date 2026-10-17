@@ -1,10 +1,10 @@
-import { RiArrowRightLine } from '@remixicon/react'
-import { Link, useNavigate } from 'react-router'
-import { ChecksForm } from '@/components/dashboard/checks/checks-form'
-import { Button } from '@/components/ui/button'
+import { RiArrowRightLine } from '@remixicon/react';
+import { Link, useNavigate } from 'react-router';
+import { ChecksForm } from '@/components/dashboard/checks/checks-form';
+import { Button } from '@/components/ui/button';
 
 export default function ChecksFormPage() {
-  const navigate = useNavigate()
+  const navigate = useNavigate();
 
   return (
     <div className="space-y-3" dir="rtl">
@@ -20,9 +20,9 @@ export default function ChecksFormPage() {
 
       <ChecksForm
         onSuccess={() => {
-          navigate('/dashboard/checks')
+          navigate('/dashboard/checks');
         }}
       />
     </div>
-  )
+  );
 }

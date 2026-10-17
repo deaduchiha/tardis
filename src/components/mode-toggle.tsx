@@ -1,25 +1,25 @@
-import { MoonIcon, SunIcon } from 'lucide-react'
-import { useTransition } from 'react'
-import { useTheme } from '@/components/theme-provider'
-import { Button } from '@/components/ui/button'
+import { MoonIcon, SunIcon } from 'lucide-react';
+import { useTransition } from 'react';
+import { useTheme } from '@/components/theme-provider';
+import { Button } from '@/components/ui/button';
 
-const THEME_ORDER = ['light', 'dark', 'system'] as const
-type Theme = (typeof THEME_ORDER)[number]
+const THEME_ORDER = ['light', 'dark', 'system'] as const;
+type Theme = (typeof THEME_ORDER)[number];
 
 function nextTheme(current: Theme): Theme {
-  const i = THEME_ORDER.indexOf(current)
-  return THEME_ORDER[(i + 1) % THEME_ORDER.length]
+  const i = THEME_ORDER.indexOf(current);
+  return THEME_ORDER[(i + 1) % THEME_ORDER.length];
 }
 
 export function ModeToggle() {
-  const { theme, setTheme } = useTheme()
-  const [isPending, startTransition] = useTransition()
+  const { theme, setTheme } = useTheme();
+  const [isPending, startTransition] = useTransition();
 
   const handleToggle = () => {
     startTransition(() => {
-      setTheme(nextTheme(theme as Theme))
-    })
-  }
+      setTheme(nextTheme(theme as Theme));
+    });
+  };
 
   return (
     <Button
@@ -34,9 +34,8 @@ export function ModeToggle() {
       <MoonIcon className="absolute size-4 scale-0 rotate-90 transition-all dark:scale-100 dark:rotate-0" />
       <span className="sr-only">
         Toggle theme (current:
-        {theme}
-        )
+        {theme})
       </span>
     </Button>
-  )
+  );
 }

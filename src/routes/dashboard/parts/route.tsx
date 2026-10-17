@@ -1,7 +1,7 @@
-import Parts from '@/components/dashboard/parts/parts'
+import Parts from '@/components/dashboard/parts/parts';
 
 function PartsPage() {
-  return <Parts />
+  return <Parts />;
 }
 
-export default PartsPage
+export default PartsPage;

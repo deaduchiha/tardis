@@ -1,7 +1,7 @@
-import PartsAnalytics from '@/components/dashboard/parts/parts-analytics'
+import PartsAnalytics from '@/components/dashboard/parts/parts-analytics';
 
 function PartsAnalyticsPage() {
-  return <PartsAnalytics />
+  return <PartsAnalytics />;
 }
 
-export default PartsAnalyticsPage
+export default PartsAnalyticsPage;

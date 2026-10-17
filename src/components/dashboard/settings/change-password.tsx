@@ -1,23 +1,17 @@
-import { RiLockPasswordLine } from '@remixicon/react'
-import { useMutation } from '@tanstack/react-query'
-import { Controller, useForm } from 'react-hook-form'
-import { toast } from 'sonner'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import {
-  Field,
-  FieldContent,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-} from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
-import { apiClient } from '@/server/api/client'
+import { RiLockPasswordLine } from '@remixicon/react';
+import { useMutation } from '@tanstack/react-query';
+import { Controller, useForm } from 'react-hook-form';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Field, FieldContent, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
+import { apiClient } from '@/server/api/client';
 
 interface ChangePasswordInput {
-  currentPassword: string
-  newPassword: string
-  confirmPassword: string
+  currentPassword: string;
+  newPassword: string;
+  confirmPassword: string;
 }
 
 function ChangePassword() {
@@ -27,39 +21,37 @@ function ChangePassword() {
       newPassword: '',
       confirmPassword: '',
     },
-  })
+  });
 
   const mutation = useMutation(
     apiClient.user.updatePassword.mutationOptions({
       onSuccess() {
-        toast.success('رمز عبور با موفقیت تغییر کرد')
-        form.reset()
+        toast.success('رمز عبور با موفقیت تغییر کرد');
+        form.reset();
       },
       onError(err: { message?: string }) {
-        toast.error(err.message ?? 'خطا در تغییر رمز عبور')
+        toast.error(err.message ?? 'خطا در تغییر رمز عبور');
       },
     }),
-  )
+  );
 
   const onSubmit = form.handleSubmit((values) => {
     if (values.newPassword !== values.confirmPassword) {
-      form.setError('confirmPassword', { message: 'تکرار رمز عبور مطابقت ندارد' })
-      return
+      form.setError('confirmPassword', { message: 'تکرار رمز عبور مطابقت ندارد' });
+      return;
     }
 
     mutation.mutate({
       currentPassword: values.currentPassword,
       newPassword: values.newPassword,
-    })
-  })
+    });
+  });
 
   return (
     <Card className="w-full text-right">
       <CardHeader>
         <CardTitle>تغییر رمز عبور</CardTitle>
-        <p className="mt-1 text-xs text-muted-foreground">
-          رمز عبور حساب خود را به‌روزرسانی کنید.
-        </p>
+        <p className="mt-1 text-xs text-muted-foreground">رمز عبور حساب خود را به‌روزرسانی کنید.</p>
       </CardHeader>
       <CardContent>
         <form onSubmit={onSubmit} className="space-y-4">
@@ -146,7 +138,7 @@ function ChangePassword() {
         </form>
       </CardContent>
     </Card>
-  )
+  );
 }
 
-export default ChangePassword
+export default ChangePassword;

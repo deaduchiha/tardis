@@ -1,22 +1,24 @@
-import type { ColumnDef, PaginationState, RowData } from '@tanstack/react-table'
-import type { ICustomer } from './customer-form'
-import { RiAddLine, RiPencilLine } from '@remixicon/react'
-import { useMutation, useQuery } from '@tanstack/react-query'
+import type { ColumnDef, PaginationState, RowData } from '@tanstack/react-table';
+import type { ICustomer } from './customer-form';
+import { RiAddLine, RiPencilLine } from '@remixicon/react';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { flexRender, getCoreRowModel, useReactTable } from '@tanstack/react-table';
+import { useMemo, useState } from 'react';
+import { Link } from 'react-router';
+import { toast } from 'sonner';
+import DeleteDialog from '@/components/delete-dialog';
+import TablePagination from '@/components/table-pagination';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Dialog, DialogContent } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
 import {
-  flexRender,
-  getCoreRowModel,
-  useReactTable,
-} from '@tanstack/react-table'
-import { useMemo, useState } from 'react'
-import { Link } from 'react-router'
-import { toast } from 'sonner'
-import DeleteDialog from '@/components/delete-dialog'
-import TablePagination from '@/components/table-pagination'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Dialog, DialogContent } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import {
   Table,
   TableBody,
@@ -24,10 +26,10 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table'
-import { formatCustomerName } from '@/lib/customer-name'
-import { apiClient } from '@/server/api/client'
-import CustomerForm from './customer-form'
+} from '@/components/ui/table';
+import { formatCustomerName } from '@/lib/customer-name';
+import { apiClient } from '@/server/api/client';
+import CustomerForm from './customer-form';
 
 function getColumns(): ColumnDef<ICustomer>[] {
   return [
@@ -49,35 +51,31 @@ function getColumns(): ColumnDef<ICustomer>[] {
       accessorKey: 'gender',
       header: 'جنسیت',
       cell: ({ row }) => {
-        const g = row.getValue<string | null>('gender')
+        const g = row.getValue<string | null>('gender');
         return (
           <div className="text-right text-xs">
             {g === 'male' ? 'مرد' : g === 'female' ? 'زن' : '-'}
           </div>
-        )
+        );
       },
     },
     {
       accessorKey: 'phone',
       header: 'شماره تماس',
       cell: ({ row }) => (
-        <div className="text-right text-xs">
-          {row.getValue<string | null>('phone') ?? '-'}
-        </div>
+        <div className="text-right text-xs">{row.getValue<string | null>('phone') ?? '-'}</div>
       ),
     },
     {
       accessorKey: 'birthDate',
       header: 'تاریخ تولد',
       cell: ({ row }) => {
-        const date = row.getValue<number | null>('birthDate')
+        const date = row.getValue<number | null>('birthDate');
         return (
           <div className="text-right text-xs">
-            {date != null
-              ? new Date(date).toLocaleDateString('fa-IR')
-              : '-'}
+            {date != null ? new Date(date).toLocaleDateString('fa-IR') : '-'}
           </div>
-        )
+        );
       },
     },
     {
@@ -93,16 +91,16 @@ function getColumns(): ColumnDef<ICustomer>[] {
       id: 'actions',
       header: 'عملیات',
       cell: function Cell({ row, table }) {
-        const setEditCustomer = table.options.meta!.setEditCustomer!
-        const setDialogOpen = table.options.meta!.setDialogOpen!
+        const setEditCustomer = table.options.meta!.setEditCustomer!;
+        const setDialogOpen = table.options.meta!.setDialogOpen!;
 
         const { mutate, isPending } = useMutation(
           apiClient.customers.deleteCustomer.mutationOptions({
             onSuccess() {
-              toast.success('مشتری با موفقیت حذف شد')
+              toast.success('مشتری با موفقیت حذف شد');
             },
           }),
-        )
+        );
 
         return (
           <div className="flex items-center gap-2 text-xs">
@@ -110,8 +108,8 @@ function getColumns(): ColumnDef<ICustomer>[] {
               variant="outline"
               size="icon-sm"
               onClick={() => {
-                setEditCustomer(row.original)
-                setDialogOpen(true)
+                setEditCustomer(row.original);
+                setDialogOpen(true);
               }}
             >
               <RiPencilLine className="size-4" />
@@ -122,46 +120,43 @@ function getColumns(): ColumnDef<ICustomer>[] {
               title="حذف مشتری"
               description={() => (
                 <span>
-                  آیا می‌خواهید مشتری
-                  {' '}
-                  <strong>{formatCustomerName(row.original)}</strong>
-                  {' '}
-                  را حذف کنید؟
+                  آیا می‌خواهید مشتری <strong>{formatCustomerName(row.original)}</strong> را حذف
+                  کنید؟
                 </span>
               )}
               onConfirm={() => {
-                mutate({ id: row.original.id })
+                mutate({ id: row.original.id });
               }}
             />
           </div>
-        )
+        );
       },
     },
-  ]
+  ];
 }
 
 function Customers() {
-  const [rowSelection, setRowSelection] = useState({})
-  const [dialogOpen, setDialogOpen] = useState(false)
-  const [editCustomer, setEditCustomer] = useState<ICustomer | undefined>(undefined)
+  const [rowSelection, setRowSelection] = useState({});
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [editCustomer, setEditCustomer] = useState<ICustomer | undefined>(undefined);
   const [pagination, setPagination] = useState<PaginationState>({
     pageIndex: 0,
     pageSize: 50,
-  })
-  const [searchTerm, setSearchTerm] = useState('')
-  const [partnerFilter, setPartnerFilter] = useState<'all' | 'partner'>('all')
+  });
+  const [searchTerm, setSearchTerm] = useState('');
+  const [partnerFilter, setPartnerFilter] = useState<'all' | 'partner'>('all');
 
-  const columns = useMemo(() => getColumns(), [])
+  const columns = useMemo(() => getColumns(), []);
 
   const filters = useMemo(() => {
     if (partnerFilter === 'partner') {
       // Filter only partner customers (isPartner = 1)
       return {
         isPartner: { eq: 1 },
-      } as const
+      } as const;
     }
-    return undefined
-  }, [partnerFilter])
+    return undefined;
+  }, [partnerFilter]);
 
   const { data: customersData, refetch } = useQuery(
     apiClient.customers.getCustomers.queryOptions({
@@ -173,12 +168,12 @@ function Customers() {
         filters,
       },
     }),
-  )
+  );
 
   const handleSearchChange = (value: string) => {
-    setSearchTerm(value)
-    setPagination({ ...pagination, pageIndex: 0 })
-  }
+    setSearchTerm(value);
+    setPagination({ ...pagination, pageIndex: 0 });
+  };
 
   const table = useReactTable({
     columns,
@@ -195,15 +190,14 @@ function Customers() {
     },
     onPaginationChange: setPagination,
     meta: { setEditCustomer, setDialogOpen },
-  })
+  });
 
   return (
     <Dialog
       open={dialogOpen}
       onOpenChange={(open) => {
-        setDialogOpen(open)
-        if (!open)
-          setEditCustomer(undefined)
+        setDialogOpen(open);
+        if (!open) setEditCustomer(undefined);
       }}
     >
       <Card className="w-full text-right">
@@ -218,8 +212,8 @@ function Customers() {
           <Button
             size="sm"
             onClick={() => {
-              setEditCustomer(undefined)
-              setDialogOpen(true)
+              setEditCustomer(undefined);
+              setDialogOpen(true);
             }}
           >
             <RiAddLine className="size-4" />
@@ -232,9 +226,9 @@ function Customers() {
             <CustomerForm
               customer={editCustomer}
               onSuccess={() => {
-                refetch()
-                setDialogOpen(false)
-                setEditCustomer(undefined)
+                refetch();
+                setDialogOpen(false);
+                setEditCustomer(undefined);
               }}
             />
           </DialogContent>
@@ -244,92 +238,76 @@ function Customers() {
               type="search"
               placeholder="جستجو نام، نام خانوادگی یا شماره..."
               value={searchTerm}
-              onChange={e => handleSearchChange(e.target.value)}
+              onChange={(e) => handleSearchChange(e.target.value)}
               className="max-w-xs text-right"
               aria-label="جستجو مشتریان"
             />
             <Select
               value={partnerFilter}
               onValueChange={(value) => {
-                setPartnerFilter(value as 'all' | 'partner')
-                setPagination(prev => ({ ...prev, pageIndex: 0 }))
+                setPartnerFilter(value as 'all' | 'partner');
+                setPagination((prev) => ({ ...prev, pageIndex: 0 }));
               }}
             >
               <SelectTrigger className="w-40 text-right">
                 <SelectValue placeholder="فیلتر مشتریان" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">
-                  همه مشتریان
-                </SelectItem>
-                <SelectItem value="partner">
-                  فقط مشتریان همکار
-                </SelectItem>
+                <SelectItem value="all">همه مشتریان</SelectItem>
+                <SelectItem value="partner">فقط مشتریان همکار</SelectItem>
               </SelectContent>
             </Select>
           </div>
 
           <Table className="border" dir="rtl">
             <TableHeader>
-              {table.getHeaderGroups().map(headerGroup => (
+              {table.getHeaderGroups().map((headerGroup) => (
                 <TableRow key={headerGroup.id}>
-                  {headerGroup.headers.map(header => (
+                  {headerGroup.headers.map((header) => (
                     <TableHead key={header.id}>
                       {header.isPlaceholder
                         ? null
-                        : flexRender(
-                            header.column.columnDef.header,
-                            header.getContext(),
-                          )}
+                        : flexRender(header.column.columnDef.header, header.getContext())}
                     </TableHead>
                   ))}
                 </TableRow>
               ))}
             </TableHeader>
             <TableBody>
-              {table.getRowModel().rows?.length
-                ? (
-                    table.getRowModel().rows.map(row => (
-                      <TableRow
-                        data-state={row.getIsSelected() && 'selected'}
-                        key={row.id}
-                      >
-                        {row.getVisibleCells().map(cell => (
-                          <TableCell key={cell.id}>
-                            {flexRender(
-                              cell.column.columnDef.cell,
-                              cell.getContext(),
-                            )}
-                          </TableCell>
-                        ))}
-                      </TableRow>
-                    ))
-                  )
-                : (
-                    <TableRow>
-                      <TableCell
-                        className="h-24 text-center text-xs text-muted-foreground"
-                        colSpan={columns.length}
-                      >
-                        مشتری یافت نشد
+              {table.getRowModel().rows?.length ? (
+                table.getRowModel().rows.map((row) => (
+                  <TableRow data-state={row.getIsSelected() && 'selected'} key={row.id}>
+                    {row.getVisibleCells().map((cell) => (
+                      <TableCell key={cell.id}>
+                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
                       </TableCell>
-                    </TableRow>
-                  )}
+                    ))}
+                  </TableRow>
+                ))
+              ) : (
+                <TableRow>
+                  <TableCell
+                    className="h-24 text-center text-xs text-muted-foreground"
+                    colSpan={columns.length}
+                  >
+                    مشتری یافت نشد
+                  </TableCell>
+                </TableRow>
+              )}
             </TableBody>
           </Table>
           <TablePagination table={table} id="customers-table" />
         </CardContent>
       </Card>
     </Dialog>
-  )
+  );
 }
 
-export default Customers
+export default Customers;
 
 declare module '@tanstack/react-table' {
   export interface TableMeta<TData extends RowData> {
-
-    setEditCustomer?: (_customer: TData) => void
-    setDialogOpen?: (open: boolean) => void
+    setEditCustomer?: (_customer: TData) => void;
+    setDialogOpen?: (open: boolean) => void;
   }
 }

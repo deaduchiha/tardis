@@ -1,79 +1,92 @@
-import type { CostableInvoiceType } from '@/lib/invoice-cost'
-import { and, asc, desc, eq, gte, isNull, lte, ne, or, sql } from 'drizzle-orm'
-import z from 'zod'
-import { formatCustomerName } from '@/lib/customer-name'
-import { summarizeInvoices } from '@/lib/invoice-analytics'
-import { requirePermission } from '@/server/api/middleware'
-import { db } from '@/server/db'
-import { banks, customers, invoiceItems, invoices, productItems, products } from '@/server/db/schema'
+import type { CostableInvoiceType } from '@/lib/invoice-cost';
+import { and, asc, desc, eq, gte, isNull, lte, ne, or, sql } from 'drizzle-orm';
+import z from 'zod';
+import { formatCustomerName } from '@/lib/customer-name';
+import { summarizeInvoices } from '@/lib/invoice-analytics';
+import { requirePermission } from '@/server/api/middleware';
+import { db } from '@/server/db';
+import {
+  banks,
+  customers,
+  invoiceItems,
+  invoices,
+  productItems,
+  products,
+} from '@/server/db/schema';
 
-const analyticsFilterInput = z.object({
-  // Accept Date, ms timestamp, or ISO string from the renderer.
-  fromDate: z.coerce.date().optional(),
-  toDate: z.coerce.date().optional(),
-  type: z.enum(['sell', 'service', 'repair', 'buy']).optional(),
-  status: z.enum(['draft', 'paid', 'canceled']).optional(),
-  customerId: z.coerce.number().int().optional(),
-  bankId: z.coerce.number().int().optional(),
-}).refine(input => !input.fromDate || !input.toDate || input.fromDate <= input.toDate, {
-  message: 'Start date must precede end date',
-})
+const analyticsFilterInput = z
+  .object({
+    // Accept Date, ms timestamp, or ISO string from the renderer.
+    fromDate: z.coerce.date().optional(),
+    toDate: z.coerce.date().optional(),
+    type: z.enum(['sell', 'service', 'repair', 'buy']).optional(),
+    status: z.enum(['draft', 'paid', 'canceled']).optional(),
+    customerId: z.coerce.number().int().optional(),
+    bankId: z.coerce.number().int().optional(),
+  })
+  .refine((input) => !input.fromDate || !input.toDate || input.fromDate <= input.toDate, {
+    message: 'Start date must precede end date',
+  });
 
 function buildInvoiceConditions(input: z.infer<typeof analyticsFilterInput>) {
-  const conds: any[] = []
+  const conds: any[] = [];
 
-  if (input.fromDate != null)
-    conds.push(gte(invoices.createdDate, input.fromDate))
-  if (input.toDate != null)
-    conds.push(lte(invoices.createdDate, input.toDate))
-  if (input.type)
-    conds.push(eq(invoices.type, input.type))
-  if (input.status)
-    conds.push(eq(invoices.status, input.status))
+  if (input.fromDate != null) conds.push(gte(invoices.createdDate, input.fromDate));
+  if (input.toDate != null) conds.push(lte(invoices.createdDate, input.toDate));
+  if (input.type) conds.push(eq(invoices.type, input.type));
+  if (input.status) conds.push(eq(invoices.status, input.status));
   else
     // By default, exclude canceled invoices from analytics
-    conds.push(ne(invoices.status, 'canceled'))
-  if (input.customerId != null)
-    conds.push(eq(invoices.customerId, input.customerId))
-  if (input.bankId != null)
-    conds.push(eq(invoices.bankId, input.bankId))
+    conds.push(ne(invoices.status, 'canceled'));
+  if (input.customerId != null) conds.push(eq(invoices.customerId, input.customerId));
+  if (input.bankId != null) conds.push(eq(invoices.bankId, input.bankId));
 
-  return conds
+  return conds;
 }
 
 const getSummary = requirePermission('api:analytics')
   .input(analyticsFilterInput)
   .handler(async ({ input }) => {
-    const conds = buildInvoiceConditions(input)
-    const where = conds.length ? and(...conds) : undefined
+    const conds = buildInvoiceConditions(input);
+    const where = conds.length ? and(...conds) : undefined;
 
-    const list = await db
-      .select()
-      .from(invoices)
-      .where(where)
+    const list = await db.select().from(invoices).where(where);
 
-    const result = summarizeInvoices(list.map(inv => ({
-      ...inv,
-      type: inv.type as CostableInvoiceType,
-      status: inv.status as 'draft' | 'paid' | 'canceled',
-    })))
+    const result = summarizeInvoices(
+      list.map((inv) => ({
+        ...inv,
+        type: inv.type as CostableInvoiceType,
+        status: inv.status as 'draft' | 'paid' | 'canceled',
+      })),
+    );
 
     return {
       success: true,
       ...result,
       attention: list
-        .filter(inv => inv.totalPrice > inv.paidAmount || (inv.costAmount == null && (inv.type === 'sell' || inv.type === 'service' || (inv.type === 'repair' && !inv.repairIsConsumable))))
+        .filter(
+          (inv) =>
+            inv.totalPrice > inv.paidAmount ||
+            (inv.costAmount == null &&
+              (inv.type === 'sell' ||
+                inv.type === 'service' ||
+                (inv.type === 'repair' && !inv.repairIsConsumable))),
+        )
         .sort((a, b) => b.createdDate.getTime() - a.createdDate.getTime())
         .slice(0, 8)
-        .map(inv => ({
+        .map((inv) => ({
           id: inv.id,
           type: inv.type,
           outstanding: Math.max(0, inv.totalPrice - inv.paidAmount),
           isExpense: inv.type === 'buy' || (inv.type === 'repair' && !!inv.repairIsConsumable),
-          missingCost: inv.costAmount == null && (inv.type === 'sell' || inv.type === 'service' || (inv.type === 'repair' && !inv.repairIsConsumable)),
+          missingCost:
+            inv.costAmount == null &&
+            (inv.type === 'sell' ||
+              inv.type === 'service' ||
+              (inv.type === 'repair' && !inv.repairIsConsumable)),
         })),
-    }
-  })
+    };
+  });
 
 const getCustomerAnalytics = requirePermission('api:analytics')
   .input(
@@ -84,21 +97,19 @@ const getCustomerAnalytics = requirePermission('api:analytics')
     }),
   )
   .handler(async ({ input }) => {
-    const limit = input.limit ?? 50
+    const limit = input.limit ?? 50;
 
-    const conds = buildInvoiceConditions(input)
-    const baseCond = eq(invoices.customerId, customers.id)
-    const allConds = conds.length ? and(baseCond, ...conds) : baseCond
+    const conds = buildInvoiceConditions(input);
+    const baseCond = eq(invoices.customerId, customers.id);
+    const allConds = conds.length ? and(baseCond, ...conds) : baseCond;
 
-    const customerConds: any[] = []
-    if (input.isPartner === true)
-      customerConds.push(eq(customers.isPartner, true))
-    else if (input.isPartner === false)
-      customerConds.push(eq(customers.isPartner, false))
+    const customerConds: any[] = [];
+    if (input.isPartner === true) customerConds.push(eq(customers.isPartner, true));
+    else if (input.isPartner === false) customerConds.push(eq(customers.isPartner, false));
 
-    const invoiceCount = sql<number>`count(${invoices.id})`.as('invoiceCount')
-    const totalAmount = sql<number>`coalesce(sum(${invoices.totalPrice}), 0)`.as('totalAmount')
-    const lastInvoiceDate = sql<Date | null>`max(${invoices.createdDate})`.as('lastInvoiceDate')
+    const invoiceCount = sql<number>`count(${invoices.id})`.as('invoiceCount');
+    const totalAmount = sql<number>`coalesce(sum(${invoices.totalPrice}), 0)`.as('totalAmount');
+    const lastInvoiceDate = sql<Date | null>`max(${invoices.createdDate})`.as('lastInvoiceDate');
 
     const baseQuery = db
       .select({
@@ -113,31 +124,26 @@ const getCustomerAnalytics = requirePermission('api:analytics')
       })
       .from(customers)
       .leftJoin(invoices, allConds)
-      .$dynamic()
+      .$dynamic();
 
-    const withWhere = customerConds.length
-      ? baseQuery.where(and(...customerConds))
-      : baseQuery
+    const withWhere = customerConds.length ? baseQuery.where(and(...customerConds)) : baseQuery;
 
     const rows = await withWhere
       .groupBy(customers.id)
       .having(
-        and(
-          sql`count(${invoices.id}) > 0`,
-          sql`coalesce(sum(${invoices.totalPrice}), 0) > 0`,
-        ),
+        and(sql`count(${invoices.id}) > 0`, sql`coalesce(sum(${invoices.totalPrice}), 0) > 0`),
       )
       .orderBy(desc(totalAmount))
-      .limit(limit)
+      .limit(limit);
 
     return {
       success: true,
-      data: rows.map(row => ({
+      data: rows.map((row) => ({
         ...row,
         name: formatCustomerName(row),
       })),
-    }
-  })
+    };
+  });
 
 const getProductAnalytics = requirePermission('api:analytics')
   .input(
@@ -147,25 +153,25 @@ const getProductAnalytics = requirePermission('api:analytics')
     }),
   )
   .handler(async ({ input }) => {
-    const limit = input.limit ?? 50
-    const categoryFilter = input.productCategory
+    const limit = input.limit ?? 50;
+    const categoryFilter = input.productCategory;
 
-    const invoiceConds = buildInvoiceConditions(input)
-    const invoiceWhere = invoiceConds.length ? and(...invoiceConds) : undefined
+    const invoiceConds = buildInvoiceConditions(input);
+    const invoiceWhere = invoiceConds.length ? and(...invoiceConds) : undefined;
 
-    const soldQty = sql<number>`coalesce(sum(${invoiceItems.qty}), 0)`.as('soldQty')
-    const soldAmount = sql<number>`coalesce(sum(${invoiceItems.totalPrice}), 0)`.as('soldAmount')
+    const soldQty = sql<number>`coalesce(sum(${invoiceItems.qty}), 0)`.as('soldQty');
+    const soldAmount = sql<number>`coalesce(sum(${invoiceItems.totalPrice}), 0)`.as('soldAmount');
 
     interface ProductRow {
-      id: number
-      name: string
-      category: string | null
-      currentQty: number
-      soldQty: number
-      soldAmount: number
+      id: number;
+      name: string;
+      category: string | null;
+      currentQty: number;
+      soldQty: number;
+      soldAmount: number;
     }
 
-    const data: ProductRow[] = []
+    const data: ProductRow[] = [];
 
     // Catalog sell lines only (inner join → products that actually sold)
     if (categoryFilter !== 'other') {
@@ -173,7 +179,7 @@ const getProductAnalytics = requirePermission('api:analytics')
         eq(invoiceItems.kind, 'sell'),
         invoiceWhere,
         categoryFilter ? eq(products.category, categoryFilter) : undefined,
-      ].filter(Boolean)
+      ].filter(Boolean);
 
       const rows = await db
         .select({
@@ -190,7 +196,7 @@ const getProductAnalytics = requirePermission('api:analytics')
         .where(and(...conds))
         .groupBy(products.id)
         .orderBy(desc(soldAmount))
-        .limit(limit)
+        .limit(limit);
 
       for (const row of rows) {
         data.push({
@@ -200,19 +206,21 @@ const getProductAnalytics = requirePermission('api:analytics')
           currentQty: row.currentQty,
           soldQty: Number(row.soldQty ?? 0),
           soldAmount: Number(row.soldAmount ?? 0),
-        })
+        });
       }
     }
 
     // Free-text متفرقه sell lines → one bucket
     if (!categoryFilter || categoryFilter === 'other') {
-      const miscSoldQty = sql<number>`coalesce(sum(${invoiceItems.qty}), 0)`.as('soldQty')
-      const miscSoldAmount = sql<number>`coalesce(sum(${invoiceItems.totalPrice}), 0)`.as('soldAmount')
+      const miscSoldQty = sql<number>`coalesce(sum(${invoiceItems.qty}), 0)`.as('soldQty');
+      const miscSoldAmount = sql<number>`coalesce(sum(${invoiceItems.totalPrice}), 0)`.as(
+        'soldAmount',
+      );
       const miscWhere = and(
         eq(invoiceItems.kind, 'sell'),
         isNull(invoiceItems.productId),
         invoiceWhere,
-      )
+      );
       const miscRow = await db
         .select({
           soldQty: miscSoldQty,
@@ -221,10 +229,10 @@ const getProductAnalytics = requirePermission('api:analytics')
         .from(invoiceItems)
         .innerJoin(invoices, eq(invoices.id, invoiceItems.invoiceId))
         .where(miscWhere)
-        .get()
+        .get();
 
-      const miscSold = Number(miscRow?.soldQty ?? 0)
-      const miscAmount = Number(miscRow?.soldAmount ?? 0)
+      const miscSold = Number(miscRow?.soldQty ?? 0);
+      const miscAmount = Number(miscRow?.soldAmount ?? 0);
       if (miscSold > 0 || miscAmount > 0) {
         data.push({
           id: -1,
@@ -233,16 +241,16 @@ const getProductAnalytics = requirePermission('api:analytics')
           currentQty: 0,
           soldQty: miscSold,
           soldAmount: miscAmount,
-        })
-        data.sort((a, b) => b.soldAmount - a.soldAmount)
+        });
+        data.sort((a, b) => b.soldAmount - a.soldAmount);
       }
     }
 
     return {
       success: true,
       data: data.slice(0, limit),
-    }
-  })
+    };
+  });
 
 const getBankAnalytics = requirePermission('api:analytics')
   .input(
@@ -251,13 +259,13 @@ const getBankAnalytics = requirePermission('api:analytics')
     }),
   )
   .handler(async ({ input }) => {
-    const limit = input.limit ?? 50
+    const limit = input.limit ?? 50;
 
-    const conds = buildInvoiceConditions(input)
-    const baseCond = eq(invoices.bankId, banks.id)
-    const allConds = conds.length ? and(baseCond, ...conds) : baseCond
+    const conds = buildInvoiceConditions(input);
+    const baseCond = eq(invoices.bankId, banks.id);
+    const allConds = conds.length ? and(baseCond, ...conds) : baseCond;
 
-    const invoiceCount = sql<number>`count(${invoices.id})`.as('invoiceCount')
+    const invoiceCount = sql<number>`count(${invoices.id})`.as('invoiceCount');
     // Net inflow: + for sell/service/repair(non-consumable), - for buy/repair(consumable)
     const totalIn = sql<number>`
       coalesce(sum(
@@ -270,7 +278,7 @@ const getBankAnalytics = requirePermission('api:analytics')
           else 0
         end
       ), 0)
-    `.as('totalIn')
+    `.as('totalIn');
 
     const rows = await db
       .select({
@@ -284,26 +292,24 @@ const getBankAnalytics = requirePermission('api:analytics')
       .leftJoin(invoices, allConds)
       .groupBy(banks.id)
       .orderBy(desc(totalIn))
-      .limit(limit)
+      .limit(limit);
 
     return {
       success: true,
       data: rows,
-    }
-  })
+    };
+  });
 
 const getCategoryTotals = requirePermission('api:analytics')
   .input(analyticsFilterInput)
   .handler(async ({ input }) => {
-    const invoiceConds = buildInvoiceConditions(input)
-    const invoiceWhere = invoiceConds.length ? and(...invoiceConds) : undefined
+    const invoiceConds = buildInvoiceConditions(input);
+    const invoiceWhere = invoiceConds.length ? and(...invoiceConds) : undefined;
 
-    const baseCond = eq(invoiceItems.kind, 'sell')
-    const joinWhere = invoiceWhere
-      ? and(baseCond, invoiceWhere)
-      : baseCond
+    const baseCond = eq(invoiceItems.kind, 'sell');
+    const joinWhere = invoiceWhere ? and(baseCond, invoiceWhere) : baseCond;
 
-    const totalByCategory = sql<number>`coalesce(sum(${invoiceItems.totalPrice}), 0)`.as('total')
+    const totalByCategory = sql<number>`coalesce(sum(${invoiceItems.totalPrice}), 0)`.as('total');
 
     const rows = await db
       .select({
@@ -314,7 +320,7 @@ const getCategoryTotals = requirePermission('api:analytics')
       .innerJoin(invoices, eq(invoices.id, invoiceItems.invoiceId))
       .innerJoin(products, eq(products.id, invoiceItems.productId))
       .where(joinWhere)
-      .groupBy(products.category)
+      .groupBy(products.category);
 
     const miscRow = await db
       .select({
@@ -323,39 +329,38 @@ const getCategoryTotals = requirePermission('api:analytics')
       .from(invoiceItems)
       .innerJoin(invoices, eq(invoices.id, invoiceItems.invoiceId))
       .where(and(joinWhere, isNull(invoiceItems.productId)))
-      .get()
+      .get();
 
     const byCategory = {
       secondHand: 0,
       new: 0,
       accessory: 0,
       other: 0,
-    }
-    let total = 0
+    };
+    let total = 0;
     for (const row of rows) {
-      const t = Number(row.total) || 0
-      total += t
-      if (row.category === 'secondHand')
-        byCategory.secondHand = t
-      else if (row.category === 'new')
-        byCategory.new = t
-      else if (row.category === 'accessory')
-        byCategory.accessory = t
+      const t = Number(row.total) || 0;
+      total += t;
+      if (row.category === 'secondHand') byCategory.secondHand = t;
+      else if (row.category === 'new') byCategory.new = t;
+      else if (row.category === 'accessory') byCategory.accessory = t;
     }
-    const miscTotal = Number(miscRow?.total) || 0
-    byCategory.other = miscTotal
-    total += miscTotal
+    const miscTotal = Number(miscRow?.total) || 0;
+    byCategory.other = miscTotal;
+    total += miscTotal;
 
     return {
       success: true,
       byCategory,
       total,
-    }
-  })
+    };
+  });
 
 /** Current inventory value per category (stock at sell price, not acquisition cost). */
 const getInventoryValueByCategory = requirePermission('api:analytics')
-  .input(z.object({ productCategory: z.enum(['secondHand', 'new', 'accessory', 'other']).optional() }))
+  .input(
+    z.object({ productCategory: z.enum(['secondHand', 'new', 'accessory', 'other']).optional() }),
+  )
   .handler(async ({ input }) => {
     // 1) Products without sub-products: value = qty * sell price
     const simpleRows = await db
@@ -365,7 +370,7 @@ const getInventoryValueByCategory = requirePermission('api:analytics')
         cost: sql<number>`(max(${products.qty}, 0) * ${products.boughtPrice})`.as('cost'),
       })
       .from(products)
-      .where(eq(products.hasSubProducts, false))
+      .where(eq(products.hasSubProducts, false));
 
     // 2) Products with sub-products: value = sum of in_stock unit sell prices
     const subRows = await db
@@ -381,52 +386,57 @@ const getInventoryValueByCategory = requirePermission('api:analytics')
         and(
           eq(products.hasSubProducts, true),
           eq(productItems.status, 'in_stock'),
-          or(
-            sql`${productItems.invoiceItemId} IS NULL`,
-            eq(invoiceItems.kind, 'buy'),
-          ),
+          or(sql`${productItems.invoiceItemId} IS NULL`, eq(invoiceItems.kind, 'buy')),
         ),
       )
-      .groupBy(products.id, products.category)
+      .groupBy(products.id, products.category);
 
     const byCategory = {
       secondHand: 0,
       new: 0,
       accessory: 0,
-    }
-    let total = 0
+    };
+    let total = 0;
     /** Same stock valued at weighted-average / unit purchase cost */
-    let totalCost = 0
+    let totalCost = 0;
 
     const add = (category: string | null, v: number) => {
-      const n = Number(v) || 0
-      total += n
-      if (category === 'secondHand')
-        byCategory.secondHand += n
-      else if (category === 'new')
-        byCategory.new += n
-      else if (category === 'accessory')
-        byCategory.accessory += n
-    }
+      const n = Number(v) || 0;
+      total += n;
+      if (category === 'secondHand') byCategory.secondHand += n;
+      else if (category === 'new') byCategory.new += n;
+      else if (category === 'accessory') byCategory.accessory += n;
+    };
 
     for (const row of [...simpleRows, ...subRows]) {
-      add(row.category, row.value)
-      totalCost += Number(row.cost) || 0
+      add(row.category, row.value);
+      totalCost += Number(row.cost) || 0;
     }
 
-    const lowStock = await db.select({ id: products.id, name: products.name, category: products.category, qty: products.qty })
+    const lowStock = await db
+      .select({
+        id: products.id,
+        name: products.name,
+        category: products.category,
+        qty: products.qty,
+      })
       .from(products)
-      .where(and(lte(products.qty, 3), input.productCategory ? eq(products.category, input.productCategory) : undefined))
+      .where(
+        and(
+          lte(products.qty, 3),
+          input.productCategory ? eq(products.category, input.productCategory) : undefined,
+        ),
+      )
       .orderBy(asc(products.qty), asc(products.name))
-      .limit(20)
+      .limit(20);
     return {
       success: true,
       byCategory,
       total,
       totalCost,
       lowStock,
-    }
-  })
+    };
+  });
 
 export default {
   getSummary,
@@ -435,4 +445,4 @@ export default {
   getBankAnalytics,
   getCategoryTotals,
   getInventoryValueByCategory,
-}
+};

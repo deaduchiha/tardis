@@ -1,29 +1,27 @@
-import type { AuthUser } from '@/server/utils/session'
-import { RiArrowRightLine } from '@remixicon/react'
-import { Link, useNavigate, useParams, useRouteLoaderData } from 'react-router'
-import { RepairRequestForm } from '@/components/dashboard/repair-requests/repair-request-form'
-import { Button } from '@/components/ui/button'
-import { hasPermission, isRole } from '@/constants/permissions'
+import type { AuthUser } from '@/server/utils/session';
+import { RiArrowRightLine } from '@remixicon/react';
+import { Link, useNavigate, useParams, useRouteLoaderData } from 'react-router';
+import { RepairRequestForm } from '@/components/dashboard/repair-requests/repair-request-form';
+import { Button } from '@/components/ui/button';
+import { hasPermission, isRole } from '@/constants/permissions';
 
 export default function RepairRequestFormPage() {
-  const navigate = useNavigate()
-  const params = useParams()
-  const requestId = params.requestId ? Number(params.requestId) : undefined
-  const loader = useRouteLoaderData('dashboard') as { user?: AuthUser | null } | undefined
-  const role = isRole(loader?.user?.role) ? loader.user.role : null
-  const canCreate = hasPermission(role, 'page:repair-requests:create')
+  const navigate = useNavigate();
+  const params = useParams();
+  const requestId = params.requestId ? Number(params.requestId) : undefined;
+  const loader = useRouteLoaderData('dashboard') as { user?: AuthUser | null } | undefined;
+  const role = isRole(loader?.user?.role) ? loader.user.role : null;
+  const canCreate = hasPermission(role, 'page:repair-requests:create');
 
   if (!canCreate) {
     return (
       <div className="space-y-3" dir="rtl">
-        <p className="text-sm text-muted-foreground">
-          فقط تکنسین می‌تواند درخواست تعمیر ثبت کند.
-        </p>
+        <p className="text-sm text-muted-foreground">فقط تکنسین می‌تواند درخواست تعمیر ثبت کند.</p>
         <Button asChild variant="outline" size="sm">
           <Link to="/dashboard/repair-requests">بازگشت به لیست</Link>
         </Button>
       </div>
-    )
+    );
   }
 
   return (
@@ -45,9 +43,9 @@ export default function RepairRequestFormPage() {
       <RepairRequestForm
         requestId={requestId}
         onSuccess={(id) => {
-          navigate(`/dashboard/repair-requests/${id}`)
+          navigate(`/dashboard/repair-requests/${id}`);
         }}
       />
     </div>
-  )
+  );
 }

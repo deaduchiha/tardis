@@ -1,11 +1,11 @@
-import type { ReceiptCopy } from '@/lib/receipt-copy'
-import { RiFileCopyLine, RiPrinterLine, RiRefreshLine } from '@remixicon/react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { toast } from 'sonner'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
+import type { ReceiptCopy } from '@/lib/receipt-copy';
+import { RiFileCopyLine, RiPrinterLine, RiRefreshLine } from '@remixicon/react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 import {
   Select,
   SelectContent,
@@ -13,76 +13,69 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select'
-import { Textarea } from '@/components/ui/textarea'
-import { usePermission } from '@/hooks/use-permission'
-import { usePrinters } from '@/hooks/use-printers'
+} from '@/components/ui/select';
+import { Textarea } from '@/components/ui/textarea';
+import { usePermission } from '@/hooks/use-permission';
+import { usePrinters } from '@/hooks/use-printers';
 import {
   clearLegacyPrintSettings,
   mergeReceiptCopy,
   readLegacyPrintSettings,
   toStoredReceiptCopy,
-} from '@/lib/receipt-copy'
-import { buildSampleReceiptProps } from '@/lib/sample-receipt'
-import { api, apiClient } from '@/server/api/client'
-import { InvoiceReceiptBody } from '@/server/api/handlers/invoice-templates/invoice-print'
+} from '@/lib/receipt-copy';
+import { buildSampleReceiptProps } from '@/lib/sample-receipt';
+import { api, apiClient } from '@/server/api/client';
+import { InvoiceReceiptBody } from '@/server/api/handlers/invoice-templates/invoice-print';
 
-const NONE_VALUE = '__none__'
-const RECEIPT_WIDTH_PX = 576
-const PREVIEW_SCALE = 0.48
+const NONE_VALUE = '__none__';
+const RECEIPT_WIDTH_PX = 576;
+const PREVIEW_SCALE = 0.48;
 
-function PrintDiagnosticsPanel({
-  selectedPrinter,
-}: {
-  selectedPrinter: string
-}) {
-  const selectedName = selectedPrinter === NONE_VALUE ? null : selectedPrinter
+function PrintDiagnosticsPanel({ selectedPrinter }: { selectedPrinter: string }) {
+  const selectedName = selectedPrinter === NONE_VALUE ? null : selectedPrinter;
 
   const diagnosticsQuery = useQuery({
     ...apiClient.printers.getDiagnostics.queryOptions(),
     staleTime: 15_000,
-  })
+  });
 
   const logsQuery = useQuery({
     ...apiClient.printers.getLocalLogs.queryOptions({
       input: { maxLines: 200 },
     }),
     staleTime: 5_000,
-  })
+  });
 
   const testPrintMutation = useMutation({
-    mutationFn: async () => api.printers.testPrint(
-      selectedName ? { printerName: selectedName } : undefined,
-    ),
+    mutationFn: async () =>
+      api.printers.testPrint(selectedName ? { printerName: selectedName } : undefined),
     onSuccess: (result) => {
-      toast.success(`چاپ آزمایشی روی «${result?.printerName}» در سیستم میزبان ارسال شد`)
-      void logsQuery.refetch()
+      toast.success(`چاپ آزمایشی روی «${result?.printerName}» در سیستم میزبان ارسال شد`);
+      void logsQuery.refetch();
     },
     onError: (err: Error) => {
-      toast.error(err.message || 'چاپ آزمایشی ناموفق بود')
-      void logsQuery.refetch()
+      toast.error(err.message || 'چاپ آزمایشی ناموفق بود');
+      void logsQuery.refetch();
     },
-  })
+  });
 
-  const diag = diagnosticsQuery.data
-  const logs = logsQuery.data
+  const diag = diagnosticsQuery.data;
+  const logs = logsQuery.data;
 
   const copyLogPath = async () => {
-    if (!logs?.path)
-      return
+    if (!logs?.path) return;
     try {
-      await navigator.clipboard.writeText(logs.path)
-      toast.success('مسیر لاگ کپی شد')
+      await navigator.clipboard.writeText(logs.path);
+      toast.success('مسیر لاگ کپی شد');
+    } catch {
+      toast.error('کپی مسیر ناموفق بود');
     }
-    catch {
-      toast.error('کپی مسیر ناموفق بود')
-    }
-  }
+  };
 
   const refreshAll = () => {
-    void diagnosticsQuery.refetch()
-    void logsQuery.refetch()
-  }
+    void diagnosticsQuery.refetch();
+    void logsQuery.refetch();
+  };
 
   return (
     <div className="space-y-4 border-t border-border/60 px-4 py-4 sm:px-6">
@@ -90,8 +83,7 @@ function PrintDiagnosticsPanel({
         <div>
           <p className="text-sm font-medium">عیب‌یابی چاپ (sudo)</p>
           <p className="mt-0.5 text-[11px] text-muted-foreground">
-            وضعیت چاپگرهای سیستم میزبان، بک‌اند حرارتی و آخرین خطوط
-            {' '}
+            وضعیت چاپگرهای سیستم میزبان، بک‌اند حرارتی و آخرین خطوط{' '}
             <span className="font-mono text-[10px]">app.log</span>
           </p>
         </div>
@@ -120,76 +112,60 @@ function PrintDiagnosticsPanel({
         </div>
       </div>
 
-      {diagnosticsQuery.isLoading
-        ? <p className="text-xs text-muted-foreground">در حال بارگذاری وضعیت…</p>
-        : diagnosticsQuery.isError
-          ? (
-            <p className="text-xs text-destructive">
-              دریافت وضعیت ناموفق بود.
-            </p>
-          )
-          : diag
-            ? (
-              <div className="grid gap-2 rounded-lg border border-border/60 bg-muted/20 p-3 text-xs sm:grid-cols-2">
-                <p>
-                  <span className="text-muted-foreground">سیستم‌عامل: </span>
-                  <span className="font-mono  s">{diag.platform}</span>
-                  {' '}
-                  (
-                  {diag.arch}
-                  )
-                </p>
-                <p>
-                  <span className="text-muted-foreground">بک‌اند چاپ: </span>
-                  <span className="font-mono">{diag.thermalBackend}</span>
-                </p>
-                <p>
-                  <span className="text-muted-foreground">Electron: </span>
-                  <span className="font-mono">{diag.electronVersion ?? '—'}</span>
-                </p>
-                <p>
-                  <span className="text-muted-foreground">نسخه اپ: </span>
-                  <span className="font-mono">{diag.appVersion}</span>
-                </p>
-                <p className="sm:col-span-2">
-                  <span className="text-muted-foreground">چاپگر ذخیره‌شده: </span>
-                  {diag.savedPrinterName ?? '— (انتخاب نشده)'}
-                </p>
-                <p className="sm:col-span-2">
-                  <span className="text-muted-foreground">تطبیق نام: </span>
-                  {diag.savedPrinterName
-                    ? diag.printerResolved
-                      ? (
-                        <span className="text-emerald-700 dark:text-emerald-400">
-                          یافت شد →
-                          {' '}
-                          {diag.resolvedPrinterName}
-                        </span>
-                      )
-                      : (
-                        <span className="text-destructive">
-                          در لیست چاپگرهای سیستم پیدا نشد
-                        </span>
-                      )
-                    : (
-                      <span className="text-amber-700 dark:text-amber-400">
-                        برای چاپ حرارتی یک چاپگر با نام انتخاب کنید
-                      </span>
-                    )}
-                </p>
-                <p className="sm:col-span-2">
-                  <span className="text-muted-foreground">کارهای در صف چاپ: </span>
-                  <span className="font-mono  s">{diag.queuedJobs}</span>
-                </p>
-                <p className="sm:col-span-2">
-                  <span className="text-muted-foreground">چاپگرهای میزبان: </span>
-                  {diag.printers.length === 0
-                    ? 'هیچ'
-                    : diag.printers.map(p => p.displayName || p.name).join(' · ')}
-                </p>
-              </div>
-            )
-            : null}
+      {diagnosticsQuery.isLoading ? (
+        <p className="text-xs text-muted-foreground">در حال بارگذاری وضعیت…</p>
+      ) : diagnosticsQuery.isError ? (
+        <p className="text-xs text-destructive">دریافت وضعیت ناموفق بود.</p>
+      ) : diag ? (
+        <div className="grid gap-2 rounded-lg border border-border/60 bg-muted/20 p-3 text-xs sm:grid-cols-2">
+          <p>
+            <span className="text-muted-foreground">سیستم‌عامل: </span>
+            <span className="font-mono  s">{diag.platform}</span> ({diag.arch})
+          </p>
+          <p>
+            <span className="text-muted-foreground">بک‌اند چاپ: </span>
+            <span className="font-mono">{diag.thermalBackend}</span>
+          </p>
+          <p>
+            <span className="text-muted-foreground">Electron: </span>
+            <span className="font-mono">{diag.electronVersion ?? '—'}</span>
+          </p>
+          <p>
+            <span className="text-muted-foreground">نسخه اپ: </span>
+            <span className="font-mono">{diag.appVersion}</span>
+          </p>
+          <p className="sm:col-span-2">
+            <span className="text-muted-foreground">چاپگر ذخیره‌شده: </span>
+            {diag.savedPrinterName ?? '— (انتخاب نشده)'}
+          </p>
+          <p className="sm:col-span-2">
+            <span className="text-muted-foreground">تطبیق نام: </span>
+            {diag.savedPrinterName ? (
+              diag.printerResolved ? (
+                <span className="text-emerald-700 dark:text-emerald-400">
+                  یافت شد → {diag.resolvedPrinterName}
+                </span>
+              ) : (
+                <span className="text-destructive">در لیست چاپگرهای سیستم پیدا نشد</span>
+              )
+            ) : (
+              <span className="text-amber-700 dark:text-amber-400">
+                برای چاپ حرارتی یک چاپگر با نام انتخاب کنید
+              </span>
+            )}
+          </p>
+          <p className="sm:col-span-2">
+            <span className="text-muted-foreground">کارهای در صف چاپ: </span>
+            <span className="font-mono  s">{diag.queuedJobs}</span>
+          </p>
+          <p className="sm:col-span-2">
+            <span className="text-muted-foreground">چاپگرهای میزبان: </span>
+            {diag.printers.length === 0
+              ? 'هیچ'
+              : diag.printers.map((p) => p.displayName || p.name).join(' · ')}
+          </p>
+        </div>
+      ) : null}
 
       <div className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -223,110 +199,109 @@ function PrintDiagnosticsPanel({
         </pre>
       </div>
     </div>
-  )
+  );
 }
 
 function PrinterSettings() {
-  const canDiagnostics = usePermission('page:diagnostics')
-  const canEdit = usePermission('api:print:settings')
-  const queryClient = useQueryClient()
-  const { printers, isLoading, isError, refetch } = usePrinters()
-  const settingsQuery = useQuery(apiClient.printers.getSettings.queryOptions())
-  const settings = settingsQuery.data
-  const brandingName = settings?.brandingName ?? ''
+  const canDiagnostics = usePermission('page:diagnostics');
+  const canEdit = usePermission('api:print:settings');
+  const queryClient = useQueryClient();
+  const { printers, isLoading, isError, refetch } = usePrinters();
+  const settingsQuery = useQuery(apiClient.printers.getSettings.queryOptions());
+  const settings = settingsQuery.data;
+  const brandingName = settings?.brandingName ?? '';
 
-  const [selected, setSelected] = useState<string>(NONE_VALUE)
-  const [copy, setCopy] = useState(() => mergeReceiptCopy(null, ''))
+  const [selected, setSelected] = useState<string>(NONE_VALUE);
+  const [copy, setCopy] = useState(() => mergeReceiptCopy(null, ''));
 
   useEffect(() => {
-    if (!settings)
-      return
-    setSelected(settings.printerName ?? NONE_VALUE)
-    setCopy(settings.copy)
-  }, [settings])
+    if (!settings) return;
+    setSelected(settings.printerName ?? NONE_VALUE);
+    setCopy(settings.copy);
+  }, [settings]);
 
   const saveMutation = useMutation({
-    mutationFn: (input: Parameters<typeof api.printers.saveSettings>[0]) => api.printers.saveSettings(input),
+    mutationFn: (input: Parameters<typeof api.printers.saveSettings>[0]) =>
+      api.printers.saveSettings(input),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: apiClient.printers.key() })
+      void queryClient.invalidateQueries({ queryKey: apiClient.printers.key() });
     },
     onError: (err: Error) => {
-      toast.error(err.message || 'ذخیره تنظیمات چاپ ناموفق بود')
+      toast.error(err.message || 'ذخیره تنظیمات چاپ ناموفق بود');
     },
-  })
+  });
 
   // One-time move of old per-PC settings (localStorage) into the shared host settings
-  const migratedRef = useRef(false)
+  const migratedRef = useRef(false);
   useEffect(() => {
-    if (migratedRef.current || !settings || isLoading)
-      return
-    migratedRef.current = true
-    const legacy = readLegacyPrintSettings()
-    if (!legacy)
-      return
+    if (migratedRef.current || !settings || isLoading) return;
+    migratedRef.current = true;
+    const legacy = readLegacyPrintSettings();
+    if (!legacy) return;
     if (settings.saved || !canEdit) {
-      clearLegacyPrintSettings()
-      return
+      clearLegacyPrintSettings();
+      return;
     }
     // A client's own printer name means nothing on the host; keep it only if the host has it
-    const printerName = legacy.printerName && printers.some(p => p.name === legacy.printerName)
-      ? legacy.printerName
-      : null
+    const printerName =
+      legacy.printerName && printers.some((p) => p.name === legacy.printerName)
+        ? legacy.printerName
+        : null;
     saveMutation.mutate(
       { printerName, copy: legacy.copy ?? {} },
       {
         onSuccess: () => {
-          clearLegacyPrintSettings()
-          toast.info('تنظیمات چاپ قبلی این سیستم به تنظیمات مشترک میزبان منتقل شد')
+          clearLegacyPrintSettings();
+          toast.info('تنظیمات چاپ قبلی این سیستم به تنظیمات مشترک میزبان منتقل شد');
         },
       },
-    )
-  }, [settings, isLoading, printers, canEdit, saveMutation])
+    );
+  }, [settings, isLoading, printers, canEdit, saveMutation]);
 
-  const previewProps = useMemo(() => buildSampleReceiptProps(copy), [copy])
+  const previewProps = useMemo(() => buildSampleReceiptProps(copy), [copy]);
 
   const handleSavePrinter = () => {
-    const name = selected === NONE_VALUE ? null : selected
+    const name = selected === NONE_VALUE ? null : selected;
     saveMutation.mutate(
       { printerName: name, copy: settings?.stored ?? {} },
       {
         onSuccess: () => {
-          toast.success(name
-            ? `چاپگر میزبان روی «${name}» تنظیم شد — همه سیستم‌ها با این چاپگر چاپ می‌کنند`
-            : 'چاپگر میزبان پاک شد')
+          toast.success(
+            name
+              ? `چاپگر میزبان روی «${name}» تنظیم شد — همه سیستم‌ها با این چاپگر چاپ می‌کنند`
+              : 'چاپگر میزبان پاک شد',
+          );
         },
       },
-    )
-  }
+    );
+  };
 
   const handleSaveCopy = () => {
     saveMutation.mutate(
       { printerName: settings?.printerName ?? null, copy: toStoredReceiptCopy(copy, brandingName) },
       { onSuccess: () => toast.success('متن رسید برای همه سیستم‌ها ذخیره شد') },
-    )
-  }
+    );
+  };
 
   const handleResetCopy = () => {
     saveMutation.mutate(
       { printerName: settings?.printerName ?? null, copy: {} },
       { onSuccess: () => toast.success('متن رسید به پیش‌فرض برگشت') },
-    )
-  }
+    );
+  };
 
   const patch = <K extends keyof ReceiptCopy>(key: K, value: ReceiptCopy[K]) => {
-    setCopy(prev => ({ ...prev, [key]: value }))
-  }
+    setCopy((prev) => ({ ...prev, [key]: value }));
+  };
 
   return (
     <Card className="w-full overflow-hidden text-right">
       <CardHeader>
         <CardTitle>چاپگر و رسید</CardTitle>
         <p className="mt-1 text-xs text-muted-foreground">
-          همه چاپ‌ها (از همین سیستم و از سیستم‌های کلاینت) روی چاپگر متصل به
-          {' '}
-          <strong>سیستم میزبان</strong>
-          {' '}
-          انجام می‌شود. این تنظیمات یک‌بار روی میزبان ذخیره می‌شود و برای همه سیستم‌ها یکسان است.
+          همه چاپ‌ها (از همین سیستم و از سیستم‌های کلاینت) روی چاپگر متصل به{' '}
+          <strong>سیستم میزبان</strong> انجام می‌شود. این تنظیمات یک‌بار روی میزبان ذخیره می‌شود و برای
+          همه سیستم‌ها یکسان است.
         </p>
         {!canEdit && (
           <p className="mt-1 text-[11px] text-amber-700 dark:text-amber-400">
@@ -342,30 +317,17 @@ function PrinterSettings() {
               <label className="text-xs font-medium" htmlFor="default-printer">
                 چاپگرهای متصل به میزبان
               </label>
-              <Select
-                value={selected}
-                onValueChange={setSelected}
-                disabled={isLoading || !canEdit}
-              >
+              <Select value={selected} onValueChange={setSelected} disabled={isLoading || !canEdit}>
                 <SelectTrigger id="default-printer" className="w-full text-right">
-                  <SelectValue
-                    placeholder={isLoading ? 'در حال بارگذاری…' : 'انتخاب چاپگر'}
-                  />
+                  <SelectValue placeholder={isLoading ? 'در حال بارگذاری…' : 'انتخاب چاپگر'} />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
-                    <SelectItem value={NONE_VALUE}>
-                      انتخاب نشده
-                    </SelectItem>
-                    {selected !== NONE_VALUE
-                      && !printers.some(p => p.name === selected) && (
-                        <SelectItem value={selected}>
-                          {selected}
-                          {' '}
-                          (ذخیره‌شده)
-                        </SelectItem>
-                      )}
-                    {printers.map(printer => (
+                    <SelectItem value={NONE_VALUE}>انتخاب نشده</SelectItem>
+                    {selected !== NONE_VALUE && !printers.some((p) => p.name === selected) && (
+                      <SelectItem value={selected}>{selected} (ذخیره‌شده)</SelectItem>
+                    )}
+                    {printers.map((printer) => (
                       <SelectItem key={printer.name} value={printer.name}>
                         {printer.displayName || printer.name}
                       </SelectItem>
@@ -419,48 +381,58 @@ function PrinterSettings() {
           <div className="mt-3 grid grid-cols-1 lg:grid-cols-[minmax(260px,340px)_1fr]">
             <div className="space-y-3 border-b p-4 text-xs sm:px-6 lg:border-b-0 lg:border-e">
               <div className="space-y-1.5">
-                <label className="font-medium" htmlFor="default-store-name">نام فروشگاه روی رسید</label>
+                <label className="font-medium" htmlFor="default-store-name">
+                  نام فروشگاه روی رسید
+                </label>
                 <Input
                   id="default-store-name"
                   className="text-right"
                   value={copy.storeName}
-                  onChange={e => patch('storeName', e.target.value)}
+                  onChange={(e) => patch('storeName', e.target.value)}
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="font-medium" htmlFor="default-subtitle">زیرعنوان هدر</label>
+                <label className="font-medium" htmlFor="default-subtitle">
+                  زیرعنوان هدر
+                </label>
                 <Input
                   id="default-subtitle"
                   className="text-right"
                   value={copy.headerSubtitle}
-                  onChange={e => patch('headerSubtitle', e.target.value)}
+                  onChange={(e) => patch('headerSubtitle', e.target.value)}
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="font-medium" htmlFor="default-items-label">عنوان بخش اقلام</label>
+                <label className="font-medium" htmlFor="default-items-label">
+                  عنوان بخش اقلام
+                </label>
                 <Input
                   id="default-items-label"
                   className="text-right"
                   value={copy.itemsLabel}
-                  onChange={e => patch('itemsLabel', e.target.value)}
+                  onChange={(e) => patch('itemsLabel', e.target.value)}
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="font-medium" htmlFor="default-footer-note">متن پایین رسید</label>
+                <label className="font-medium" htmlFor="default-footer-note">
+                  متن پایین رسید
+                </label>
                 <Textarea
                   id="default-footer-note"
                   className="min-h-16 text-right"
                   value={copy.footerNote}
-                  onChange={e => patch('footerNote', e.target.value)}
+                  onChange={(e) => patch('footerNote', e.target.value)}
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="font-medium" htmlFor="default-footer-thanks">جمله تشکر</label>
+                <label className="font-medium" htmlFor="default-footer-thanks">
+                  جمله تشکر
+                </label>
                 <Input
                   id="default-footer-thanks"
                   className="text-right"
                   value={copy.footerThanks}
-                  onChange={e => patch('footerThanks', e.target.value)}
+                  onChange={(e) => patch('footerThanks', e.target.value)}
                 />
               </div>
               <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-border/60 px-3 py-2">
@@ -468,7 +440,7 @@ function PrinterSettings() {
                   type="checkbox"
                   className="mt-0.5 size-3.5 accent-primary"
                   checked={copy.showDescription}
-                  onChange={e => patch('showDescription', e.target.checked)}
+                  onChange={(e) => patch('showDescription', e.target.checked)}
                 />
                 <span>نمایش توضیحات فاکتور روی رسید</span>
               </label>
@@ -516,12 +488,10 @@ function PrinterSettings() {
           </div>
         </div>
 
-        {canDiagnostics && (
-          <PrintDiagnosticsPanel selectedPrinter={selected} />
-        )}
+        {canDiagnostics && <PrintDiagnosticsPanel selectedPrinter={selected} />}
       </CardContent>
     </Card>
-  )
+  );
 }
 
-export default PrinterSettings
+export default PrinterSettings;

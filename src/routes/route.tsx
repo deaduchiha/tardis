@@ -1,43 +1,40 @@
-import { RiWifiLine } from '@remixicon/react'
-import { useMutation, useQuery } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
-import { Controller, useForm } from 'react-hook-form'
-import { redirect, useNavigate } from 'react-router'
-import { HostPicker } from '@/components/host-picker'
-import { Button } from '@/components/ui/button'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
+import { RiWifiLine } from '@remixicon/react';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
+import { Controller, useForm } from 'react-hook-form';
+import { redirect, useNavigate } from 'react-router';
+import { HostPicker } from '@/components/host-picker';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog'
-import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
-import { useBranding } from '@/hooks/use-branding'
-import { removeAuthToken, setAuthToken } from '@/lib/auth'
-import { formatNetworkError, isLikelyNetworkError, logClientNetworkError } from '@/lib/network-error'
-import { cn } from '@/lib/utils'
-import { queryClient, resetAuthSessionCache } from '@/query-client'
-import { apiClient, resolveApiBaseUrl } from '@/server/api/client'
+} from '@/components/ui/dialog';
+import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
+import { useBranding } from '@/hooks/use-branding';
+import { removeAuthToken, setAuthToken } from '@/lib/auth';
+import {
+  formatNetworkError,
+  isLikelyNetworkError,
+  logClientNetworkError,
+} from '@/lib/network-error';
+import { cn } from '@/lib/utils';
+import { queryClient, resetAuthSessionCache } from '@/query-client';
+import { apiClient, resolveApiBaseUrl } from '@/server/api/client';
 
 /** Lets a client re-pick its host without logging in (host IP changed, new host PC…). */
 function ConnectionSettingsLink({ onConnected }: { onConnected: () => void }) {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(false);
   const { data: config, refetch } = useQuery({
     queryKey: ['app-config'],
     queryFn: async () => window.electronAPI?.getAppConfig() ?? null,
-  })
+  });
 
-  if (config?.mode !== 'client')
-    return null
+  if (config?.mode !== 'client') return null;
 
   return (
     <>
@@ -48,100 +45,98 @@ function ConnectionSettingsLink({ onConnected }: { onConnected: () => void }) {
       >
         <RiWifiLine className="size-3.5" />
         تنظیمات اتصال به میزبان
-        {config.hostUrl
-          ? (
-              <span className="font-mono text-[10px]" dir="ltr">
-                (
-                {config.hostUrl}
-                )
-              </span>
-            )
-          : null}
+        {config.hostUrl ? (
+          <span className="font-mono text-[10px]" dir="ltr">
+            ({config.hostUrl})
+          </span>
+        ) : null}
       </button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>اتصال به سیستم میزبان</DialogTitle>
             <DialogDescription>
-              برنامه به‌طور خودکار میزبان را در شبکه پیدا می‌کند. اگر سیستم میزبان عوض شده، آن را از لیست انتخاب کنید.
+              برنامه به‌طور خودکار میزبان را در شبکه پیدا می‌کند. اگر سیستم میزبان عوض شده، آن را از
+              لیست انتخاب کنید.
             </DialogDescription>
           </DialogHeader>
           {open && (
             <HostPicker
               currentHostId={config.pairedHostId}
               onConnected={() => {
-                setOpen(false)
-                void refetch()
-                onConnected()
+                setOpen(false);
+                void refetch();
+                onConnected();
               }}
             />
           )}
         </DialogContent>
       </Dialog>
     </>
-  )
+  );
 }
 
 function LoginPage() {
-  const navigate = useNavigate()
-  const { displayName, logoSrc } = useBranding()
+  const navigate = useNavigate();
+  const { displayName, logoSrc } = useBranding();
   const form = useForm({
     defaultValues: {
       username: '',
       password: '',
     },
-  })
+  });
 
   useEffect(() => {
-    document.title = displayName
-    let link = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
+    document.title = displayName;
+    let link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
     if (!link) {
-      link = document.createElement('link')
-      link.rel = 'icon'
-      document.head.appendChild(link)
+      link = document.createElement('link');
+      link.rel = 'icon';
+      document.head.appendChild(link);
     }
-    link.href = logoSrc
-  }, [displayName, logoSrc])
+    link.href = logoSrc;
+  }, [displayName, logoSrc]);
 
-  const { mutate, isPending } = useMutation(apiClient.user.login.mutationOptions({
-    meta: {
-      form,
-    },
-    onSuccess: async (data) => {
-      setAuthToken(data.token)
-      resetAuthSessionCache()
-      await queryClient.fetchQuery(apiClient.user.me.queryOptions())
-      navigate('/dashboard')
-    },
-    onError: async (e) => {
-      if (e.message === 'Invalid username or password') {
-        form.setError('root', {
-          message: 'نام کاربری یا رمز عبور صحیح نیست',
-        })
-        return
-      }
+  const { mutate, isPending } = useMutation(
+    apiClient.user.login.mutationOptions({
+      meta: {
+        form,
+      },
+      onSuccess: async (data) => {
+        setAuthToken(data.token);
+        resetAuthSessionCache();
+        await queryClient.fetchQuery(apiClient.user.me.queryOptions());
+        navigate('/dashboard');
+      },
+      onError: async (e) => {
+        if (e.message === 'Invalid username or password') {
+          form.setError('root', {
+            message: 'نام کاربری یا رمز عبور صحیح نیست',
+          });
+          return;
+        }
 
-      const baseUrl = await resolveApiBaseUrl().catch(() => '')
-      const message = isLikelyNetworkError(e) || !e.message
-        ? formatNetworkError(e, baseUrl)
-        : e.message
+        const baseUrl = await resolveApiBaseUrl().catch(() => '');
+        const message =
+          isLikelyNetworkError(e) || !e.message ? formatNetworkError(e, baseUrl) : e.message;
 
-      void logClientNetworkError({
-        message: e.message || String(e),
-        apiBaseUrl: baseUrl,
-        context: 'login',
-      })
+        void logClientNetworkError({
+          message: e.message || String(e),
+          apiBaseUrl: baseUrl,
+          context: 'login',
+        });
 
-      form.setError('root', { message })
-    },
-  }))
+        form.setError('root', { message });
+      },
+    }),
+  );
 
   const onSubmit = form.handleSubmit((values) => {
     mutate({
       username: values.username,
       password: values.password,
-    })
-  })
+    });
+  });
 
   return (
     <div className="flex min-h-svh w-full items-center justify-center p-6 md:p-10">
@@ -177,9 +172,7 @@ function LoginPage() {
                           className="placeholder:text-right"
                           dir="ltr"
                         />
-                        <FieldError>
-                          {form.formState.errors.username?.message}
-                        </FieldError>
+                        <FieldError>{form.formState.errors.username?.message}</FieldError>
                       </Field>
                     )}
                   />
@@ -201,16 +194,12 @@ function LoginPage() {
                           placeholder="رمز عبور خود را وارد کنید"
                           dir="ltr"
                         />
-                        <FieldError>
-                          {form.formState.errors.password?.message}
-                        </FieldError>
+                        <FieldError>{form.formState.errors.password?.message}</FieldError>
                       </Field>
                     )}
                   />
 
-                  <FieldError>
-                    {form.formState.errors.root?.message}
-                  </FieldError>
+                  <FieldError>{form.formState.errors.root?.message}</FieldError>
 
                   <Field>
                     <Button type="submit" form="login-form" disabled={isPending}>
@@ -225,16 +214,15 @@ function LoginPage() {
         </div>
       </div>
     </div>
-  )
+  );
 }
 
-export default LoginPage
+export default LoginPage;
 
 LoginPage.loader = async () => {
-  const config = await window.electronAPI?.getAppConfig().catch(() => null)
-  if (config && !config.setupCompleted)
-    throw redirect('/setup')
-  removeAuthToken()
-  resetAuthSessionCache()
-  return null
-}
+  const config = await window.electronAPI?.getAppConfig().catch(() => null);
+  if (config && !config.setupCompleted) throw redirect('/setup');
+  removeAuthToken();
+  resetAuthSessionCache();
+  return null;
+};

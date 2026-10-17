@@ -1,14 +1,14 @@
-import { ORPCError } from '@orpc/server'
-import { and, count, desc, eq, inArray } from 'drizzle-orm'
-import z from 'zod'
-import { isRole } from '@/constants/permissions'
-import { formatCustomerName } from '@/lib/customer-name'
+import { ORPCError } from '@orpc/server';
+import { and, count, desc, eq, inArray } from 'drizzle-orm';
+import z from 'zod';
+import { isRole } from '@/constants/permissions';
+import { formatCustomerName } from '@/lib/customer-name';
 import {
   assertRepairToolsAvailable,
   createInvoiceFromRequestPayload,
-} from '@/server/api/handlers/invoice-repair'
-import { requirePermission } from '@/server/api/middleware'
-import { db } from '@/server/db'
+} from '@/server/api/handlers/invoice-repair';
+import { requirePermission } from '@/server/api/middleware';
+import { db } from '@/server/db';
 import {
   customers,
   partItems,
@@ -17,52 +17,54 @@ import {
   repairRequests,
   repairRequestToolItems,
   users,
-} from '@/server/db/schema'
+} from '@/server/db/schema';
 
 const repairItemSchema = z.object({
   name: z.string().trim().min(1),
   description: z.string().trim().min(1),
   price: z.coerce.number().int().min(0),
-})
+});
 
 const serviceItemSchema = z.object({
   name: z.string().trim().min(1),
   price: z.coerce.number().int().min(0),
-})
+});
 
 const repairToolItemSchema = z.object({
   partItemId: z.coerce.number().int().min(1),
   quantity: z.coerce.number().int().min(1),
   unitPrice: z.coerce.number().int().min(0),
-})
+});
 
 function isReviewer(role: string | null | undefined) {
-  return role === 'sudo' || role === 'admin' || role === 'accountant'
+  return role === 'sudo' || role === 'admin' || role === 'accountant';
 }
 
 const listRepairRequests = requirePermission('page:repair-requests')
-  .input(z.object({
-    status: z.enum(['pending', 'accepted', 'rejected', 'all']).optional().default('all'),
-    page: z.coerce.number().int().min(1).default(1),
-    pageSize: z.coerce.number().int().min(1).max(100).default(20),
-  }))
+  .input(
+    z.object({
+      status: z.enum(['pending', 'accepted', 'rejected', 'all']).optional().default('all'),
+      page: z.coerce.number().int().min(1).default(1),
+      pageSize: z.coerce.number().int().min(1).max(100).default(20),
+    }),
+  )
   .handler(async ({ input, context }) => {
-    const role = isRole(context.user?.role) ? context.user.role : null
-    const conditions: ReturnType<typeof eq>[] = []
+    const role = isRole(context.user?.role) ? context.user.role : null;
+    const conditions: ReturnType<typeof eq>[] = [];
 
     if (role === 'technician') {
       if (!context.user?.id) {
-        throw new ORPCError('UNAUTHORIZED', { message: 'Authentication required' })
+        throw new ORPCError('UNAUTHORIZED', { message: 'Authentication required' });
       }
-      conditions.push(eq(repairRequests.createdByUserId, context.user.id))
+      conditions.push(eq(repairRequests.createdByUserId, context.user.id));
     }
 
     if (input.status && input.status !== 'all') {
-      conditions.push(eq(repairRequests.status, input.status))
+      conditions.push(eq(repairRequests.status, input.status));
     }
 
-    const whereClause = conditions.length ? and(...conditions) : undefined
-    const offset = (input.page - 1) * input.pageSize
+    const whereClause = conditions.length ? and(...conditions) : undefined;
+    const offset = (input.page - 1) * input.pageSize;
 
     const [rows, countRow] = await Promise.all([
       db
@@ -94,18 +96,14 @@ const listRepairRequests = requirePermission('page:repair-requests')
         .orderBy(desc(repairRequests.id))
         .limit(input.pageSize)
         .offset(offset),
-      db
-        .select({ total: count() })
-        .from(repairRequests)
-        .where(whereClause)
-        .get(),
-    ])
+      db.select({ total: count() }).from(repairRequests).where(whereClause).get(),
+    ]);
 
-    const total = Number(countRow?.total ?? 0)
+    const total = Number(countRow?.total ?? 0);
     const customerIds = Array.from(
-      new Set(rows.map(r => r.customerId).filter((id): id is number => id != null)),
-    )
-    let customerMap = new Map<number, { name: string, phone: string | null }>()
+      new Set(rows.map((r) => r.customerId).filter((id): id is number => id != null)),
+    );
+    let customerMap = new Map<number, { name: string; phone: string | null }>();
     if (customerIds.length) {
       const customerRows = await db
         .select({
@@ -115,25 +113,26 @@ const listRepairRequests = requirePermission('page:repair-requests')
           phone: customers.phone,
         })
         .from(customers)
-        .where(inArray(customers.id, customerIds))
+        .where(inArray(customers.id, customerIds));
       customerMap = new Map(
-        customerRows.map(c => [c.id, {
-          name: formatCustomerName(c),
-          phone: c.phone ?? null,
-        }]),
-      )
+        customerRows.map((c) => [
+          c.id,
+          {
+            name: formatCustomerName(c),
+            phone: c.phone ?? null,
+          },
+        ]),
+      );
     }
 
     const data = rows.map((row) => {
-      const { createdByName, ...rest } = row
+      const { createdByName, ...rest } = row;
       return {
         ...rest,
         createdBy: { id: row.createdByUserId, name: createdByName },
-        customer: row.customerId != null
-          ? customerMap.get(row.customerId) ?? null
-          : null,
-      }
-    })
+        customer: row.customerId != null ? (customerMap.get(row.customerId) ?? null) : null,
+      };
+    });
 
     return {
       success: true,
@@ -144,27 +143,29 @@ const listRepairRequests = requirePermission('page:repair-requests')
         total,
         totalPages: Math.max(1, Math.ceil(total / input.pageSize)),
       },
-    }
-  })
+    };
+  });
 
 const getRepairRequest = requirePermission('page:repair-requests')
-  .input(z.object({
-    id: z.coerce.number().int().min(1),
-  }))
+  .input(
+    z.object({
+      id: z.coerce.number().int().min(1),
+    }),
+  )
   .handler(async ({ input, context }) => {
-    const role = isRole(context.user?.role) ? context.user.role : null
+    const role = isRole(context.user?.role) ? context.user.role : null;
     const request = await db
       .select()
       .from(repairRequests)
       .where(eq(repairRequests.id, input.id))
-      .get()
+      .get();
 
     if (!request) {
-      throw new ORPCError('NOT_FOUND', { message: 'درخواست یافت نشد' })
+      throw new ORPCError('NOT_FOUND', { message: 'درخواست یافت نشد' });
     }
 
     if (role === 'technician' && request.createdByUserId !== context.user?.id) {
-      throw new ORPCError('FORBIDDEN', { message: 'شما دسترسی به این بخش را ندارید' })
+      throw new ORPCError('FORBIDDEN', { message: 'شما دسترسی به این بخش را ندارید' });
     }
 
     const [creator, reviewer, items, toolRows] = await Promise.all([
@@ -194,20 +195,20 @@ const getRepairRequest = requirePermission('page:repair-requests')
           serial: partItems.serial,
           partId: partItems.partId,
           partName: parts.name,
-          cost: partItems.cost,
+          cost: repairRequestToolItems.unitCost,
         })
         .from(repairRequestToolItems)
         .innerJoin(partItems, eq(repairRequestToolItems.partItemId, partItems.id))
         .innerJoin(parts, eq(partItems.partId, parts.id))
         .where(eq(repairRequestToolItems.repairRequestId, request.id)),
-    ])
+    ]);
 
     let customer: {
-      firstName: string
-      lastName: string
-      name: string
-      phone: string | null
-    } | null = null
+      firstName: string;
+      lastName: string;
+      name: string;
+      phone: string | null;
+    } | null = null;
     if (request.customerId != null) {
       const row = await db
         .select({
@@ -217,14 +218,14 @@ const getRepairRequest = requirePermission('page:repair-requests')
         })
         .from(customers)
         .where(eq(customers.id, request.customerId))
-        .get()
+        .get();
       if (row) {
         customer = {
           firstName: row.firstName,
           lastName: row.lastName,
           name: formatCustomerName(row),
           phone: row.phone ?? null,
-        }
+        };
       }
     }
 
@@ -237,12 +238,12 @@ const getRepairRequest = requirePermission('page:repair-requests')
         reviewedBy: reviewer ?? null,
       },
       items,
-      repairToolItems: toolRows.map(t => ({
+      repairToolItems: toolRows.map((t) => ({
         ...t,
         partLabel: t.serial ? `${t.partName} — ${t.serial}` : t.partName,
       })),
-    }
-  })
+    };
+  });
 
 const createOrUpdateInput = z.object({
   id: z.coerce.number().int().min(1).optional(),
@@ -258,77 +259,84 @@ const createOrUpdateInput = z.object({
   repairItems: z.array(repairItemSchema).optional(),
   serviceItems: z.array(serviceItemSchema).optional(),
   repairToolItems: z.array(repairToolItemSchema).optional(),
-})
+});
 
 const createOrUpdateRepairRequest = requirePermission('page:repair-requests')
   .input(createOrUpdateInput)
   .handler(async ({ input, context }) => {
-    const role = isRole(context.user?.role) ? context.user.role : null
+    const role = isRole(context.user?.role) ? context.user.role : null;
     if (role !== 'technician') {
       throw new ORPCError('FORBIDDEN', {
         message: 'فقط تکنسین می‌تواند درخواست ثبت کند',
-      })
+      });
     }
     if (!context.user?.id) {
-      throw new ORPCError('UNAUTHORIZED', { message: 'Authentication required' })
+      throw new ORPCError('UNAUTHORIZED', { message: 'Authentication required' });
     }
 
-    const isRepair = input.type === 'repair'
+    const isRepair = input.type === 'repair';
     const lineItems = isRepair
-      ? (input.repairItems ?? []).map(i => ({
+      ? (input.repairItems ?? []).map((i) => ({
           name: i.name,
           description: i.description,
           price: i.price,
         }))
-      : (input.serviceItems ?? []).map(i => ({
+      : (input.serviceItems ?? []).map((i) => ({
           name: i.name,
           description: '',
           price: i.price,
-        }))
+        }));
 
     if (!lineItems.length) {
       throw new ORPCError('BAD_REQUEST', {
-        message: isRepair
-          ? 'حداقل یک آیتم تعمیر لازم است'
-          : 'حداقل یک آیتم سرویس لازم است',
-      })
+        message: isRepair ? 'حداقل یک آیتم تعمیر لازم است' : 'حداقل یک آیتم سرویس لازم است',
+      });
     }
 
-    const repairToolItems = isRepair ? (input.repairToolItems ?? []) : []
-    const itemsTotal = lineItems.reduce((sum, item) => sum + item.price, 0)
-    const discount = input.discount ?? 0
-    const totalPrice = Math.max(0, itemsTotal - discount)
-    const paid = input.paidAmount ?? 0
+    const repairToolItems = isRepair ? (input.repairToolItems ?? []) : [];
+    const itemsTotal = lineItems.reduce((sum, item) => sum + item.price, 0);
+    const discount = input.discount ?? 0;
+    const totalPrice = Math.max(0, itemsTotal - discount);
+    const paid = input.paidAmount ?? 0;
     if (paid > totalPrice) {
       throw new ORPCError('BAD_REQUEST', {
         message: 'مبلغ پرداخت‌شده نمی‌تواند بیشتر از مبلغ نهایی باشد',
-      })
+      });
     }
 
-    const repairIsConsumable = isRepair ? (input.repairIsConsumable ?? false) : false
-    const costAmount = input.costAmount ?? null
+    const repairIsConsumable = isRepair ? (input.repairIsConsumable ?? false) : false;
+    const costAmount = input.costAmount ?? null;
 
     return db.transaction(async (tx) => {
-      if (repairToolItems.length)
-        await assertRepairToolsAvailable(tx, repairToolItems)
+      const previous = input.id
+        ? await tx.select().from(repairRequests).where(eq(repairRequests.id, input.id)).get()
+        : null;
+      if (repairIsConsumable !== Boolean(previous?.repairIsConsumable))
+        throw new ORPCError('BAD_REQUEST', { message: 'هزینه تعمیر جدید را از خریدها ثبت کنید' });
+      const toolIds = repairToolItems.map((i) => i.partItemId);
+      const costRows = toolIds.length
+        ? await tx.select().from(partItems).where(inArray(partItems.id, toolIds))
+        : [];
+      const costs = new Map(costRows.map((r) => [r.id, r.cost]));
+      if (repairToolItems.length) await assertRepairToolsAvailable(tx, repairToolItems);
 
       if (input.id) {
         const existing = await tx
           .select()
           .from(repairRequests)
           .where(eq(repairRequests.id, input.id))
-          .get()
+          .get();
 
         if (!existing) {
-          throw new ORPCError('NOT_FOUND', { message: 'درخواست یافت نشد' })
+          throw new ORPCError('NOT_FOUND', { message: 'درخواست یافت نشد' });
         }
         if (existing.createdByUserId !== context.user!.id) {
-          throw new ORPCError('FORBIDDEN', { message: 'شما دسترسی به این بخش را ندارید' })
+          throw new ORPCError('FORBIDDEN', { message: 'شما دسترسی به این بخش را ندارید' });
         }
         if (existing.status !== 'pending') {
           throw new ORPCError('BAD_REQUEST', {
             message: 'فقط درخواست‌های در انتظار قابل ویرایش هستند',
-          })
+          });
         }
 
         const [updated] = await tx
@@ -346,36 +354,35 @@ const createOrUpdateRepairRequest = requirePermission('page:repair-requests')
             bankId: input.bankId,
           })
           .where(eq(repairRequests.id, input.id))
-          .returning()
+          .returning();
 
-        await tx
-          .delete(repairRequestItems)
-          .where(eq(repairRequestItems.repairRequestId, input.id))
+        await tx.delete(repairRequestItems).where(eq(repairRequestItems.repairRequestId, input.id));
         await tx
           .delete(repairRequestToolItems)
-          .where(eq(repairRequestToolItems.repairRequestId, input.id))
+          .where(eq(repairRequestToolItems.repairRequestId, input.id));
 
         await tx.insert(repairRequestItems).values(
-          lineItems.map(item => ({
+          lineItems.map((item) => ({
             repairRequestId: input.id!,
             name: item.name,
             description: item.description,
             price: item.price,
           })),
-        )
+        );
         if (repairToolItems.length) {
           await tx.insert(repairRequestToolItems).values(
-            repairToolItems.map(item => ({
+            repairToolItems.map((item) => ({
               repairRequestId: input.id!,
               partItemId: item.partItemId,
+              unitCost: costs.get(item.partItemId),
               quantity: item.quantity,
               unitPrice: item.unitPrice,
               totalPrice: item.unitPrice * item.quantity,
             })),
-          )
+          );
         }
 
-        return { success: true, request: updated! }
+        return { success: true, request: updated! };
       }
 
       const [created] = await tx
@@ -394,43 +401,46 @@ const createOrUpdateRepairRequest = requirePermission('page:repair-requests')
           bankId: input.bankId,
           createdByUserId: context.user!.id,
         })
-        .returning()
+        .returning();
 
       if (!created) {
-        throw new ORPCError('INTERNAL_SERVER_ERROR', { message: 'ثبت درخواست ناموفق بود' })
+        throw new ORPCError('INTERNAL_SERVER_ERROR', { message: 'ثبت درخواست ناموفق بود' });
       }
 
       await tx.insert(repairRequestItems).values(
-        lineItems.map(item => ({
+        lineItems.map((item) => ({
           repairRequestId: created.id,
           name: item.name,
           description: item.description,
           price: item.price,
         })),
-      )
+      );
       if (repairToolItems.length) {
         await tx.insert(repairRequestToolItems).values(
-          repairToolItems.map(item => ({
+          repairToolItems.map((item) => ({
             repairRequestId: created.id,
             partItemId: item.partItemId,
+            unitCost: costs.get(item.partItemId),
             quantity: item.quantity,
             unitPrice: item.unitPrice,
             totalPrice: item.unitPrice * item.quantity,
           })),
-        )
+        );
       }
 
-      return { success: true, request: created }
-    })
-  })
+      return { success: true, request: created };
+    });
+  });
 
 const acceptRepairRequest = requirePermission('api:repair-requests:review')
-  .input(z.object({
-    id: z.coerce.number().int().min(1),
-  }))
+  .input(
+    z.object({
+      id: z.coerce.number().int().min(1),
+    }),
+  )
   .handler(async ({ input, context }) => {
     if (!isReviewer(context.user?.role)) {
-      throw new ORPCError('FORBIDDEN', { message: 'شما دسترسی به این بخش را ندارید' })
+      throw new ORPCError('FORBIDDEN', { message: 'شما دسترسی به این بخش را ندارید' });
     }
 
     return db.transaction(async (tx) => {
@@ -438,30 +448,31 @@ const acceptRepairRequest = requirePermission('api:repair-requests:review')
         .select()
         .from(repairRequests)
         .where(eq(repairRequests.id, input.id))
-        .get()
+        .get();
 
       if (!request) {
-        throw new ORPCError('NOT_FOUND', { message: 'درخواست یافت نشد' })
+        throw new ORPCError('NOT_FOUND', { message: 'درخواست یافت نشد' });
       }
       if (request.status !== 'pending') {
-        throw new ORPCError('BAD_REQUEST', { message: 'این درخواست قبلاً بررسی شده است' })
+        throw new ORPCError('BAD_REQUEST', { message: 'این درخواست قبلاً بررسی شده است' });
       }
       if (!request.bankId) {
-        throw new ORPCError('BAD_REQUEST', { message: 'حساب بانکی روی درخواست مشخص نیست' })
+        throw new ORPCError('BAD_REQUEST', { message: 'حساب بانکی روی درخواست مشخص نیست' });
       }
 
-      const requestType = request.type === 'service' ? 'service' as const : 'repair' as const
+      const requestType = request.type === 'service' ? ('service' as const) : ('repair' as const);
 
       const items = await tx
         .select()
         .from(repairRequestItems)
-        .where(eq(repairRequestItems.repairRequestId, request.id))
-      const tools = requestType === 'repair'
-        ? await tx
-            .select()
-            .from(repairRequestToolItems)
-            .where(eq(repairRequestToolItems.repairRequestId, request.id))
-        : []
+        .where(eq(repairRequestItems.repairRequestId, request.id));
+      const tools =
+        requestType === 'repair'
+          ? await tx
+              .select()
+              .from(repairRequestToolItems)
+              .where(eq(repairRequestToolItems.repairRequestId, request.id))
+          : [];
 
       const invoice = await createInvoiceFromRequestPayload(
         tx,
@@ -475,19 +486,19 @@ const acceptRepairRequest = requirePermission('api:repair-requests:review')
           costAmount: request.costAmount,
           customerId: request.customerId,
           bankId: request.bankId,
-          items: items.map(i => ({
+          items: items.map((i) => ({
             name: i.name,
             description: i.description,
             price: i.price,
           })),
-          repairToolItems: tools.map(t => ({
+          repairToolItems: tools.map((t) => ({
             partItemId: t.partItemId,
             quantity: t.quantity,
             unitPrice: t.unitPrice,
           })),
         },
         request.createdByUserId,
-      )
+      );
 
       const [updated] = await tx
         .update(repairRequests)
@@ -499,37 +510,39 @@ const acceptRepairRequest = requirePermission('api:repair-requests:review')
           rejectReason: null,
         })
         .where(eq(repairRequests.id, request.id))
-        .returning()
+        .returning();
 
       return {
         success: true,
         request: updated!,
         invoice,
-      }
-    })
-  })
+      };
+    });
+  });
 
 const rejectRepairRequest = requirePermission('api:repair-requests:review')
-  .input(z.object({
-    id: z.coerce.number().int().min(1),
-    rejectReason: z.string().trim().optional(),
-  }))
+  .input(
+    z.object({
+      id: z.coerce.number().int().min(1),
+      rejectReason: z.string().trim().optional(),
+    }),
+  )
   .handler(async ({ input, context }) => {
     if (!isReviewer(context.user?.role)) {
-      throw new ORPCError('FORBIDDEN', { message: 'شما دسترسی به این بخش را ندارید' })
+      throw new ORPCError('FORBIDDEN', { message: 'شما دسترسی به این بخش را ندارید' });
     }
 
     const request = await db
       .select()
       .from(repairRequests)
       .where(eq(repairRequests.id, input.id))
-      .get()
+      .get();
 
     if (!request) {
-      throw new ORPCError('NOT_FOUND', { message: 'درخواست یافت نشد' })
+      throw new ORPCError('NOT_FOUND', { message: 'درخواست یافت نشد' });
     }
     if (request.status !== 'pending') {
-      throw new ORPCError('BAD_REQUEST', { message: 'این درخواست قبلاً بررسی شده است' })
+      throw new ORPCError('BAD_REQUEST', { message: 'این درخواست قبلاً بررسی شده است' });
     }
 
     const [updated] = await db
@@ -541,10 +554,10 @@ const rejectRepairRequest = requirePermission('api:repair-requests:review')
         rejectReason: input.rejectReason || null,
       })
       .where(eq(repairRequests.id, input.id))
-      .returning()
+      .returning();
 
-    return { success: true, request: updated! }
-  })
+    return { success: true, request: updated! };
+  });
 
 export default {
   list: listRepairRequests,
@@ -552,4 +565,4 @@ export default {
   createOrUpdate: createOrUpdateRepairRequest,
   accept: acceptRepairRequest,
   reject: rejectRepairRequest,
-}
+};

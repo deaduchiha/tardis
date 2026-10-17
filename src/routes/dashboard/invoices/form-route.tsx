@@ -1,14 +1,14 @@
-import { RiArrowRightLine } from '@remixicon/react'
-import { useQuery } from '@tanstack/react-query'
-import { Link, Navigate, useNavigate, useParams } from 'react-router'
-import InvoiceForm from '@/components/dashboard/invoices/invoice-form'
-import { Button } from '@/components/ui/button'
-import { apiClient } from '@/server/api/client'
+import { RiArrowRightLine } from '@remixicon/react';
+import { useQuery } from '@tanstack/react-query';
+import { Link, Navigate, useNavigate, useParams } from 'react-router';
+import InvoiceForm from '@/components/dashboard/invoices/invoice-form';
+import { Button } from '@/components/ui/button';
+import { apiClient } from '@/server/api/client';
 
 function InvoiceFormPage() {
-  const navigate = useNavigate()
-  const params = useParams()
-  const invoiceId = params.invoiceId ? Number(params.invoiceId) : undefined
+  const navigate = useNavigate();
+  const params = useParams();
+  const invoiceId = params.invoiceId ? Number(params.invoiceId) : undefined;
 
   const { data } = useQuery(
     invoiceId
@@ -20,13 +20,13 @@ function InvoiceFormPage() {
           queryFn: async () => undefined,
           enabled: false,
         },
-  )
+  );
 
-  const invoice = data?.invoice
+  const invoice = data?.invoice;
 
   // Purchases are edited in their own form
   if (invoice?.type === 'buy')
-    return <Navigate to={`/dashboard/purchases/${invoice.id}/edit`} replace />
+    return <Navigate to={`/dashboard/purchases/${invoice.id}/edit`} replace />;
 
   return (
     <div className="space-y-4" dir="rtl">
@@ -45,11 +45,11 @@ function InvoiceFormPage() {
       <InvoiceForm
         invoice={invoice}
         onSuccess={(id) => {
-          navigate(`/dashboard/invoices/${id}`)
+          navigate(`/dashboard/invoices/${id}`);
         }}
       />
     </div>
-  )
+  );
 }
 
-export default InvoiceFormPage
+export default InvoiceFormPage;

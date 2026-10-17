@@ -8,4 +8,4 @@ export const LensTypeLabels: Record<LensType, string> = {
   [LensType.NORMAL]: 'تک دید',
   [LensType.TWO_CENTERS]: 'دو کانونه',
   [LensType.GRADUAL]: 'تدریجی',
-}
+};

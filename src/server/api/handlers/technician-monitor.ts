@@ -1,7 +1,7 @@
-import { and, desc, eq, gte, inArray, lte } from 'drizzle-orm'
-import z from 'zod'
-import { requirePermission } from '@/server/api/middleware'
-import { db } from '@/server/db'
+import { and, desc, eq, gte, inArray, lte } from 'drizzle-orm';
+import z from 'zod';
+import { requirePermission } from '@/server/api/middleware';
+import { db } from '@/server/db';
 import {
   invoicePartUsages,
   partItems,
@@ -10,32 +10,32 @@ import {
   repairRequestToolItems,
   users,
   workshopPartUsages,
-} from '@/server/db/schema'
+} from '@/server/db/schema';
 
 const filterInput = z.object({
   fromDate: z.coerce.date().optional(),
   toDate: z.coerce.date().optional(),
   technicianId: z.coerce.number().int().min(1).optional(),
   recentLimit: z.coerce.number().int().min(1).max(100).default(40),
-})
+});
 
 interface TechAgg {
-  userId: number
-  userName: string
-  requestTotal: number
-  pending: number
-  accepted: number
-  rejected: number
-  repairCount: number
-  serviceCount: number
-  requestTotalPrice: number
-  reviewMsSum: number
-  reviewCount: number
-  toolUsagesCount: number
-  toolQtySum: number
-  toolBuyCostSum: number
-  toolSellRevenueSum: number
-  pendingToolQty: number
+  userId: number;
+  userName: string;
+  requestTotal: number;
+  pending: number;
+  accepted: number;
+  rejected: number;
+  repairCount: number;
+  serviceCount: number;
+  requestTotalPrice: number;
+  reviewMsSum: number;
+  reviewCount: number;
+  toolUsagesCount: number;
+  toolQtySum: number;
+  toolBuyCostSum: number;
+  toolSellRevenueSum: number;
+  pendingToolQty: number;
 }
 
 function emptyTech(userId: number, userName: string): TechAgg {
@@ -56,7 +56,7 @@ function emptyTech(userId: number, userName: string): TechAgg {
     toolBuyCostSum: 0,
     toolSellRevenueSum: 0,
     pendingToolQty: 0,
-  }
+  };
 }
 
 const getOverview = requirePermission('api:technician-monitor')
@@ -66,10 +66,10 @@ const getOverview = requirePermission('api:technician-monitor')
       .select({ id: users.id, name: users.name })
       .from(users)
       .where(eq(users.role, 'technician'))
-      .orderBy(users.name)
+      .orderBy(users.name);
 
-    const technicianIds = technicians.map(t => t.id)
-    const techMap = new Map(technicians.map(t => [t.id, emptyTech(t.id, t.name)]))
+    const technicianIds = technicians.map((t) => t.id);
+    const techMap = new Map(technicians.map((t) => [t.id, emptyTech(t.id, t.name)]));
 
     if (technicianIds.length === 0) {
       return {
@@ -92,20 +92,17 @@ const getOverview = requirePermission('api:technician-monitor')
         recentRequests: [],
         recentToolUsages: [],
         filterOptions: { technicians: [] },
-      }
+      };
     }
 
-    const scopedIds = input.technicianId && technicianIds.includes(input.technicianId)
-      ? [input.technicianId]
-      : technicianIds
+    const scopedIds =
+      input.technicianId && technicianIds.includes(input.technicianId)
+        ? [input.technicianId]
+        : technicianIds;
 
-    const requestConds = [
-      inArray(repairRequests.createdByUserId, scopedIds),
-    ]
-    if (input.fromDate)
-      requestConds.push(gte(repairRequests.createdAt, input.fromDate))
-    if (input.toDate)
-      requestConds.push(lte(repairRequests.createdAt, input.toDate))
+    const requestConds = [inArray(repairRequests.createdByUserId, scopedIds)];
+    if (input.fromDate) requestConds.push(gte(repairRequests.createdAt, input.fromDate));
+    if (input.toDate) requestConds.push(lte(repairRequests.createdAt, input.toDate));
 
     const requestRows = await db
       .select({
@@ -124,67 +121,57 @@ const getOverview = requirePermission('api:technician-monitor')
       .from(repairRequests)
       .innerJoin(users, eq(repairRequests.createdByUserId, users.id))
       .where(and(...requestConds))
-      .orderBy(desc(repairRequests.createdAt))
+      .orderBy(desc(repairRequests.createdAt));
 
-    let requestTotal = 0
-    let pending = 0
-    let accepted = 0
-    let rejected = 0
-    let reviewMsSum = 0
-    let reviewCount = 0
+    let requestTotal = 0;
+    let pending = 0;
+    let accepted = 0;
+    let rejected = 0;
+    let reviewMsSum = 0;
+    let reviewCount = 0;
 
     for (const row of requestRows) {
-      const agg = techMap.get(row.createdByUserId) ?? emptyTech(row.createdByUserId, row.userName)
-      agg.requestTotal += 1
-      agg.requestTotalPrice += row.totalPrice ?? 0
-      if (row.type === 'service')
-        agg.serviceCount += 1
-      else
-        agg.repairCount += 1
+      const agg = techMap.get(row.createdByUserId) ?? emptyTech(row.createdByUserId, row.userName);
+      agg.requestTotal += 1;
+      agg.requestTotalPrice += row.totalPrice ?? 0;
+      if (row.type === 'service') agg.serviceCount += 1;
+      else agg.repairCount += 1;
 
       if (row.status === 'pending') {
-        agg.pending += 1
-        pending += 1
-      }
-      else if (row.status === 'accepted') {
-        agg.accepted += 1
-        accepted += 1
-      }
-      else if (row.status === 'rejected') {
-        agg.rejected += 1
-        rejected += 1
+        agg.pending += 1;
+        pending += 1;
+      } else if (row.status === 'accepted') {
+        agg.accepted += 1;
+        accepted += 1;
+      } else if (row.status === 'rejected') {
+        agg.rejected += 1;
+        rejected += 1;
       }
 
       if (row.reviewedAt && row.createdAt) {
-        const ms = row.reviewedAt.getTime() - row.createdAt.getTime()
+        const ms = row.reviewedAt.getTime() - row.createdAt.getTime();
         if (ms >= 0) {
-          agg.reviewMsSum += ms
-          agg.reviewCount += 1
-          reviewMsSum += ms
-          reviewCount += 1
+          agg.reviewMsSum += ms;
+          agg.reviewCount += 1;
+          reviewMsSum += ms;
+          reviewCount += 1;
         }
       }
 
-      techMap.set(row.createdByUserId, agg)
-      requestTotal += 1
+      techMap.set(row.createdByUserId, agg);
+      requestTotal += 1;
     }
 
-    const usageConds = [
-      inArray(invoicePartUsages.usedByUserId, scopedIds),
-    ]
-    if (input.fromDate)
-      usageConds.push(gte(invoicePartUsages.createdAt, input.fromDate))
-    if (input.toDate)
-      usageConds.push(lte(invoicePartUsages.createdAt, input.toDate))
+    const usageConds = [inArray(invoicePartUsages.usedByUserId, scopedIds)];
+    if (input.fromDate) usageConds.push(gte(invoicePartUsages.createdAt, input.fromDate));
+    if (input.toDate) usageConds.push(lte(invoicePartUsages.createdAt, input.toDate));
 
     const workshopConds = [
       inArray(workshopPartUsages.usedByUserId, scopedIds),
       eq(workshopPartUsages.status, 'active'),
-    ]
-    if (input.fromDate)
-      workshopConds.push(gte(workshopPartUsages.createdAt, input.fromDate))
-    if (input.toDate)
-      workshopConds.push(lte(workshopPartUsages.createdAt, input.toDate))
+    ];
+    if (input.fromDate) workshopConds.push(gte(workshopPartUsages.createdAt, input.fromDate));
+    if (input.toDate) workshopConds.push(lte(workshopPartUsages.createdAt, input.toDate));
 
     const [invoiceUsageRows, workshopUsageRows] = await Promise.all([
       db
@@ -199,7 +186,7 @@ const getOverview = requirePermission('api:technician-monitor')
           userName: users.name,
           partItemId: invoicePartUsages.partItemId,
           serial: partItems.serial,
-          cost: partItems.cost,
+          cost: invoicePartUsages.unitCost,
           partId: partItems.partId,
           partName: parts.name,
         })
@@ -219,7 +206,7 @@ const getOverview = requirePermission('api:technician-monitor')
           userName: users.name,
           partItemId: workshopPartUsages.partItemId,
           serial: partItems.serial,
-          cost: partItems.cost,
+          cost: workshopPartUsages.unitCost,
           partId: partItems.partId,
           partName: parts.name,
         })
@@ -228,58 +215,61 @@ const getOverview = requirePermission('api:technician-monitor')
         .innerJoin(parts, eq(partItems.partId, parts.id))
         .innerJoin(users, eq(workshopPartUsages.usedByUserId, users.id))
         .where(and(...workshopConds)),
-    ])
+    ]);
 
     const usageRows = [
-      ...invoiceUsageRows.map(row => ({
+      ...invoiceUsageRows.map((row) => ({
         ...row,
         source: 'invoice' as const,
         invoiceId: row.invoiceId as number | null,
       })),
-      ...workshopUsageRows.map(row => ({
+      ...workshopUsageRows.map((row) => ({
         ...row,
         source: 'workshop' as const,
         invoiceId: null as number | null,
       })),
     ].sort((a, b) => {
-      const ta = a.createdAt?.getTime() ?? 0
-      const tb = b.createdAt?.getTime() ?? 0
-      return tb - ta
-    })
+      const ta = a.createdAt?.getTime() ?? 0;
+      const tb = b.createdAt?.getTime() ?? 0;
+      return tb - ta;
+    });
 
-    let toolUsagesCount = 0
-    let toolQtySum = 0
-    let toolBuyCostSum = 0
-    let toolSellRevenueSum = 0
+    let toolUsagesCount = 0;
+    let toolQtySum = 0;
+    let toolBuyCostSum = 0;
+    let toolSellRevenueSum = 0;
 
-    const byPartMap = new Map<number, {
-      partId: number
-      partItemId: number
-      partName: string
-      serial: string | null
-      usagesCount: number
-      qtySum: number
-      buyCostSum: number
-      sellRevenueSum: number
-    }>()
+    const byPartMap = new Map<
+      number,
+      {
+        partId: number;
+        partItemId: number;
+        partName: string;
+        serial: string | null;
+        usagesCount: number;
+        qtySum: number;
+        buyCostSum: number;
+        sellRevenueSum: number;
+      }
+    >();
 
     for (const line of usageRows) {
-      const qty = line.quantity ?? 0
-      const sellTotal = line.totalPrice ?? 0
-      const buyTotal = (line.cost ?? 0) * qty
-      const userId = line.usedByUserId!
+      const qty = line.quantity ?? 0;
+      const sellTotal = line.totalPrice ?? 0;
+      const buyTotal = (line.cost ?? 0) * qty;
+      const userId = line.usedByUserId!;
 
-      toolUsagesCount += 1
-      toolQtySum += qty
-      toolBuyCostSum += buyTotal
-      toolSellRevenueSum += sellTotal
+      toolUsagesCount += 1;
+      toolQtySum += qty;
+      toolBuyCostSum += buyTotal;
+      toolSellRevenueSum += sellTotal;
 
-      const agg = techMap.get(userId) ?? emptyTech(userId, line.userName ?? 'تکنسین')
-      agg.toolUsagesCount += 1
-      agg.toolQtySum += qty
-      agg.toolBuyCostSum += buyTotal
-      agg.toolSellRevenueSum += sellTotal
-      techMap.set(userId, agg)
+      const agg = techMap.get(userId) ?? emptyTech(userId, line.userName ?? 'تکنسین');
+      agg.toolUsagesCount += 1;
+      agg.toolQtySum += qty;
+      agg.toolBuyCostSum += buyTotal;
+      agg.toolSellRevenueSum += sellTotal;
+      techMap.set(userId, agg);
 
       const partRow = byPartMap.get(line.partItemId) ?? {
         partId: line.partId,
@@ -290,23 +280,21 @@ const getOverview = requirePermission('api:technician-monitor')
         qtySum: 0,
         buyCostSum: 0,
         sellRevenueSum: 0,
-      }
-      partRow.usagesCount += 1
-      partRow.qtySum += qty
-      partRow.buyCostSum += buyTotal
-      partRow.sellRevenueSum += sellTotal
-      byPartMap.set(line.partItemId, partRow)
+      };
+      partRow.usagesCount += 1;
+      partRow.qtySum += qty;
+      partRow.buyCostSum += buyTotal;
+      partRow.sellRevenueSum += sellTotal;
+      byPartMap.set(line.partItemId, partRow);
     }
 
     // Proposed tools still waiting on pending requests (ops signal)
     const pendingToolConds = [
       inArray(repairRequests.createdByUserId, scopedIds),
       eq(repairRequests.status, 'pending'),
-    ]
-    if (input.fromDate)
-      pendingToolConds.push(gte(repairRequests.createdAt, input.fromDate))
-    if (input.toDate)
-      pendingToolConds.push(lte(repairRequests.createdAt, input.toDate))
+    ];
+    if (input.fromDate) pendingToolConds.push(gte(repairRequests.createdAt, input.fromDate));
+    if (input.toDate) pendingToolConds.push(lte(repairRequests.createdAt, input.toDate));
 
     const pendingToolRows = await db
       .select({
@@ -314,30 +302,27 @@ const getOverview = requirePermission('api:technician-monitor')
         quantity: repairRequestToolItems.quantity,
       })
       .from(repairRequestToolItems)
-      .innerJoin(
-        repairRequests,
-        eq(repairRequestToolItems.repairRequestId, repairRequests.id),
-      )
-      .where(and(...pendingToolConds))
+      .innerJoin(repairRequests, eq(repairRequestToolItems.repairRequestId, repairRequests.id))
+      .where(and(...pendingToolConds));
 
-    let pendingToolQty = 0
+    let pendingToolQty = 0;
     for (const row of pendingToolRows) {
-      const qty = row.quantity ?? 0
-      pendingToolQty += qty
-      const agg = techMap.get(row.createdByUserId)
-      if (agg)
-        agg.pendingToolQty += qty
+      const qty = row.quantity ?? 0;
+      pendingToolQty += qty;
+      const agg = techMap.get(row.createdByUserId);
+      if (agg) agg.pendingToolQty += qty;
     }
 
     const byTechnician = Array.from(techMap.values())
-      .filter(t => scopedIds.includes(t.userId))
-      .filter(t =>
-        t.requestTotal > 0
-        || t.toolUsagesCount > 0
-        || t.pendingToolQty > 0
-        || input.technicianId != null,
+      .filter((t) => scopedIds.includes(t.userId))
+      .filter(
+        (t) =>
+          t.requestTotal > 0 ||
+          t.toolUsagesCount > 0 ||
+          t.pendingToolQty > 0 ||
+          input.technicianId != null,
       )
-      .map(t => ({
+      .map((t) => ({
         userId: t.userId,
         userName: t.userName,
         requestTotal: t.requestTotal,
@@ -353,17 +338,16 @@ const getOverview = requirePermission('api:technician-monitor')
         toolSellRevenueSum: t.toolSellRevenueSum,
         toolMargin: t.toolSellRevenueSum - t.toolBuyCostSum,
         pendingToolQty: t.pendingToolQty,
-        avgReviewHours: t.reviewCount > 0
-          ? Math.round((t.reviewMsSum / t.reviewCount / 3_600_000) * 10) / 10
-          : null,
+        avgReviewHours:
+          t.reviewCount > 0
+            ? Math.round((t.reviewMsSum / t.reviewCount / 3_600_000) * 10) / 10
+            : null,
       }))
-      .sort((a, b) =>
-        (b.requestTotal + b.toolQtySum) - (a.requestTotal + a.toolQtySum),
-      )
+      .sort((a, b) => b.requestTotal + b.toolQtySum - (a.requestTotal + a.toolQtySum));
 
     // Ensure selected technician appears even with zero activity
-    if (input.technicianId && !byTechnician.some(t => t.userId === input.technicianId)) {
-      const t = techMap.get(input.technicianId)
+    if (input.technicianId && !byTechnician.some((t) => t.userId === input.technicianId)) {
+      const t = techMap.get(input.technicianId);
       if (t) {
         byTechnician.push({
           userId: t.userId,
@@ -382,18 +366,18 @@ const getOverview = requirePermission('api:technician-monitor')
           toolMargin: 0,
           pendingToolQty: 0,
           avgReviewHours: null,
-        })
+        });
       }
     }
 
     const byPart = Array.from(byPartMap.values())
-      .map(r => ({
+      .map((r) => ({
         ...r,
         margin: r.sellRevenueSum - r.buyCostSum,
       }))
-      .sort((a, b) => b.qtySum - a.qtySum)
+      .sort((a, b) => b.qtySum - a.qtySum);
 
-    const recentRequests = requestRows.slice(0, input.recentLimit).map(row => ({
+    const recentRequests = requestRows.slice(0, input.recentLimit).map((row) => ({
       id: row.id,
       type: row.type,
       status: row.status,
@@ -405,9 +389,9 @@ const getOverview = requirePermission('api:technician-monitor')
       technicianName: row.userName,
       acceptedInvoiceId: row.acceptedInvoiceId,
       rejectReason: row.rejectReason,
-    }))
+    }));
 
-    const recentToolUsages = usageRows.slice(0, input.recentLimit).map(line => ({
+    const recentToolUsages = usageRows.slice(0, input.recentLimit).map((line) => ({
       id: line.id,
       source: line.source,
       invoiceId: line.invoiceId,
@@ -421,7 +405,7 @@ const getOverview = requirePermission('api:technician-monitor')
       totalPrice: line.totalPrice,
       buyCost: (line.cost ?? 0) * (line.quantity ?? 0),
       createdAt: line.createdAt,
-    }))
+    }));
 
     return {
       success: true as const,
@@ -436,9 +420,8 @@ const getOverview = requirePermission('api:technician-monitor')
         toolSellRevenueSum,
         toolMargin: toolSellRevenueSum - toolBuyCostSum,
         pendingToolQty,
-        avgReviewHours: reviewCount > 0
-          ? Math.round((reviewMsSum / reviewCount / 3_600_000) * 10) / 10
-          : null,
+        avgReviewHours:
+          reviewCount > 0 ? Math.round((reviewMsSum / reviewCount / 3_600_000) * 10) / 10 : null,
       },
       byTechnician,
       byPart,
@@ -447,9 +430,9 @@ const getOverview = requirePermission('api:technician-monitor')
       filterOptions: {
         technicians,
       },
-    }
-  })
+    };
+  });
 
 export default {
   getOverview,
-}
+};

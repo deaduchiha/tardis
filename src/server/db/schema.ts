@@ -1,7 +1,8 @@
-import type { Role } from '@/constants/permissions'
-import { relations } from 'drizzle-orm'
-import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core'
-import { passwordText } from '../utils/password'
+import type { Role } from '@/constants/permissions';
+import { relations } from 'drizzle-orm';
+import type { AnySQLiteColumn } from 'drizzle-orm/sqlite-core';
+import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { passwordText } from '../utils/password';
 
 export const users = sqliteTable('users', {
   id: integer().primaryKey(),
@@ -11,10 +12,17 @@ export const users = sqliteTable('users', {
   phoneNumber: text().notNull(),
   birthDate: integer({ mode: 'timestamp' }),
   gender: text({ enum: ['male', 'female'] }),
-  role: text({ enum: ['sudo', 'admin', 'accountant', 'technician'] }).$type<Role>().notNull().default('admin'),
-  createdAt: integer({ mode: 'timestamp' }).notNull().$default(() => new Date()),
-  updatedAt: integer({ mode: 'timestamp' }).notNull().$onUpdate(() => new Date()),
-})
+  role: text({ enum: ['sudo', 'admin', 'accountant', 'technician'] })
+    .$type<Role>()
+    .notNull()
+    .default('admin'),
+  createdAt: integer({ mode: 'timestamp' })
+    .notNull()
+    .$default(() => new Date()),
+  updatedAt: integer({ mode: 'timestamp' })
+    .notNull()
+    .$onUpdate(() => new Date()),
+});
 
 export const customers = sqliteTable('customers', {
   id: integer().primaryKey(),
@@ -28,9 +36,13 @@ export const customers = sqliteTable('customers', {
   isPartner: integer({ mode: 'boolean' }).default(false),
   /** Contact we buy from (shown in the purchases supplier picker) */
   isSupplier: integer({ mode: 'boolean' }).notNull().default(false),
-  createdAt: integer({ mode: 'timestamp' }).notNull().$default(() => new Date()),
-  updatedAt: integer({ mode: 'timestamp' }).notNull().$onUpdate(() => new Date()),
-})
+  createdAt: integer({ mode: 'timestamp' })
+    .notNull()
+    .$default(() => new Date()),
+  updatedAt: integer({ mode: 'timestamp' })
+    .notNull()
+    .$onUpdate(() => new Date()),
+});
 
 export const currencies = sqliteTable('currencies', {
   id: integer().primaryKey({ autoIncrement: true }),
@@ -38,7 +50,7 @@ export const currencies = sqliteTable('currencies', {
   price: integer().notNull(),
   symbol: text().notNull(),
   isMainCurrency: integer({ mode: 'boolean' }).default(false),
-})
+});
 
 /**
  * Logical products (e.g., "PS5 Slim - 2016").
@@ -66,23 +78,39 @@ export const products = sqliteTable('products', {
   /** Unit cost of the most recent purchase */
   lastBoughtPrice: integer(),
   lastBoughtAt: integer({ mode: 'timestamp' }),
-  createdAt: integer({ mode: 'timestamp' }).notNull().$default(() => new Date()),
-  updatedAt: integer({ mode: 'timestamp' }).notNull().$onUpdate(() => new Date()),
-})
+  createdAt: integer({ mode: 'timestamp' })
+    .notNull()
+    .$default(() => new Date()),
+  updatedAt: integer({ mode: 'timestamp' })
+    .notNull()
+    .$onUpdate(() => new Date()),
+});
 
 export const banks = sqliteTable('banks', {
   id: integer().primaryKey({ autoIncrement: true }),
   name: text().notNull().unique(),
   cardNumber: text().unique(),
   balance: integer().notNull().default(0),
-  createdAt: integer({ mode: 'timestamp' }).notNull().$default(() => new Date()),
-  updatedAt: integer({ mode: 'timestamp' }).notNull().$onUpdate(() => new Date()),
-})
+  createdAt: integer({ mode: 'timestamp' })
+    .notNull()
+    .$default(() => new Date()),
+  updatedAt: integer({ mode: 'timestamp' })
+    .notNull()
+    .$onUpdate(() => new Date()),
+});
 
 export const invoices = sqliteTable('invoices', {
   id: integer().primaryKey({ autoIncrement: true }),
+  clientRequestId: text().unique(),
+  revision: integer().notNull().default(0),
+  costSource: text({ enum: ['manual', 'derived'] })
+    .notNull()
+    .default('manual'),
+  postedAt: integer({ mode: 'timestamp' }),
   deliveryDate: integer({ mode: 'timestamp' }),
-  createdDate: integer({ mode: 'timestamp' }).notNull().$default(() => new Date()),
+  createdDate: integer({ mode: 'timestamp' })
+    .notNull()
+    .$default(() => new Date()),
   totalPrice: integer().notNull().default(0),
   discount: integer().notNull().default(0),
   paidAmount: integer().notNull().default(0),
@@ -96,27 +124,39 @@ export const invoices = sqliteTable('invoices', {
   costAmount: integer(),
   customerId: integer().references(() => customers.id),
   bankId: integer().references(() => banks.id),
-  createdAt: integer({ mode: 'timestamp' }).notNull().$default(() => new Date()),
-  updatedAt: integer({ mode: 'timestamp' }).notNull().$onUpdate(() => new Date()),
-})
+  createdAt: integer({ mode: 'timestamp' })
+    .notNull()
+    .$default(() => new Date()),
+  updatedAt: integer({ mode: 'timestamp' })
+    .notNull()
+    .$onUpdate(() => new Date()),
+});
 
 /** Shared app-wide settings stored on the host (JSON values), e.g. `print`. */
 export const appSettings = sqliteTable('app_settings', {
   key: text().primaryKey(),
   value: text().notNull(),
-  updatedAt: integer({ mode: 'timestamp' }).notNull().$default(() => new Date()).$onUpdate(() => new Date()),
-})
+  updatedAt: integer({ mode: 'timestamp' })
+    .notNull()
+    .$default(() => new Date())
+    .$onUpdate(() => new Date()),
+});
 
 /** One-off seed job flags (e.g. contacts_imported). Used to run imports only once. */
 export const seedFlags = sqliteTable('_seed_flags', {
   flag: text().primaryKey(),
-})
+});
 
 export const invoiceItems = sqliteTable('invoice_items', {
   id: integer().primaryKey({ autoIncrement: true }),
-  invoiceId: integer().notNull().references(() => invoices.id),
+  invoiceId: integer()
+    .notNull()
+    .references(() => invoices.id),
   // kind: service | repair | sell | buy
   kind: text().notNull(),
+  partId: integer().references((): AnySQLiteColumn => parts.id),
+  partItemId: integer().references((): AnySQLiteColumn => partItems.id),
+  jobInvoiceId: integer().references(() => invoices.id),
   // For service/repair items
   name: text(),
   description: text(),
@@ -126,7 +166,35 @@ export const invoiceItems = sqliteTable('invoice_items', {
   qty: integer().notNull().default(1),
   price: integer().notNull().default(0),
   totalPrice: integer().notNull().default(0),
-})
+});
+
+export const supplierPayments = sqliteTable(
+  'supplier_payments',
+  {
+    id: integer().primaryKey({ autoIncrement: true }),
+    invoiceId: integer()
+      .notNull()
+      .references(() => invoices.id),
+    kind: text({ enum: ['payment', 'refund'] }).notNull(),
+    amount: integer().notNull(),
+    paidAt: integer({ mode: 'timestamp' }).notNull(),
+    bankId: integer().references(() => banks.id),
+    reference: text(),
+    notes: text(),
+    isLegacy: integer({ mode: 'boolean' }).notNull().default(false),
+    status: text({ enum: ['active', 'voided'] })
+      .notNull()
+      .default('active'),
+    voidedAt: integer({ mode: 'timestamp' }),
+    voidedByUserId: integer().references(() => users.id),
+    createdByUserId: integer().references(() => users.id),
+    clientRequestId: text().notNull().unique(),
+    createdAt: integer({ mode: 'timestamp' })
+      .notNull()
+      .$default(() => new Date()),
+  },
+  (table) => [index('supplier_payments_invoice_status_idx').on(table.invoiceId, table.status)],
+);
 
 /**
  * زیرمحصول‌ها / واحدهای فیزیکی هر محصول (برای سریال، قیمت و توضیحات اختصاصی).
@@ -134,7 +202,9 @@ export const invoiceItems = sqliteTable('invoice_items', {
  */
 export const productItems = sqliteTable('product_items', {
   id: integer().primaryKey({ autoIncrement: true }),
-  productId: integer().notNull().references(() => products.id),
+  productId: integer()
+    .notNull()
+    .references(() => products.id),
   // شماره سریال هر دستگاه (اختیاری، ولی در صورت استفاده باید یکتا باشد)
   serialNumber: text().unique(),
   /** قیمت فروش / لیست برای این واحد */
@@ -147,22 +217,33 @@ export const productItems = sqliteTable('product_items', {
   // in_stock | reserved | sold
   status: text().notNull().default('in_stock'),
   invoiceItemId: integer().references(() => invoiceItems.id),
-  createdAt: integer({ mode: 'timestamp' }).notNull().$default(() => new Date()),
-  updatedAt: integer({ mode: 'timestamp' }).notNull().$onUpdate(() => new Date()),
-})
+  createdAt: integer({ mode: 'timestamp' })
+    .notNull()
+    .$default(() => new Date()),
+  updatedAt: integer({ mode: 'timestamp' })
+    .notNull()
+    .$onUpdate(() => new Date()),
+});
 
 /** قطعات (parent tools) — sumPrice / itemCount computed in API from part_items. */
 export const parts = sqliteTable('parts', {
   id: integer().primaryKey({ autoIncrement: true }),
   name: text().notNull(),
-  createdAt: integer({ mode: 'timestamp' }).notNull().$default(() => new Date()),
-  updatedAt: integer({ mode: 'timestamp' }).notNull().$onUpdate(() => new Date()),
-})
+  createdAt: integer({ mode: 'timestamp' })
+    .notNull()
+    .$default(() => new Date()),
+  updatedAt: integer({ mode: 'timestamp' })
+    .notNull()
+    .$onUpdate(() => new Date()),
+});
 
 /** زیرقطعه‌ها — totalPrice = cost × qty (خرید), sellTotalPrice = sellPrice × qty (فروش). */
 export const partItems = sqliteTable('part_items', {
+  sourceInvoiceItemId: integer().references((): AnySQLiteColumn => invoiceItems.id),
   id: integer().primaryKey({ autoIncrement: true }),
-  partId: integer().notNull().references(() => parts.id, { onDelete: 'cascade' }),
+  partId: integer()
+    .notNull()
+    .references(() => parts.id, { onDelete: 'cascade' }),
   serial: text().unique(),
   /** قیمت خرید هر واحد */
   cost: integer().notNull().default(0),
@@ -173,44 +254,66 @@ export const partItems = sqliteTable('part_items', {
   totalPrice: integer().notNull().default(0),
   /** جمع فروش = sellPrice × quantity */
   sellTotalPrice: integer().notNull().default(0),
-  createdAt: integer({ mode: 'timestamp' }).notNull().$default(() => new Date()),
-  updatedAt: integer({ mode: 'timestamp' }).notNull().$onUpdate(() => new Date()),
-})
+  createdAt: integer({ mode: 'timestamp' })
+    .notNull()
+    .$default(() => new Date()),
+  updatedAt: integer({ mode: 'timestamp' })
+    .notNull()
+    .$onUpdate(() => new Date()),
+});
 
 /** قطعات مصرفی روی فاکتور تعمیر — unitPrice سفارشی؛ موجودی از quantity کم می‌شود. */
 export const invoicePartUsages = sqliteTable('invoice_part_usages', {
+  unitCost: integer(),
   id: integer().primaryKey({ autoIncrement: true }),
-  invoiceId: integer().notNull().references(() => invoices.id, { onDelete: 'cascade' }),
-  partItemId: integer().notNull().references(() => partItems.id),
+  invoiceId: integer()
+    .notNull()
+    .references(() => invoices.id, { onDelete: 'cascade' }),
+  partItemId: integer()
+    .notNull()
+    .references(() => partItems.id),
   quantity: integer().notNull().default(1),
   /** قیمت فروش واحد روی این فاکتور (قابل سفارشی‌سازی) */
   unitPrice: integer().notNull().default(0),
   totalPrice: integer().notNull().default(0),
   usedByUserId: integer().references(() => users.id),
-  createdAt: integer({ mode: 'timestamp' }).notNull().$default(() => new Date()),
-  updatedAt: integer({ mode: 'timestamp' }).notNull().$onUpdate(() => new Date()),
-})
+  createdAt: integer({ mode: 'timestamp' })
+    .notNull()
+    .$default(() => new Date()),
+  updatedAt: integer({ mode: 'timestamp' })
+    .notNull()
+    .$onUpdate(() => new Date()),
+});
 
 /**
  * مصرف کارگاه — کاهش موجودی زیرقطعه بدون فاکتور/مشتری.
  * status: active | voided
  */
 export const workshopPartUsages = sqliteTable('workshop_part_usages', {
+  unitCost: integer(),
   id: integer().primaryKey({ autoIncrement: true }),
-  partItemId: integer().notNull().references(() => partItems.id),
+  partItemId: integer()
+    .notNull()
+    .references(() => partItems.id),
   quantity: integer().notNull().default(1),
   unitPrice: integer().notNull().default(0),
   totalPrice: integer().notNull().default(0),
-  usedByUserId: integer().notNull().references(() => users.id),
+  usedByUserId: integer()
+    .notNull()
+    .references(() => users.id),
   notes: text(),
   /** محصول تعمیرشده — فقط زمینه؛ موجودی محصول تغییر نمی‌کند */
   productId: integer().references(() => products.id),
   status: text().notNull().default('active'),
   voidedAt: integer({ mode: 'timestamp' }),
   voidedByUserId: integer().references(() => users.id),
-  createdAt: integer({ mode: 'timestamp' }).notNull().$default(() => new Date()),
-  updatedAt: integer({ mode: 'timestamp' }).notNull().$onUpdate(() => new Date()),
-})
+  createdAt: integer({ mode: 'timestamp' })
+    .notNull()
+    .$default(() => new Date()),
+  updatedAt: integer({ mode: 'timestamp' })
+    .notNull()
+    .$onUpdate(() => new Date()),
+});
 
 /**
  * درخواست تکنسین (تعمیر یا سرویس) — قبل از پذیرش فاکتور واقعی ساخته نمی‌شود.
@@ -222,7 +325,9 @@ export const repairRequests = sqliteTable('repair_requests', {
   /** repair | service */
   type: text().notNull().default('repair'),
   status: text().notNull().default('pending'),
-  createdDate: integer({ mode: 'timestamp' }).notNull().$default(() => new Date()),
+  createdDate: integer({ mode: 'timestamp' })
+    .notNull()
+    .$default(() => new Date()),
   discount: integer().notNull().default(0),
   paidAmount: integer().notNull().default(0),
   totalPrice: integer().notNull().default(0),
@@ -231,32 +336,45 @@ export const repairRequests = sqliteTable('repair_requests', {
   repairIsConsumable: integer({ mode: 'boolean' }).default(false),
   customerId: integer().references(() => customers.id),
   bankId: integer().references(() => banks.id),
-  createdByUserId: integer().notNull().references(() => users.id),
+  createdByUserId: integer()
+    .notNull()
+    .references(() => users.id),
   reviewedByUserId: integer().references(() => users.id),
   reviewedAt: integer({ mode: 'timestamp' }),
   rejectReason: text(),
   acceptedInvoiceId: integer().references(() => invoices.id),
-  createdAt: integer({ mode: 'timestamp' }).notNull().$default(() => new Date()),
-  updatedAt: integer({ mode: 'timestamp' }).notNull().$onUpdate(() => new Date()),
-})
+  createdAt: integer({ mode: 'timestamp' })
+    .notNull()
+    .$default(() => new Date()),
+  updatedAt: integer({ mode: 'timestamp' })
+    .notNull()
+    .$onUpdate(() => new Date()),
+});
 
 export const repairRequestItems = sqliteTable('repair_request_items', {
   id: integer().primaryKey({ autoIncrement: true }),
-  repairRequestId: integer().notNull().references(() => repairRequests.id, { onDelete: 'cascade' }),
+  repairRequestId: integer()
+    .notNull()
+    .references(() => repairRequests.id, { onDelete: 'cascade' }),
   name: text().notNull(),
   /** Required for repair lines; empty for service lines */
   description: text().notNull().default(''),
   price: integer().notNull().default(0),
-})
+});
 
 export const repairRequestToolItems = sqliteTable('repair_request_tool_items', {
+  unitCost: integer(),
   id: integer().primaryKey({ autoIncrement: true }),
-  repairRequestId: integer().notNull().references(() => repairRequests.id, { onDelete: 'cascade' }),
-  partItemId: integer().notNull().references(() => partItems.id),
+  repairRequestId: integer()
+    .notNull()
+    .references(() => repairRequests.id, { onDelete: 'cascade' }),
+  partItemId: integer()
+    .notNull()
+    .references(() => partItems.id),
   quantity: integer().notNull().default(1),
   unitPrice: integer().notNull().default(0),
   totalPrice: integer().notNull().default(0),
-})
+});
 
 /**
  * ثبت چک‌ها — مستقل از فاکتور / بانک / مشتری.
@@ -268,13 +386,19 @@ export const checks = sqliteTable('checks', {
   amount: integer().notNull(),
   status: text().notNull().default('pending'),
   notes: text(),
-  createdByUserId: integer().notNull().references(() => users.id),
-  createdAt: integer({ mode: 'timestamp' }).notNull().$default(() => new Date()),
-  updatedAt: integer({ mode: 'timestamp' }).notNull().$onUpdate(() => new Date()),
-})
+  createdByUserId: integer()
+    .notNull()
+    .references(() => users.id),
+  createdAt: integer({ mode: 'timestamp' })
+    .notNull()
+    .$default(() => new Date()),
+  updatedAt: integer({ mode: 'timestamp' })
+    .notNull()
+    .$onUpdate(() => new Date()),
+});
 
 // Relations definitions
-export const usersRelations = relations(users, () => ({}))
+export const usersRelations = relations(users, () => ({}));
 
 export const invoicesRelations = relations(invoices, ({ one, many }) => ({
   customer: one(customers, {
@@ -287,7 +411,7 @@ export const invoicesRelations = relations(invoices, ({ one, many }) => ({
   }),
   items: many(invoiceItems),
   partUsages: many(invoicePartUsages),
-}))
+}));
 
 export const invoiceItemsRelations = relations(invoiceItems, ({ one }) => ({
   invoice: one(invoices, {
@@ -298,11 +422,11 @@ export const invoiceItemsRelations = relations(invoiceItems, ({ one }) => ({
     fields: [invoiceItems.productId],
     references: [products.id],
   }),
-}))
+}));
 
 export const productsRelations = relations(products, ({ many }) => ({
   items: many(productItems),
-}))
+}));
 
 export const productItemsRelations = relations(productItems, ({ one }) => ({
   product: one(products, {
@@ -313,11 +437,11 @@ export const productItemsRelations = relations(productItems, ({ one }) => ({
     fields: [productItems.invoiceItemId],
     references: [invoiceItems.id],
   }),
-}))
+}));
 
 export const partsRelations = relations(parts, ({ many }) => ({
   items: many(partItems),
-}))
+}));
 
 export const partItemsRelations = relations(partItems, ({ one, many }) => ({
   part: one(parts, {
@@ -326,7 +450,7 @@ export const partItemsRelations = relations(partItems, ({ one, many }) => ({
   }),
   invoiceUsages: many(invoicePartUsages),
   workshopUsages: many(workshopPartUsages),
-}))
+}));
 
 export const invoicePartUsagesRelations = relations(invoicePartUsages, ({ one }) => ({
   invoice: one(invoices, {
@@ -341,7 +465,7 @@ export const invoicePartUsagesRelations = relations(invoicePartUsages, ({ one })
     fields: [invoicePartUsages.usedByUserId],
     references: [users.id],
   }),
-}))
+}));
 
 export const workshopPartUsagesRelations = relations(workshopPartUsages, ({ one }) => ({
   partItem: one(partItems, {
@@ -362,7 +486,7 @@ export const workshopPartUsagesRelations = relations(workshopPartUsages, ({ one 
     fields: [workshopPartUsages.productId],
     references: [products.id],
   }),
-}))
+}));
 
 export const repairRequestsRelations = relations(repairRequests, ({ one, many }) => ({
   customer: one(customers, {
@@ -389,14 +513,14 @@ export const repairRequestsRelations = relations(repairRequests, ({ one, many })
   }),
   items: many(repairRequestItems),
   toolItems: many(repairRequestToolItems),
-}))
+}));
 
 export const repairRequestItemsRelations = relations(repairRequestItems, ({ one }) => ({
   repairRequest: one(repairRequests, {
     fields: [repairRequestItems.repairRequestId],
     references: [repairRequests.id],
   }),
-}))
+}));
 
 export const repairRequestToolItemsRelations = relations(repairRequestToolItems, ({ one }) => ({
   repairRequest: one(repairRequests, {
@@ -407,28 +531,28 @@ export const repairRequestToolItemsRelations = relations(repairRequestToolItems,
     fields: [repairRequestToolItems.partItemId],
     references: [partItems.id],
   }),
-}))
+}));
 
 export const checksRelations = relations(checks, ({ one }) => ({
   createdBy: one(users, {
     fields: [checks.createdByUserId],
     references: [users.id],
   }),
-}))
+}));
 
-export type User = typeof users.$inferSelect
-export type Customer = typeof customers.$inferSelect
-export type Currency = typeof currencies.$inferSelect
-export type Product = typeof products.$inferSelect
-export type ProductItem = typeof productItems.$inferSelect
-export type Part = typeof parts.$inferSelect
-export type PartItem = typeof partItems.$inferSelect
-export type InvoicePartUsage = typeof invoicePartUsages.$inferSelect
-export type WorkshopPartUsage = typeof workshopPartUsages.$inferSelect
-export type RepairRequest = typeof repairRequests.$inferSelect
-export type RepairRequestItem = typeof repairRequestItems.$inferSelect
-export type RepairRequestToolItem = typeof repairRequestToolItems.$inferSelect
-export type Bank = typeof banks.$inferSelect
-export type Invoice = typeof invoices.$inferSelect
-export type InvoiceItem = typeof invoiceItems.$inferSelect
-export type Check = typeof checks.$inferSelect
+export type User = typeof users.$inferSelect;
+export type Customer = typeof customers.$inferSelect;
+export type Currency = typeof currencies.$inferSelect;
+export type Product = typeof products.$inferSelect;
+export type ProductItem = typeof productItems.$inferSelect;
+export type Part = typeof parts.$inferSelect;
+export type PartItem = typeof partItems.$inferSelect;
+export type InvoicePartUsage = typeof invoicePartUsages.$inferSelect;
+export type WorkshopPartUsage = typeof workshopPartUsages.$inferSelect;
+export type RepairRequest = typeof repairRequests.$inferSelect;
+export type RepairRequestItem = typeof repairRequestItems.$inferSelect;
+export type RepairRequestToolItem = typeof repairRequestToolItems.$inferSelect;
+export type Bank = typeof banks.$inferSelect;
+export type Invoice = typeof invoices.$inferSelect;
+export type InvoiceItem = typeof invoiceItems.$inferSelect;
+export type Check = typeof checks.$inferSelect;

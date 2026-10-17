@@ -1,19 +1,19 @@
-import type { ColumnDef, RowData } from '@tanstack/react-table'
-import type { ICurrency } from './currency-form'
-import { RiAddLine, RiMoneyDollarCircleLine, RiPencilLine } from '@remixicon/react'
-import { useMutation, useQuery } from '@tanstack/react-query'
+import type { ColumnDef, RowData } from '@tanstack/react-table';
+import type { ICurrency } from './currency-form';
+import { RiAddLine, RiMoneyDollarCircleLine, RiPencilLine } from '@remixicon/react';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   flexRender,
   getCoreRowModel,
   getFilteredRowModel,
   useReactTable,
-} from '@tanstack/react-table'
-import { useMemo, useState } from 'react'
-import { toast } from 'sonner'
-import DeleteDialog from '@/components/delete-dialog'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Dialog, DialogContent } from '@/components/ui/dialog'
+} from '@tanstack/react-table';
+import { useMemo, useState } from 'react';
+import { toast } from 'sonner';
+import DeleteDialog from '@/components/delete-dialog';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Dialog, DialogContent } from '@/components/ui/dialog';
 
 import {
   Table,
@@ -22,59 +22,48 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table'
-import { apiClient } from '@/server/api/client'
-import CurrencyForm from './currency-form'
+} from '@/components/ui/table';
+import { apiClient } from '@/server/api/client';
+import CurrencyForm from './currency-form';
 
 function getColumns(): ColumnDef<ICurrency>[] {
   return [
     {
       accessorKey: 'name',
       header: 'نام ارز',
-      cell: ({ row }) => (
-        <div className="text-right text-xs">
-          {row.getValue('name')}
-        </div>
-      ),
+      cell: ({ row }) => <div className="text-right text-xs">{row.getValue('name')}</div>,
     },
     {
       accessorKey: 'symbol',
       header: 'نماد',
-      cell: ({ row }) => (
-        <div className="text-right text-xs">
-          {row.getValue('symbol')}
-        </div>
-      ),
+      cell: ({ row }) => <div className="text-right text-xs">{row.getValue('symbol')}</div>,
     },
     {
       accessorKey: 'price',
       header: 'قیمت',
       cell: ({ row }) => {
-        const price = row.getValue<number | null>('price')
+        const price = row.getValue<number | null>('price');
         return (
           <div className="text-right text-xs">
-            {price != null
-              ? new Intl.NumberFormat('fa-IR').format(price)
-              : '-'}
+            {price != null ? new Intl.NumberFormat('fa-IR').format(price) : '-'}
           </div>
-        )
+        );
       },
     },
     {
       id: 'actions',
       header: 'عملیات',
       cell: function Cell({ row, table }) {
-        const editCurrency = table.options.meta!.setEditCurrency!
-        const setDialogOpen = table.options.meta!.setDialogOpen!
+        const editCurrency = table.options.meta!.setEditCurrency!;
+        const setDialogOpen = table.options.meta!.setDialogOpen!;
 
         const { mutate, isPending } = useMutation(
-
           apiClient.currencies.deleteCurrency.mutationOptions({
             onSuccess() {
-              toast.success('ارز با موفقیت حذف شد')
+              toast.success('ارز با موفقیت حذف شد');
             },
           }),
-        )
+        );
 
         return (
           <div className="flex items-center gap-2 text-xs">
@@ -82,8 +71,8 @@ function getColumns(): ColumnDef<ICurrency>[] {
               variant="outline"
               size="icon-sm"
               onClick={() => {
-                editCurrency(row.original)
-                setDialogOpen(true)
+                editCurrency(row.original);
+                setDialogOpen(true);
               }}
             >
               <RiPencilLine className="size-4" />
@@ -94,32 +83,28 @@ function getColumns(): ColumnDef<ICurrency>[] {
               title="حذف ارز"
               description={() => (
                 <span>
-                  آیا می‌خواهید ارز
-                  {' '}
-                  <strong>{row.original.name}</strong>
-                  {' '}
-                  را حذف کنید؟
+                  آیا می‌خواهید ارز <strong>{row.original.name}</strong> را حذف کنید؟
                 </span>
               )}
               onConfirm={() => {
                 mutate({
                   id: row.original.id,
-                })
+                });
               }}
             />
           </div>
-        )
+        );
       },
     },
-  ]
+  ];
 }
 
 function Currency() {
-  const [rowSelection, setRowSelection] = useState({})
-  const [dialogOpen, setDialogOpen] = useState(false)
-  const [editCurrency, setEditCurrency] = useState<ICurrency | undefined>(undefined)
+  const [rowSelection, setRowSelection] = useState({});
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [editCurrency, setEditCurrency] = useState<ICurrency | undefined>(undefined);
 
-  const columns = useMemo(() => getColumns(), [])
+  const columns = useMemo(() => getColumns(), []);
 
   const { data: currencies, refetch } = useQuery(
     apiClient.currencies.getCurrencies.queryOptions({
@@ -137,19 +122,19 @@ function Currency() {
         },
       },
     }),
-  )
+  );
 
   const { mutate: updateCurrencies, isPending: isUpdatingCurrencies } = useMutation(
     apiClient.currencies.updateCurrenciesFromTGJU.mutationOptions({
       onSuccess() {
-        toast.success('قیمت ارزها با موفقیت به‌روزرسانی شد')
-        refetch()
+        toast.success('قیمت ارزها با موفقیت به‌روزرسانی شد');
+        refetch();
       },
       onError() {
-        toast.error('خطا در به‌روزرسانی قیمت ارزها')
+        toast.error('خطا در به‌روزرسانی قیمت ارزها');
       },
     }),
-  )
+  );
 
   const table = useReactTable({
     columns,
@@ -159,13 +144,13 @@ function Currency() {
     getFilteredRowModel: getFilteredRowModel(),
     onRowSelectionChange: setRowSelection,
     globalFilterFn: (row, _columnId, filterValue: string) => {
-      const search = filterValue.toLowerCase()
-      const currency = row.original
+      const search = filterValue.toLowerCase();
+      const currency = row.original;
 
       return (
-        currency.name.toLowerCase().includes(search)
-        || currency.symbol.toLowerCase().includes(search)
-      )
+        currency.name.toLowerCase().includes(search) ||
+        currency.symbol.toLowerCase().includes(search)
+      );
     },
     manualPagination: true,
     state: {
@@ -175,15 +160,14 @@ function Currency() {
       setEditCurrency,
       setDialogOpen,
     },
-  })
+  });
 
   return (
     <Dialog
       open={dialogOpen}
       onOpenChange={(open) => {
-        setDialogOpen(open)
-        if (!open)
-          setEditCurrency(undefined)
+        setDialogOpen(open);
+        if (!open) setEditCurrency(undefined);
       }}
     >
       <Card className="w-full text-right">
@@ -199,8 +183,8 @@ function Currency() {
             <Button
               size="sm"
               onClick={() => {
-                setEditCurrency(undefined)
-                setDialogOpen(true)
+                setEditCurrency(undefined);
+                setDialogOpen(true);
               }}
             >
               <RiAddLine className="size-4" />
@@ -218,7 +202,6 @@ function Currency() {
                 {isUpdatingCurrencies ? 'در حال به‌روزرسانی...' : 'به‌روزرسانی قیمت ارز'}
               </span>
             </Button>
-
           </div>
         </CardHeader>
 
@@ -227,75 +210,63 @@ function Currency() {
             <CurrencyForm
               currency={editCurrency}
               onSuccess={() => {
-                refetch()
-                setDialogOpen(false)
-                setEditCurrency(undefined)
+                refetch();
+                setDialogOpen(false);
+                setEditCurrency(undefined);
               }}
             />
           </DialogContent>
 
           <Table className="border" dir="rtl">
             <TableHeader>
-              {table.getHeaderGroups().map(headerGroup => (
+              {table.getHeaderGroups().map((headerGroup) => (
                 <TableRow key={headerGroup.id}>
                   {headerGroup.headers.map((header) => {
                     return (
                       <TableHead key={header.id}>
                         {header.isPlaceholder
                           ? null
-                          : flexRender(
-                              header.column.columnDef.header,
-                              header.getContext(),
-                            )}
+                          : flexRender(header.column.columnDef.header, header.getContext())}
                       </TableHead>
-                    )
+                    );
                   })}
                 </TableRow>
               ))}
             </TableHeader>
             <TableBody>
-              {table.getRowModel().rows?.length
-                ? (
-                    table.getRowModel().rows.map(row => (
-                      <TableRow
-                        data-state={row.getIsSelected() && 'selected'}
-                        key={row.id}
-                      >
-                        {row.getVisibleCells().map(cell => (
-                          <TableCell key={cell.id}>
-                            {flexRender(
-                              cell.column.columnDef.cell,
-                              cell.getContext(),
-                            )}
-                          </TableCell>
-                        ))}
-                      </TableRow>
-                    ))
-                  )
-                : (
-                    <TableRow>
-                      <TableCell
-                        className="h-24 text-center text-xs text-muted-foreground"
-                        colSpan={columns.length}
-                      >
-                        ارزی یافت نشد
+              {table.getRowModel().rows?.length ? (
+                table.getRowModel().rows.map((row) => (
+                  <TableRow data-state={row.getIsSelected() && 'selected'} key={row.id}>
+                    {row.getVisibleCells().map((cell) => (
+                      <TableCell key={cell.id}>
+                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
                       </TableCell>
-                    </TableRow>
-                  )}
+                    ))}
+                  </TableRow>
+                ))
+              ) : (
+                <TableRow>
+                  <TableCell
+                    className="h-24 text-center text-xs text-muted-foreground"
+                    colSpan={columns.length}
+                  >
+                    ارزی یافت نشد
+                  </TableCell>
+                </TableRow>
+              )}
             </TableBody>
           </Table>
-
         </CardContent>
       </Card>
     </Dialog>
-  )
+  );
 }
 
-export default Currency
+export default Currency;
 
 declare module '@tanstack/react-table' {
   export interface TableMeta<TData extends RowData> {
-    setEditCurrency?: (_currency: TData) => void
-    setDialogOpen?: (_open: boolean) => void
+    setEditCurrency?: (_currency: TData) => void;
+    setDialogOpen?: (_open: boolean) => void;
   }
 }

@@ -3,28 +3,28 @@
  * hidden windows + one physical printer, so jobs must never overlap.
  */
 export function createSerialQueue() {
-  let tail: Promise<unknown> = Promise.resolve()
-  let pending = 0
+  let tail: Promise<unknown> = Promise.resolve();
+  let pending = 0;
 
   return {
     /** Run `job` after every previously queued job has settled (success or failure). */
     run<T>(job: () => Promise<T>): Promise<T> {
-      pending++
-      const result = tail.then(job, job)
+      pending++;
+      const result = tail.then(job, job);
       tail = result.then(
         () => {
-          pending--
+          pending--;
         },
         () => {
-          pending--
+          pending--;
         },
-      )
-      return result
+      );
+      return result;
     },
     get pending() {
-      return pending
+      return pending;
     },
-  }
+  };
 }
 
-export const printQueue = createSerialQueue()
+export const printQueue = createSerialQueue();

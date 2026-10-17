@@ -1,5 +1,5 @@
 /// <reference types="vite/client" />
 
 interface Window {
-  electronAPI?: { isElectron: true }
+  electronAPI?: { isElectron: true };
 }

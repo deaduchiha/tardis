@@ -1,51 +1,40 @@
-import type { Role } from '@/constants/permissions'
-import type { ApiClientOutputs } from '@/server/api/client'
-import { useMutation } from '@tanstack/react-query'
-import { Controller, useForm } from 'react-hook-form'
-import { toast } from 'sonner'
-import { Button } from '@/components/ui/button'
-import {
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
-import {
-  Field,
-  FieldContent,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-} from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
+import type { Role } from '@/constants/permissions';
+import type { ApiClientOutputs } from '@/server/api/client';
+import { useMutation } from '@tanstack/react-query';
+import { Controller, useForm } from 'react-hook-form';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Field, FieldContent, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select'
-import { getRoleLabel } from '@/constants/permissions'
-import { apiClient } from '@/server/api/client'
+} from '@/components/ui/select';
+import { getRoleLabel } from '@/constants/permissions';
+import { apiClient } from '@/server/api/client';
 
-export type IUser = ApiClientOutputs['user']['listUsers']['data'][number]
+export type IUser = ApiClientOutputs['user']['listUsers']['data'][number];
 
 interface UserFormProps {
-  user?: IUser
-  roles: Role[]
-  onSuccess?: () => void
+  user?: IUser;
+  roles: Role[];
+  onSuccess?: () => void;
 }
 
 interface UserFormInput {
-  name: string
-  username: string
-  phoneNumber: string
-  password: string
-  role: Role
+  name: string;
+  username: string;
+  phoneNumber: string;
+  password: string;
+  role: Role;
 }
 
 function UserForm({ user, roles, onSuccess }: UserFormProps) {
-  const isEdit = !!user
+  const isEdit = !!user;
 
   const form = useForm<UserFormInput>({
     defaultValues: {
@@ -55,35 +44,35 @@ function UserForm({ user, roles, onSuccess }: UserFormProps) {
       password: '',
       role: (user?.role as Role | undefined) ?? roles[0] ?? 'accountant',
     },
-  })
+  });
 
   const createMutation = useMutation(
     apiClient.user.createAccountant.mutationOptions({
       onSuccess() {
-        toast.success('کاربر با موفقیت ایجاد شد')
-        onSuccess?.()
+        toast.success('کاربر با موفقیت ایجاد شد');
+        onSuccess?.();
       },
       onError(err: { message?: string }) {
-        toast.error(err.message ?? 'خطا در ایجاد کاربر')
+        toast.error(err.message ?? 'خطا در ایجاد کاربر');
       },
       meta: { form },
     }),
-  )
+  );
 
   const updateMutation = useMutation(
     apiClient.user.updateUser.mutationOptions({
       onSuccess() {
-        toast.success('کاربر با موفقیت به‌روزرسانی شد')
-        onSuccess?.()
+        toast.success('کاربر با موفقیت به‌روزرسانی شد');
+        onSuccess?.();
       },
       onError(err: { message?: string }) {
-        toast.error(err.message ?? 'خطا در به‌روزرسانی کاربر')
+        toast.error(err.message ?? 'خطا در به‌روزرسانی کاربر');
       },
       meta: { form },
     }),
-  )
+  );
 
-  const isPending = createMutation.isPending || updateMutation.isPending
+  const isPending = createMutation.isPending || updateMutation.isPending;
 
   const onSubmit = form.handleSubmit((values) => {
     const payload = {
@@ -91,24 +80,22 @@ function UserForm({ user, roles, onSuccess }: UserFormProps) {
       username: values.username.trim(),
       phoneNumber: values.phoneNumber.trim(),
       role: values.role,
-    }
+    };
 
     if (isEdit && user) {
       updateMutation.mutate({
         id: user.id,
         ...payload,
-        ...(values.password.trim()
-          ? { password: values.password }
-          : {}),
-      })
-      return
+        ...(values.password.trim() ? { password: values.password } : {}),
+      });
+      return;
     }
 
     createMutation.mutate({
       ...payload,
       password: values.password,
-    })
-  })
+    });
+  });
 
   return (
     <>
@@ -194,17 +181,13 @@ function UserForm({ user, roles, onSuccess }: UserFormProps) {
             rules={{
               validate: (value) => {
                 if (isEdit) {
-                  if (!value)
-                    return true
-                  if (value.length < 8)
-                    return 'رمز عبور حداقل ۸ کاراکتر باشد'
-                  return true
+                  if (!value) return true;
+                  if (value.length < 8) return 'رمز عبور حداقل ۸ کاراکتر باشد';
+                  return true;
                 }
-                if (!value)
-                  return 'رمز عبور الزامی است'
-                if (value.length < 8)
-                  return 'رمز عبور حداقل ۸ کاراکتر باشد'
-                return true
+                if (!value) return 'رمز عبور الزامی است';
+                if (value.length < 8) return 'رمز عبور حداقل ۸ کاراکتر باشد';
+                return true;
               },
             }}
             render={({ field, fieldState }) => (
@@ -236,15 +219,12 @@ function UserForm({ user, roles, onSuccess }: UserFormProps) {
               <Field data-invalid={fieldState.invalid} className="sm:col-span-2">
                 <FieldLabel>نقش</FieldLabel>
                 <FieldContent>
-                  <Select
-                    value={field.value}
-                    onValueChange={v => field.onChange(v as Role)}
-                  >
+                  <Select value={field.value} onValueChange={(v) => field.onChange(v as Role)}>
                     <SelectTrigger className="w-full text-right">
                       <SelectValue placeholder="انتخاب نقش" />
                     </SelectTrigger>
                     <SelectContent>
-                      {roles.map(role => (
+                      {roles.map((role) => (
                         <SelectItem key={role} value={role}>
                           {getRoleLabel(role)}
                         </SelectItem>
@@ -262,12 +242,16 @@ function UserForm({ user, roles, onSuccess }: UserFormProps) {
       <DialogFooter>
         <Button type="submit" form="user-form" disabled={isPending || roles.length === 0}>
           {isPending
-            ? (isEdit ? 'در حال ذخیره…' : 'در حال ایجاد…')
-            : (isEdit ? 'ذخیره تغییرات' : 'ایجاد کاربر')}
+            ? isEdit
+              ? 'در حال ذخیره…'
+              : 'در حال ایجاد…'
+            : isEdit
+              ? 'ذخیره تغییرات'
+              : 'ایجاد کاربر'}
         </Button>
       </DialogFooter>
     </>
-  )
+  );
 }
 
-export default UserForm
+export default UserForm;

@@ -1,113 +1,113 @@
-import type { ApiClientInputs, ApiClientOutputs } from '@/server/api/client'
-import { formatDateForInput } from '@/lib/utils'
+import type { ApiClientInputs, ApiClientOutputs } from '@/server/api/client';
+import { formatDateForInput } from '@/lib/utils';
 
-export type InvoiceListItem = ApiClientOutputs['invoices']['getInvoices']['data'][number]
-export type InvoiceDetail = ApiClientOutputs['invoices']['getInvoice']
+export type InvoiceListItem = ApiClientOutputs['invoices']['getInvoices']['data'][number];
+export type InvoiceDetail = ApiClientOutputs['invoices']['getInvoice'];
 /** Invoice as returned by getInvoice (same shape as list item when API includes customer). */
-export type InvoiceDetailInvoice = InvoiceDetail['invoice']
-export type CreateOrUpdateInvoiceInput = ApiClientInputs['invoices']['createOrUpdateInvoice']
+export type InvoiceDetailInvoice = InvoiceDetail['invoice'];
+export type CreateOrUpdateInvoiceInput = ApiClientInputs['invoices']['createOrUpdateInvoice'];
 
-export type InvoiceType = CreateOrUpdateInvoiceInput['type']
+export type InvoiceType = CreateOrUpdateInvoiceInput['type'];
 
 export interface ServiceItemValue {
-  name: string
-  price: number | null
+  name: string;
+  price: number | null;
 }
 
 export interface RepairItemValue {
-  name: string
-  description: string
-  price: number | null
+  name: string;
+  description: string;
+  price: number | null;
 }
 
 export interface RepairToolItemValue {
-  partItemId: number | null
-  partLabel?: string | null
-  serial?: string | null
-  quantity: number | null
+  partItemId: number | null;
+  partLabel?: string | null;
+  serial?: string | null;
+  quantity: number | null;
   /** Sell price on the part line (قیمت واحد). */
-  unitPrice: number | null
+  unitPrice: number | null;
   /**
    * Buy / cost price of the selected part.
    * Used to fill invoice costAmount (هزینه‌شده). Not sent to the API.
    */
-  unitCost?: number | null
+  unitCost?: number | null;
 }
 
 export interface TradeItemValue {
-  productId: number | null
-  qty: number | null
-  price: number | null
+  productId: number | null;
+  qty: number | null;
+  price: number | null;
   /**
    * Free-text متفرقه sell line (no catalog product / no stock).
    * When true, `customName` is sent instead of `productId`.
    */
-  isCustom?: boolean
+  isCustom?: boolean;
   /** Typed product name for متفرقه lines. */
-  customName?: string | null
+  customName?: string | null;
   /**
    * Original quantity from the saved invoice (edit mode).
    * Used on the frontend to show the correct available stock:
    * effectiveAvailable = currentProduct.qty + initialQty.
    * This field is never sent to the API.
    */
-  initialQty?: number | null
+  initialQty?: number | null;
   /**
    * Optional physical unit (sub-product / serial) selected for this row.
    * Used only for sell invoices with products that have sub-products.
    * This field is mapped to unitId in the API input when present.
    */
-  unitId?: number | null
+  unitId?: number | null;
   /**
    * Whether this row's product is managed via sub-products (serials).
    * Set on product select from the products list (synchronous),
    * so validation does not depend on async product fetches.
    */
-  hasSubProducts?: boolean | null
+  hasSubProducts?: boolean | null;
   /** From getInvoice when editing; shown until getProductUnits resolves. */
-  unitSerialNumber?: string | null
-  unitDescription?: string | null
+  unitSerialNumber?: string | null;
+  unitDescription?: string | null;
   /**
    * Bought / cost price of the selected sub-product unit.
    * Used to fill invoice costAmount (قیمت هزینه‌شده). Not sent to the API.
    */
-  unitBoughtPrice?: number | null
+  unitBoughtPrice?: number | null;
   /** Product-level acquisition cost for an ordinary catalog product. */
-  productBoughtPrice?: number | null
+  productBoughtPrice?: number | null;
   /**
    * For buy invoices with products that have sub-products:
    * optional array of per-unit metadata (serial, description) to create
    * physical units with richer details.
    */
   unitsMeta?: {
-    serialNumber: string | null
-    description: string | null
-  }[]
+    serialNumber: string | null;
+    description: string | null;
+  }[];
 }
 
 export interface InvoiceFormValues {
-  type: InvoiceType
-  repairIsConsumable: boolean
-  customerId: number | null
-  bankId: number | null
-  createdDate: string
-  discount: number | null
-  paidAmount: number | null
+  type: InvoiceType;
+  repairIsConsumable: boolean;
+  customerId: number | null;
+  bankId: number | null;
+  createdDate: string;
+  discount: number | null;
+  paidAmount: number | null;
   /** Optional cost amount; only for sell, service, repair. */
-  costAmount: number | null
-  description: string
-  serviceItems: ServiceItemValue[]
-  repairItems: RepairItemValue[]
-  repairToolItems: RepairToolItemValue[]
-  sellItems: TradeItemValue[]
-  buyItems: TradeItemValue[]
+  costAmount: number | null;
+  description: string;
+  serviceItems: ServiceItemValue[];
+  repairItems: RepairItemValue[];
+  repairToolItems: RepairToolItemValue[];
+  sellItems: TradeItemValue[];
+  buyItems: TradeItemValue[];
 }
 
 export function mapDetailToValues(
   invoice: InvoiceListItem | undefined,
   detail: InvoiceDetail | undefined,
 ): InvoiceFormValues {
-  const baseType = (invoice?.type as InvoiceType) ?? 'sell'
+  const baseType = (invoice?.type as InvoiceType) ?? 'sell';
 
   const base: InvoiceFormValues = {
     type: baseType,
@@ -122,55 +122,66 @@ export function mapDetailToValues(
     serviceItems: [],
     repairItems: [],
     repairToolItems: [],
-    sellItems: baseType === 'sell' ? [{ productId: null, isCustom: false, customName: null, qty: 1, price: null, initialQty: null }] : [],
+    sellItems:
+      baseType === 'sell'
+        ? [
+            {
+              productId: null,
+              isCustom: false,
+              customName: null,
+              qty: 1,
+              price: null,
+              initialQty: null,
+            },
+          ]
+        : [],
     buyItems: [],
-  }
+  };
 
-  if (!detail)
-    return base
+  if (!detail) return base;
 
-  const serviceItems: ServiceItemValue[] = []
-  const repairItems: RepairItemValue[] = []
-  const sellItems: TradeItemValue[] = []
-  const buyItems: TradeItemValue[] = []
+  const serviceItems: ServiceItemValue[] = [];
+  const repairItems: RepairItemValue[] = [];
+  const sellItems: TradeItemValue[] = [];
+  const buyItems: TradeItemValue[] = [];
 
   const repairToolItems: RepairToolItemValue[] = (
-    (detail as {
-      repairToolItems?: {
-        partItemId: number
-        quantity: number
-        unitPrice: number
-        cost?: number | null
-        serial?: string | null
-        partName?: string
-        partLabel?: string
-      }[]
-    }).repairToolItems ?? []
-  ).map(t => ({
+    (
+      detail as {
+        repairToolItems?: {
+          partItemId: number;
+          quantity: number;
+          unitPrice: number;
+          cost?: number | null;
+          serial?: string | null;
+          partName?: string;
+          partLabel?: string;
+        }[];
+      }
+    ).repairToolItems ?? []
+  ).map((t) => ({
     partItemId: t.partItemId,
     quantity: t.quantity,
     unitPrice: t.unitPrice,
     unitCost: t.cost ?? null,
     serial: t.serial ?? null,
     partLabel: t.partLabel ?? (t.serial ? `${t.partName} — ${t.serial}` : t.partName) ?? null,
-  }))
+  }));
 
   for (const item of detail.items) {
     if (item.kind === 'service') {
       serviceItems.push({
         name: item.name ?? '',
         price: item.price ?? 0,
-      })
-    }
-    else if (item.kind === 'repair') {
+      });
+    } else if (item.kind === 'repair') {
       repairItems.push({
         name: item.name ?? '',
         description: item.description ?? '',
         price: item.price ?? 0,
-      })
-    }
-    else if (item.kind === 'sell') {
-      const hasProduct = item.productId != null && item.productId > 0
+      });
+    } else if (item.kind === 'sell') {
+      const hasProduct = item.productId != null && item.productId > 0;
       if (!hasProduct) {
         sellItems.push({
           productId: null,
@@ -179,10 +190,9 @@ export function mapDetailToValues(
           qty: item.qty ?? 1,
           price: item.price ?? 0,
           initialQty: item.qty ?? 1,
-        })
-      }
-      else {
-        const hasSubFlag = (item as any).hasSubProducts
+        });
+      } else {
+        const hasSubFlag = (item as any).hasSubProducts;
         sellItems.push({
           productId: item.productId ?? null,
           isCustom: false,
@@ -191,24 +201,24 @@ export function mapDetailToValues(
           price: item.price ?? 0,
           initialQty: item.qty ?? 1,
           unitId: (item as any).unitId ?? null,
-          hasSubProducts: hasSubFlag != null
-            ? Boolean(hasSubFlag)
-            : (((item as any).unitId ?? null) != null),
+          hasSubProducts:
+            hasSubFlag != null ? Boolean(hasSubFlag) : ((item as any).unitId ?? null) != null,
           unitSerialNumber: (item as any).unitSerialNumber ?? null,
           unitDescription: (item as any).unitDescription ?? null,
           unitBoughtPrice: (item as any).unitBoughtPrice ?? null,
           productBoughtPrice: (item as any).productBoughtPrice ?? null,
-        })
+        });
       }
-    }
-    else if (item.kind === 'buy') {
-      const units = (item as any).units as {
-        serialNumber: string | null
-        description: string | null
-      }[] | undefined
+    } else if (item.kind === 'buy') {
+      const units = (item as any).units as
+        | {
+            serialNumber: string | null;
+            description: string | null;
+          }[]
+        | undefined;
 
-      const hasUnits = Array.isArray(units) && units.length > 0
-      const hasSubFlag = (item as any).hasSubProducts
+      const hasUnits = Array.isArray(units) && units.length > 0;
+      const hasSubFlag = (item as any).hasSubProducts;
 
       buyItems.push({
         productId: item.productId ?? null,
@@ -217,34 +227,35 @@ export function mapDetailToValues(
         initialQty: item.qty ?? 1,
         // If we have any attached units and product is marked as serial-based,
         // treat this row as sub-product based.
-        hasSubProducts: hasSubFlag != null
-          ? Boolean(hasSubFlag)
-          : hasUnits,
+        hasSubProducts: hasSubFlag != null ? Boolean(hasSubFlag) : hasUnits,
         unitsMeta: hasUnits
-          ? units.map(u => ({
-            serialNumber: u.serialNumber ?? null,
-            description: u.description ?? null,
-          }))
+          ? units.map((u) => ({
+              serialNumber: u.serialNumber ?? null,
+              description: u.description ?? null,
+            }))
           : undefined,
-      })
+      });
     }
   }
 
   return {
     ...base,
-    repairIsConsumable: detail.invoice != null ? !!detail.invoice.repairIsConsumable : base.repairIsConsumable,
-    costAmount: detail.invoice != null ? (detail.invoice as { costAmount?: number | null }).costAmount ?? null : base.costAmount,
+    repairIsConsumable:
+      detail.invoice != null ? !!detail.invoice.repairIsConsumable : base.repairIsConsumable,
+    costAmount:
+      detail.invoice != null
+        ? ((detail.invoice as { costAmount?: number | null }).costAmount ?? null)
+        : base.costAmount,
     serviceItems,
     repairItems,
     repairToolItems,
     sellItems: sellItems.length ? sellItems : base.sellItems,
     buyItems,
-  }
+  };
 }
 
 export function sanitizeNumber(value: number | null | undefined): number | undefined {
-  if (value == null)
-    return undefined
-  const n = Number(value)
-  return Number.isNaN(n) ? undefined : n
+  if (value == null) return undefined;
+  const n = Number(value);
+  return Number.isNaN(n) ? undefined : n;
 }

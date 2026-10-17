@@ -1,20 +1,24 @@
-import type { RequestHeadersPluginContext } from '@orpc/server/plugins'
-import { os } from '@orpc/server'
-import z from 'zod'
+import type { RequestHeadersPluginContext } from '@orpc/server/plugins';
+import { os } from '@orpc/server';
+import z from 'zod';
 
 z.config({
   customError: (issue) => {
-    if (issue.code === 'too_small' || issue.code === 'invalid_type' || issue.code === 'invalid_value') {
+    if (
+      issue.code === 'too_small' ||
+      issue.code === 'invalid_type' ||
+      issue.code === 'invalid_value'
+    ) {
       return {
         message: 'این فیلد اجباری است',
-      }
+      };
     }
   },
-})
+});
 
 export interface ORPCContext extends RequestHeadersPluginContext {}
 
-const base = os.$context<ORPCContext>()
+const base = os.$context<ORPCContext>();
 
 export const server = base.errors({
   INPUT_VALIDATION_FAILED: {
@@ -25,4 +29,4 @@ export const server = base.errors({
       message: z.string().optional(),
     }),
   },
-})
+});

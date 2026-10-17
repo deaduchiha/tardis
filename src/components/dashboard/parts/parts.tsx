@@ -1,22 +1,18 @@
-import type { ColumnDef, PaginationState, RowData } from '@tanstack/react-table'
-import type { IPart } from './part-form'
-import { useMutation, useQuery } from '@tanstack/react-query'
-import {
-  flexRender,
-  getCoreRowModel,
-  useReactTable,
-} from '@tanstack/react-table'
-import { Pencil, Plus } from 'lucide-react'
-import { useMemo, useState } from 'react'
-import { Link } from 'react-router'
-import { toast } from 'sonner'
-import { formatRial } from '@/components/dashboard/analytics/parts/utils'
-import DeleteDialog from '@/components/delete-dialog'
-import TablePagination from '@/components/table-pagination'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Dialog, DialogContent } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
+import type { ColumnDef, PaginationState, RowData } from '@tanstack/react-table';
+import type { IPart } from './part-form';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { flexRender, getCoreRowModel, useReactTable } from '@tanstack/react-table';
+import { Pencil, Plus } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Link } from 'react-router';
+import { toast } from 'sonner';
+import { formatRial } from '@/components/dashboard/analytics/parts/utils';
+import DeleteDialog from '@/components/delete-dialog';
+import TablePagination from '@/components/table-pagination';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Dialog, DialogContent } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
 import {
   Table,
   TableBody,
@@ -24,10 +20,10 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table'
-import { usePermission } from '@/hooks/use-permission'
-import { apiClient } from '@/server/api/client'
-import PartForm from './part-form'
+} from '@/components/ui/table';
+import { usePermission } from '@/hooks/use-permission';
+import { apiClient } from '@/server/api/client';
+import PartForm from './part-form';
 
 function getColumns(refetch: () => void, canWrite: boolean): ColumnDef<IPart>[] {
   return [
@@ -36,10 +32,7 @@ function getColumns(refetch: () => void, canWrite: boolean): ColumnDef<IPart>[] 
       header: 'نام قطعه',
       cell: ({ row }) => (
         <div className="text-right text-xs font-medium">
-          <Link
-            to={`/dashboard/parts/${row.original.id}`}
-            className="hover:underline"
-          >
+          <Link to={`/dashboard/parts/${row.original.id}`} className="hover:underline">
             {row.getValue('name')}
           </Link>
         </div>
@@ -68,8 +61,7 @@ function getColumns(refetch: () => void, canWrite: boolean): ColumnDef<IPart>[] 
       header: 'جمع خرید',
       cell: ({ row }) => (
         <div className="text-right text-xs">
-          {formatRial(row.original.sumPrice ?? 0)}
-          {' '}
+          {formatRial(row.original.sumPrice ?? 0)}{' '}
           <span className="text-[11px] text-muted-foreground">تومان</span>
         </div>
       ),
@@ -79,8 +71,7 @@ function getColumns(refetch: () => void, canWrite: boolean): ColumnDef<IPart>[] 
       header: 'جمع فروش',
       cell: ({ row }) => (
         <div className="text-right text-xs">
-          {formatRial(row.original.sumSellPrice ?? 0)}
-          {' '}
+          {formatRial(row.original.sumSellPrice ?? 0)}{' '}
           <span className="text-[11px] text-muted-foreground">تومان</span>
         </div>
       ),
@@ -89,27 +80,25 @@ function getColumns(refetch: () => void, canWrite: boolean): ColumnDef<IPart>[] 
       id: 'actions',
       header: 'عملیات',
       cell: function Cell({ row, table }) {
-        const setEditPart = table.options.meta!.setEditPart!
-        const setDialogOpen = table.options.meta!.setDialogOpen!
+        const setEditPart = table.options.meta!.setEditPart!;
+        const setDialogOpen = table.options.meta!.setDialogOpen!;
 
         const { mutate, isPending } = useMutation(
           apiClient.parts.deletePart.mutationOptions({
             onSuccess() {
-              toast.success('قطعه با موفقیت حذف شد')
-              refetch()
+              toast.success('قطعه با موفقیت حذف شد');
+              refetch();
             },
             onError(err: { message?: string }) {
-              toast.error(err.message ?? 'خطا در حذف قطعه')
+              toast.error(err.message ?? 'خطا در حذف قطعه');
             },
           }),
-        )
+        );
 
         return (
           <div className="flex items-center gap-2 text-xs">
             <Button asChild variant="outline" size="xs">
-              <Link to={`/dashboard/parts/${row.original.id}`}>
-                مشاهده
-              </Link>
+              <Link to={`/dashboard/parts/${row.original.id}`}>مشاهده</Link>
             </Button>
 
             {canWrite && (
@@ -118,8 +107,8 @@ function getColumns(refetch: () => void, canWrite: boolean): ColumnDef<IPart>[] 
                   variant="outline"
                   size="icon-sm"
                   onClick={() => {
-                    setEditPart(row.original)
-                    setDialogOpen(true)
+                    setEditPart(row.original);
+                    setDialogOpen(true);
                   }}
                 >
                   <Pencil className="size-4" />
@@ -130,37 +119,38 @@ function getColumns(refetch: () => void, canWrite: boolean): ColumnDef<IPart>[] 
                   title="حذف قطعه"
                   description={() => (
                     <span>
-                      آیا می‌خواهید قطعه
-                      {' '}
-                      <strong>{row.original.name}</strong>
-                      {' '}
-                      و تمام زیرقطعه‌های آن را حذف کنید؟
+                      آیا می‌خواهید قطعه <strong>{row.original.name}</strong> و تمام زیرقطعه‌های آن را
+                      حذف کنید؟
                     </span>
                   )}
                   onConfirm={() => {
-                    mutate({ id: row.original.id })
+                    mutate({ id: row.original.id });
                   }}
                 />
               </>
             )}
           </div>
-        )
+        );
       },
     },
-  ]
+  ];
 }
 
 export default function Parts() {
-  const canWrite = usePermission('page:parts:write')
-  const [dialogOpen, setDialogOpen] = useState(false)
-  const [editPart, setEditPart] = useState<IPart | undefined>(undefined)
+  const canWrite = usePermission('page:parts:write');
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [editPart, setEditPart] = useState<IPart | undefined>(undefined);
   const [pagination, setPagination] = useState<PaginationState>({
     pageIndex: 0,
     pageSize: 50,
-  })
-  const [searchTerm, setSearchTerm] = useState('')
+  });
+  const [searchTerm, setSearchTerm] = useState('');
 
-  const { data: partsData, refetch, isLoading } = useQuery(
+  const {
+    data: partsData,
+    refetch,
+    isLoading,
+  } = useQuery(
     apiClient.parts.getParts.queryOptions({
       input: {
         page: pagination.pageIndex + 1,
@@ -169,9 +159,9 @@ export default function Parts() {
         search: searchTerm.trim() || undefined,
       },
     }),
-  )
+  );
 
-  const columns = useMemo(() => getColumns(refetch, canWrite), [refetch, canWrite])
+  const columns = useMemo(() => getColumns(refetch, canWrite), [refetch, canWrite]);
 
   const table = useReactTable({
     columns,
@@ -183,15 +173,14 @@ export default function Parts() {
     state: { pagination },
     onPaginationChange: setPagination,
     meta: { setEditPart, setDialogOpen },
-  })
+  });
 
   return (
     <Dialog
       open={dialogOpen}
       onOpenChange={(open) => {
-        setDialogOpen(open)
-        if (!open)
-          setEditPart(undefined)
+        setDialogOpen(open);
+        if (!open) setEditPart(undefined);
       }}
     >
       <Card className="w-full text-right border border-border/60 shadow-none ring-0">
@@ -207,8 +196,8 @@ export default function Parts() {
             <Button
               size="sm"
               onClick={() => {
-                setEditPart(undefined)
-                setDialogOpen(true)
+                setEditPart(undefined);
+                setDialogOpen(true);
               }}
             >
               <Plus className="size-4" />
@@ -223,9 +212,9 @@ export default function Parts() {
               key={editPart?.id ?? 'new'}
               part={editPart}
               onSuccess={() => {
-                refetch()
-                setDialogOpen(false)
-                setEditPart(undefined)
+                refetch();
+                setDialogOpen(false);
+                setEditPart(undefined);
               }}
             />
           </DialogContent>
@@ -235,8 +224,8 @@ export default function Parts() {
             placeholder="جستجو نام قطعه..."
             value={searchTerm}
             onChange={(e) => {
-              setSearchTerm(e.target.value)
-              setPagination(prev => ({ ...prev, pageIndex: 0 }))
+              setSearchTerm(e.target.value);
+              setPagination((prev) => ({ ...prev, pageIndex: 0 }));
             }}
             className="max-w-xs text-right"
             aria-label="جستجو قطعات"
@@ -244,9 +233,9 @@ export default function Parts() {
 
           <Table className="border" dir="rtl">
             <TableHeader>
-              {table.getHeaderGroups().map(headerGroup => (
+              {table.getHeaderGroups().map((headerGroup) => (
                 <TableRow key={headerGroup.id}>
-                  {headerGroup.headers.map(header => (
+                  {headerGroup.headers.map((header) => (
                     <TableHead key={header.id}>
                       {header.isPlaceholder
                         ? null
@@ -257,31 +246,35 @@ export default function Parts() {
               ))}
             </TableHeader>
             <TableBody>
-              {isLoading
-                ? (
-                    <TableRow>
-                      <TableCell colSpan={columns.length} className="h-16 text-center text-xs text-muted-foreground">
-                        در حال بارگذاری…
+              {isLoading ? (
+                <TableRow>
+                  <TableCell
+                    colSpan={columns.length}
+                    className="h-16 text-center text-xs text-muted-foreground"
+                  >
+                    در حال بارگذاری…
+                  </TableCell>
+                </TableRow>
+              ) : table.getRowModel().rows.length ? (
+                table.getRowModel().rows.map((row) => (
+                  <TableRow key={row.id}>
+                    {row.getVisibleCells().map((cell) => (
+                      <TableCell key={cell.id}>
+                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
                       </TableCell>
-                    </TableRow>
-                  )
-                : table.getRowModel().rows.length
-                  ? table.getRowModel().rows.map(row => (
-                      <TableRow key={row.id}>
-                        {row.getVisibleCells().map(cell => (
-                          <TableCell key={cell.id}>
-                            {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                          </TableCell>
-                        ))}
-                      </TableRow>
-                    ))
-                  : (
-                      <TableRow>
-                        <TableCell colSpan={columns.length} className="h-16 text-center text-xs text-muted-foreground">
-                          قطعه‌ای یافت نشد
-                        </TableCell>
-                      </TableRow>
-                    )}
+                    ))}
+                  </TableRow>
+                ))
+              ) : (
+                <TableRow>
+                  <TableCell
+                    colSpan={columns.length}
+                    className="h-16 text-center text-xs text-muted-foreground"
+                  >
+                    قطعه‌ای یافت نشد
+                  </TableCell>
+                </TableRow>
+              )}
             </TableBody>
           </Table>
 
@@ -289,12 +282,12 @@ export default function Parts() {
         </CardContent>
       </Card>
     </Dialog>
-  )
+  );
 }
 
 declare module '@tanstack/react-table' {
   export interface TableMeta<_TData extends RowData> {
-    setEditPart?: (_part: IPart | undefined) => void
-    setDialogOpen?: (_open: boolean) => void
+    setEditPart?: (_part: IPart | undefined) => void;
+    setDialogOpen?: (_open: boolean) => void;
   }
 }

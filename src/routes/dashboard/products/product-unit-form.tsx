@@ -1,89 +1,76 @@
-import type { ApiClientOutputs } from '@/server/api/client'
-import { useMutation } from '@tanstack/react-query'
-import { Controller, useForm } from 'react-hook-form'
-import { toast } from 'sonner'
-import { Button } from '@/components/ui/button'
-import {
-  Field,
-  FieldContent,
-  FieldError,
-  FieldLabel,
-} from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
-import { Textarea } from '@/components/ui/textarea'
-import { apiClient } from '@/server/api/client'
+import type { ApiClientOutputs } from '@/server/api/client';
+import { useMutation } from '@tanstack/react-query';
+import { Controller, useForm } from 'react-hook-form';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import { Field, FieldContent, FieldError, FieldLabel } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { apiClient } from '@/server/api/client';
 
-type ProductUnitsResponse = ApiClientOutputs['products']['getProductUnits']
-type ProductUnit = ProductUnitsResponse['items'][number]
+type ProductUnitsResponse = ApiClientOutputs['products']['getProductUnits'];
+type ProductUnit = ProductUnitsResponse['items'][number];
 
 interface ProductUnitFormProps {
-  productId: number
-  unit?: ProductUnit | null
-  onSuccess: () => void
-  onCancel: () => void
+  productId: number;
+  unit?: ProductUnit | null;
+  onSuccess: () => void;
+  onCancel: () => void;
 }
 
 interface ProductUnitFormValues {
-  serialNumber: string
-  boughtPrice: string
-  price: string
-  partnerPrice: string
-  description: string
+  serialNumber: string;
+  boughtPrice: string;
+  price: string;
+  partnerPrice: string;
+  description: string;
 }
 
-export function ProductUnitForm({
-  productId,
-  unit,
-  onSuccess,
-  onCancel,
-}: ProductUnitFormProps) {
+export function ProductUnitForm({ productId, unit, onSuccess, onCancel }: ProductUnitFormProps) {
   const form = useForm<ProductUnitFormValues>({
     defaultValues: {
       serialNumber: unit?.serialNumber ?? '',
       boughtPrice: unit != null ? String(unit.boughtPrice ?? 0) : '',
       price: unit ? String(unit.price ?? 0) : '',
-      partnerPrice:
-        unit != null && unit.partnerPrice != null
-          ? String(unit.partnerPrice)
-          : '',
+      partnerPrice: unit != null && unit.partnerPrice != null ? String(unit.partnerPrice) : '',
       description: unit?.description ?? '',
     },
-  })
+  });
 
   const mutation = useMutation(
     apiClient.products.createOrUpdateProductUnit.mutationOptions({
       onSuccess() {
-        toast.success(unit ? 'زیرمحصول با موفقیت ویرایش شد' : 'زیرمحصول جدید اضافه شد')
-        onSuccess()
+        toast.success(unit ? 'زیرمحصول با موفقیت ویرایش شد' : 'زیرمحصول جدید اضافه شد');
+        onSuccess();
       },
       onError(err: { message?: string }) {
-        form.setError('root', { message: err.message ?? 'خطا در ذخیره زیرمحصول' })
+        form.setError('root', { message: err.message ?? 'خطا در ذخیره زیرمحصول' });
       },
       meta: { form },
     }),
-  )
+  );
 
   const handleSubmit = form.handleSubmit((values) => {
-    const boughtNum = Number(values.boughtPrice)
+    const boughtNum = Number(values.boughtPrice);
     if (values.boughtPrice.trim() === '' || Number.isNaN(boughtNum) || boughtNum < 0) {
-      form.setError('boughtPrice', { message: 'قیمت خرید معتبر وارد کنید' })
-      return
+      form.setError('boughtPrice', { message: 'قیمت خرید معتبر وارد کنید' });
+      return;
     }
 
-    const priceNum = Number(values.price)
+    const priceNum = Number(values.price);
     if (Number.isNaN(priceNum) || priceNum < 0) {
-      form.setError('price', { message: 'قیمت فروش معتبر وارد کنید' })
-      return
+      form.setError('price', { message: 'قیمت فروش معتبر وارد کنید' });
+      return;
     }
 
-    let partnerPrice: number | null = null
+    let partnerPrice: number | null = null;
     if (values.partnerPrice.trim() !== '') {
-      const pn = Number(values.partnerPrice)
+      const pn = Number(values.partnerPrice);
       if (Number.isNaN(pn) || pn < 0) {
-        form.setError('partnerPrice', { message: 'قیمت همکار معتبر وارد کنید' })
-        return
+        form.setError('partnerPrice', { message: 'قیمت همکار معتبر وارد کنید' });
+        return;
       }
-      partnerPrice = Math.trunc(pn)
+      partnerPrice = Math.trunc(pn);
     }
 
     mutation.mutate({
@@ -94,10 +81,10 @@ export function ProductUnitForm({
       price: Math.trunc(priceNum),
       partnerPrice,
       description: values.description.trim() || null,
-    })
-  })
+    });
+  });
 
-  const rootError = form.formState.errors.root
+  const rootError = form.formState.errors.root;
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4 text-right">
@@ -126,12 +113,10 @@ export function ProductUnitForm({
           control={form.control}
           rules={{
             validate: (v) => {
-              if (typeof v !== 'string' || v.trim() === '')
-                return 'قیمت خرید الزامی است'
-              const n = Number(v)
-              if (Number.isNaN(n) || n < 0)
-                return 'قیمت خرید معتبر وارد کنید'
-              return true
+              if (typeof v !== 'string' || v.trim() === '') return 'قیمت خرید الزامی است';
+              const n = Number(v);
+              if (Number.isNaN(n) || n < 0) return 'قیمت خرید معتبر وارد کنید';
+              return true;
             },
           }}
           render={({ field, fieldState }) => (
@@ -148,9 +133,7 @@ export function ProductUnitForm({
                 />
                 {!!field.value?.trim() && !fieldState.invalid && (
                   <span className="text-xs text-muted-foreground mt-0.5 block text-left" dir="ltr">
-                    {Number(field.value).toLocaleString('fa-IR')}
-                    {' '}
-                    تومان
+                    {Number(field.value).toLocaleString('fa-IR')} تومان
                   </span>
                 )}
                 <FieldError errors={fieldState.error ? [fieldState.error] : undefined} />
@@ -164,10 +147,9 @@ export function ProductUnitForm({
           control={form.control}
           rules={{
             validate: (v) => {
-              const n = Number(v)
-              if (v === '' || Number.isNaN(n) || n < 0)
-                return 'قیمت فروش معتبر وارد کنید'
-              return true
+              const n = Number(v);
+              if (v === '' || Number.isNaN(n) || n < 0) return 'قیمت فروش معتبر وارد کنید';
+              return true;
             },
           }}
           render={({ field, fieldState }) => (
@@ -184,9 +166,7 @@ export function ProductUnitForm({
                 />
                 {!!field.value && !fieldState.invalid && (
                   <span className="text-xs text-muted-foreground mt-0.5 block text-left" dir="ltr">
-                    {Number(field.value).toLocaleString('fa-IR')}
-                    {' '}
-                    تومان
+                    {Number(field.value).toLocaleString('fa-IR')} تومان
                   </span>
                 )}
                 <FieldError errors={fieldState.error ? [fieldState.error] : undefined} />
@@ -201,12 +181,10 @@ export function ProductUnitForm({
         control={form.control}
         rules={{
           validate: (v) => {
-            if (typeof v !== 'string' || v.trim() === '')
-              return true
-            const n = Number(v)
-            if (Number.isNaN(n) || n < 0)
-              return 'عدد معتبر وارد کنید'
-            return true
+            if (typeof v !== 'string' || v.trim() === '') return true;
+            const n = Number(v);
+            if (Number.isNaN(n) || n < 0) return 'عدد معتبر وارد کنید';
+            return true;
           },
         }}
         render={({ field, fieldState }) => (
@@ -223,9 +201,7 @@ export function ProductUnitForm({
               />
               {!!field.value?.trim() && !fieldState.invalid && (
                 <span className="text-xs text-muted-foreground mt-0.5 block text-left" dir="ltr">
-                  {Number(field.value).toLocaleString('fa-IR')}
-                  {' '}
-                  تومان
+                  {Number(field.value).toLocaleString('fa-IR')} تومان
                 </span>
               )}
               <FieldError errors={fieldState.error ? [fieldState.error] : undefined} />
@@ -252,16 +228,10 @@ export function ProductUnitForm({
         )}
       />
 
-      {rootError && (
-        <FieldError id="unit-error" errors={[{ message: rootError.message }]} />
-      )}
+      {rootError && <FieldError id="unit-error" errors={[{ message: rootError.message }]} />}
 
       <div className="flex justify-end gap-2 pt-1">
-        <Button
-          type="button"
-          variant="outline"
-          onClick={onCancel}
-        >
+        <Button type="button" variant="outline" onClick={onCancel}>
           انصراف
         </Button>
         <Button type="submit" disabled={mutation.isPending}>
@@ -269,5 +239,5 @@ export function ProductUnitForm({
         </Button>
       </div>
     </form>
-  )
+  );
 }

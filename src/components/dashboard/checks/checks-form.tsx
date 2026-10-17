@@ -1,30 +1,26 @@
-import type { Path } from 'react-hook-form'
-import type { FieldArrayTableColumn } from '@/components/field-array-table'
-import { RiArrowDownSLine } from '@remixicon/react'
-import { useMutation } from '@tanstack/react-query'
-import { Controller, FormProvider, useFieldArray, useForm, useFormContext } from 'react-hook-form'
-import { toast } from 'sonner'
-import { FieldArrayTable } from '@/components/field-array-table'
-import { Button } from '@/components/ui/button'
-import { Calendar } from '@/components/ui/calendar'
-import { Input } from '@/components/ui/input'
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover'
-import { Textarea } from '@/components/ui/textarea'
-import { formatDateForInput, parseLocalDate, toLocalDateString } from '@/lib/utils'
-import { apiClient } from '@/server/api/client'
+import type { Path } from 'react-hook-form';
+import type { FieldArrayTableColumn } from '@/components/field-array-table';
+import { RiArrowDownSLine } from '@remixicon/react';
+import { useMutation } from '@tanstack/react-query';
+import { Controller, FormProvider, useFieldArray, useForm, useFormContext } from 'react-hook-form';
+import { toast } from 'sonner';
+import { FieldArrayTable } from '@/components/field-array-table';
+import { Button } from '@/components/ui/button';
+import { Calendar } from '@/components/ui/calendar';
+import { Input } from '@/components/ui/input';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Textarea } from '@/components/ui/textarea';
+import { formatDateForInput, parseLocalDate, toLocalDateString } from '@/lib/utils';
+import { apiClient } from '@/server/api/client';
 
 export interface CheckLineValues {
-  checkDate: string
-  amount: number | null
-  notes: string
+  checkDate: string;
+  amount: number | null;
+  notes: string;
 }
 
 export interface ChecksFormValues {
-  checks: CheckLineValues[]
+  checks: CheckLineValues[];
 }
 
 function emptyLine(): CheckLineValues {
@@ -32,30 +28,23 @@ function emptyLine(): CheckLineValues {
     checkDate: formatDateForInput(new Date()),
     amount: null,
     notes: '',
-  }
+  };
 }
 
-function DateField({
-  name,
-  label,
-}: {
-  name: Path<ChecksFormValues>
-  label: string
-}) {
-  const { control } = useFormContext<ChecksFormValues>()
+function DateField({ name, label }: { name: Path<ChecksFormValues>; label: string }) {
+  const { control } = useFormContext<ChecksFormValues>();
   return (
     <Controller
       name={name}
       control={control}
       rules={{
         validate: (v) => {
-          if (!v || typeof v !== 'string' || !v.trim())
-            return `${label} الزامی است`
-          return true
+          if (!v || typeof v !== 'string' || !v.trim()) return `${label} الزامی است`;
+          return true;
         },
       }}
       render={({ field, fieldState }) => {
-        const selectedDate = field.value ? parseLocalDate(String(field.value)) : undefined
+        const selectedDate = field.value ? parseLocalDate(String(field.value)) : undefined;
         return (
           <div className="space-y-1">
             <Popover modal={false}>
@@ -66,9 +55,7 @@ function DateField({
                   className="w-full justify-between font-normal"
                   aria-invalid={fieldState.invalid}
                 >
-                  {selectedDate
-                    ? selectedDate.toLocaleDateString('fa-IR')
-                    : `انتخاب ${label}`}
+                  {selectedDate ? selectedDate.toLocaleDateString('fa-IR') : `انتخاب ${label}`}
                   <RiArrowDownSLine className="size-4 text-muted-foreground" />
                 </Button>
               </PopoverTrigger>
@@ -78,9 +65,8 @@ function DateField({
                   captionLayout="dropdown"
                   selected={selectedDate}
                   onSelect={(date) => {
-                    if (!date)
-                      return
-                    field.onChange(toLocalDateString(date))
+                    if (!date) return;
+                    field.onChange(toLocalDateString(date));
                   }}
                 />
               </PopoverContent>
@@ -89,14 +75,14 @@ function DateField({
               <p className="text-[11px] text-destructive">{fieldState.error.message}</p>
             )}
           </div>
-        )
+        );
       }}
     />
-  )
+  );
 }
 
 function useCheckColumns(): FieldArrayTableColumn[] {
-  const { control } = useFormContext<ChecksFormValues>()
+  const { control } = useFormContext<ChecksFormValues>();
 
   return [
     {
@@ -116,10 +102,9 @@ function useCheckColumns(): FieldArrayTableColumn[] {
           control={control}
           rules={{
             validate: (v) => {
-              const n = Number(v)
-              if (!Number.isFinite(n) || n < 1)
-                return 'مبلغ باید بیشتر از صفر باشد'
-              return true
+              const n = Number(v);
+              if (!Number.isFinite(n) || n < 1) return 'مبلغ باید بیشتر از صفر باشد';
+              return true;
             },
           }}
           render={({ field, fieldState }) => (
@@ -131,8 +116,8 @@ function useCheckColumns(): FieldArrayTableColumn[] {
               aria-invalid={fieldState.invalid}
               value={field.value == null ? '' : String(field.value)}
               onChange={(e) => {
-                const raw = e.target.value
-                field.onChange(raw === '' ? null : Number(raw))
+                const raw = e.target.value;
+                field.onChange(raw === '' ? null : Number(raw));
               }}
               onBlur={field.onBlur}
             />
@@ -151,23 +136,23 @@ function useCheckColumns(): FieldArrayTableColumn[] {
               rows={2}
               className="text-right"
               value={String(field.value ?? '')}
-              onChange={e => field.onChange(e.target.value)}
+              onChange={(e) => field.onChange(e.target.value)}
               onBlur={field.onBlur}
             />
           )}
         />
       ),
     },
-  ]
+  ];
 }
 
 function ChecksItemsSection() {
-  const { control, formState } = useFormContext<ChecksFormValues>()
+  const { control, formState } = useFormContext<ChecksFormValues>();
   const { fields, append, remove } = useFieldArray({
     control,
     name: 'checks',
-  })
-  const columns = useCheckColumns()
+  });
+  const columns = useCheckColumns();
 
   return (
     <FieldArrayTable
@@ -178,36 +163,32 @@ function ChecksItemsSection() {
       fields={fields}
       onAppend={() => append(emptyLine())}
       onRemove={remove}
-      getRowInvalid={index => Boolean(formState.errors.checks?.[index])}
+      getRowInvalid={(index) => Boolean(formState.errors.checks?.[index])}
       emptyMessage="چکی اضافه نشده"
       addRowLabel="افزودن چک"
       removeRowLabel="حذف"
     />
-  )
+  );
 }
 
-export function ChecksForm({
-  onSuccess,
-}: {
-  onSuccess: () => void
-}) {
+export function ChecksForm({ onSuccess }: { onSuccess: () => void }) {
   const form = useForm<ChecksFormValues>({
     defaultValues: {
       checks: [emptyLine()],
     },
-  })
+  });
 
   const mutation = useMutation(
     apiClient.checks.createMany.mutationOptions({
       onSuccess() {
-        toast.success('چک‌ها با موفقیت ثبت شدند')
-        onSuccess()
+        toast.success('چک‌ها با موفقیت ثبت شدند');
+        onSuccess();
       },
       onError(err: { message?: string }) {
-        toast.error(err.message ?? 'خطا در ثبت چک')
+        toast.error(err.message ?? 'خطا در ثبت چک');
       },
     }),
-  )
+  );
 
   return (
     <FormProvider {...form}>
@@ -215,19 +196,19 @@ export function ChecksForm({
         className="space-y-4"
         onSubmit={form.handleSubmit((values) => {
           const lines = values.checks
-            .filter(line => Number(line.amount) >= 1 && line.checkDate)
-            .map(line => ({
+            .filter((line) => Number(line.amount) >= 1 && line.checkDate)
+            .map((line) => ({
               checkDate: parseLocalDate(line.checkDate),
               amount: Number(line.amount),
               notes: line.notes.trim() || null,
-            }))
+            }));
 
           if (lines.length === 0) {
-            toast.error('حداقل یک چک معتبر وارد کنید')
-            return
+            toast.error('حداقل یک چک معتبر وارد کنید');
+            return;
           }
 
-          mutation.mutate({ checks: lines })
+          mutation.mutate({ checks: lines });
         })}
       >
         <ChecksItemsSection />
@@ -238,5 +219,5 @@ export function ChecksForm({
         </div>
       </form>
     </FormProvider>
-  )
+  );
 }

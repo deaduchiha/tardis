@@ -1,33 +1,33 @@
-import { createHashRouter } from 'react-router'
-import { authMiddleware } from './middlewares/auth-middleware'
-import AnalyticsPage from './routes/dashboard/analytics/route'
-import BanksPage from './routes/dashboard/banks/route'
-import ChecksFormPage from './routes/dashboard/checks/form-route'
-import ChecksPage from './routes/dashboard/checks/route'
-import CustomerDetailPage from './routes/dashboard/customers/detail-route'
-import CustomersPage from './routes/dashboard/customers/route'
-import InvoiceDetailPage from './routes/dashboard/invoices/detail-route'
-import InvoiceFormPage from './routes/dashboard/invoices/form-route'
-import InvoicesPage from './routes/dashboard/invoices/route'
-import DashboardLayout from './routes/dashboard/layout'
-import PartsAnalyticsPage from './routes/dashboard/parts/analytics-route'
-import PartDetailPage from './routes/dashboard/parts/detail-route'
-import PartsPage from './routes/dashboard/parts/route'
-import ProductDetailPage from './routes/dashboard/products/detail-route'
-import ProductsPage from './routes/dashboard/products/route'
-import PurchaseDetailPage from './routes/dashboard/purchases/detail-route'
-import PurchaseFormPage from './routes/dashboard/purchases/form-route'
-import PurchasesPage from './routes/dashboard/purchases/route'
-import RepairRequestDetailPage from './routes/dashboard/repair-requests/detail-route'
-import RepairRequestFormPage from './routes/dashboard/repair-requests/form-route'
-import RepairRequestsPage from './routes/dashboard/repair-requests/route'
-import DashboardPage from './routes/dashboard/route'
-import Settings from './routes/dashboard/settings/route'
-import TechnicianMonitorPage from './routes/dashboard/technicians/monitor-route'
-import WorkshopUsageFormPage from './routes/dashboard/workshop-usages/form-route'
-import WorkshopUsagesPage from './routes/dashboard/workshop-usages/route'
-import LoginPage from './routes/route'
-import SetupPage from './routes/setup/route'
+import { createHashRouter } from 'react-router';
+import { authMiddleware } from './middlewares/auth-middleware';
+import AnalyticsPage from './routes/dashboard/analytics/route';
+import BanksPage from './routes/dashboard/banks/route';
+import ChecksFormPage from './routes/dashboard/checks/form-route';
+import ChecksPage from './routes/dashboard/checks/route';
+import CustomerDetailPage from './routes/dashboard/customers/detail-route';
+import CustomersPage from './routes/dashboard/customers/route';
+import InvoiceDetailPage from './routes/dashboard/invoices/detail-route';
+import InvoiceFormPage from './routes/dashboard/invoices/form-route';
+import InvoicesPage from './routes/dashboard/invoices/route';
+import DashboardLayout from './routes/dashboard/layout';
+import PartsAnalyticsPage from './routes/dashboard/parts/analytics-route';
+import PartDetailPage from './routes/dashboard/parts/detail-route';
+import PartsPage from './routes/dashboard/parts/route';
+import ProductDetailPage from './routes/dashboard/products/detail-route';
+import ProductsPage from './routes/dashboard/products/route';
+import PurchaseDetailPage from './routes/dashboard/purchases/detail-route';
+import PurchaseFormPage from './routes/dashboard/purchases/form-route';
+import PurchasesPage from './routes/dashboard/purchases/route';
+import RepairRequestDetailPage from './routes/dashboard/repair-requests/detail-route';
+import RepairRequestFormPage from './routes/dashboard/repair-requests/form-route';
+import RepairRequestsPage from './routes/dashboard/repair-requests/route';
+import DashboardPage from './routes/dashboard/route';
+import Settings from './routes/dashboard/settings/route';
+import TechnicianMonitorPage from './routes/dashboard/technicians/monitor-route';
+import WorkshopUsageFormPage from './routes/dashboard/workshop-usages/form-route';
+import WorkshopUsagesPage from './routes/dashboard/workshop-usages/route';
+import LoginPage from './routes/route';
+import SetupPage from './routes/setup/route';
 
 export const router = createHashRouter([
   {
@@ -161,4 +161,4 @@ export const router = createHashRouter([
       },
     ],
   },
-])
+]);

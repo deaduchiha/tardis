@@ -4,9 +4,7 @@
     "composite": true,
     "jsx": "react-jsx",
     "paths": {
-      "@/*": [
-        "./src/*"
-      ]
+      "@/*": ["./src/*"]
     },
     "types": ["bun", "electron-vite/node", "vite/client"],
     "noEmit": true

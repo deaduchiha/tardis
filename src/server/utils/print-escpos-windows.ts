@@ -1,15 +1,15 @@
 /* eslint-disable node/prefer-global/process */
-import { execFile } from 'node:child_process'
-import { unlink, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { promisify } from 'node:util'
-import { ORPCError } from '@orpc/server'
+import { execFile } from 'node:child_process';
+import { unlink, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { promisify } from 'node:util';
+import { ORPCError } from '@orpc/server';
 
-const execFileAsync = promisify(execFile)
+const execFileAsync = promisify(execFile);
 
 function escapePowerShellSingleQuoted(value: string) {
-  return value.replaceAll('\'', '\'\'')
+  return value.replaceAll("'", "''");
 }
 
 /**
@@ -20,12 +20,12 @@ export async function printEscPosViaWindows(filePath: string, printerName: strin
   if (process.platform !== 'win32') {
     throw new ORPCError('BAD_REQUEST', {
       message: 'چاپ خام ویندوز فقط روی win32 در دسترس است',
-    })
+    });
   }
 
-  const scriptPath = join(tmpdir(), `tardis-raw-print-${Date.now()}.ps1`)
-  const printerLit = escapePowerShellSingleQuoted(printerName)
-  const fileLit = escapePowerShellSingleQuoted(filePath)
+  const scriptPath = join(tmpdir(), `tardis-raw-print-${Date.now()}.ps1`);
+  const printerLit = escapePowerShellSingleQuoted(printerName);
+  const fileLit = escapePowerShellSingleQuoted(filePath);
 
   const script = `
 $ErrorActionPreference = 'Stop'
@@ -108,9 +108,9 @@ if ($result -ne 'OK') {
   throw $result
 }
 Write-Output 'OK'
-`.trim()
+`.trim();
 
-  await writeFile(scriptPath, script, 'utf8')
+  await writeFile(scriptPath, script, 'utf8');
 
   try {
     const { stdout, stderr } = await execFileAsync(
@@ -121,32 +121,27 @@ Write-Output 'OK'
         timeout: 60_000,
         maxBuffer: 2 * 1024 * 1024,
       },
-    )
+    );
 
-    const out = `${stdout ?? ''}${stderr ?? ''}`.trim()
+    const out = `${stdout ?? ''}${stderr ?? ''}`.trim();
     if (!out.includes('OK')) {
       throw new ORPCError('INTERNAL_SERVER_ERROR', {
         message: `ارسال به چاپگر ویندوز ناموفق بود${out ? `: ${out}` : ''}`,
-      })
+      });
     }
-  }
-  catch (err) {
-    if (err instanceof ORPCError)
-      throw err
+  } catch (err) {
+    if (err instanceof ORPCError) throw err;
 
-    const execErr = err as Error & { stderr?: string, stdout?: string }
-    const detail = [
-      execErr.message,
-      execErr.stderr?.trim(),
-      execErr.stdout?.trim(),
-    ].filter(Boolean).join(' | ')
+    const execErr = err as Error & { stderr?: string; stdout?: string };
+    const detail = [execErr.message, execErr.stderr?.trim(), execErr.stdout?.trim()]
+      .filter(Boolean)
+      .join(' | ');
 
     throw new ORPCError('INTERNAL_SERVER_ERROR', {
       message: `ارسال خام به چاپگر «${printerName}» ناموفق بود. نام چاپگر، درایور و اتصال USB را بررسی کنید. (${detail})`,
       cause: err,
-    })
-  }
-  finally {
-    void unlink(scriptPath).catch(() => {})
+    });
+  } finally {
+    void unlink(scriptPath).catch(() => {});
   }
 }

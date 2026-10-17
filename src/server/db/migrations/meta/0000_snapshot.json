@@ -47,9 +47,7 @@
       "indexes": {
         "currencies_name_unique": {
           "name": "currencies_name_unique",
-          "columns": [
-            "name"
-          ],
+          "columns": ["name"],
           "isUnique": true
         }
       },
@@ -129,9 +127,7 @@
       "indexes": {
         "customers_phone_unique": {
           "name": "customers_phone_unique",
-          "columns": [
-            "phone"
-          ],
+          "columns": ["phone"],
           "isUnique": true
         }
       },
@@ -210,9 +206,7 @@
       "indexes": {
         "users_username_unique": {
           "name": "users_username_unique",
-          "columns": [
-            "username"
-          ],
+          "columns": ["username"],
           "isUnique": true
         }
       },

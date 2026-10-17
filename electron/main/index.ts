@@ -1,16 +1,24 @@
 /* eslint-disable node/prefer-global/process */
-import type { AppConfig } from './app-config'
-import { execFile } from 'node:child_process'
-import { join } from 'node:path'
-import { promisify } from 'node:util'
-import { electronApp, is, optimizer } from '@electron-toolkit/utils'
-import { app, BrowserWindow, ipcMain, nativeImage, powerMonitor, powerSaveBlocker, shell } from 'electron'
-import icon from '@/public/icon.png?asset'
-import { setBrandingNameProvider } from '@/server/api/handlers/print-settings'
-import { initializeDb } from '@/server/db'
-import { startNetworkServer } from '@/server/network'
-import { DISCOVERY_PORT, startDiscoveryResponder } from '@/server/network/discovery'
-import { getLogFilePath, logError, logInfo, readLogTail } from '@/server/utils/logger'
+import type { AppConfig } from './app-config';
+import { execFile } from 'node:child_process';
+import { join } from 'node:path';
+import { promisify } from 'node:util';
+import { electronApp, is, optimizer } from '@electron-toolkit/utils';
+import {
+  app,
+  BrowserWindow,
+  ipcMain,
+  nativeImage,
+  powerMonitor,
+  powerSaveBlocker,
+  shell,
+} from 'electron';
+import icon from '@/public/icon.png?asset';
+import { setBrandingNameProvider } from '@/server/api/handlers/print-settings';
+import { initializeDb } from '@/server/db';
+import { startNetworkServer } from '@/server/network';
+import { DISCOVERY_PORT, startDiscoveryResponder } from '@/server/network/discovery';
+import { getLogFilePath, logError, logInfo, readLogTail } from '@/server/utils/logger';
 import {
   applyBrandingIcon,
   clearCustomLogo,
@@ -23,37 +31,34 @@ import {
   validateHostUrl,
   windowsFirewallAllowCommand,
   writeAppConfig,
-} from './app-config'
-import { setupAutoUpdater } from './auto-update'
-import { connectToHost, discoverAllHosts, reconnectToHost } from './host-connection'
+} from './app-config';
+import { setupAutoUpdater } from './auto-update';
+import { connectToHost, discoverAllHosts, reconnectToHost } from './host-connection';
 
-const execFileAsync = promisify(execFile)
+const execFileAsync = promisify(execFile);
 
-let mainWindow: BrowserWindow | null
-let networkClose: (() => Promise<void>) | null = null
-let discoveryClose: (() => Promise<void>) | null = null
+let mainWindow: BrowserWindow | null;
+let networkClose: (() => Promise<void>) | null = null;
+let discoveryClose: (() => Promise<void>) | null = null;
 
 function applyAppIcon() {
   // Prefer sudo-configured branding logo when it's a raster image
-  applyBrandingIcon(mainWindow)
+  applyBrandingIcon(mainWindow);
 
-  const branding = getBrandingInfo()
-  mainWindow?.setTitle(branding.displayName)
+  const branding = getBrandingInfo();
+  mainWindow?.setTitle(branding.displayName);
 
-  const image = nativeImage.createFromPath(icon)
-  if (image.isEmpty())
-    return
+  const image = nativeImage.createFromPath(icon);
+  if (image.isEmpty()) return;
 
-  if (branding.hasCustomLogo)
-    return
+  if (branding.hasCustomLogo) return;
 
-  if (process.platform === 'darwin')
-    app.dock?.setIcon(image)
+  if (process.platform === 'darwin') app.dock?.setIcon(image);
 }
 
 function createWindow() {
-  const branding = getBrandingInfo()
-  const image = nativeImage.createFromPath(icon)
+  const branding = getBrandingInfo();
+  const image = nativeImage.createFromPath(icon);
 
   mainWindow = new BrowserWindow({
     width: 1200,
@@ -66,29 +71,28 @@ function createWindow() {
       preload: join(__dirname, '../preload/index.mjs'),
       sandbox: false,
     },
-  })
+  });
 
   mainWindow.on('ready-to-show', () => {
-    mainWindow?.show()
-  })
+    mainWindow?.show();
+  });
 
   mainWindow.webContents.setWindowOpenHandler((details) => {
-    shell.openExternal(details.url)
-    return { action: 'deny' }
-  })
+    shell.openExternal(details.url);
+    return { action: 'deny' };
+  });
 
   if (is.dev && process.env.ELECTRON_RENDERER_URL) {
-    mainWindow.loadURL('http://localhost:5173/#/dashboard')
-  }
-  else {
-    mainWindow.loadURL(`file://${join(__dirname, '../renderer/index.html')}#/dashboard`)
+    mainWindow.loadURL('http://localhost:5173/#/dashboard');
+  } else {
+    mainWindow.loadURL(`file://${join(__dirname, '../renderer/index.html')}#/dashboard`);
   }
 }
 
 const FIREWALL_RULES = [
   { name: 'Tardis Host API', protocol: 'TCP', port: (apiPort: number) => apiPort },
   { name: 'Tardis Discovery', protocol: 'UDP', port: () => DISCOVERY_PORT },
-] as const
+] as const;
 
 /**
  * Allow inbound API + discovery on every network profile. Wi‑Fi networks are
@@ -96,67 +100,66 @@ const FIREWALL_RULES = [
  * installer adds the same rules with admin rights; this is a best-effort retry.
  */
 async function ensureWindowsFirewallRule(port: number) {
-  if (process.platform !== 'win32')
-    return { attempted: false as const }
+  if (process.platform !== 'win32') return { attempted: false as const };
 
-  const command = windowsFirewallAllowCommand(port)
+  const command = windowsFirewallAllowCommand(port);
   try {
     for (const rule of FIREWALL_RULES) {
-      await execFileAsync('netsh', [
-        'advfirewall',
-        'firewall',
-        'delete',
-        'rule',
-        `name=${rule.name}`,
-      ], { windowsHide: true, timeout: 15_000 }).catch(() => {})
-      await execFileAsync('netsh', [
-        'advfirewall',
-        'firewall',
-        'add',
-        'rule',
-        `name=${rule.name}`,
-        'dir=in',
-        'action=allow',
-        `protocol=${rule.protocol}`,
-        `localport=${rule.port(port)}`,
-        'profile=any',
-      ], { windowsHide: true, timeout: 15_000 })
+      await execFileAsync(
+        'netsh',
+        ['advfirewall', 'firewall', 'delete', 'rule', `name=${rule.name}`],
+        { windowsHide: true, timeout: 15_000 },
+      ).catch(() => {});
+      await execFileAsync(
+        'netsh',
+        [
+          'advfirewall',
+          'firewall',
+          'add',
+          'rule',
+          `name=${rule.name}`,
+          'dir=in',
+          'action=allow',
+          `protocol=${rule.protocol}`,
+          `localport=${rule.port(port)}`,
+          'profile=any',
+        ],
+        { windowsHide: true, timeout: 15_000 },
+      );
     }
-    logInfo('Windows firewall rules ensured', { port, command })
-    return { attempted: true as const, ok: true as const, command }
-  }
-  catch (err) {
-    const detail = err instanceof Error ? err.message : String(err)
-    logError('Windows firewall rule failed (may need admin)', { port, command, detail })
-    return { attempted: true as const, ok: false as const, command, error: detail }
+    logInfo('Windows firewall rules ensured', { port, command });
+    return { attempted: true as const, ok: true as const, command };
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err);
+    logError('Windows firewall rule failed (may need admin)', { port, command, detail });
+    return { attempted: true as const, ok: false as const, command, error: detail };
   }
 }
 
 async function testHostHealth(url?: string) {
-  const config = readAppConfig()
-  const rawBase = url?.trim()
-    || (config.mode === 'client' ? config.hostUrl : getLocalApiBaseUrl(config))
-    || ''
+  const config = readAppConfig();
+  const rawBase =
+    url?.trim() || (config.mode === 'client' ? config.hostUrl : getLocalApiBaseUrl(config)) || '';
 
-  const validated = validateHostUrl(rawBase)
+  const validated = validateHostUrl(rawBase);
   if (!validated.ok) {
     const result = {
       ok: false as const,
       code: validated.code,
       base: rawBase || null,
       error: validated.error,
-    }
-    logError('Host health check failed', result)
-    return result
+    };
+    logError('Host health check failed', result);
+    return result;
   }
 
-  const base = validated.url
+  const base = validated.url;
   try {
     const res = await fetch(`${base}/health`, {
       method: 'GET',
       signal: AbortSignal.timeout(4_000),
-    })
-    const body = await res.json().catch(() => null)
+    });
+    const body = await res.json().catch(() => null);
     if (res.ok) {
       const result = {
         ok: true as const,
@@ -164,8 +167,8 @@ async function testHostHealth(url?: string) {
         base,
         status: res.status,
         body,
-      }
-      return result
+      };
+      return result;
     }
 
     const result = {
@@ -175,51 +178,48 @@ async function testHostHealth(url?: string) {
       status: res.status,
       body,
       error: `HTTP ${res.status}`,
-    }
-    logError('Host health check failed', result)
-    return result
-  }
-  catch (err) {
-    const message = err instanceof Error ? err.message : String(err)
+    };
+    logError('Host health check failed', result);
+    return result;
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
     const result = {
       ok: false as const,
       code: 'NETWORK' as const,
       base,
       error: message,
-    }
-    logError('Host health check failed', result)
-    return result
+    };
+    logError('Host health check failed', result);
+    return result;
   }
 }
 
 app.whenReady().then(async () => {
-  const config = readAppConfig()
+  const config = readAppConfig();
 
   if (!config.setupCompleted) {
-    logInfo('First run — waiting for setup screen', { hostId: config.hostId })
-  }
-  else if (config.mode === 'host') {
+    logInfo('First run — waiting for setup screen', { hostId: config.hostId });
+  } else if (config.mode === 'host') {
     // Receipts printed for every PC use the host's branding name
-    setBrandingNameProvider(() => getBrandingInfo().displayName)
+    setBrandingNameProvider(() => getBrandingInfo().displayName);
     try {
-      await initializeDb()
+      await initializeDb();
       const network = await startNetworkServer({
         port: config.hostPort,
         hostId: config.hostId,
         hostName: getMachineName(),
-      })
-      networkClose = network.close
+      });
+      networkClose = network.close;
       logInfo('Host mode ready', {
         port: network.port,
         hostId: config.hostId,
         lanAddresses: network.lanAddresses,
-      })
-      await ensureWindowsFirewallRule(network.port)
+      });
+      await ensureWindowsFirewallRule(network.port);
       // Keep the host reachable for Wi‑Fi clients
-      powerSaveBlocker.start('prevent-app-suspension')
-    }
-    catch (err) {
-      logError('Failed to start host mode', err)
+      powerSaveBlocker.start('prevent-app-suspension');
+    } catch (err) {
+      logError('Failed to start host mode', err);
     }
 
     try {
@@ -228,133 +228,132 @@ app.whenReady().then(async () => {
         hostName: getMachineName(),
         apiPort: config.hostPort,
         version: app.getVersion(),
-        onError: err => logError('Discovery responder error', err),
-      })
-      discoveryClose = discovery.close
-      logInfo('Discovery responder listening', { port: discovery.port })
-    }
-    catch (err) {
+        onError: (err) => logError('Discovery responder error', err),
+      });
+      discoveryClose = discovery.close;
+      logInfo('Discovery responder listening', { port: discovery.port });
+    } catch (err) {
       // Clients still find the host via subnet scan
-      logError('Failed to start discovery responder', err)
+      logError('Failed to start discovery responder', err);
     }
-  }
-  else {
-    logInfo('Client mode — skipping local DB init', { hostUrl: config.hostUrl })
+  } else {
+    logInfo('Client mode — skipping local DB init', { hostUrl: config.hostUrl });
     // Find the host early (its IP may have changed while we were off)
-    void reconnectToHost()
+    void reconnectToHost();
   }
 
   powerMonitor.on('resume', () => {
-    if (readAppConfig().mode === 'client')
-      void reconnectToHost()
-  })
+    if (readAppConfig().mode === 'client') void reconnectToHost();
+  });
 
-  electronApp.setAppUserModelId('com.nikzad-softwares.tardis')
+  electronApp.setAppUserModelId('com.nikzad-softwares.tardis');
 
   app.on('browser-window-created', (_, window) => {
-    optimizer.watchWindowShortcuts(window)
-  })
+    optimizer.watchWindowShortcuts(window);
+  });
 
-  ipcMain.handle('app-config:get', () => readAppConfig())
+  ipcMain.handle('app-config:get', () => readAppConfig());
   ipcMain.handle('app-config:set', (_event, patch: Partial<AppConfig>) => {
-    const next = writeAppConfig(patch)
-    if (patch.displayName !== undefined)
-      mainWindow?.setTitle(getBrandingInfo().displayName)
-    return next
-  })
+    const next = writeAppConfig(patch);
+    if (patch.displayName !== undefined) mainWindow?.setTitle(getBrandingInfo().displayName);
+    return next;
+  });
   ipcMain.handle('app-config:get-api-base-url', () => {
     try {
-      return getLocalApiBaseUrl()
+      return getLocalApiBaseUrl();
+    } catch (err) {
+      logError('getApiBaseUrl failed', err);
+      return '';
     }
-    catch (err) {
-      logError('getApiBaseUrl failed', err)
-      return ''
-    }
-  })
-  ipcMain.handle('app-config:test-health', (_event, url?: string) => testHostHealth(url))
-  ipcMain.handle('app-config:discover-hosts', () => discoverAllHosts())
-  ipcMain.handle('app-config:reconnect', () => reconnectToHost())
+  });
+  ipcMain.handle('app-config:test-health', (_event, url?: string) => testHostHealth(url));
+  ipcMain.handle('app-config:discover-hosts', () => discoverAllHosts());
+  ipcMain.handle('app-config:reconnect', () => reconnectToHost());
   ipcMain.handle('app-config:connect-host', async (_event, url: string) => {
-    const result = await connectToHost(url)
+    const result = await connectToHost(url);
     // A running host server/DB must be shut down → restart into client mode
-    if (result.ok && networkClose)
-      setTimeout(relaunch, 300)
-    return result
-  })
+    if (result.ok && networkClose) setTimeout(relaunch, 300);
+    return result;
+  });
   ipcMain.handle('app-config:setup-as-host', () => {
-    writeAppConfig({ mode: 'host', setupCompleted: true })
-    setTimeout(relaunch, 300)
-    return { ok: true as const }
-  })
+    writeAppConfig({ mode: 'host', setupCompleted: true });
+    setTimeout(relaunch, 300);
+    return { ok: true as const };
+  });
   ipcMain.handle('app-config:restart', () => {
-    setTimeout(relaunch, 300)
-    return { ok: true as const }
-  })
-  ipcMain.handle('app-config:get-app-version', () => app.getVersion())
+    setTimeout(relaunch, 300);
+    return { ok: true as const };
+  });
+  ipcMain.handle('app-config:get-app-version', () => app.getVersion());
   ipcMain.handle('app-config:get-network-diagnostics', async () => {
-    const snapshot = getNetworkDiagnosticsSnapshot()
+    const snapshot = getNetworkDiagnosticsSnapshot();
     const health = await testHostHealth(
       snapshot.mode === 'client'
         ? (snapshot.hostUrl ?? undefined)
         : `http://127.0.0.1:${snapshot.hostPort}`,
-    )
-    const logs = readLogTail(80)
+    );
+    const logs = readLogTail(80);
     return {
       ...snapshot,
       health,
       logPath: getLogFilePath(),
       recentLog: logs.content,
-    }
-  })
-  ipcMain.handle('app-config:log-client-error', (_event, payload: {
-    message?: string
-    apiBaseUrl?: string
-    context?: string
-  }) => {
-    logError('Client network error', {
-      context: payload?.context ?? 'renderer',
-      apiBaseUrl: payload?.apiBaseUrl ?? null,
-      message: payload?.message ?? 'unknown',
-    })
-    return { ok: true as const }
-  })
-  ipcMain.handle('app-config:get-branding', () => getBrandingInfo())
+    };
+  });
+  ipcMain.handle(
+    'app-config:log-client-error',
+    (
+      _event,
+      payload: {
+        message?: string;
+        apiBaseUrl?: string;
+        context?: string;
+      },
+    ) => {
+      logError('Client network error', {
+        context: payload?.context ?? 'renderer',
+        apiBaseUrl: payload?.apiBaseUrl ?? null,
+        message: payload?.message ?? 'unknown',
+      });
+      return { ok: true as const };
+    },
+  );
+  ipcMain.handle('app-config:get-branding', () => getBrandingInfo());
   ipcMain.handle('app-config:pick-logo', async () => {
-    const result = await pickAndSaveLogo()
-    if (!('canceled' in result))
-      applyAppIcon()
-    return result
-  })
+    const result = await pickAndSaveLogo();
+    if (!('canceled' in result)) applyAppIcon();
+    return result;
+  });
   ipcMain.handle('app-config:clear-logo', () => {
-    const config = clearCustomLogo()
-    applyAppIcon()
-    return config
-  })
+    const config = clearCustomLogo();
+    applyAppIcon();
+    return config;
+  });
 
-  createWindow()
-  applyAppIcon()
-  setupAutoUpdater(() => mainWindow)
+  createWindow();
+  applyAppIcon();
+  setupAutoUpdater(() => mainWindow);
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
-      createWindow()
-      applyAppIcon()
+      createWindow();
+      applyAppIcon();
     }
-  })
-})
+  });
+});
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {
-    app.quit()
+    app.quit();
   }
-})
+});
 
 app.on('before-quit', () => {
-  void networkClose?.().catch(() => {})
-  void discoveryClose?.().catch(() => {})
-})
+  void networkClose?.().catch(() => {});
+  void discoveryClose?.().catch(() => {});
+});
 
 function relaunch() {
-  app.relaunch()
-  app.exit(0)
+  app.relaunch();
+  app.exit(0);
 }

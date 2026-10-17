@@ -1,11 +1,11 @@
-import type { AuthUser } from '@/server/utils/session'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
-import { Link, useNavigate, useRouteLoaderData } from 'react-router'
-import { toast } from 'sonner'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import type { AuthUser } from '@/server/utils/session';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { Link, useNavigate, useRouteLoaderData } from 'react-router';
+import { toast } from 'sonner';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   Table,
   TableBody,
@@ -13,57 +13,60 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table'
-import { Textarea } from '@/components/ui/textarea'
-import { hasPermission, isRole } from '@/constants/permissions'
-import { apiClient } from '@/server/api/client'
+} from '@/components/ui/table';
+import { Textarea } from '@/components/ui/textarea';
+import { hasPermission, isRole } from '@/constants/permissions';
+import { apiClient } from '@/server/api/client';
 
 function formatCurrency(value: number | null | undefined) {
-  if (value == null)
-    return '—'
-  return `${new Intl.NumberFormat('fa-IR').format(value)} تومان`
+  if (value == null) return '—';
+  return `${new Intl.NumberFormat('fa-IR').format(value)} تومان`;
 }
 
 export function RepairRequestDetail({ requestId }: { requestId: number }) {
-  const navigate = useNavigate()
-  const queryClient = useQueryClient()
-  const loader = useRouteLoaderData('dashboard') as { user?: AuthUser | null } | undefined
-  const role = isRole(loader?.user?.role) ? loader.user.role : null
-  const canReview = hasPermission(role, 'api:repair-requests:review')
-  const isTechnician = role === 'technician'
-  const [rejectReason, setRejectReason] = useState('')
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const loader = useRouteLoaderData('dashboard') as { user?: AuthUser | null } | undefined;
+  const role = isRole(loader?.user?.role) ? loader.user.role : null;
+  const canReview = hasPermission(role, 'api:repair-requests:review');
+  const isTechnician = role === 'technician';
+  const [rejectReason, setRejectReason] = useState('');
 
   const { data, isLoading, isError, error } = useQuery(
     apiClient.repairRequests.get.queryOptions({ input: { id: requestId } }),
-  )
+  );
 
   const acceptMutation = useMutation(
     apiClient.repairRequests.accept.mutationOptions({
       onSuccess(res) {
-        toast.success('درخواست پذیرفته و فاکتور پیش‌نویس ایجاد شد')
-        queryClient.invalidateQueries()
-        navigate(`/dashboard/invoices/${res.invoice.id}`)
+        toast.success('درخواست پذیرفته و فاکتور پیش‌نویس ایجاد شد');
+        queryClient.invalidateQueries();
+        navigate(`/dashboard/invoices/${res.invoice.id}`);
       },
       onError(err: { message?: string }) {
-        toast.error(err.message ?? 'خطا در پذیرش')
+        toast.error(err.message ?? 'خطا در پذیرش');
       },
     }),
-  )
+  );
 
   const rejectMutation = useMutation(
     apiClient.repairRequests.reject.mutationOptions({
       onSuccess() {
-        toast.success('درخواست رد شد')
-        queryClient.invalidateQueries()
+        toast.success('درخواست رد شد');
+        queryClient.invalidateQueries();
       },
       onError(err: { message?: string }) {
-        toast.error(err.message ?? 'خطا در رد درخواست')
+        toast.error(err.message ?? 'خطا در رد درخواست');
       },
     }),
-  )
+  );
 
   if (isLoading) {
-    return <p className="text-sm text-muted-foreground" dir="rtl">در حال بارگذاری...</p>
+    return (
+      <p className="text-sm text-muted-foreground" dir="rtl">
+        در حال بارگذاری...
+      </p>
+    );
   }
 
   if (isError || !data) {
@@ -71,33 +74,28 @@ export function RepairRequestDetail({ requestId }: { requestId: number }) {
       <p className="text-sm text-destructive" dir="rtl">
         {(error as { message?: string })?.message ?? 'درخواست یافت نشد'}
       </p>
-    )
+    );
   }
 
-  const req = data.request
-  const pending = req.status === 'pending'
+  const req = data.request;
+  const pending = req.status === 'pending';
 
   return (
     <div className="mx-auto space-y-6 pb-10" dir="rtl">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-xl font-semibold">
-              درخواست #
-              {req.id}
-            </h1>
-            <Badge variant="outline">
-              {req.type === 'service' ? 'سرویس' : 'تعمیر'}
-            </Badge>
+            <h1 className="text-xl font-semibold">درخواست #{req.id}</h1>
+            <Badge variant="outline">{req.type === 'service' ? 'سرویس' : 'تعمیر'}</Badge>
             <Badge variant="secondary">
-              {req.status === 'pending' ? 'در انتظار' : req.status === 'accepted' ? 'پذیرفته' : 'رد شده'}
+              {req.status === 'pending'
+                ? 'در انتظار'
+                : req.status === 'accepted'
+                  ? 'پذیرفته'
+                  : 'رد شده'}
             </Badge>
           </div>
-          <p className="text-xs text-muted-foreground">
-            تکنسین:
-            {' '}
-            {req.createdBy.name}
-          </p>
+          <p className="text-xs text-muted-foreground">تکنسین: {req.createdBy.name}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button asChild variant="outline" size="sm">
@@ -113,20 +111,24 @@ export function RepairRequestDetail({ requestId }: { requestId: number }) {
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Card className="border shadow-none ring-0">
-          <CardHeader><CardTitle className="text-base">مشتری</CardTitle></CardHeader>
+          <CardHeader>
+            <CardTitle className="text-base">مشتری</CardTitle>
+          </CardHeader>
           <CardContent className="text-sm">
-            {req.customer
-              ? (
-                  <>
-                    <p className="font-semibold">{req.customer.name}</p>
-                    <p className="text-muted-foreground">{req.customer.phone ?? '—'}</p>
-                  </>
-                )
-              : '—'}
+            {req.customer ? (
+              <>
+                <p className="font-semibold">{req.customer.name}</p>
+                <p className="text-muted-foreground">{req.customer.phone ?? '—'}</p>
+              </>
+            ) : (
+              '—'
+            )}
           </CardContent>
         </Card>
         <Card className="border shadow-none ring-0">
-          <CardHeader><CardTitle className="text-base">مبالغ</CardTitle></CardHeader>
+          <CardHeader>
+            <CardTitle className="text-base">مبالغ</CardTitle>
+          </CardHeader>
           <CardContent className="space-y-1 text-sm">
             <div className="flex justify-between">
               <span className="text-muted-foreground">جمع</span>
@@ -155,7 +157,9 @@ export function RepairRequestDetail({ requestId }: { requestId: number }) {
 
       {req.description?.trim() && (
         <Card className="border shadow-none ring-0">
-          <CardHeader><CardTitle className="text-base">توضیحات</CardTitle></CardHeader>
+          <CardHeader>
+            <CardTitle className="text-base">توضیحات</CardTitle>
+          </CardHeader>
           <CardContent className="whitespace-pre-wrap text-sm">{req.description}</CardContent>
         </Card>
       )}
@@ -171,18 +175,18 @@ export function RepairRequestDetail({ requestId }: { requestId: number }) {
             <TableHeader>
               <TableRow>
                 <TableHead className="text-right">شرح</TableHead>
-                {req.type !== 'service' && (
-                  <TableHead className="text-right">توضیح</TableHead>
-                )}
+                {req.type !== 'service' && <TableHead className="text-right">توضیح</TableHead>}
                 <TableHead className="text-left">مبلغ</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {data.items.map(item => (
+              {data.items.map((item) => (
                 <TableRow key={item.id}>
                   <TableCell>{item.name}</TableCell>
                   {req.type !== 'service' && (
-                    <TableCell className="text-xs text-muted-foreground">{item.description}</TableCell>
+                    <TableCell className="text-xs text-muted-foreground">
+                      {item.description}
+                    </TableCell>
                   )}
                   <TableCell className="text-left text-xs">{formatCurrency(item.price)}</TableCell>
                 </TableRow>
@@ -194,7 +198,9 @@ export function RepairRequestDetail({ requestId }: { requestId: number }) {
 
       {req.type === 'repair' && data.repairToolItems.length > 0 && (
         <Card className="border shadow-none ring-0">
-          <CardHeader><CardTitle className="text-base">قطعات مصرفی</CardTitle></CardHeader>
+          <CardHeader>
+            <CardTitle className="text-base">قطعات مصرفی</CardTitle>
+          </CardHeader>
           <CardContent className="p-0">
             <Table dir="rtl">
               <TableHeader>
@@ -206,14 +212,18 @@ export function RepairRequestDetail({ requestId }: { requestId: number }) {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {data.repairToolItems.map(tool => (
+                {data.repairToolItems.map((tool) => (
                   <TableRow key={tool.id}>
                     <TableCell>
                       <p>{tool.partLabel}</p>
                     </TableCell>
                     <TableCell className="text-center">{tool.quantity}</TableCell>
-                    <TableCell className="text-left text-xs">{formatCurrency(tool.unitPrice)}</TableCell>
-                    <TableCell className="text-left text-xs">{formatCurrency(tool.totalPrice)}</TableCell>
+                    <TableCell className="text-left text-xs">
+                      {formatCurrency(tool.unitPrice)}
+                    </TableCell>
+                    <TableCell className="text-left text-xs">
+                      {formatCurrency(tool.totalPrice)}
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -225,27 +235,30 @@ export function RepairRequestDetail({ requestId }: { requestId: number }) {
       {req.status === 'accepted' && req.acceptedInvoiceId != null && (
         <Button asChild variant="outline">
           <Link to={`/dashboard/invoices/${req.acceptedInvoiceId}`}>
-            مشاهده فاکتور #
-            {req.acceptedInvoiceId}
+            مشاهده فاکتور #{req.acceptedInvoiceId}
           </Link>
         </Button>
       )}
 
       {req.status === 'rejected' && req.rejectReason && (
         <Card className="border-destructive/40 bg-destructive/5 shadow-none ring-0">
-          <CardHeader><CardTitle className="text-base">دلیل رد</CardTitle></CardHeader>
+          <CardHeader>
+            <CardTitle className="text-base">دلیل رد</CardTitle>
+          </CardHeader>
           <CardContent className="text-sm">{req.rejectReason}</CardContent>
         </Card>
       )}
 
       {canReview && pending && (
         <Card className="border shadow-sm ring-1 ring-border/50">
-          <CardHeader><CardTitle className="text-base">بررسی</CardTitle></CardHeader>
+          <CardHeader>
+            <CardTitle className="text-base">بررسی</CardTitle>
+          </CardHeader>
           <CardContent className="space-y-3">
             <Textarea
               placeholder="دلیل رد (اختیاری)"
               value={rejectReason}
-              onChange={e => setRejectReason(e.target.value)}
+              onChange={(e) => setRejectReason(e.target.value)}
               rows={2}
               className="text-right"
             />
@@ -258,10 +271,12 @@ export function RepairRequestDetail({ requestId }: { requestId: number }) {
               </Button>
               <Button
                 variant="destructive"
-                onClick={() => rejectMutation.mutate({
-                  id: req.id,
-                  rejectReason: rejectReason.trim() || undefined,
-                })}
+                onClick={() =>
+                  rejectMutation.mutate({
+                    id: req.id,
+                    rejectReason: rejectReason.trim() || undefined,
+                  })
+                }
                 disabled={acceptMutation.isPending || rejectMutation.isPending}
               >
                 رد درخواست
@@ -271,5 +286,5 @@ export function RepairRequestDetail({ requestId }: { requestId: number }) {
         </Card>
       )}
     </div>
-  )
+  );
 }

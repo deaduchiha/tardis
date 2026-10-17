@@ -1,15 +1,10 @@
-import type { ReceiptCopy } from '@/lib/receipt-copy'
-import type { InvoicePrintProps } from '@/server/api/handlers/invoice-templates/invoice-print'
+import type { ReceiptCopy } from '@/lib/receipt-copy';
+import type { InvoicePrintProps } from '@/server/api/handlers/invoice-templates/invoice-print';
 
 /** Fixed sample invoice used only for receipt layout preview in settings. */
 export const SAMPLE_RECEIPT_INVOICE: Omit<
   InvoicePrintProps,
-  | 'storeName'
-  | 'headerSubtitle'
-  | 'itemsLabel'
-  | 'footerNote'
-  | 'footerThanks'
-  | 'showDescription'
+  'storeName' | 'headerSubtitle' | 'itemsLabel' | 'footerNote' | 'footerThanks' | 'showDescription'
 > = {
   id: 1402,
   typeLabel: 'فروش',
@@ -46,7 +41,7 @@ export const SAMPLE_RECEIPT_INVOICE: Omit<
   paidAmount: 2_000_000,
   remaining: 1_500_000,
   costAmount: null,
-}
+};
 
 export function buildSampleReceiptProps(copy: ReceiptCopy): InvoicePrintProps {
   return {
@@ -57,5 +52,5 @@ export function buildSampleReceiptProps(copy: ReceiptCopy): InvoicePrintProps {
     footerNote: copy.footerNote,
     footerThanks: copy.footerThanks,
     showDescription: copy.showDescription,
-  }
+  };
 }

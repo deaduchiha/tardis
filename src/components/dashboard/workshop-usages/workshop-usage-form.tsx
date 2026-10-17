@@ -1,36 +1,39 @@
-import type { Path } from 'react-hook-form'
-import type { PartItemPickerRow } from '@/components/dashboard/invoices/parts/part-item-picker'
-import type { FieldArrayTableColumn } from '@/components/field-array-table'
-import type { ApiClientOutputs } from '@/server/api/client'
-import { RiArrowDownSLine } from '@remixicon/react'
-import { useMutation, useQuery } from '@tanstack/react-query'
-import { useEffect, useRef, useState } from 'react'
-import { Controller, FormProvider, useFieldArray, useForm, useFormContext, useWatch } from 'react-hook-form'
-import { toast } from 'sonner'
-import { PartItemPicker } from '@/components/dashboard/invoices/parts/part-item-picker'
-import { FieldArrayTable } from '@/components/field-array-table'
-import { Button } from '@/components/ui/button'
-import { Field, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
+import type { Path } from 'react-hook-form';
+import type { PartItemPickerRow } from '@/components/dashboard/invoices/parts/part-item-picker';
+import type { FieldArrayTableColumn } from '@/components/field-array-table';
+import type { ApiClientOutputs } from '@/server/api/client';
+import { RiArrowDownSLine } from '@remixicon/react';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { useEffect, useRef, useState } from 'react';
 import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover'
-import { Textarea } from '@/components/ui/textarea'
-import { apiClient } from '@/server/api/client'
+  Controller,
+  FormProvider,
+  useFieldArray,
+  useForm,
+  useFormContext,
+  useWatch,
+} from 'react-hook-form';
+import { toast } from 'sonner';
+import { PartItemPicker } from '@/components/dashboard/invoices/parts/part-item-picker';
+import { FieldArrayTable } from '@/components/field-array-table';
+import { Button } from '@/components/ui/button';
+import { Field, FieldLabel } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Textarea } from '@/components/ui/textarea';
+import { apiClient } from '@/server/api/client';
 
-type Product = ApiClientOutputs['products']['getProducts']['data'][number]
+type Product = ApiClientOutputs['products']['getProducts']['data'][number];
 
 export interface WorkshopUsageFormValues {
-  productId: number | null
-  notes: string
+  productId: number | null;
+  notes: string;
   items: {
-    partItemId: number | null
-    quantity: number | null
-    partLabel?: string
-    availableQty?: number
-  }[]
+    partItemId: number | null;
+    quantity: number | null;
+    partLabel?: string;
+    availableQty?: number;
+  }[];
 }
 
 function emptyValues(): WorkshopUsageFormValues {
@@ -38,26 +41,26 @@ function emptyValues(): WorkshopUsageFormValues {
     productId: null,
     notes: '',
     items: [{ partItemId: null, quantity: 1 }],
-  }
+  };
 }
 
 function OptionalProductPicker() {
-  const { control } = useFormContext<WorkshopUsageFormValues>()
-  const [open, setOpen] = useState(false)
-  const [searchTerm, setSearchTerm] = useState('')
-  const [debouncedSearch, setDebouncedSearch] = useState('')
-  const searchInputRef = useRef<HTMLInputElement>(null)
-  const value = useWatch({ control, name: 'productId' })
+  const { control } = useFormContext<WorkshopUsageFormValues>();
+  const [open, setOpen] = useState(false);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const value = useWatch({ control, name: 'productId' });
 
   useEffect(() => {
-    const t = setTimeout(() => setDebouncedSearch(searchTerm.trim()), 300)
-    return () => clearTimeout(t)
-  }, [searchTerm])
+    const t = setTimeout(() => setDebouncedSearch(searchTerm.trim()), 300);
+    return () => clearTimeout(t);
+  }, [searchTerm]);
 
   const { data: selectedProductData } = useQuery({
     ...apiClient.products.getProduct.queryOptions({ input: { id: value! } }),
     enabled: value != null && value > 0,
-  })
+  });
 
   const { data: searchData, isFetching: searchLoading } = useQuery({
     ...apiClient.products.getProducts.queryOptions({
@@ -69,13 +72,12 @@ function OptionalProductPicker() {
       },
     }),
     enabled: open,
-  })
+  });
 
-  const searchResults = searchData?.data ?? []
-  const product = selectedProductData?.product
-  const triggerLabel = value == null
-    ? 'بدون محصول (اختیاری)'
-    : (product ? product.name : 'در حال بارگذاری...')
+  const searchResults = searchData?.data ?? [];
+  const product = selectedProductData?.product;
+  const triggerLabel =
+    value == null ? 'بدون محصول (اختیاری)' : product ? product.name : 'در حال بارگذاری...';
 
   return (
     <Controller
@@ -85,9 +87,8 @@ function OptionalProductPicker() {
         <Popover
           open={open}
           onOpenChange={(next) => {
-            setOpen(next)
-            if (next)
-              setSearchTerm('')
+            setOpen(next);
+            if (next) setSearchTerm('');
           }}
         >
           <PopoverTrigger asChild>
@@ -108,7 +109,7 @@ function OptionalProductPicker() {
                 type="search"
                 placeholder="جستجو نام محصول..."
                 value={searchTerm}
-                onChange={e => setSearchTerm(e.target.value)}
+                onChange={(e) => setSearchTerm(e.target.value)}
                 className="h-8 text-right"
                 autoComplete="off"
               />
@@ -118,14 +119,16 @@ function OptionalProductPicker() {
                 type="button"
                 className="flex w-full cursor-pointer items-center rounded-sm px-2 py-2 text-right text-xs hover:bg-muted"
                 onClick={() => {
-                  field.onChange(null)
-                  setOpen(false)
+                  field.onChange(null);
+                  setOpen(false);
                 }}
               >
                 بدون محصول
               </button>
               {searchLoading && searchResults.length === 0 && (
-                <p className="py-2 text-center text-[11px] text-muted-foreground">در حال بارگذاری...</p>
+                <p className="py-2 text-center text-[11px] text-muted-foreground">
+                  در حال بارگذاری...
+                </p>
               )}
               {searchResults.map((p: Product) => (
                 <button
@@ -133,8 +136,8 @@ function OptionalProductPicker() {
                   type="button"
                   className="flex w-full cursor-pointer items-center rounded-sm px-2 py-2 text-right text-xs hover:bg-muted"
                   onClick={() => {
-                    field.onChange(p.id)
-                    setOpen(false)
+                    field.onChange(p.id);
+                    setOpen(false);
                   }}
                 >
                   {p.name}
@@ -145,19 +148,19 @@ function OptionalProductPicker() {
         </Popover>
       )}
     />
-  )
+  );
 }
 
 function WorkshopItemsSection() {
-  const { control, setValue, getValues } = useFormContext<WorkshopUsageFormValues>()
+  const { control, setValue, getValues } = useFormContext<WorkshopUsageFormValues>();
   const { fields, append, remove } = useFieldArray({
     control,
     name: 'items',
-  })
-  const items = useWatch({ control, name: 'items' }) ?? []
+  });
+  const items = useWatch({ control, name: 'items' }) ?? [];
   const includePartItemIds = items
-    .map(t => t?.partItemId)
-    .filter((id): id is number => id != null && id > 0)
+    .map((t) => t?.partItemId)
+    .filter((id): id is number => id != null && id > 0);
 
   const columns: FieldArrayTableColumn[] = [
     {
@@ -168,11 +171,10 @@ function WorkshopItemsSection() {
           errorId={`${namePrefix}-${index}-partItemId-error`}
           includePartItemIds={includePartItemIds}
           onPartItemSelect={(item: PartItemPickerRow) => {
-            setValue(`items.${index}.partLabel`, item.partLabel, { shouldDirty: true })
-            setValue(`items.${index}.availableQty`, item.availableQty, { shouldDirty: true })
-            const qty = getValues(`items.${index}.quantity`)
-            if (!qty)
-              setValue(`items.${index}.quantity`, 1, { shouldDirty: true })
+            setValue(`items.${index}.partLabel`, item.partLabel, { shouldDirty: true });
+            setValue(`items.${index}.availableQty`, item.availableQty, { shouldDirty: true });
+            const qty = getValues(`items.${index}.quantity`);
+            if (!qty) setValue(`items.${index}.quantity`, 1, { shouldDirty: true });
           }}
         />
       ),
@@ -185,10 +187,9 @@ function WorkshopItemsSection() {
           control={control}
           rules={{
             validate: (v) => {
-              const n = Number(v)
-              if (!Number.isFinite(n) || n < 1)
-                return 'تعداد حداقل ۱ باشد'
-              return true
+              const n = Number(v);
+              if (!Number.isFinite(n) || n < 1) return 'تعداد حداقل ۱ باشد';
+              return true;
             },
           }}
           render={({ field, fieldState }) => (
@@ -200,8 +201,8 @@ function WorkshopItemsSection() {
               aria-invalid={fieldState.invalid}
               value={field.value == null ? '' : String(field.value)}
               onChange={(e) => {
-                const raw = e.target.value
-                field.onChange(raw === '' ? null : Number(raw))
+                const raw = e.target.value;
+                field.onChange(raw === '' ? null : Number(raw));
               }}
               onBlur={field.onBlur}
             />
@@ -209,7 +210,7 @@ function WorkshopItemsSection() {
         />
       ),
     },
-  ]
+  ];
 
   return (
     <FieldArrayTable
@@ -223,29 +224,25 @@ function WorkshopItemsSection() {
       emptyMessage="زیرقطعه‌ای اضافه نشده"
       addRowLabel="افزودن قطعه"
     />
-  )
+  );
 }
 
-export function WorkshopUsageForm({
-  onSuccess,
-}: {
-  onSuccess: () => void
-}) {
+export function WorkshopUsageForm({ onSuccess }: { onSuccess: () => void }) {
   const form = useForm<WorkshopUsageFormValues>({
     defaultValues: emptyValues(),
-  })
+  });
 
   const mutation = useMutation(
     apiClient.workshopUsages.create.mutationOptions({
       onSuccess() {
-        toast.success('مصرف ثبت شد و موجودی کم شد')
-        onSuccess()
+        toast.success('مصرف ثبت شد و موجودی کم شد');
+        onSuccess();
       },
       onError(err: { message?: string }) {
-        toast.error(err.message ?? 'خطا در ثبت مصرف')
+        toast.error(err.message ?? 'خطا در ثبت مصرف');
       },
     }),
-  )
+  );
 
   return (
     <FormProvider {...form}>
@@ -253,20 +250,20 @@ export function WorkshopUsageForm({
         className="space-y-4"
         onSubmit={form.handleSubmit((values) => {
           const items = values.items
-            .filter(i => i.partItemId != null && Number(i.quantity) >= 1)
-            .map(i => ({
+            .filter((i) => i.partItemId != null && Number(i.quantity) >= 1)
+            .map((i) => ({
               partItemId: i.partItemId!,
               quantity: Number(i.quantity),
-            }))
+            }));
           if (items.length === 0) {
-            toast.error('حداقل یک زیرقطعه انتخاب کنید')
-            return
+            toast.error('حداقل یک زیرقطعه انتخاب کنید');
+            return;
           }
           mutation.mutate({
             items,
             notes: values.notes.trim() || null,
             productId: values.productId,
-          })
+          });
         })}
       >
         <Field>
@@ -281,11 +278,7 @@ export function WorkshopUsageForm({
 
         <Field>
           <FieldLabel>توضیحات</FieldLabel>
-          <Textarea
-            rows={3}
-            className="text-right"
-            {...form.register('notes')}
-          />
+          <Textarea rows={3} className="text-right" {...form.register('notes')} />
         </Field>
 
         <div className="flex justify-end">
@@ -295,5 +288,5 @@ export function WorkshopUsageForm({
         </div>
       </form>
     </FormProvider>
-  )
+  );
 }

@@ -1,11 +1,12 @@
-export const ROLES = ['sudo', 'admin', 'accountant', 'technician'] as const
-export type Role = (typeof ROLES)[number]
+export const ROLES = ['sudo', 'admin', 'accountant', 'technician'] as const;
+export type Role = (typeof ROLES)[number];
 
 export const PERMISSIONS = {
   'page:home': ['sudo', 'admin', 'accountant', 'technician'],
   'page:customers': ['sudo', 'admin', 'accountant'],
   'page:invoices': ['sudo', 'admin', 'accountant'],
   /** خریدها: ثبت خرید، پرداخت به تأمین‌کننده و گزارش خرید */
+  'api:purchases:void-payment': ['sudo', 'admin'],
   'page:purchases': ['sudo', 'admin', 'accountant'],
   'page:products': ['sudo', 'admin', 'accountant', 'technician'],
   /** تعریف، ویرایش و حذف محصول — تکنسین فقط مشاهده می‌کند */
@@ -53,14 +54,14 @@ export const PERMISSIONS = {
   'api:system:mode': ['sudo'],
   /** Set/test remote host URL — sudo only */
   'api:system:connection': ['sudo'],
-} as const satisfies Record<string, readonly Role[]>
+} as const satisfies Record<string, readonly Role[]>;
 
-export type Permission = keyof typeof PERMISSIONS
+export type Permission = keyof typeof PERMISSIONS;
 
 /** Longest-prefix match: `/dashboard/invoices/new` → `page:invoices` */
 export const PATH_PERMISSIONS: ReadonlyArray<{
-  path: string
-  permission: Permission
+  path: string;
+  permission: Permission;
 }> = [
   { path: '/dashboard/analytics', permission: 'page:analytics' },
   { path: '/dashboard/technicians', permission: 'page:technician-monitor' },
@@ -75,57 +76,43 @@ export const PATH_PERMISSIONS: ReadonlyArray<{
   { path: '/dashboard/parts', permission: 'page:parts' },
   { path: '/dashboard/repair-requests', permission: 'page:repair-requests' },
   { path: '/dashboard', permission: 'page:home' },
-]
+];
 
 export function isRole(value: unknown): value is Role {
-  return typeof value === 'string' && (ROLES as readonly string[]).includes(value)
+  return typeof value === 'string' && (ROLES as readonly string[]).includes(value);
 }
 
 export function getRoleLabel(role: string | null | undefined): string {
-  if (role === 'sudo')
-    return 'مدیر'
-  if (role === 'admin')
-    return 'ادمین'
-  if (role === 'accountant')
-    return 'حسابدار'
-  if (role === 'technician')
-    return 'تکنسین'
-  return role ?? 'کاربر'
+  if (role === 'sudo') return 'مدیر';
+  if (role === 'admin') return 'ادمین';
+  if (role === 'accountant') return 'حسابدار';
+  if (role === 'technician') return 'تکنسین';
+  return role ?? 'کاربر';
 }
 
-export function hasPermission(
-  role: Role | null | undefined,
-  permission: Permission,
-): boolean {
-  if (!role)
-    return false
-  return (PERMISSIONS[permission] as readonly Role[]).includes(role)
+export function hasPermission(role: Role | null | undefined, permission: Permission): boolean {
+  if (!role) return false;
+  return (PERMISSIONS[permission] as readonly Role[]).includes(role);
 }
 
 /** Roles the actor is allowed to assign when creating users. */
 export function assignableRoles(actorRole: Role | null | undefined): Role[] {
-  if (actorRole === 'sudo')
-    return ['sudo', 'admin', 'accountant', 'technician']
-  if (actorRole === 'admin')
-    return ['admin', 'accountant', 'technician']
-  return []
+  if (actorRole === 'sudo') return ['sudo', 'admin', 'accountant', 'technician'];
+  if (actorRole === 'admin') return ['admin', 'accountant', 'technician'];
+  return [];
 }
 
 export function permissionForPath(pathname: string): Permission | null {
-  const normalized = pathname.replace(/\/+$/, '') || '/'
+  const normalized = pathname.replace(/\/+$/, '') || '/';
   for (const entry of PATH_PERMISSIONS) {
     if (normalized === entry.path || normalized.startsWith(`${entry.path}/`))
-      return entry.permission
+      return entry.permission;
   }
-  return null
+  return null;
 }
 
-export function canAccessPath(
-  role: Role | null | undefined,
-  pathname: string,
-): boolean {
-  const permission = permissionForPath(pathname)
-  if (!permission)
-    return true
-  return hasPermission(role, permission)
+export function canAccessPath(role: Role | null | undefined, pathname: string): boolean {
+  const permission = permissionForPath(pathname);
+  if (!permission) return true;
+  return hasPermission(role, permission);
 }

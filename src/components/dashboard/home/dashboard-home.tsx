@@ -1,6 +1,6 @@
-import type { RemixiconComponentType } from '@remixicon/react'
-import type { DashboardPage } from '@/constants/dashboard-pages'
-import type { AuthUser } from '@/server/utils/session'
+import type { RemixiconComponentType } from '@remixicon/react';
+import type { DashboardPage } from '@/constants/dashboard-pages';
+import type { AuthUser } from '@/server/utils/session';
 import {
   RiAddLine,
   RiArrowLeftLine,
@@ -9,13 +9,13 @@ import {
   RiFundsLine,
   RiTimeLine,
   RiWallet3Line,
-} from '@remixicon/react'
-import { useQuery } from '@tanstack/react-query'
-import { useMemo } from 'react'
-import { Link, useRouteLoaderData } from 'react-router'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+} from '@remixicon/react';
+import { useQuery } from '@tanstack/react-query';
+import { useMemo } from 'react';
+import { Link, useRouteLoaderData } from 'react-router';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   Table,
   TableBody,
@@ -23,40 +23,37 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table'
-import { flattenDashboardPages } from '@/constants/dashboard-pages'
-import { getRoleLabel, hasPermission, isRole } from '@/constants/permissions'
-import { useBranding } from '@/hooks/use-branding'
-import { cn } from '@/lib/utils'
-import { apiClient } from '@/server/api/client'
+} from '@/components/ui/table';
+import { flattenDashboardPages } from '@/constants/dashboard-pages';
+import { getRoleLabel, hasPermission, isRole } from '@/constants/permissions';
+import { useBranding } from '@/hooks/use-branding';
+import { cn } from '@/lib/utils';
+import { apiClient } from '@/server/api/client';
 
-const sectionCardClass = 'border border-border/60 shadow-none ring-0'
+const sectionCardClass = 'border border-border/60 shadow-none ring-0';
 
 function getTodayBounds() {
-  const now = new Date()
+  const now = new Date();
   return {
     start: new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0),
     end: new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999),
-  }
+  };
 }
 
 function formatCount(value: number) {
-  return new Intl.NumberFormat('fa-IR').format(value)
+  return new Intl.NumberFormat('fa-IR').format(value);
 }
 
 function formatCurrency(value: number | null | undefined) {
-  if (value == null)
-    return '—'
-  return `${formatCount(value)} تومان`
+  if (value == null) return '—';
+  return `${formatCount(value)} تومان`;
 }
 
 function getGreeting() {
-  const hour = new Date().getHours()
-  if (hour < 12)
-    return 'صبح بخیر'
-  if (hour < 17)
-    return 'ظهر بخیر'
-  return 'عصر بخیر'
+  const hour = new Date().getHours();
+  if (hour < 12) return 'صبح بخیر';
+  if (hour < 17) return 'ظهر بخیر';
+  return 'عصر بخیر';
 }
 
 function invoiceTypeLabel(type: string) {
@@ -65,18 +62,25 @@ function invoiceTypeLabel(type: string) {
     service: 'سرویس',
     repair: 'تعمیر',
     buy: 'خرید',
-  }
-  return map[type] ?? type
+  };
+  return map[type] ?? type;
 }
 
 function statusBadge(status: string) {
-  const map: Record<string, { label: string, variant: 'outline' | 'default' | 'destructive' | 'secondary' }> = {
+  const map: Record<
+    string,
+    { label: string; variant: 'outline' | 'default' | 'destructive' | 'secondary' }
+  > = {
     draft: { label: 'پیش‌نویس', variant: 'outline' },
     paid: { label: 'تسویه شده', variant: 'default' },
     canceled: { label: 'لغو شده', variant: 'destructive' },
-  }
-  const m = map[status] ?? map.draft
-  return <Badge variant={m.variant} className="text-[10px]">{m.label}</Badge>
+  };
+  const m = map[status] ?? map.draft;
+  return (
+    <Badge variant={m.variant} className="text-[10px]">
+      {m.label}
+    </Badge>
+  );
 }
 
 function StatCard({
@@ -86,11 +90,11 @@ function StatCard({
   icon: Icon,
   iconClassName,
 }: {
-  title: string
-  value: string
-  subtitle?: string
-  icon: RemixiconComponentType
-  iconClassName: string
+  title: string;
+  value: string;
+  subtitle?: string;
+  icon: RemixiconComponentType;
+  iconClassName: string;
 }) {
   return (
     <Card className={sectionCardClass}>
@@ -106,17 +110,15 @@ function StatCard({
         <div className="min-w-0 flex-1 space-y-0.5 text-right">
           <p className="text-xs font-medium text-muted-foreground">{title}</p>
           <p className="text-lg font-bold leading-tight">{value}</p>
-          {subtitle && (
-            <p className="text-[10px] text-muted-foreground">{subtitle}</p>
-          )}
+          {subtitle && <p className="text-[10px] text-muted-foreground">{subtitle}</p>}
         </div>
       </CardContent>
     </Card>
-  )
+  );
 }
 
 function QuickLinkCard({ page }: { page: DashboardPage }) {
-  const Icon = page.Icon
+  const Icon = page.Icon;
   return (
     <Link
       to={page.path}
@@ -128,34 +130,35 @@ function QuickLinkCard({ page }: { page: DashboardPage }) {
       <span className="min-w-0 flex-1 text-sm font-medium">{page.label}</span>
       <RiArrowLeftLine className="size-4 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
     </Link>
-  )
+  );
 }
 
 export function DashboardHome() {
-  const loaderData = useRouteLoaderData('dashboard') as { user?: AuthUser | null } | undefined
-  const user = loaderData?.user ?? null
-  const role = isRole(user?.role) ? user.role : null
-  const isAdmin = role === 'admin' || role === 'sudo'
-  const { displayName } = useBranding()
+  const loaderData = useRouteLoaderData('dashboard') as { user?: AuthUser | null } | undefined;
+  const user = loaderData?.user ?? null;
+  const role = isRole(user?.role) ? user.role : null;
+  const isAdmin = role === 'admin' || role === 'sudo';
+  const { displayName } = useBranding();
 
-  const { start: todayStart, end: todayEnd } = useMemo(() => getTodayBounds(), [])
-  const now = new Date()
+  const { start: todayStart, end: todayEnd } = useMemo(() => getTodayBounds(), []);
+  const now = new Date();
   const dateLabel = now.toLocaleDateString('fa-IR', {
     weekday: 'long',
     year: 'numeric',
     month: 'long',
     day: 'numeric',
-  })
+  });
   const timeLabel = now.toLocaleTimeString('fa-IR', {
     hour: '2-digit',
     minute: '2-digit',
-  })
+  });
 
-  const quickLinks = flattenDashboardPages()
-    .filter(page => page.path !== '/dashboard' && hasPermission(role, page.permission))
+  const quickLinks = flattenDashboardPages().filter(
+    (page) => page.path !== '/dashboard' && hasPermission(role, page.permission),
+  );
 
-  const canInvoices = hasPermission(role, 'page:invoices')
-  const canCreateRepairRequest = hasPermission(role, 'page:repair-requests:create')
+  const canInvoices = hasPermission(role, 'page:invoices');
+  const canCreateRepairRequest = hasPermission(role, 'page:repair-requests:create');
 
   const { data: todayInvoicesData, isLoading: todayLoading } = useQuery({
     ...apiClient.invoices.getInvoices.queryOptions({
@@ -169,7 +172,7 @@ export function DashboardHome() {
       },
     }),
     enabled: canInvoices,
-  })
+  });
 
   const { data: recentInvoicesData, isLoading: recentLoading } = useQuery({
     ...apiClient.invoices.getInvoices.queryOptions({
@@ -180,7 +183,7 @@ export function DashboardHome() {
       },
     }),
     enabled: canInvoices,
-  })
+  });
 
   const { data: draftInvoicesData } = useQuery({
     ...apiClient.invoices.getInvoices.queryOptions({
@@ -191,49 +194,49 @@ export function DashboardHome() {
       },
     }),
     enabled: canInvoices,
-  })
+  });
 
   const { data: customersData } = useQuery({
     ...apiClient.customers.getCustomers.queryOptions({
       input: { page: 1, pageSize: 1, sort: { field: 'id', direction: 'desc' } },
     }),
     enabled: hasPermission(role, 'page:customers'),
-  })
+  });
 
   const { data: analyticsData, isLoading: analyticsLoading } = useQuery({
     ...apiClient.analytics.getSummary.queryOptions({
       input: { fromDate: todayStart, toDate: todayEnd },
     }),
     enabled: isAdmin,
-  })
+  });
 
-  const todayInvoices = todayInvoicesData?.data ?? []
-  const todayCount = todayInvoicesData?.pagination?.total ?? todayInvoices.length
-  const todayCanceled = todayInvoices.filter(i => i.status === 'canceled').length
-  const todayActive = todayInvoices.filter(i => i.status !== 'canceled')
+  const todayInvoices = todayInvoicesData?.data ?? [];
+  const todayCount = todayInvoicesData?.pagination?.total ?? todayInvoices.length;
+  const todayCanceled = todayInvoices.filter((i) => i.status === 'canceled').length;
+  const todayActive = todayInvoices.filter((i) => i.status !== 'canceled');
 
-  const todayAmount = todayActive.reduce((sum, i) => sum + (i.totalPrice ?? 0), 0)
-  const todayPaid = todayActive.reduce((sum, i) => sum + (i.paidAmount ?? 0), 0)
+  const todayAmount = todayActive.reduce((sum, i) => sum + (i.totalPrice ?? 0), 0);
+  const todayPaid = todayActive.reduce((sum, i) => sum + (i.paidAmount ?? 0), 0);
   const todayOutstanding = todayActive.reduce(
     (sum, i) => sum + ((i.totalPrice ?? 0) - (i.paidAmount ?? 0)),
     0,
-  )
+  );
 
-  const summary = analyticsData?.summary
+  const summary = analyticsData?.summary;
 
   // Prefer analytics for admins (full DB aggregate). Otherwise sum today's invoice page.
-  const displayCount = todayCount
-  const displayAmount = isAdmin && summary ? summary.totalAmount : todayAmount
+  const displayCount = todayCount;
+  const displayAmount = isAdmin && summary ? summary.totalAmount : todayAmount;
   // Use income received (not net cash flow) so this matches "دریافت‌شده امروز"
-  const displayPaid = isAdmin && summary ? summary.totalIncome : todayPaid
-  const displayOutstanding = isAdmin && summary ? summary.totalOutstanding : todayOutstanding
-  const displayProfit = isAdmin && summary ? summary.totalProfit : null
+  const displayPaid = isAdmin && summary ? summary.totalIncome : todayPaid;
+  const displayOutstanding = isAdmin && summary ? summary.totalOutstanding : todayOutstanding;
+  const displayProfit = isAdmin && summary ? summary.totalProfit : null;
 
-  const recentInvoices = recentInvoicesData?.data ?? []
-  const draftCount = draftInvoicesData?.pagination?.total ?? 0
-  const customerCount = customersData?.pagination?.total ?? 0
+  const recentInvoices = recentInvoicesData?.data ?? [];
+  const draftCount = draftInvoicesData?.pagination?.total ?? 0;
+  const customerCount = customersData?.pagination?.total ?? 0;
 
-  const statsLoading = todayLoading || (isAdmin && analyticsLoading)
+  const statsLoading = todayLoading || (isAdmin && analyticsLoading);
 
   return (
     <div className="space-y-6 text-right" dir="rtl">
@@ -252,11 +255,7 @@ export function DashboardHome() {
               )}
             </div>
             <p className="text-sm text-muted-foreground">
-              به سیستم مدیریت
-              {' '}
-              {displayName}
-              {' '}
-              خوش آمدید. خلاصهٔ امروز و میانبرهای پرکاربرد در ادامه است.
+              به سیستم مدیریت {displayName} خوش آمدید. خلاصهٔ امروز و میانبرهای پرکاربرد در ادامه است.
             </p>
           </div>
           <div className="flex items-center gap-3 rounded-xl border border-border/60 bg-muted/20 px-4 py-3">
@@ -277,7 +276,9 @@ export function DashboardHome() {
         <StatCard
           title="فاکتورهای امروز"
           value={statsLoading ? '…' : formatCount(displayCount)}
-          subtitle={todayCanceled > 0 ? `${formatCount(todayCanceled)} مورد لغوشده` : 'ثبت‌شده در امروز'}
+          subtitle={
+            todayCanceled > 0 ? `${formatCount(todayCanceled)} مورد لغوشده` : 'ثبت‌شده در امروز'
+          }
           icon={RiBillLine}
           iconClassName="bg-primary/10 text-primary"
         />
@@ -331,7 +332,7 @@ export function DashboardHome() {
               </Button>
             )}
             <div className="grid gap-2">
-              {quickLinks.map(page => (
+              {quickLinks.map((page) => (
                 <QuickLinkCard key={page.path} page={page} />
               ))}
             </div>
@@ -364,7 +365,8 @@ export function DashboardHome() {
             </div>
             {!isAdmin && (
               <p className="mt-3 text-xs text-muted-foreground">
-                به‌عنوان حسابدار به فاکتورها، مشتریان و محصولات دسترسی دارید. بخش تحلیل‌ها و بانک‌ها فقط برای ادمین است.
+                به‌عنوان حسابدار به فاکتورها، مشتریان و محصولات دسترسی دارید. بخش تحلیل‌ها و بانک‌ها فقط
+                برای ادمین است.
               </p>
             )}
           </CardContent>
@@ -383,57 +385,51 @@ export function DashboardHome() {
             </Button>
           </CardHeader>
           <CardContent className="p-0 sm:p-0">
-            {recentLoading
-              ? (
-                  <div className="flex h-32 items-center justify-center text-sm text-muted-foreground">
-                    در حال بارگذاری...
-                  </div>
-                )
-              : recentInvoices.length === 0
-                ? (
-                    <div className="flex h-32 items-center justify-center rounded-lg border border-dashed border-border/60 bg-muted/20 text-sm text-muted-foreground">
-                      هنوز فاکتوری ثبت نشده است.
-                    </div>
-                  )
-                : (
-                    <Table className="border" dir="rtl">
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead className="text-right">#</TableHead>
-                          <TableHead className="text-right">نوع</TableHead>
-                          <TableHead className="text-right">مشتری</TableHead>
-                          <TableHead className="text-right">وضعیت</TableHead>
-                          <TableHead className="text-right">مبلغ</TableHead>
-                          <TableHead className="text-right">تاریخ</TableHead>
-                          <TableHead className="w-16 text-right" />
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {recentInvoices.map(inv => (
-                          <TableRow key={inv.id}>
-                            <TableCell className="text-xs font-medium">{inv.id}</TableCell>
-                            <TableCell className="text-xs">{invoiceTypeLabel(inv.type)}</TableCell>
-                            <TableCell className="text-xs">
-                              {inv.customer?.name ?? '—'}
-                            </TableCell>
-                            <TableCell>{statusBadge(inv.status)}</TableCell>
-                            <TableCell className="text-xs">{formatCurrency(inv.totalPrice)}</TableCell>
-                            <TableCell className="text-xs" dir="ltr">
-                              {inv.createdDate?.toLocaleDateString('fa-IR') ?? '—'}
-                            </TableCell>
-                            <TableCell>
-                              <Button asChild variant="ghost" size="sm" className="h-7 px-2 text-xs">
-                                <Link to={`/dashboard/invoices/${inv.id}`}>جزئیات</Link>
-                              </Button>
-                            </TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
-                  )}
+            {recentLoading ? (
+              <div className="flex h-32 items-center justify-center text-sm text-muted-foreground">
+                در حال بارگذاری...
+              </div>
+            ) : recentInvoices.length === 0 ? (
+              <div className="flex h-32 items-center justify-center rounded-lg border border-dashed border-border/60 bg-muted/20 text-sm text-muted-foreground">
+                هنوز فاکتوری ثبت نشده است.
+              </div>
+            ) : (
+              <Table className="border" dir="rtl">
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="text-right">#</TableHead>
+                    <TableHead className="text-right">نوع</TableHead>
+                    <TableHead className="text-right">مشتری</TableHead>
+                    <TableHead className="text-right">وضعیت</TableHead>
+                    <TableHead className="text-right">مبلغ</TableHead>
+                    <TableHead className="text-right">تاریخ</TableHead>
+                    <TableHead className="w-16 text-right" />
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {recentInvoices.map((inv) => (
+                    <TableRow key={inv.id}>
+                      <TableCell className="text-xs font-medium">{inv.id}</TableCell>
+                      <TableCell className="text-xs">{invoiceTypeLabel(inv.type)}</TableCell>
+                      <TableCell className="text-xs">{inv.customer?.name ?? '—'}</TableCell>
+                      <TableCell>{statusBadge(inv.status)}</TableCell>
+                      <TableCell className="text-xs">{formatCurrency(inv.totalPrice)}</TableCell>
+                      <TableCell className="text-xs" dir="ltr">
+                        {inv.createdDate?.toLocaleDateString('fa-IR') ?? '—'}
+                      </TableCell>
+                      <TableCell>
+                        <Button asChild variant="ghost" size="sm" className="h-7 px-2 text-xs">
+                          <Link to={`/dashboard/invoices/${inv.id}`}>جزئیات</Link>
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
           </CardContent>
         </Card>
       )}
     </div>
-  )
+  );
 }

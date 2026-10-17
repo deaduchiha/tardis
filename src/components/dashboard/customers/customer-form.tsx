@@ -1,55 +1,47 @@
-import type { ApiClientOutputs } from '@/server/api/client'
-import { RiArrowDownSLine } from '@remixicon/react'
-import { useMutation } from '@tanstack/react-query'
-import { Controller, useForm } from 'react-hook-form'
-import { toast } from 'sonner'
-import { Button } from '@/components/ui/button'
-import { Calendar } from '@/components/ui/calendar'
+import type { ApiClientOutputs } from '@/server/api/client';
+import { RiArrowDownSLine } from '@remixicon/react';
+import { useMutation } from '@tanstack/react-query';
+import { Controller, useForm } from 'react-hook-form';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import { Calendar } from '@/components/ui/calendar';
+import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Field, FieldContent, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import {
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
-import {
-  Field,
-  FieldContent,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-} from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { formatDateForInput, parseLocalDate, toLocalDateString } from '@/lib/utils'
-import { apiClient } from '@/server/api/client'
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { formatDateForInput, parseLocalDate, toLocalDateString } from '@/lib/utils';
+import { apiClient } from '@/server/api/client';
 
-export type ICustomer = ApiClientOutputs['customers']['getCustomers']['data'][number]
+export type ICustomer = ApiClientOutputs['customers']['getCustomers']['data'][number];
 
 interface CustomerFormProps {
-  customer?: ICustomer
-  onSuccess?: () => void
+  customer?: ICustomer;
+  onSuccess?: () => void;
 }
 
 interface CustomerFormInput {
-  id?: number
-  firstName: string
-  lastName: string
-  gender: 'male' | 'female' | null
-  phone: string
-  birthDate: string
-  address: string
-  isPartner: boolean
-  isSupplier: boolean
+  id?: number;
+  firstName: string;
+  lastName: string;
+  gender: 'male' | 'female' | null;
+  phone: string;
+  birthDate: string;
+  address: string;
+  isPartner: boolean;
+  isSupplier: boolean;
 }
 
 const genderOptions = [
   { value: 'male', label: 'مرد' },
   { value: 'female', label: 'زن' },
-] as const
+] as const;
 
 function CustomerForm({ customer, onSuccess }: CustomerFormProps) {
   const form = useForm<CustomerFormInput>({
@@ -57,33 +49,35 @@ function CustomerForm({ customer, onSuccess }: CustomerFormProps) {
       id: customer?.id,
       firstName: customer?.firstName ?? '',
       lastName: customer?.lastName ?? '',
-      gender: (customer?.gender === 'male' || customer?.gender === 'female' ? customer.gender : null) ?? null,
+      gender:
+        (customer?.gender === 'male' || customer?.gender === 'female' ? customer.gender : null) ??
+        null,
       phone: customer?.phone ?? '',
       birthDate: formatDateForInput(customer?.birthDate),
       address: customer?.address ?? '',
       isPartner: customer?.isPartner ?? false,
       isSupplier: customer?.isSupplier ?? false,
     },
-  })
+  });
 
   const mutation = useMutation(
     apiClient.customers.createOrUpdateCustomer.mutationOptions({
       onSuccess() {
-        toast.success(`مشتری با موفقیت ${customer ? 'به‌روزرسانی' : 'ایجاد'} شد`)
-        onSuccess?.()
+        toast.success(`مشتری با موفقیت ${customer ? 'به‌روزرسانی' : 'ایجاد'} شد`);
+        onSuccess?.();
       },
       onError(error: { message?: string }) {
         if (error.message?.includes('شماره تماس')) {
           form.setError('phone', {
             type: 'server',
             message: error.message,
-          })
+          });
         }
-        toast.error(error.message ?? 'خطا در ثبت مشتری')
+        toast.error(error.message ?? 'خطا در ثبت مشتری');
       },
       meta: { form },
     }),
-  )
+  );
 
   const onSubmit = form.handleSubmit((values) => {
     mutation.mutate({
@@ -92,12 +86,21 @@ function CustomerForm({ customer, onSuccess }: CustomerFormProps) {
       lastName: values.lastName.trim(),
       gender: values.gender || undefined,
       phone: values.phone.trim() || undefined,
-      birthDate: values.birthDate ? new Date(parseLocalDate(values.birthDate).getFullYear(), parseLocalDate(values.birthDate).getMonth(), parseLocalDate(values.birthDate).getDate(), 12, 0, 0) : undefined,
+      birthDate: values.birthDate
+        ? new Date(
+            parseLocalDate(values.birthDate).getFullYear(),
+            parseLocalDate(values.birthDate).getMonth(),
+            parseLocalDate(values.birthDate).getDate(),
+            12,
+            0,
+            0,
+          )
+        : undefined,
       address: values.address.trim() || undefined,
       isPartner: values.isPartner,
       isSupplier: values.isSupplier,
-    })
-  })
+    });
+  });
 
   return (
     <>
@@ -163,7 +166,9 @@ function CustomerForm({ customer, onSuccess }: CustomerFormProps) {
                   <FieldContent>
                     <Select
                       value={field.value ?? ''}
-                      onValueChange={v => field.onChange(v === '' ? null : (v as 'male' | 'female'))}
+                      onValueChange={(v) =>
+                        field.onChange(v === '' ? null : (v as 'male' | 'female'))
+                      }
                     >
                       <SelectTrigger
                         id="customer-form-gender"
@@ -190,20 +195,14 @@ function CustomerForm({ customer, onSuccess }: CustomerFormProps) {
               name="birthDate"
               control={form.control}
               render={({ field, fieldState }) => {
-                const selectedDate = field.value ? parseLocalDate(field.value) : undefined
+                const selectedDate = field.value ? parseLocalDate(field.value) : undefined;
 
                 return (
                   <Field className="w-full" data-invalid={fieldState.invalid}>
-                    <FieldLabel htmlFor="customer-form-birthDate">
-                      تاریخ تولد
-                    </FieldLabel>
-                    <Popover
-                      modal={false}
-
-                    >
+                    <FieldLabel htmlFor="customer-form-birthDate">تاریخ تولد</FieldLabel>
+                    <Popover modal={false}>
                       <PopoverTrigger asChild type="button">
                         <Button
-
                           type="button"
                           variant="outline"
                           id="customer-form-birthDate"
@@ -216,29 +215,23 @@ function CustomerForm({ customer, onSuccess }: CustomerFormProps) {
                           <RiArrowDownSLine className="size-4 text-muted-foreground" />
                         </Button>
                       </PopoverTrigger>
-                      <PopoverContent
-                        align="start"
-                        className="w-auto overflow-visible p-0"
-                      >
+                      <PopoverContent align="start" className="w-auto overflow-visible p-0">
                         <Calendar
                           mode="single"
                           captionLayout="dropdown"
                           selected={selectedDate}
                           onSelect={(date) => {
-                            if (!date)
-                              return
-                            field.onChange(toLocalDateString(date))
-                            document.getElementById('customer-form-birthDate')?.click()
+                            if (!date) return;
+                            field.onChange(toLocalDateString(date));
+                            document.getElementById('customer-form-birthDate')?.click();
                           }}
                         />
                       </PopoverContent>
                     </Popover>
 
-                    {fieldState.invalid && (
-                      <FieldError errors={[fieldState.error]} />
-                    )}
+                    {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                   </Field>
-                )
+                );
               }}
             />
           </div>
@@ -253,7 +246,7 @@ function CustomerForm({ customer, onSuccess }: CustomerFormProps) {
                   <Select
                     value={field.value ? 'partner' : 'normal'}
                     onValueChange={(v) => {
-                      field.onChange(v === 'partner')
+                      field.onChange(v === 'partner');
                     }}
                   >
                     <SelectTrigger
@@ -264,12 +257,8 @@ function CustomerForm({ customer, onSuccess }: CustomerFormProps) {
                       <SelectValue placeholder="نوع مشتری" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="normal">
-                        مشتری عادی
-                      </SelectItem>
-                      <SelectItem value="partner">
-                        مشتری همکار
-                      </SelectItem>
+                      <SelectItem value="normal">مشتری عادی</SelectItem>
+                      <SelectItem value="partner">مشتری همکار</SelectItem>
                     </SelectContent>
                   </Select>
                   <FieldError errors={fieldState.error ? [fieldState.error] : undefined} />
@@ -287,11 +276,13 @@ function CustomerForm({ customer, onSuccess }: CustomerFormProps) {
                   type="checkbox"
                   className="mt-0.5 size-4 accent-primary"
                   checked={field.value}
-                  onChange={e => field.onChange(e.target.checked)}
+                  onChange={(e) => field.onChange(e.target.checked)}
                 />
                 <span>
                   تأمین‌کننده
-                  <span className="block text-xs text-muted-foreground">از این شخص کالا می‌خرید (در فرم خرید نمایش داده می‌شود)</span>
+                  <span className="block text-xs text-muted-foreground">
+                    از این شخص کالا می‌خرید (در فرم خرید نمایش داده می‌شود)
+                  </span>
                 </span>
               </label>
             )}
@@ -352,24 +343,26 @@ function CustomerForm({ customer, onSuccess }: CustomerFormProps) {
                 id: customer?.id,
                 firstName: customer?.firstName ?? '',
                 lastName: customer?.lastName ?? '',
-                gender: (customer?.gender === 'male' || customer?.gender === 'female' ? customer.gender : null) ?? null,
+                gender:
+                  (customer?.gender === 'male' || customer?.gender === 'female'
+                    ? customer.gender
+                    : null) ?? null,
                 phone: customer?.phone ?? '',
                 birthDate: formatDateForInput(customer?.birthDate),
                 address: customer?.address ?? '',
                 isPartner: customer?.isPartner ?? false,
                 isSupplier: customer?.isSupplier ?? false,
-              })}
+              })
+            }
           >
-            بازنشانی
-            {' '}
-            {customer && '(ویرایش)'}
+            بازنشانی {customer && '(ویرایش)'}
           </Button>
         </Field>
 
         <FieldError errors={[form.formState.errors.root]} />
       </form>
     </>
-  )
+  );
 }
 
-export default CustomerForm
+export default CustomerForm;

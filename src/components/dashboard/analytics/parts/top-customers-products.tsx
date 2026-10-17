@@ -1,27 +1,27 @@
-import type { CustomerAnalyticsRow, ProductAnalyticsRow } from './types'
-import { Link } from 'react-router'
+import type { CustomerAnalyticsRow, ProductAnalyticsRow } from './types';
+import { Link } from 'react-router';
 import {
   AnalyticsEmptyState,
   AnalyticsMetricPill,
   AnalyticsPanel,
   AnalyticsRankBadge,
-} from './shared'
-import { formatLastInvoiceDate, formatRial, getProductCategoryLabel } from './utils'
+} from './shared';
+import { formatLastInvoiceDate, formatRial, getProductCategoryLabel } from './utils';
 
 interface AnalyticsTopCustomersAndProductsProps {
-  customersLoading: boolean
-  partnerCustomers: CustomerAnalyticsRow[]
-  regularCustomers: CustomerAnalyticsRow[]
-  productsLoading: boolean
-  topProducts: ProductAnalyticsRow[]
-  productsTitle?: string
+  customersLoading: boolean;
+  partnerCustomers: CustomerAnalyticsRow[];
+  regularCustomers: CustomerAnalyticsRow[];
+  productsLoading: boolean;
+  topProducts: ProductAnalyticsRow[];
+  productsTitle?: string;
 }
 
 interface CustomerListRowProps {
-  row: CustomerAnalyticsRow
-  index: number
-  rankVariant: 'primary' | 'muted'
-  amountVariant: 'emerald' | 'sky'
+  row: CustomerAnalyticsRow;
+  index: number;
+  rankVariant: 'primary' | 'muted';
+  amountVariant: 'emerald' | 'sky';
 }
 
 function CustomerListRow({ row, index, rankVariant, amountVariant }: CustomerListRowProps) {
@@ -37,9 +37,7 @@ function CustomerListRow({ row, index, rankVariant, amountVariant }: CustomerLis
           >
             {row.name}
           </Link>
-          <span className="text-[10px] text-muted-foreground">
-            {row.phone ?? 'شماره ثبت نشده'}
-          </span>
+          <span className="text-[10px] text-muted-foreground">{row.phone ?? 'شماره ثبت نشده'}</span>
         </div>
       </div>
       <div className="flex shrink-0 flex-col items-end gap-1">
@@ -50,19 +48,13 @@ function CustomerListRow({ row, index, rankVariant, amountVariant }: CustomerLis
         />
         <div className="flex gap-2 text-[10px] text-muted-foreground">
           <span>
-            فاکتور:
-            {' '}
-            <span className="font-semibold">{row.invoiceCount}</span>
+            فاکتور: <span className="font-semibold">{row.invoiceCount}</span>
           </span>
-          <span>
-            آخرین:
-            {' '}
-            {formatLastInvoiceDate(row.lastInvoiceDate)}
-          </span>
+          <span>آخرین: {formatLastInvoiceDate(row.lastInvoiceDate)}</span>
         </div>
       </div>
     </li>
-  )
+  );
 }
 
 function CustomerListPanel({
@@ -73,43 +65,37 @@ function CustomerListPanel({
   rankVariant,
   amountVariant,
 }: {
-  title: string
-  loading: boolean
-  emptyMessage: string
-  rows: CustomerAnalyticsRow[]
-  rankVariant: 'primary' | 'muted'
-  amountVariant: 'emerald' | 'sky'
+  title: string;
+  loading: boolean;
+  emptyMessage: string;
+  rows: CustomerAnalyticsRow[];
+  rankVariant: 'primary' | 'muted';
+  amountVariant: 'emerald' | 'sky';
 }) {
   return (
     <AnalyticsPanel title={title} description="رتبه‌بندی بر اساس مبلغ فاکتورهای بازه انتخابی">
-      {loading
-        ? (
-            <AnalyticsEmptyState message="در حال بارگذاری..." className="h-32" />
-          )
-        : rows.length === 0
-          ? (
-              <AnalyticsEmptyState message={emptyMessage} className="h-32" />
-            )
-          : (
-              <ul className="space-y-2">
-                {rows.map((row, index) => (
-                  <CustomerListRow
-                    key={row.id}
-                    row={row}
-                    index={index}
-                    rankVariant={rankVariant}
-                    amountVariant={amountVariant}
-                  />
-                ))}
-              </ul>
-            )}
+      {loading ? (
+        <AnalyticsEmptyState message="در حال بارگذاری..." className="h-32" />
+      ) : rows.length === 0 ? (
+        <AnalyticsEmptyState message={emptyMessage} className="h-32" />
+      ) : (
+        <ul className="space-y-2">
+          {rows.map((row, index) => (
+            <CustomerListRow
+              key={row.id}
+              row={row}
+              index={index}
+              rankVariant={rankVariant}
+              amountVariant={amountVariant}
+            />
+          ))}
+        </ul>
+      )}
     </AnalyticsPanel>
-  )
+  );
 }
 
-export function AnalyticsTopCustomersAndProducts(
-  props: AnalyticsTopCustomersAndProductsProps,
-) {
+export function AnalyticsTopCustomersAndProducts(props: AnalyticsTopCustomersAndProductsProps) {
   const {
     customersLoading,
     partnerCustomers,
@@ -117,59 +103,92 @@ export function AnalyticsTopCustomersAndProducts(
     productsLoading,
     topProducts,
     productsTitle = 'محصولات پرفروش (۱۵ مورد)',
-  } = props
+  } = props;
 
   return (
     <div className="grid gap-4 lg:grid-cols-2">
-      <AnalyticsPanel title={productsTitle} description="مرتب‌شده بر اساس مبلغ ردیف‌های فروش، قبل از تخفیف فاکتور؛ موجودی فعلی مستقل از بازه است." className="lg:col-span-2">
-        {productsLoading
-          ? (
-              <AnalyticsEmptyState message="در حال بارگذاری..." className="h-40" />
-            )
-          : topProducts.length === 0
-            ? (
-                <AnalyticsEmptyState message="محصول فروشی در این بازه وجود ندارد." className="h-40" />
-              )
-            : (
-                <div className="max-h-[480px] overflow-auto rounded-lg border">
-                  <table className="w-full text-right text-sm">
-                    <caption className="sr-only">محصولات برتر بر اساس مبلغ ردیف‌های فروش قبل از تخفیف فاکتور</caption>
-                    <thead className="sticky top-0 z-10 bg-card">
-                      <tr className="border-b bg-muted/40 text-xs text-muted-foreground">
-                        <th className="p-3" scope="col">رتبه</th>
-                        <th className="p-3" scope="col">محصول</th>
-                        <th className="p-3" scope="col">دسته</th>
-                        <th className="p-3" scope="col">تعداد فروش</th>
-                        <th className="p-3" scope="col">مبلغ فروش (تومان)</th>
-                        <th className="p-3" scope="col">میانگین قیمت فروش (تومان)</th>
-                        <th className="p-3" scope="col">موجودی فعلی</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {topProducts.map((row, index) => (
-                        <tr key={row.id} className="border-b last:border-0 hover:bg-muted/30">
-                          <td className="p-3  ">{formatRial(index + 1)}</td>
-                          <td className="min-w-40 p-3"><Link to={row.id > 0 ? `/dashboard/products/${row.id}` : '/dashboard/invoices'} className="font-medium text-primary hover:underline">{row.name}</Link></td>
-                          <td className="whitespace-nowrap p-3 text-muted-foreground">{getProductCategoryLabel(row.category)}</td>
-                          <td className="p-3  ">{formatRial(row.soldQty)}</td>
-                          <td className="whitespace-nowrap p-3  ">{formatRial(row.soldAmount)}</td>
-                          <td className="whitespace-nowrap p-3  ">{row.soldQty > 0 ? formatRial(Math.round(row.soldAmount / row.soldQty)) : '—'}</td>
-                          <td className="whitespace-nowrap p-3  ">
-                            {row.id < 0
-                              ? 'تعریف نشده'
-                              : (
-                                  <>
-                                    <span>{formatRial(row.currentQty)}</span>
-                                    {row.currentQty <= 3 && <AnalyticsMetricPill variant="destructive" value={row.currentQty <= 0 ? 'ناموجود' : 'موجودی کم'} className="ms-2" />}
-                                  </>
-                                )}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
+      <AnalyticsPanel
+        title={productsTitle}
+        description="مرتب‌شده بر اساس مبلغ ردیف‌های فروش، قبل از تخفیف فاکتور؛ موجودی فعلی مستقل از بازه است."
+        className="lg:col-span-2"
+      >
+        {productsLoading ? (
+          <AnalyticsEmptyState message="در حال بارگذاری..." className="h-40" />
+        ) : topProducts.length === 0 ? (
+          <AnalyticsEmptyState message="محصول فروشی در این بازه وجود ندارد." className="h-40" />
+        ) : (
+          <div className="max-h-[480px] overflow-auto rounded-lg border">
+            <table className="w-full text-right text-sm">
+              <caption className="sr-only">
+                محصولات برتر بر اساس مبلغ ردیف‌های فروش قبل از تخفیف فاکتور
+              </caption>
+              <thead className="sticky top-0 z-10 bg-card">
+                <tr className="border-b bg-muted/40 text-xs text-muted-foreground">
+                  <th className="p-3" scope="col">
+                    رتبه
+                  </th>
+                  <th className="p-3" scope="col">
+                    محصول
+                  </th>
+                  <th className="p-3" scope="col">
+                    دسته
+                  </th>
+                  <th className="p-3" scope="col">
+                    تعداد فروش
+                  </th>
+                  <th className="p-3" scope="col">
+                    مبلغ فروش (تومان)
+                  </th>
+                  <th className="p-3" scope="col">
+                    میانگین قیمت فروش (تومان)
+                  </th>
+                  <th className="p-3" scope="col">
+                    موجودی فعلی
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {topProducts.map((row, index) => (
+                  <tr key={row.id} className="border-b last:border-0 hover:bg-muted/30">
+                    <td className="p-3  ">{formatRial(index + 1)}</td>
+                    <td className="min-w-40 p-3">
+                      <Link
+                        to={row.id > 0 ? `/dashboard/products/${row.id}` : '/dashboard/invoices'}
+                        className="font-medium text-primary hover:underline"
+                      >
+                        {row.name}
+                      </Link>
+                    </td>
+                    <td className="whitespace-nowrap p-3 text-muted-foreground">
+                      {getProductCategoryLabel(row.category)}
+                    </td>
+                    <td className="p-3  ">{formatRial(row.soldQty)}</td>
+                    <td className="whitespace-nowrap p-3  ">{formatRial(row.soldAmount)}</td>
+                    <td className="whitespace-nowrap p-3  ">
+                      {row.soldQty > 0 ? formatRial(Math.round(row.soldAmount / row.soldQty)) : '—'}
+                    </td>
+                    <td className="whitespace-nowrap p-3  ">
+                      {row.id < 0 ? (
+                        'تعریف نشده'
+                      ) : (
+                        <>
+                          <span>{formatRial(row.currentQty)}</span>
+                          {row.currentQty <= 3 && (
+                            <AnalyticsMetricPill
+                              variant="destructive"
+                              value={row.currentQty <= 0 ? 'ناموجود' : 'موجودی کم'}
+                              className="ms-2"
+                            />
+                          )}
+                        </>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </AnalyticsPanel>
       <CustomerListPanel
         title="مشتریان همکار برتر (۵ نفر)"
@@ -188,7 +207,6 @@ export function AnalyticsTopCustomersAndProducts(
         rankVariant="muted"
         amountVariant="sky"
       />
-
     </div>
-  )
+  );
 }

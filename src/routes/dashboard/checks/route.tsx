@@ -1,5 +1,5 @@
-import ChecksList from '@/components/dashboard/checks/checks'
+import ChecksList from '@/components/dashboard/checks/checks';
 
 export default function ChecksPage() {
-  return <ChecksList />
+  return <ChecksList />;
 }

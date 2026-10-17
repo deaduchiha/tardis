@@ -1,7 +1,7 @@
-import Products from '@/components/dashboard/products/products'
+import Products from '@/components/dashboard/products/products';
 
 function ProductsPage() {
-  return <Products />
+  return <Products />;
 }
 
-export default ProductsPage
+export default ProductsPage;

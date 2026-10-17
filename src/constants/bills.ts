@@ -2,29 +2,29 @@ export const BillType = {
   SUNNY: 'SUNNY',
   MEDICAL: 'MEDICAL',
   REPAIR: 'REPAIR',
-} as const
+} as const;
 
-export type BillTypeValue = (typeof BillType)[keyof typeof BillType]
+export type BillTypeValue = (typeof BillType)[keyof typeof BillType];
 
 export const BillTypeLabels: Record<BillTypeValue, string> = {
   SUNNY: 'آفتابی',
   MEDICAL: 'طبی',
   REPAIR: 'تعمیر',
-}
+};
 
 export const BillLensType = {
   NORMAL: 'NORMAL',
   TWO_CENTERS: 'TWO_CENTERS',
   GRADUAL: 'GRADUAL',
-} as const
+} as const;
 
-export type BillLensTypeValue = (typeof BillLensType)[keyof typeof BillLensType]
+export type BillLensTypeValue = (typeof BillLensType)[keyof typeof BillLensType];
 
 export const BillLensTypeLabels: Record<BillLensTypeValue, string> = {
   NORMAL: 'تک دید',
   TWO_CENTERS: 'دو کانونی',
   GRADUAL: 'تدریجی',
-}
+};
 
 export const RepairItem = {
   TAVIZ_FANAR: 'TAVIZ_FANAR',
@@ -35,9 +35,9 @@ export const RepairItem = {
   JOOSH_MAMOULI: 'JOOSH_MAMOULI',
   JOOSH_TITANIUM: 'JOOSH_TITANIUM',
   SAKHT: 'SAKHT',
-} as const
+} as const;
 
-export type RepairItemValue = (typeof RepairItem)[keyof typeof RepairItem]
+export type RepairItemValue = (typeof RepairItem)[keyof typeof RepairItem];
 
 export const RepairItemLabels: Record<RepairItemValue, string> = {
   TAVIZ_FANAR: 'تعویض فنر',
@@ -48,18 +48,18 @@ export const RepairItemLabels: Record<RepairItemValue, string> = {
   JOOSH_MAMOULI: 'جوش معمولی',
   JOOSH_TITANIUM: 'جوش تیتانیوم',
   SAKHT: 'ساخت',
-}
+};
 
 export const RepairSend = {
   COMPANY: 'COMPANY',
   TEHRAN: 'TEHRAN',
   SARI: 'SARI',
-} as const
+} as const;
 
-export type RepairSendValue = (typeof RepairSend)[keyof typeof RepairSend]
+export type RepairSendValue = (typeof RepairSend)[keyof typeof RepairSend];
 
 export const RepairSendLabels: Record<RepairSendValue, string> = {
   COMPANY: 'شرکت',
   TEHRAN: 'تهران',
   SARI: 'ساری',
-}
+};

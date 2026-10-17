@@ -54,16 +54,12 @@
       "indexes": {
         "banks_name_unique": {
           "name": "banks_name_unique",
-          "columns": [
-            "name"
-          ],
+          "columns": ["name"],
           "isUnique": true
         },
         "banks_cardNumber_unique": {
           "name": "banks_cardNumber_unique",
-          "columns": [
-            "cardNumber"
-          ],
+          "columns": ["cardNumber"],
           "isUnique": true
         }
       },
@@ -115,9 +111,7 @@
       "indexes": {
         "currencies_name_unique": {
           "name": "currencies_name_unique",
-          "columns": [
-            "name"
-          ],
+          "columns": ["name"],
           "isUnique": true
         }
       },
@@ -197,9 +191,7 @@
       "indexes": {
         "customers_phone_unique": {
           "name": "customers_phone_unique",
-          "columns": [
-            "phone"
-          ],
+          "columns": ["phone"],
           "isUnique": true
         }
       },
@@ -291,12 +283,8 @@
           "name": "invoice_items_invoiceId_invoices_id_fk",
           "tableFrom": "invoice_items",
           "tableTo": "invoices",
-          "columnsFrom": [
-            "invoiceId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["invoiceId"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -304,12 +292,8 @@
           "name": "invoice_items_productId_products_id_fk",
           "tableFrom": "invoice_items",
           "tableTo": "products",
-          "columnsFrom": [
-            "productId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["productId"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -423,12 +407,8 @@
           "name": "invoices_customerId_customers_id_fk",
           "tableFrom": "invoices",
           "tableTo": "customers",
-          "columnsFrom": [
-            "customerId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["customerId"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -436,12 +416,8 @@
           "name": "invoices_bankId_banks_id_fk",
           "tableFrom": "invoices",
           "tableTo": "banks",
-          "columnsFrom": [
-            "bankId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["bankId"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -597,9 +573,7 @@
       "indexes": {
         "users_username_unique": {
           "name": "users_username_unique",
-          "columns": [
-            "username"
-          ],
+          "columns": ["username"],
           "isUnique": true
         }
       },

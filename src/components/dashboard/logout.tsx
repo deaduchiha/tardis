@@ -1,5 +1,5 @@
-import { LogOut } from 'lucide-react'
-import { useNavigate } from 'react-router'
+import { LogOut } from 'lucide-react';
+import { useNavigate } from 'react-router';
 import {
   Dialog,
   DialogContent,
@@ -8,14 +8,14 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from '@/components/ui/dialog'
-import { SidebarMenuButton } from '@/components/ui/sidebar'
-import { removeAuthToken } from '@/lib/auth'
-import { resetAuthSessionCache } from '@/query-client'
-import { Button } from '../ui/button'
+} from '@/components/ui/dialog';
+import { SidebarMenuButton } from '@/components/ui/sidebar';
+import { removeAuthToken } from '@/lib/auth';
+import { resetAuthSessionCache } from '@/query-client';
+import { Button } from '../ui/button';
 
 function Logout() {
-  const navigate = useNavigate()
+  const navigate = useNavigate();
 
   return (
     <Dialog>
@@ -39,9 +39,9 @@ function Logout() {
           <Button
             variant="destructive"
             onClick={() => {
-              removeAuthToken()
-              resetAuthSessionCache()
-              navigate('/login')
+              removeAuthToken();
+              resetAuthSessionCache();
+              navigate('/login');
             }}
           >
             خروج از حساب کاربری
@@ -49,7 +49,7 @@ function Logout() {
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  )
+  );
 }
 
-export default Logout
+export default Logout;

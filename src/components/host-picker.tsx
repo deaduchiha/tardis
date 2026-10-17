@@ -1,68 +1,65 @@
-import type { ConnectHostResult, DiscoveredHost } from '@/server/api/client'
-import { RiComputerLine, RiLoader4Line, RiRefreshLine, RiWifiLine } from '@remixicon/react'
-import { useMutation, useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
-import { toast } from 'sonner'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { cn } from '@/lib/utils'
-import { queryClient } from '@/query-client'
-import { clearApiBaseUrlCache } from '@/server/api/client'
+import type { ConnectHostResult, DiscoveredHost } from '@/server/api/client';
+import { RiComputerLine, RiLoader4Line, RiRefreshLine, RiWifiLine } from '@remixicon/react';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { cn } from '@/lib/utils';
+import { queryClient } from '@/query-client';
+import { clearApiBaseUrlCache } from '@/server/api/client';
 
 const SOURCE_LABEL: Record<DiscoveredHost['source'], string> = {
   'last-url': 'آدرس قبلی',
-  'hostname': 'نام کامپیوتر',
-  'broadcast': 'جستجوی شبکه',
+  hostname: 'نام کامپیوتر',
+  broadcast: 'جستجوی شبکه',
   'subnet-scan': 'اسکن شبکه',
-  'manual': 'دستی',
-}
+  manual: 'دستی',
+};
 
 interface HostPickerProps {
   /** Called after this machine is bound to a host (main may relaunch the app). */
-  onConnected?: (result: Extract<ConnectHostResult, { ok: true }>) => void
+  onConnected?: (result: Extract<ConnectHostResult, { ok: true }>) => void;
   /** Currently paired host, highlighted in the list. */
-  currentHostId?: string
+  currentHostId?: string;
 }
 
 /** Finds Tardis hosts on the LAN / Wi‑Fi and lets the user connect, or enter an address manually. */
 export function HostPicker({ onConnected, currentHostId }: HostPickerProps) {
-  const [manualUrl, setManualUrl] = useState('')
+  const [manualUrl, setManualUrl] = useState('');
 
   const discovery = useQuery({
     queryKey: ['discover-hosts'],
     queryFn: async () => {
-      if (!window.electronAPI?.discoverHosts)
-        return []
-      return window.electronAPI.discoverHosts()
+      if (!window.electronAPI?.discoverHosts) return [];
+      return window.electronAPI.discoverHosts();
     },
     staleTime: 0,
     gcTime: 0,
     retry: false,
     refetchOnWindowFocus: false,
-  })
+  });
 
   const connect = useMutation({
     mutationFn: async (url: string) => {
-      if (!window.electronAPI?.connectHost)
-        throw new Error('Electron API unavailable')
-      const result = await window.electronAPI.connectHost(url)
-      if (!result.ok)
-        throw new Error(result.error)
-      return result
+      if (!window.electronAPI?.connectHost) throw new Error('Electron API unavailable');
+      const result = await window.electronAPI.connectHost(url);
+      if (!result.ok) throw new Error(result.error);
+      return result;
     },
     onSuccess(result) {
-      clearApiBaseUrlCache()
-      void queryClient.invalidateQueries()
-      toast.success(`به میزبان ${result.host.hostName ?? result.host.address} وصل شد`)
-      onConnected?.(result)
+      clearApiBaseUrlCache();
+      void queryClient.invalidateQueries();
+      toast.success(`به میزبان ${result.host.hostName ?? result.host.address} وصل شد`);
+      onConnected?.(result);
     },
     onError(err: Error) {
-      toast.error(err.message || 'اتصال ناموفق بود')
+      toast.error(err.message || 'اتصال ناموفق بود');
     },
-  })
+  });
 
-  const hosts = discovery.data ?? []
-  const searching = discovery.isFetching
+  const hosts = discovery.data ?? [];
+  const searching = discovery.isFetching;
 
   return (
     <div className="space-y-4">
@@ -92,7 +89,7 @@ export function HostPicker({ onConnected, currentHostId }: HostPickerProps) {
 
       {hosts.length > 0 && (
         <ul className="space-y-2">
-          {hosts.map(host => (
+          {hosts.map((host) => (
             <li
               key={host.hostId}
               className={cn(
@@ -142,7 +139,9 @@ export function HostPicker({ onConnected, currentHostId }: HostPickerProps) {
       )}
 
       <div className="space-y-1.5 border-t pt-3">
-        <label className="text-xs font-medium" htmlFor="manual-host-url">ورود دستی آدرس میزبان</label>
+        <label className="text-xs font-medium" htmlFor="manual-host-url">
+          ورود دستی آدرس میزبان
+        </label>
         <div className="flex gap-2">
           <Input
             id="manual-host-url"
@@ -150,7 +149,7 @@ export function HostPicker({ onConnected, currentHostId }: HostPickerProps) {
             dir="ltr"
             placeholder="192.168.1.20:4317"
             value={manualUrl}
-            onChange={e => setManualUrl(e.target.value)}
+            onChange={(e) => setManualUrl(e.target.value)}
           />
           <Button
             type="button"
@@ -163,5 +162,5 @@ export function HostPicker({ onConnected, currentHostId }: HostPickerProps) {
         </div>
       </div>
     </div>
-  )
+  );
 }

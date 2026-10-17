@@ -1,48 +1,45 @@
-import type { ApiClientOutputs } from '@/server/api/client'
-import { useMutation } from '@tanstack/react-query'
-import { Controller, useForm } from 'react-hook-form'
-import { toast } from 'sonner'
-import { Button } from '@/components/ui/button'
+import type { ApiClientOutputs } from '@/server/api/client';
+import { useMutation } from '@tanstack/react-query';
+import { Controller, useForm } from 'react-hook-form';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Field, FieldContent, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
 import {
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
-import {
-  Field,
-  FieldContent,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-} from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { allowedCurrencies } from '@/constants/currencies'
-import { apiClient } from '@/server/api/client'
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { allowedCurrencies } from '@/constants/currencies';
+import { apiClient } from '@/server/api/client';
 
-export type ICurrency = ApiClientOutputs['currencies']['getCurrencies']['data'][number]
+export type ICurrency = ApiClientOutputs['currencies']['getCurrencies']['data'][number];
 
 interface CurrencyFormProps {
-  currency?: ICurrency
-  onSuccess?: () => void
+  currency?: ICurrency;
+  onSuccess?: () => void;
 }
 
 interface CurrencyFormInput {
-  id?: number
-  currencyId: keyof typeof allowedCurrencies
-  price: number
+  id?: number;
+  currencyId: keyof typeof allowedCurrencies;
+  price: number;
 }
 
 function CurrencyForm({ currency, onSuccess }: CurrencyFormProps) {
   // Map existing currency back to currencyId by matching name/symbol
-  const getCurrencyIdFromCurrency = (curr?: ICurrency): keyof typeof allowedCurrencies | undefined => {
-    if (!curr)
-      return undefined
+  const getCurrencyIdFromCurrency = (
+    curr?: ICurrency,
+  ): keyof typeof allowedCurrencies | undefined => {
+    if (!curr) return undefined;
     const entry = Object.entries(allowedCurrencies).find(
       ([, meta]) => meta.name === curr.name && meta.symbol === curr.symbol,
-    )
-    return entry?.[0] as keyof typeof allowedCurrencies | undefined
-  }
+    );
+    return entry?.[0] as keyof typeof allowedCurrencies | undefined;
+  };
 
   const form = useForm<CurrencyFormInput>({
     defaultValues: {
@@ -50,18 +47,20 @@ function CurrencyForm({ currency, onSuccess }: CurrencyFormProps) {
       currencyId: getCurrencyIdFromCurrency(currency),
       price: currency?.price ?? 0,
     },
-  })
+  });
 
-  const mutation = useMutation(apiClient.currencies.createOrUpdateCurrency.mutationOptions({
-    onSuccess() {
-      toast.success(`ارز با موفقیت ${currency ? 'به‌روزرسانی' : 'ایجاد'} شد`)
+  const mutation = useMutation(
+    apiClient.currencies.createOrUpdateCurrency.mutationOptions({
+      onSuccess() {
+        toast.success(`ارز با موفقیت ${currency ? 'به‌روزرسانی' : 'ایجاد'} شد`);
 
-      onSuccess?.()
-    },
-    meta: {
-      form,
-    },
-  }))
+        onSuccess?.();
+      },
+      meta: {
+        form,
+      },
+    }),
+  );
 
   const onSubmit = form.handleSubmit((values) => {
     mutation.mutate({
@@ -69,8 +68,8 @@ function CurrencyForm({ currency, onSuccess }: CurrencyFormProps) {
       currencyId: values.currencyId,
       price: values.price,
       // isMainCurrency is controlled only on the backend / seed data
-    })
-  })
+    });
+  });
 
   return (
     <>
@@ -89,14 +88,9 @@ function CurrencyForm({ currency, onSuccess }: CurrencyFormProps) {
             rules={{ required: 'انتخاب ارز الزامی است' }}
             render={({ field, fieldState }) => (
               <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor="currency-form-currencyId">
-                  ارز
-                </FieldLabel>
+                <FieldLabel htmlFor="currency-form-currencyId">ارز</FieldLabel>
                 <FieldContent>
-                  <Select
-                    value={field.value}
-                    onValueChange={field.onChange}
-                  >
+                  <Select value={field.value} onValueChange={field.onChange}>
                     <SelectTrigger
                       id="currency-form-currencyId"
                       aria-invalid={fieldState.invalid}
@@ -107,11 +101,7 @@ function CurrencyForm({ currency, onSuccess }: CurrencyFormProps) {
                     <SelectContent>
                       {Object.entries(allowedCurrencies).map(([id, meta]) => (
                         <SelectItem key={id} value={id}>
-                          {meta.name}
-                          {' '}
-                          (
-                          {meta.symbol}
-                          )
+                          {meta.name} ({meta.symbol})
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -128,14 +118,12 @@ function CurrencyForm({ currency, onSuccess }: CurrencyFormProps) {
             control={form.control}
             rules={{
               required: 'قیمت الزامی است',
-              validate: value =>
-                (value == null || Number.isNaN(Number(value))) ? 'قیمت نامعتبر است' : true,
+              validate: (value) =>
+                value == null || Number.isNaN(Number(value)) ? 'قیمت نامعتبر است' : true,
             }}
             render={({ field, fieldState }) => (
               <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor="currency-form-price">
-                  قیمت
-                </FieldLabel>
+                <FieldLabel htmlFor="currency-form-price">قیمت</FieldLabel>
                 <FieldContent>
                   <Input
                     {...field}
@@ -146,17 +134,15 @@ function CurrencyForm({ currency, onSuccess }: CurrencyFormProps) {
                     placeholder="قیمت نسبت به ارز پایه"
                     className="text-right"
                     onChange={(e) => {
-                      const value = e.target.value
-                      field.onChange(value === '' ? undefined : Number(value))
+                      const value = e.target.value;
+                      field.onChange(value === '' ? undefined : Number(value));
                     }}
                     value={field.value ?? ''}
                   />
 
                   {!!field.value && (
                     <span className="text-xs text-muted-foreground">
-                      {field.value.toLocaleString('fa')}
-                      {' '}
-                      تومان
+                      {field.value.toLocaleString('fa')} تومان
                     </span>
                   )}
 
@@ -165,7 +151,6 @@ function CurrencyForm({ currency, onSuccess }: CurrencyFormProps) {
               </Field>
             )}
           />
-
         </FieldGroup>
 
         <Field orientation="horizontal" className="justify-end gap-2">
@@ -176,22 +161,22 @@ function CurrencyForm({ currency, onSuccess }: CurrencyFormProps) {
           <Button
             type="button"
             variant="outline"
-            onClick={() => form.reset({
-              id: currency?.id,
-              currencyId: getCurrencyIdFromCurrency(currency),
-              price: currency?.price ?? 0,
-            })}
+            onClick={() =>
+              form.reset({
+                id: currency?.id,
+                currencyId: getCurrencyIdFromCurrency(currency),
+                price: currency?.price ?? 0,
+              })
+            }
           >
-            بازنشانی
-            {' '}
-            {currency && '(ویرایش)'}
+            بازنشانی {currency && '(ویرایش)'}
           </Button>
         </Field>
 
         <FieldError errors={[form.formState.errors.root]} />
       </form>
     </>
-  )
+  );
 }
 
-export default CurrencyForm
+export default CurrencyForm;

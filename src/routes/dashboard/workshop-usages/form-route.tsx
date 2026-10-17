@@ -1,15 +1,15 @@
-import type { AuthUser } from '@/server/utils/session'
-import { RiArrowRightLine } from '@remixicon/react'
-import { Link, useNavigate, useRouteLoaderData } from 'react-router'
-import { WorkshopUsageForm } from '@/components/dashboard/workshop-usages/workshop-usage-form'
-import { Button } from '@/components/ui/button'
-import { hasPermission, isRole } from '@/constants/permissions'
+import type { AuthUser } from '@/server/utils/session';
+import { RiArrowRightLine } from '@remixicon/react';
+import { Link, useNavigate, useRouteLoaderData } from 'react-router';
+import { WorkshopUsageForm } from '@/components/dashboard/workshop-usages/workshop-usage-form';
+import { Button } from '@/components/ui/button';
+import { hasPermission, isRole } from '@/constants/permissions';
 
 export default function WorkshopUsageFormPage() {
-  const navigate = useNavigate()
-  const loader = useRouteLoaderData('dashboard') as { user?: AuthUser | null } | undefined
-  const role = isRole(loader?.user?.role) ? loader.user.role : null
-  const canCreate = hasPermission(role, 'page:workshop-usages:create')
+  const navigate = useNavigate();
+  const loader = useRouteLoaderData('dashboard') as { user?: AuthUser | null } | undefined;
+  const role = isRole(loader?.user?.role) ? loader.user.role : null;
+  const canCreate = hasPermission(role, 'page:workshop-usages:create');
 
   if (!canCreate) {
     return (
@@ -21,7 +21,7 @@ export default function WorkshopUsageFormPage() {
           <Link to="/dashboard/workshop-usages">بازگشت به لیست</Link>
         </Button>
       </div>
-    )
+    );
   }
 
   return (
@@ -38,9 +38,9 @@ export default function WorkshopUsageFormPage() {
 
       <WorkshopUsageForm
         onSuccess={() => {
-          navigate('/dashboard/workshop-usages')
+          navigate('/dashboard/workshop-usages');
         }}
       />
     </div>
-  )
+  );
 }

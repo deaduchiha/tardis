@@ -1,7 +1,7 @@
-import Analytics from '@/components/dashboard/analytics/analytics'
+import Analytics from '@/components/dashboard/analytics/analytics';
 
 function AnalyticsPage() {
-  return <Analytics />
+  return <Analytics />;
 }
 
-export default AnalyticsPage
+export default AnalyticsPage;

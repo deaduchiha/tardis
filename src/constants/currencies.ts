@@ -15,4 +15,4 @@ export const allowedCurrencies = {
     name: 'تومان',
     symbol: 'تومان',
   },
-}
+};

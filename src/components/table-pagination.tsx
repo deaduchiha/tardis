@@ -1,31 +1,24 @@
-import type { Table } from '@tanstack/react-table'
-import {
-  RiArrowLeftSLine,
-  RiArrowRightSLine,
-} from '@remixicon/react'
-import { Button } from '@/components/ui/button'
-import { Label } from '@/components/ui/label'
-import {
-  Pagination,
-  PaginationContent,
-  PaginationItem,
-} from '@/components/ui/pagination'
+import type { Table } from '@tanstack/react-table';
+import { RiArrowLeftSLine, RiArrowRightSLine } from '@remixicon/react';
+import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
+import { Pagination, PaginationContent, PaginationItem } from '@/components/ui/pagination';
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select'
+} from '@/components/ui/select';
 
 interface TProps<T> {
-  table: Table<T>
-  id: string
-  limits?: number[]
+  table: Table<T>;
+  id: string;
+  limits?: number[];
 }
 
 function TablePagination<T>({ table, id, limits }: TProps<T>) {
-  const defaultLimits = [5, 10, 25, 50]
+  const defaultLimits = [5, 10, 25, 50];
 
   return (
     <div className="flex flex-row-reverse items-center justify-between gap-8">
@@ -37,7 +30,7 @@ function TablePagination<T>({ table, id, limits }: TProps<T>) {
         <Select
           value={table.getState().pagination.pageSize.toString()}
           onValueChange={(value) => {
-            table.setPageSize(Number(value))
+            table.setPageSize(Number(value));
           }}
         >
           <SelectTrigger id={id} className="w-fit whitespace-nowrap">
@@ -45,12 +38,12 @@ function TablePagination<T>({ table, id, limits }: TProps<T>) {
           </SelectTrigger>
           <SelectContent className="[&_*[role=option]>span]:end-2 [&_*[role=option]>span]:start-auto [&_*[role=option]]:pe-8 [&_*[role=option]]:ps-2">
             {limits
-              ? limits.map(pageSize => (
+              ? limits.map((pageSize) => (
                   <SelectItem key={pageSize} value={pageSize.toString()}>
                     {pageSize}
                   </SelectItem>
                 ))
-              : defaultLimits.map(pageSize => (
+              : defaultLimits.map((pageSize) => (
                   <SelectItem key={pageSize} value={pageSize.toString()}>
                     {pageSize}
                   </SelectItem>
@@ -61,27 +54,18 @@ function TablePagination<T>({ table, id, limits }: TProps<T>) {
 
       {/* Page number information */}
       <div className="flex grow justify-end whitespace-nowrap text-sm text-muted-foreground">
-        <p
-          className="whitespace-nowrap text-sm text-muted-foreground"
-          aria-live="polite"
-        >
+        <p className="whitespace-nowrap text-sm text-muted-foreground" aria-live="polite">
           <span className="text-foreground">
             {(() => {
-              const total = table.getRowCount()
-              const { pageIndex, pageSize } = table.getState().pagination
-              if (total === 0)
-                return '0-0'
-              const start = pageIndex * pageSize + 1
-              const end = Math.min(pageIndex * pageSize + pageSize, total)
-              return `${start}-${end}`
+              const total = table.getRowCount();
+              const { pageIndex, pageSize } = table.getState().pagination;
+              if (total === 0) return '0-0';
+              const start = pageIndex * pageSize + 1;
+              const end = Math.min(pageIndex * pageSize + pageSize, total);
+              return `${start}-${end}`;
             })()}
-          </span>
-          {' '}
-          از
-          {' '}
-          <span className="text-foreground">
-            {table.getRowCount().toString()}
-          </span>
+          </span>{' '}
+          از <span className="text-foreground">{table.getRowCount().toString()}</span>
         </p>
       </div>
 
@@ -145,7 +129,7 @@ function TablePagination<T>({ table, id, limits }: TProps<T>) {
         </Pagination>
       </div>
     </div>
-  )
+  );
 }
 
-export default TablePagination
+export default TablePagination;

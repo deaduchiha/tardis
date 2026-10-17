@@ -1,44 +1,40 @@
-import type { InvoiceFormValues, InvoiceType } from './types'
-import type { ApiClientOutputs } from '@/server/api/client'
-import { RiArrowDownSLine } from '@remixicon/react'
-import { useMemo } from 'react'
-import { Controller, useFormContext, useWatch } from 'react-hook-form'
-import { Button } from '@/components/ui/button'
-import { Calendar } from '@/components/ui/calendar'
-import {
-  Field,
-  FieldContent,
-  FieldError,
-  FieldLabel,
-} from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover'
+import type { InvoiceFormValues, InvoiceType } from './types';
+import type { ApiClientOutputs } from '@/server/api/client';
+import { RiArrowDownSLine } from '@remixicon/react';
+import { useMemo } from 'react';
+import { Controller, useFormContext, useWatch } from 'react-hook-form';
+import { Button } from '@/components/ui/button';
+import { Calendar } from '@/components/ui/calendar';
+import { Field, FieldContent, FieldError, FieldLabel } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select'
-import { Textarea } from '@/components/ui/textarea'
-import { parseLocalDate, toLocalDateString } from '@/lib/utils'
-import { CustomerPicker } from './customer-picker'
-import { sanitizeNumber } from './types'
+} from '@/components/ui/select';
+import { Textarea } from '@/components/ui/textarea';
+import { parseLocalDate, toLocalDateString } from '@/lib/utils';
+import { CustomerPicker } from './customer-picker';
+import { sanitizeNumber } from './types';
 
 interface InvoiceHeaderFieldsProps {
-  banks: ApiClientOutputs['banks']['getBanks']['data']
-  isSubmitting: boolean
-  isEdit: boolean
-  onSubmitIntent?: (intent: 'save' | 'saveAndPrint') => void
+  banks: ApiClientOutputs['banks']['getBanks']['data'];
+  isSubmitting: boolean;
+  isEdit: boolean;
+  onSubmitIntent?: (intent: 'save' | 'saveAndPrint') => void;
 }
 
-export function InvoiceHeaderFields({ banks, isSubmitting, isEdit, onSubmitIntent }: InvoiceHeaderFieldsProps) {
-  const { control, reset } = useFormContext<InvoiceFormValues>()
-  const values = useWatch({ control }) as InvoiceFormValues
+export function InvoiceHeaderFields({
+  banks,
+  isSubmitting,
+  isEdit,
+  onSubmitIntent,
+}: InvoiceHeaderFieldsProps) {
+  const { control, reset } = useFormContext<InvoiceFormValues>();
+  const values = useWatch({ control }) as InvoiceFormValues;
 
   const {
     serviceItems = [],
@@ -47,34 +43,29 @@ export function InvoiceHeaderFields({ banks, isSubmitting, isEdit, onSubmitInten
     buyItems = [],
     discount,
     paidAmount,
-  } = values
+  } = values;
 
-  const showCostAmount = values.type === 'sell' || values.type === 'service' || values.type === 'repair'
+  const showCostAmount =
+    values.type === 'sell' || values.type === 'service' || values.type === 'repair';
 
   const itemsTotal = useMemo(() => {
-    const sTotal = serviceItems.reduce(
-      (sum, i) => sum + (sanitizeNumber(i.price) ?? 0),
-      0,
-    )
-    const rTotal = repairItems.reduce(
-      (sum, i) => sum + (sanitizeNumber(i.price) ?? 0),
-      0,
-    )
+    const sTotal = serviceItems.reduce((sum, i) => sum + (sanitizeNumber(i.price) ?? 0), 0);
+    const rTotal = repairItems.reduce((sum, i) => sum + (sanitizeNumber(i.price) ?? 0), 0);
     const seTotal = sellItems.reduce(
       (sum, i) => sum + (sanitizeNumber(i.price) ?? 0) * (sanitizeNumber(i.qty) ?? 0),
       0,
-    )
+    );
     const bTotal = buyItems.reduce(
       (sum, i) => sum + (sanitizeNumber(i.price) ?? 0) * (sanitizeNumber(i.qty) ?? 0),
       0,
-    )
-    return sTotal + rTotal + seTotal + bTotal
-  }, [serviceItems, repairItems, sellItems, buyItems])
+    );
+    return sTotal + rTotal + seTotal + bTotal;
+  }, [serviceItems, repairItems, sellItems, buyItems]);
 
-  const discountValue = sanitizeNumber(discount) ?? 0
-  const invoiceTotal = Math.max(0, itemsTotal - discountValue)
-  const paidValue = sanitizeNumber(paidAmount) ?? 0
-  const remaining = Math.max(0, invoiceTotal - paidValue)
+  const discountValue = sanitizeNumber(discount) ?? 0;
+  const invoiceTotal = Math.max(0, itemsTotal - discountValue);
+  const paidValue = sanitizeNumber(paidAmount) ?? 0;
+  const remaining = Math.max(0, invoiceTotal - paidValue);
 
   return (
     <>
@@ -91,19 +82,51 @@ export function InvoiceHeaderFields({ banks, isSubmitting, isEdit, onSubmitInten
                     <Select
                       value={field.value}
                       onValueChange={(v) => {
-                        const newType = v as InvoiceType
+                        const newType = v as InvoiceType;
 
                         // Preserve current header fields, but reset item lists based on new type
                         reset({
                           ...values,
                           type: newType,
-                          costAmount: (newType === 'sell' || newType === 'service' || newType === 'repair') ? values.costAmount : null,
-                          serviceItems: newType === 'service' ? (values.serviceItems?.length ? values.serviceItems : [{ name: '', price: null }]) : [],
-                          repairItems: newType === 'repair' ? (values.repairItems?.length ? values.repairItems : [{ name: '', description: '', price: null }]) : [],
-                          repairToolItems: newType === 'repair' ? (values.repairToolItems ?? []) : [],
-                          sellItems: newType === 'sell' ? (values.sellItems?.length ? values.sellItems : [{ productId: null, isCustom: false, customName: null, qty: 1, price: null }]) : [],
-                          buyItems: newType === 'buy' ? (values.buyItems?.length ? values.buyItems : [{ productId: null, qty: 1, price: null }]) : [],
-                        })
+                          costAmount:
+                            newType === 'sell' || newType === 'service' || newType === 'repair'
+                              ? values.costAmount
+                              : null,
+                          serviceItems:
+                            newType === 'service'
+                              ? values.serviceItems?.length
+                                ? values.serviceItems
+                                : [{ name: '', price: null }]
+                              : [],
+                          repairItems:
+                            newType === 'repair'
+                              ? values.repairItems?.length
+                                ? values.repairItems
+                                : [{ name: '', description: '', price: null }]
+                              : [],
+                          repairToolItems:
+                            newType === 'repair' ? (values.repairToolItems ?? []) : [],
+                          sellItems:
+                            newType === 'sell'
+                              ? values.sellItems?.length
+                                ? values.sellItems
+                                : [
+                                    {
+                                      productId: null,
+                                      isCustom: false,
+                                      customName: null,
+                                      qty: 1,
+                                      price: null,
+                                    },
+                                  ]
+                              : [],
+                          buyItems:
+                            newType === 'buy'
+                              ? values.buyItems?.length
+                                ? values.buyItems
+                                : [{ productId: null, qty: 1, price: null }]
+                              : [],
+                        });
                       }}
                     >
                       <SelectTrigger className="w-full text-right">
@@ -132,7 +155,7 @@ export function InvoiceHeaderFields({ banks, isSubmitting, isEdit, onSubmitInten
                       type="checkbox"
                       id="invoice-repair-consumable"
                       checked={field.value}
-                      onChange={e => field.onChange(e.target.checked)}
+                      onChange={(e) => field.onChange(e.target.checked)}
                       className="h-4 w-4 rounded border-input"
                     />
                     <span>تعمیر مصرفی</span>
@@ -153,7 +176,7 @@ export function InvoiceHeaderFields({ banks, isSubmitting, isEdit, onSubmitInten
                   <Select
                     value={field.value != null ? String(field.value) : ''}
                     onValueChange={(v) => {
-                      field.onChange(v ? Number(v) : null)
+                      field.onChange(v ? Number(v) : null);
                     }}
                   >
                     <SelectTrigger
@@ -164,18 +187,17 @@ export function InvoiceHeaderFields({ banks, isSubmitting, isEdit, onSubmitInten
                       <SelectValue placeholder="انتخاب حساب بانکی" />
                     </SelectTrigger>
                     <SelectContent>
-                      {banks.map(b => (
+                      {banks.map((b) => (
                         <SelectItem key={b.id} value={String(b.id)}>
-                          {b.name}
-                          {' '}
-                          (
-                          {new Intl.NumberFormat('fa-IR').format(b.balance)}
-                          )
+                          {b.name} ({new Intl.NumberFormat('fa-IR').format(b.balance)})
                         </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
-                  <FieldError errors={fieldState.error ? [fieldState.error] : undefined} id="bankId-error" />
+                  <FieldError
+                    errors={fieldState.error ? [fieldState.error] : undefined}
+                    id="bankId-error"
+                  />
                 </FieldContent>
               </Field>
             )}
@@ -187,7 +209,7 @@ export function InvoiceHeaderFields({ banks, isSubmitting, isEdit, onSubmitInten
             name="createdDate"
             control={control}
             render={({ field, fieldState }) => {
-              const selectedDate = field.value ? parseLocalDate(field.value) : undefined
+              const selectedDate = field.value ? parseLocalDate(field.value) : undefined;
               return (
                 <Field className="w-full" data-invalid={fieldState.invalid}>
                   <FieldLabel htmlFor="invoice-form-createdDate">تاریخ ایجاد</FieldLabel>
@@ -212,18 +234,16 @@ export function InvoiceHeaderFields({ banks, isSubmitting, isEdit, onSubmitInten
                         captionLayout="dropdown"
                         selected={selectedDate}
                         onSelect={(date) => {
-                          if (!date)
-                            return
-                          field.onChange(toLocalDateString(date))
-                          document.getElementById('invoice-form-createdDate')?.click()
+                          if (!date) return;
+                          field.onChange(toLocalDateString(date));
+                          document.getElementById('invoice-form-createdDate')?.click();
                         }}
-
                       />
                     </PopoverContent>
                   </Popover>
                   {fieldState.invalid && <FieldError errors={[fieldState.error!]} />}
                 </Field>
-              )
+              );
             }}
           />
         </div>
@@ -258,14 +278,14 @@ export function InvoiceHeaderFields({ banks, isSubmitting, isEdit, onSubmitInten
                     type="number"
                     inputMode="numeric"
                     value={field.value ?? ''}
-                    onChange={e => field.onChange(e.target.value === '' ? null : Number(e.target.value))}
+                    onChange={(e) =>
+                      field.onChange(e.target.value === '' ? null : Number(e.target.value))
+                    }
                     className="text-right"
                   />
                   {field.value && (
                     <p className="text-[11px] text-muted-foreground text-right">
-                      {field.value.toLocaleString('fa')}
-                      {' '}
-                      <span>تومان</span>
+                      {field.value.toLocaleString('fa')} <span>تومان</span>
                     </p>
                   )}
                 </FieldContent>
@@ -286,15 +306,15 @@ export function InvoiceHeaderFields({ banks, isSubmitting, isEdit, onSubmitInten
                       inputMode="numeric"
                       min={0}
                       value={field.value ?? ''}
-                      onChange={e => field.onChange(e.target.value === '' ? null : Number(e.target.value))}
+                      onChange={(e) =>
+                        field.onChange(e.target.value === '' ? null : Number(e.target.value))
+                      }
                       className="text-right"
                       placeholder="مثلاً هزینه خرید یا تعمیر"
                     />
                     {field.value != null && (
                       <p className="text-[11px] text-muted-foreground text-right">
-                        {field.value.toLocaleString('fa')}
-                        {' '}
-                        <span>تومان</span>
+                        {field.value.toLocaleString('fa')} <span>تومان</span>
                       </p>
                     )}
                   </FieldContent>
@@ -308,12 +328,11 @@ export function InvoiceHeaderFields({ banks, isSubmitting, isEdit, onSubmitInten
             control={control}
             rules={{
               validate: (v) => {
-                const paid = sanitizeNumber(v) ?? 0
-                if (paid < 0)
-                  return 'مبلغ پرداخت نمی‌تواند منفی باشد'
+                const paid = sanitizeNumber(v) ?? 0;
+                if (paid < 0) return 'مبلغ پرداخت نمی‌تواند منفی باشد';
                 if (paid > invoiceTotal)
-                  return `مبلغ پرداخت نمی‌تواند بیشتر از مبلغ نهایی (${invoiceTotal.toLocaleString('fa-IR')}) باشد`
-                return true
+                  return `مبلغ پرداخت نمی‌تواند بیشتر از مبلغ نهایی (${invoiceTotal.toLocaleString('fa-IR')}) باشد`;
+                return true;
               },
             }}
             render={({ field, fieldState }) => (
@@ -327,27 +346,27 @@ export function InvoiceHeaderFields({ banks, isSubmitting, isEdit, onSubmitInten
                     min={0}
                     max={invoiceTotal}
                     value={field.value ?? ''}
-                    onChange={e => field.onChange(e.target.value === '' ? null : Number(e.target.value))}
+                    onChange={(e) =>
+                      field.onChange(e.target.value === '' ? null : Number(e.target.value))
+                    }
                     className="text-right"
                     aria-invalid={fieldState.invalid}
                     aria-describedby={fieldState.error ? 'invoice-paidAmount-error' : undefined}
                   />
                   {field.value && (
                     <p className="text-[11px] text-muted-foreground text-right">
-                      {field.value.toLocaleString('fa')}
-                      {' '}
-                      <span>تومان</span>
+                      {field.value.toLocaleString('fa')} <span>تومان</span>
                     </p>
                   )}
                   <p className="mt-1 text-[11px] text-muted-foreground">
-                    حداکثر:
-                    {' '}
-                    <span dir="ltr">{invoiceTotal.toLocaleString('fa-IR')}</span>
-                    {' '}
-                    تومان
+                    حداکثر: <span dir="ltr">{invoiceTotal.toLocaleString('fa-IR')}</span> تومان
                   </p>
                   {fieldState.error?.message && (
-                    <p id="invoice-paidAmount-error" className="mt-1 text-[11px] text-destructive" role="alert">
+                    <p
+                      id="invoice-paidAmount-error"
+                      className="mt-1 text-[11px] text-destructive"
+                      role="alert"
+                    >
                       {fieldState.error.message}
                     </p>
                   )}
@@ -362,26 +381,17 @@ export function InvoiceHeaderFields({ banks, isSubmitting, isEdit, onSubmitInten
           <FieldContent className="space-y-2">
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] md:text-xs">
               <span>
-                جمع آیتم‌ها:
-                {' '}
-                <strong dir="ltr">{itemsTotal.toLocaleString('fa-IR')}</strong>
-                {' '}
-                تومان
+                جمع آیتم‌ها: <strong dir="ltr">{itemsTotal.toLocaleString('fa-IR')}</strong> تومان
               </span>
               <span>
-                مبلغ نهایی (بعد از تخفیف):
-                {' '}
-                <strong dir="ltr">{invoiceTotal.toLocaleString('fa-IR')}</strong>
-                {' '}
-                تومان
+                مبلغ نهایی (بعد از تخفیف):{' '}
+                <strong dir="ltr">{invoiceTotal.toLocaleString('fa-IR')}</strong> تومان
               </span>
               <span>
-                مانده پرداخت:
-                {' '}
+                مانده پرداخت:{' '}
                 <strong className={paidValue > invoiceTotal ? 'text-destructive' : ''} dir="ltr">
                   {remaining.toLocaleString('fa-IR')}
-                </strong>
-                {' '}
+                </strong>{' '}
                 تومان
               </span>
             </div>
@@ -395,11 +405,7 @@ export function InvoiceHeaderFields({ banks, isSubmitting, isEdit, onSubmitInten
       </div>
 
       <Field orientation="horizontal" className="mt-4 gap-2">
-        <Button
-          type="submit"
-          disabled={isSubmitting}
-          onClick={() => onSubmitIntent?.('save')}
-        >
+        <Button type="submit" disabled={isSubmitting} onClick={() => onSubmitIntent?.('save')}>
           {isEdit ? 'ثبت تغییرات' : 'ثبت فاکتور'}
         </Button>
         <Button
@@ -412,5 +418,5 @@ export function InvoiceHeaderFields({ banks, isSubmitting, isEdit, onSubmitInten
         </Button>
       </Field>
     </>
-  )
+  );
 }

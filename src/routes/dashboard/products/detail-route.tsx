@@ -1,42 +1,52 @@
-import type { OnChangeFn, PaginationState } from '@tanstack/react-table'
-import type { ProductUnitRow } from './product-units-table'
-import type { ApiClientOutputs } from '@/server/api/client'
-import { useMutation, useQuery } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router'
-import { toast } from 'sonner'
-import { formatRial, getProductCategoryLabel } from '@/components/dashboard/analytics/parts/utils'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import type { OnChangeFn, PaginationState } from '@tanstack/react-table';
+import type { ProductUnitRow } from './product-units-table';
+import type { ApiClientOutputs } from '@/server/api/client';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router';
+import { toast } from 'sonner';
+import { formatRial, getProductCategoryLabel } from '@/components/dashboard/analytics/parts/utils';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { usePermission } from '@/hooks/use-permission'
-import { apiClient } from '@/server/api/client'
-import { ProductInvoicesSection } from './product-invoices-table'
-import { ProductUnitForm } from './product-unit-form'
-import { ProductUnitsTable } from './product-units-table'
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { usePermission } from '@/hooks/use-permission';
+import { apiClient } from '@/server/api/client';
+import { ProductInvoicesSection } from './product-invoices-table';
+import { ProductUnitForm } from './product-unit-form';
+import { ProductUnitsTable } from './product-units-table';
 
-type ProductStats = ApiClientOutputs['products']['getProductStats']
-type Product = ProductStats['product']
-type ProductUnitsResponse = ApiClientOutputs['products']['getProductUnits']
-type ProductUnit = ProductUnitsResponse['items'][number]
+type ProductStats = ApiClientOutputs['products']['getProductStats'];
+type Product = ProductStats['product'];
+type ProductUnitsResponse = ApiClientOutputs['products']['getProductUnits'];
+type ProductUnit = ProductUnitsResponse['items'][number];
 
-type UnitsStockFilter = 'all' | 'in_stock' | 'sold'
+type UnitsStockFilter = 'all' | 'in_stock' | 'sold';
 
 function ProductDetailPage() {
-  const params = useParams()
-  const productId = params.productId ? Number(params.productId) : undefined
-  const canWrite = usePermission('page:products:write')
-  const canViewInvoice = usePermission('page:invoices')
+  const params = useParams();
+  const productId = params.productId ? Number(params.productId) : undefined;
+  const canWrite = usePermission('page:products:write');
+  const canViewInvoice = usePermission('page:invoices');
 
-  const { data: statsData, isLoading, refetch: refetchStats } = useQuery(
+  const {
+    data: statsData,
+    isLoading,
+    refetch: refetchStats,
+  } = useQuery(
     productId
       ? apiClient.products.getProductStats.queryOptions({
           input: { id: productId },
@@ -46,22 +56,22 @@ function ProductDetailPage() {
           queryFn: async () => undefined,
           enabled: false,
         },
-  )
+  );
 
-  const product = statsData?.product as Product | undefined
-  const totals = statsData?.totals
+  const product = statsData?.product as Product | undefined;
+  const totals = statsData?.totals;
 
-  const [unitsSearch, setUnitsSearch] = useState('')
-  const [debouncedUnitsSearch, setDebouncedUnitsSearch] = useState('')
-  const [unitsStockFilter, setUnitsStockFilter] = useState<UnitsStockFilter>('all')
-  const [unitsPage, setUnitsPage] = useState(1)
-  const [unitsPageSize, setUnitsPageSize] = useState(10)
+  const [unitsSearch, setUnitsSearch] = useState('');
+  const [debouncedUnitsSearch, setDebouncedUnitsSearch] = useState('');
+  const [unitsStockFilter, setUnitsStockFilter] = useState<UnitsStockFilter>('all');
+  const [unitsPage, setUnitsPage] = useState(1);
+  const [unitsPageSize, setUnitsPageSize] = useState(10);
 
   useEffect(() => {
-    const t = setTimeout(() => setDebouncedUnitsSearch(unitsSearch.trim()), 300)
-    return () => clearTimeout(t)
+    const t = setTimeout(() => setDebouncedUnitsSearch(unitsSearch.trim()), 300);
+    return () => clearTimeout(t);
     // un clear timeout when component unmounts
-  }, [unitsSearch])
+  }, [unitsSearch]);
 
   const {
     data: unitsData,
@@ -83,46 +93,44 @@ function ProductDetailPage() {
           queryFn: async () => undefined,
           enabled: false,
         },
-  )
+  );
 
-  const units = (unitsData?.items ?? []) as (ProductUnit & { isSold?: boolean })[]
-  const unitsPagination = unitsData?.pagination
+  const units = (unitsData?.items ?? []) as (ProductUnit & { isSold?: boolean })[];
+  const unitsPagination = unitsData?.pagination;
 
   const unitCountInStock = product?.hasSubProducts
-    ? totals?.unitCountInStock ?? 0
-    : product?.qty ?? 0
+    ? (totals?.unitCountInStock ?? 0)
+    : (product?.qty ?? 0);
 
-  const inventoryValue = totals?.inventoryValue
-    ?? (product ? product.qty * product.price : 0)
+  const inventoryValue = totals?.inventoryValue ?? (product ? product.qty * product.price : 0);
 
   const tablePagination: PaginationState = {
     pageIndex: unitsPage - 1,
     pageSize: unitsPageSize,
-  }
+  };
   const handleTablePaginationChange: OnChangeFn<PaginationState> = (updaterOrValue) => {
-    const next = typeof updaterOrValue === 'function'
-      ? updaterOrValue(tablePagination)
-      : updaterOrValue
+    const next =
+      typeof updaterOrValue === 'function' ? updaterOrValue(tablePagination) : updaterOrValue;
     if (next) {
-      setUnitsPage(next.pageIndex + 1)
-      setUnitsPageSize(next.pageSize)
+      setUnitsPage(next.pageIndex + 1);
+      setUnitsPageSize(next.pageSize);
     }
-  }
+  };
 
-  const [unitDialogOpen, setUnitDialogOpen] = useState(false)
-  const [editingUnit, setEditingUnit] = useState<ProductUnitRow | null>(null)
+  const [unitDialogOpen, setUnitDialogOpen] = useState(false);
+  const [editingUnit, setEditingUnit] = useState<ProductUnitRow | null>(null);
 
   const deleteUnitMutation = useMutation(
     apiClient.products.deleteProductUnit.mutationOptions({
       onSuccess() {
-        toast.success('زیرمحصول با موفقیت حذف شد')
-        refetchUnits()
+        toast.success('زیرمحصول با موفقیت حذف شد');
+        refetchUnits();
       },
       onError(err: { message?: string }) {
-        toast.error(err.message ?? 'خطا در حذف زیرمحصول')
+        toast.error(err.message ?? 'خطا در حذف زیرمحصول');
       },
     }),
-  )
+  );
 
   return (
     <div className="space-y-4">
@@ -137,9 +145,7 @@ function ProductDetailPage() {
           </p>
         </div>
         <Button asChild variant="outline" size="sm">
-          <Link to="/dashboard/products">
-            بازگشت به لیست محصولات
-          </Link>
+          <Link to="/dashboard/products">بازگشت به لیست محصولات</Link>
         </Button>
       </div>
 
@@ -151,37 +157,31 @@ function ProductDetailPage() {
           {isLoading && (
             <p className="text-xs text-muted-foreground">در حال بارگذاری اطلاعات محصول...</p>
           )}
-          {!isLoading && !product && (
-            <p className="text-xs text-destructive">محصول یافت نشد.</p>
-          )}
+          {!isLoading && !product && <p className="text-xs text-destructive">محصول یافت نشد.</p>}
           {product && (
             <div className="grid gap-3 text-xs md:grid-cols-2">
               <div>
-                <span className="font-semibold">نام:</span>
-                {' '}
-                <span>{product.name}</span>
+                <span className="font-semibold">نام:</span> <span>{product.name}</span>
               </div>
               <div>
-                <span className="font-semibold">دسته:</span>
-                {' '}
+                <span className="font-semibold">دسته:</span>{' '}
                 <span>{getProductCategoryLabel(product.category)}</span>
               </div>
               <div>
-                <span className="font-semibold">موجودی فعلی (کلی):</span>
-                {' '}
+                <span className="font-semibold">موجودی فعلی (کلی):</span>{' '}
                 <span>{unitCountInStock.toLocaleString('fa-IR')}</span>
               </div>
               <div>
-                <span className="font-semibold">میانگین قیمت خرید:</span>
-                {' '}
+                <span className="font-semibold">میانگین قیمت خرید:</span>{' '}
                 <span>
                   {`${formatRial(product.boughtPrice)} تومان`}
-                  {product.hasSubProducts && <span className="text-muted-foreground"> (هر واحد بهای خودش را دارد)</span>}
+                  {product.hasSubProducts && (
+                    <span className="text-muted-foreground"> (هر واحد بهای خودش را دارد)</span>
+                  )}
                 </span>
               </div>
               <div>
-                <span className="font-semibold">آخرین خرید:</span>
-                {' '}
+                <span className="font-semibold">آخرین خرید:</span>{' '}
                 <span>
                   {product.lastBoughtPrice != null
                     ? `${formatRial(product.lastBoughtPrice)} تومان${product.lastBoughtAt ? ` · ${new Date(product.lastBoughtAt).toLocaleDateString('fa-IR')}` : ''}`
@@ -189,36 +189,23 @@ function ProductDetailPage() {
                 </span>
               </div>
               <div>
-                <span className="font-semibold">قیمت پیشنهادی فروش:</span>
-                {' '}
-                <span>
-                  {formatRial(product.price)}
-                  {' '}
-                  تومان
-                </span>
+                <span className="font-semibold">قیمت پیشنهادی فروش:</span>{' '}
+                <span>{formatRial(product.price)} تومان</span>
               </div>
               <div>
-                <span className="font-semibold">تعداد واحدهای در انبار (بر اساس سریال):</span>
-                {' '}
+                <span className="font-semibold">تعداد واحدهای در انبار (بر اساس سریال):</span>{' '}
                 <span>{unitCountInStock.toLocaleString('fa-IR')}</span>
               </div>
               <div>
-                <span className="font-semibold">ارزش فروش موجودی:</span>
-                {' '}
-                <span>
-                  {formatRial(inventoryValue)}
-                  {' '}
-                  تومان
-                </span>
+                <span className="font-semibold">ارزش فروش موجودی:</span>{' '}
+                <span>{formatRial(inventoryValue)} تومان</span>
               </div>
               <div>
-                <span className="font-semibold">تاریخ ایجاد:</span>
-                {' '}
+                <span className="font-semibold">تاریخ ایجاد:</span>{' '}
                 <span>{product.createdAt.toLocaleDateString('fa-IR')}</span>
               </div>
               <div>
-                <span className="font-semibold">آخرین به‌روزرسانی:</span>
-                {' '}
+                <span className="font-semibold">آخرین به‌روزرسانی:</span>{' '}
                 <span>{product.updatedAt.toLocaleDateString('fa-IR')}</span>
               </div>
             </div>
@@ -231,36 +218,28 @@ function ProductDetailPage() {
           <CardTitle>آمار فروش و خرید محصول</CardTitle>
         </CardHeader>
         <CardContent>
-          {isLoading && (
-            <p className="text-xs text-muted-foreground">در حال محاسبه آمار...</p>
-          )}
+          {isLoading && <p className="text-xs text-muted-foreground">در حال محاسبه آمار...</p>}
           {totals && (
             <div className="grid gap-3 text-xs md:grid-cols-2 lg:grid-cols-4">
               <div className="space-y-1 rounded-md border p-3">
                 <p className="text-[11px] text-muted-foreground">تعداد فروش</p>
-                <p className="text-sm font-semibold">
-                  {totals.soldQty.toLocaleString('fa-IR')}
-                </p>
+                <p className="text-sm font-semibold">{totals.soldQty.toLocaleString('fa-IR')}</p>
               </div>
               <div className="space-y-1 rounded-md border p-3">
                 <p className="text-[11px] text-muted-foreground">مبلغ فروش</p>
                 <p className="text-sm font-semibold">
-                  {formatRial(totals.soldAmount)}
-                  {' '}
+                  {formatRial(totals.soldAmount)}{' '}
                   <span className="text-[11px] text-muted-foreground">تومان</span>
                 </p>
               </div>
               <div className="space-y-1 rounded-md border p-3">
                 <p className="text-[11px] text-muted-foreground">تعداد خرید (ورود به انبار)</p>
-                <p className="text-sm font-semibold">
-                  {totals.boughtQty.toLocaleString('fa-IR')}
-                </p>
+                <p className="text-sm font-semibold">{totals.boughtQty.toLocaleString('fa-IR')}</p>
               </div>
               <div className="space-y-1 rounded-md border p-3">
                 <p className="text-[11px] text-muted-foreground">مبلغ خرید</p>
                 <p className="text-sm font-semibold">
-                  {formatRial(totals.boughtAmount)}
-                  {' '}
+                  {formatRial(totals.boughtAmount)}{' '}
                   <span className="text-[11px] text-muted-foreground">تومان</span>
                 </p>
               </div>
@@ -273,8 +252,8 @@ function ProductDetailPage() {
         <ProductInvoicesSection
           productId={productId}
           onChanged={() => {
-            void refetchStats()
-            void refetchUnits()
+            void refetchStats();
+            void refetchUnits();
           }}
         />
       )}
@@ -287,9 +266,8 @@ function ProductDetailPage() {
               <Dialog
                 open={unitDialogOpen}
                 onOpenChange={(open) => {
-                  setUnitDialogOpen(open)
-                  if (!open)
-                    setEditingUnit(null)
+                  setUnitDialogOpen(open);
+                  if (!open) setEditingUnit(null);
                 }}
               >
                 <DialogTrigger asChild>
@@ -298,7 +276,7 @@ function ProductDetailPage() {
                     size="sm"
                     variant="outline"
                     onClick={() => {
-                      setEditingUnit(null)
+                      setEditingUnit(null);
                     }}
                   >
                     افزودن زیرمحصول
@@ -306,19 +284,21 @@ function ProductDetailPage() {
                 </DialogTrigger>
                 <DialogContent dir="rtl" className="max-w-lg">
                   <DialogHeader>
-                    <DialogTitle>{editingUnit ? 'ویرایش زیرمحصول' : 'افزودن زیرمحصول جدید'}</DialogTitle>
+                    <DialogTitle>
+                      {editingUnit ? 'ویرایش زیرمحصول' : 'افزودن زیرمحصول جدید'}
+                    </DialogTitle>
                   </DialogHeader>
                   <ProductUnitForm
                     productId={productId}
                     unit={editingUnit as ProductUnit}
                     onSuccess={() => {
-                      setUnitDialogOpen(false)
-                      setEditingUnit(null)
-                      refetchUnits()
+                      setUnitDialogOpen(false);
+                      setEditingUnit(null);
+                      refetchUnits();
                     }}
                     onCancel={() => {
-                      setUnitDialogOpen(false)
-                      setEditingUnit(null)
+                      setUnitDialogOpen(false);
+                      setEditingUnit(null);
                     }}
                   />
                 </DialogContent>
@@ -334,8 +314,8 @@ function ProductDetailPage() {
                 placeholder="جستجو بر اساس سریال یا توضیحات..."
                 value={unitsSearch}
                 onChange={(e) => {
-                  setUnitsSearch(e.target.value)
-                  setUnitsPage(1)
+                  setUnitsSearch(e.target.value);
+                  setUnitsPage(1);
                 }}
                 className="max-w-xs min-w-48 flex-1 text-right sm:flex-none"
                 aria-label="جستجو زیرمحصول‌ها"
@@ -343,8 +323,8 @@ function ProductDetailPage() {
               <Select
                 value={unitsStockFilter}
                 onValueChange={(value) => {
-                  setUnitsStockFilter(value as UnitsStockFilter)
-                  setUnitsPage(1)
+                  setUnitsStockFilter(value as UnitsStockFilter);
+                  setUnitsPage(1);
                 }}
               >
                 <SelectTrigger
@@ -370,10 +350,10 @@ function ProductDetailPage() {
               pagination={tablePagination}
               onPaginationChange={handleTablePaginationChange}
               onEditUnit={(u) => {
-                setEditingUnit(u)
-                setUnitDialogOpen(true)
+                setEditingUnit(u);
+                setUnitDialogOpen(true);
               }}
-              onDeleteUnit={id => deleteUnitMutation.mutate({ id })}
+              onDeleteUnit={(id) => deleteUnitMutation.mutate({ id })}
               deleteMutationIsPending={deleteUnitMutation.isPending}
               canWrite={canWrite}
               canViewInvoice={canViewInvoice}
@@ -391,7 +371,7 @@ function ProductDetailPage() {
         </CardContent>
       </Card>
     </div>
-  )
+  );
 }
 
-export default ProductDetailPage
+export default ProductDetailPage;

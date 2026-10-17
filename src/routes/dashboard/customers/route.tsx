@@ -1,7 +1,7 @@
-import Customers from '@/components/dashboard/customers/customers'
+import Customers from '@/components/dashboard/customers/customers';
 
 function CustomersPage() {
-  return <Customers />
+  return <Customers />;
 }
 
-export default CustomersPage
+export default CustomersPage;

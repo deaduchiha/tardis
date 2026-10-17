@@ -1,13 +1,13 @@
-import type { ReactNode } from 'react'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { cn } from '@/lib/utils'
+import type { ReactNode } from 'react';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { cn } from '@/lib/utils';
 
 interface AnalyticsPanelProps {
-  title: string
-  description?: string
-  className?: string
-  children: ReactNode
-  action?: ReactNode
+  title: string;
+  description?: string;
+  className?: string;
+  children: ReactNode;
+  action?: ReactNode;
 }
 
 export function AnalyticsPanel({
@@ -21,19 +21,23 @@ export function AnalyticsPanel({
     <Card className={cn('min-w-0 gap-4 py-5', className)}>
       <CardHeader className="flex flex-row items-start justify-between gap-4 px-5">
         <div className="min-w-0 space-y-1.5">
-          <CardTitle className="text-sm font-semibold"><h2>{title}</h2></CardTitle>
-          {description && <p className="text-xs leading-relaxed text-muted-foreground">{description}</p>}
+          <CardTitle className="text-sm font-semibold">
+            <h2>{title}</h2>
+          </CardTitle>
+          {description && (
+            <p className="text-xs leading-relaxed text-muted-foreground">{description}</p>
+          )}
         </div>
         {action && <div className="shrink-0">{action}</div>}
       </CardHeader>
       <CardContent className="px-5">{children}</CardContent>
     </Card>
-  )
+  );
 }
 
 interface AnalyticsEmptyStateProps {
-  message: string
-  className?: string
+  message: string;
+  className?: string;
 }
 
 export function AnalyticsEmptyState({ message, className }: AnalyticsEmptyStateProps) {
@@ -46,10 +50,10 @@ export function AnalyticsEmptyState({ message, className }: AnalyticsEmptyStateP
     >
       <p className="text-sm text-muted-foreground">{message}</p>
     </div>
-  )
+  );
 }
 
-type MetricPillVariant = 'primary' | 'emerald' | 'sky' | 'orange' | 'destructive'
+type MetricPillVariant = 'primary' | 'emerald' | 'sky' | 'orange' | 'destructive';
 
 const metricPillVariants: Record<MetricPillVariant, string> = {
   primary: 'bg-primary/10 text-primary',
@@ -57,13 +61,13 @@ const metricPillVariants: Record<MetricPillVariant, string> = {
   sky: 'bg-sky-500/10 text-sky-600 dark:text-sky-400',
   orange: 'bg-orange-500/10 text-orange-600 dark:text-orange-400',
   destructive: 'bg-destructive/10 text-destructive',
-}
+};
 
 interface AnalyticsMetricPillProps {
-  variant?: MetricPillVariant
-  label?: string
-  value: ReactNode
-  className?: string
+  variant?: MetricPillVariant;
+  label?: string;
+  value: ReactNode;
+  className?: string;
 }
 
 export function AnalyticsMetricPill({
@@ -83,21 +87,21 @@ export function AnalyticsMetricPill({
       {label && <span>{label}</span>}
       <span className="font-semibold">{value}</span>
     </span>
-  )
+  );
 }
 
-type RankBadgeVariant = 'primary' | 'muted' | 'orange'
+type RankBadgeVariant = 'primary' | 'muted' | 'orange';
 
 const rankBadgeVariants: Record<RankBadgeVariant, string> = {
   primary: 'bg-primary/10 text-primary',
   muted: 'bg-muted text-muted-foreground',
   orange: 'bg-orange-500/10 text-orange-600 dark:text-orange-400',
-}
+};
 
 interface AnalyticsRankBadgeProps {
-  rank: number
-  variant?: RankBadgeVariant
-  className?: string
+  rank: number;
+  variant?: RankBadgeVariant;
+  className?: string;
 }
 
 export function AnalyticsRankBadge({
@@ -115,5 +119,5 @@ export function AnalyticsRankBadge({
     >
       {rank}
     </span>
-  )
+  );
 }

@@ -1,7 +1,7 @@
-import TechnicianMonitor from '@/components/dashboard/technicians/technician-monitor'
+import TechnicianMonitor from '@/components/dashboard/technicians/technician-monitor';
 
 function TechnicianMonitorPage() {
-  return <TechnicianMonitor />
+  return <TechnicianMonitor />;
 }
 
-export default TechnicianMonitorPage
+export default TechnicianMonitorPage;

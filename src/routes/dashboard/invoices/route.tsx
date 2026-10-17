@@ -1,7 +1,7 @@
-import Invoices from '@/components/dashboard/invoices/invoices'
+import Invoices from '@/components/dashboard/invoices/invoices';
 
 function InvoicesPage() {
-  return <Invoices />
+  return <Invoices />;
 }
 
-export default InvoicesPage
+export default InvoicesPage;

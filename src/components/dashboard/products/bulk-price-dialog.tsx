@@ -1,50 +1,46 @@
-import { useMutation } from '@tanstack/react-query'
-import { Controller, useForm } from 'react-hook-form'
-import { toast } from 'sonner'
-import { Button } from '@/components/ui/button'
+import { useMutation } from '@tanstack/react-query';
+import { Controller, useForm } from 'react-hook-form';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog'
+} from '@/components/ui/dialog';
+import { Field, FieldContent, FieldGroup, FieldLabel } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
 import {
-  Field,
-  FieldContent,
-  FieldGroup,
-  FieldLabel,
-} from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { apiClient } from '@/server/api/client'
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { apiClient } from '@/server/api/client';
 
-type BulkScope = 'all' | 'selected' | 'category'
-type BulkMode = 'percent' | 'fixed'
-type BulkDirection = 'increase' | 'decrease'
+type BulkScope = 'all' | 'selected' | 'category';
+type BulkMode = 'percent' | 'fixed';
+type BulkDirection = 'increase' | 'decrease';
 
 interface BulkPriceDialogProps {
-  open: boolean
-  onOpenChange: (_open: boolean) => void
-  selectedProductIds: number[]
-  onSuccess: () => void
+  open: boolean;
+  onOpenChange: (_open: boolean) => void;
+  selectedProductIds: number[];
+  onSuccess: () => void;
 }
 
 interface BulkPriceFormValues {
-  scope: BulkScope
-  category: 'secondHand' | 'new' | 'accessory'
-  mode: BulkMode
-  direction: BulkDirection
-  value: string
+  scope: BulkScope;
+  category: 'secondHand' | 'new' | 'accessory';
+  mode: BulkMode;
+  direction: BulkDirection;
+  value: string;
 }
 
 export function BulkPriceDialog(props: BulkPriceDialogProps) {
-  const {
-    open,
-    onOpenChange,
-    selectedProductIds,
-    onSuccess,
-  } = props
+  const { open, onOpenChange, selectedProductIds, onSuccess } = props;
   const form = useForm<BulkPriceFormValues>({
     defaultValues: {
       scope: 'all',
@@ -53,38 +49,37 @@ export function BulkPriceDialog(props: BulkPriceDialogProps) {
       direction: 'increase',
       value: '',
     },
-  })
+  });
 
-  const scope = form.watch('scope')
-  const mode = form.watch('mode')
+  const scope = form.watch('scope');
+  const mode = form.watch('mode');
 
   const bulkPriceMutation = useMutation(
     apiClient.products.bulkUpdatePrices.mutationOptions({
       onSuccess(data) {
-        toast.success(`${data.updatedCount.toLocaleString('fa-IR')} محصول به‌روزرسانی شد`)
-        onSuccess()
-        onOpenChange(false)
-        form.reset()
+        toast.success(`${data.updatedCount.toLocaleString('fa-IR')} محصول به‌روزرسانی شد`);
+        onSuccess();
+        onOpenChange(false);
+        form.reset();
       },
       onError(err: { message?: string }) {
-        toast.error(err.message ?? 'خطا در به‌روزرسانی گروهی قیمت')
+        toast.error(err.message ?? 'خطا در به‌روزرسانی گروهی قیمت');
       },
     }),
-  )
+  );
 
   const handleSubmit = form.handleSubmit((values) => {
-    const valueNum = values.mode === 'percent'
-      ? Number(values.value)
-      : Math.round(Number(values.value))
+    const valueNum =
+      values.mode === 'percent' ? Number(values.value) : Math.round(Number(values.value));
 
     if (Number.isNaN(valueNum) || valueNum < 0) {
-      toast.error('مقدار معتبر وارد کنید')
-      return
+      toast.error('مقدار معتبر وارد کنید');
+      return;
     }
 
     if (values.scope === 'selected' && selectedProductIds.length === 0) {
-      toast.error('حداقل یک محصول را در جدول انتخاب کنید')
-      return
+      toast.error('حداقل یک محصول را در جدول انتخاب کنید');
+      return;
     }
 
     bulkPriceMutation.mutate({
@@ -94,23 +89,23 @@ export function BulkPriceDialog(props: BulkPriceDialogProps) {
       mode: values.mode,
       direction: values.direction,
       value: valueNum,
-    })
-  })
+    });
+  });
 
   return (
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        onOpenChange(next)
-        if (!next)
-          form.reset()
+        onOpenChange(next);
+        if (!next) form.reset();
       }}
     >
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>قیمت‌گذاری گروهی</DialogTitle>
           <DialogDescription>
-            قیمت همه محصولات، محصولات انتخاب‌شده در جدول، یا محصولات یک دسته را به‌صورت درصد یا مبلغ ثابت افزایش یا کاهش دهید.
+            قیمت همه محصولات، محصولات انتخاب‌شده در جدول، یا محصولات یک دسته را به‌صورت درصد یا مبلغ ثابت
+            افزایش یا کاهش دهید.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -122,10 +117,7 @@ export function BulkPriceDialog(props: BulkPriceDialogProps) {
                   name="scope"
                   control={form.control}
                   render={({ field }) => (
-                    <Select
-                      value={field.value}
-                      onValueChange={field.onChange}
-                    >
+                    <Select value={field.value} onValueChange={field.onChange}>
                       <SelectTrigger className="text-right w-full">
                         <SelectValue />
                       </SelectTrigger>
@@ -151,10 +143,7 @@ export function BulkPriceDialog(props: BulkPriceDialogProps) {
                     name="category"
                     control={form.control}
                     render={({ field }) => (
-                      <Select
-                        value={field.value}
-                        onValueChange={field.onChange}
-                      >
+                      <Select value={field.value} onValueChange={field.onChange}>
                         <SelectTrigger className="text-right w-full">
                           <SelectValue />
                         </SelectTrigger>
@@ -177,10 +166,7 @@ export function BulkPriceDialog(props: BulkPriceDialogProps) {
                   name="mode"
                   control={form.control}
                   render={({ field }) => (
-                    <Select
-                      value={field.value}
-                      onValueChange={field.onChange}
-                    >
+                    <Select value={field.value} onValueChange={field.onChange}>
                       <SelectTrigger className="text-right w-full">
                         <SelectValue />
                       </SelectTrigger>
@@ -201,10 +187,7 @@ export function BulkPriceDialog(props: BulkPriceDialogProps) {
                   name="direction"
                   control={form.control}
                   render={({ field }) => (
-                    <Select
-                      value={field.value}
-                      onValueChange={field.onChange}
-                    >
+                    <Select value={field.value} onValueChange={field.onChange}>
                       <SelectTrigger className="text-right w-full">
                         <SelectValue />
                       </SelectTrigger>
@@ -219,9 +202,7 @@ export function BulkPriceDialog(props: BulkPriceDialogProps) {
             </Field>
 
             <Field>
-              <FieldLabel>
-                {mode === 'percent' ? 'درصد' : 'مبلغ (تومان)'}
-              </FieldLabel>
+              <FieldLabel>{mode === 'percent' ? 'درصد' : 'مبلغ (تومان)'}</FieldLabel>
               <FieldContent>
                 <Controller
                   name="value"
@@ -241,25 +222,18 @@ export function BulkPriceDialog(props: BulkPriceDialogProps) {
 
                       {!!field.value && mode !== 'percent' && (
                         <span className="text-xs text-muted-foreground mt-1">
-                          {Number(field.value).toLocaleString('fa')}
-                          {' '}
-                          تومان
+                          {Number(field.value).toLocaleString('fa')} تومان
                         </span>
                       )}
                     </div>
                   )}
                 />
-
               </FieldContent>
             </Field>
           </FieldGroup>
 
           <div className="flex justify-end gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => onOpenChange(false)}
-            >
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               انصراف
             </Button>
             <Button type="submit" disabled={bulkPriceMutation.isPending}>
@@ -269,5 +243,5 @@ export function BulkPriceDialog(props: BulkPriceDialogProps) {
         </form>
       </DialogContent>
     </Dialog>
-  )
+  );
 }

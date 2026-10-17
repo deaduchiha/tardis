@@ -1,7 +1,7 @@
-import Banks from '@/components/dashboard/banks/banks'
+import Banks from '@/components/dashboard/banks/banks';
 
 function BanksPage() {
-  return <Banks />
+  return <Banks />;
 }
 
-export default BanksPage
+export default BanksPage;

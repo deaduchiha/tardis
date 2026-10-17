@@ -1,5 +1,5 @@
-import type { LucideIcon } from 'lucide-react'
-import type { Permission } from '@/constants/permissions'
+import type { LucideIcon } from 'lucide-react';
+import type { Permission } from '@/constants/permissions';
 import {
   Activity,
   BarChart3,
@@ -15,34 +15,34 @@ import {
   ShoppingCart,
   Users,
   Wrench,
-} from 'lucide-react'
+} from 'lucide-react';
 
 export interface DashboardPage {
-  path: string
-  Icon: LucideIcon
-  label: string
-  detailLabel?: string
-  permission: Permission
+  path: string;
+  Icon: LucideIcon;
+  label: string;
+  detailLabel?: string;
+  permission: Permission;
 }
 
 /** Sidebar parent with nested leaf pages. */
 export interface DashboardNavGroup {
-  id: string
-  label: string
-  Icon: LucideIcon
-  children: DashboardPage[]
+  id: string;
+  label: string;
+  Icon: LucideIcon;
+  children: DashboardPage[];
 }
 
-export type DashboardNavItem = DashboardPage | DashboardNavGroup
+export type DashboardNavItem = DashboardPage | DashboardNavGroup;
 
 export function isDashboardNavGroup(item: DashboardNavItem): item is DashboardNavGroup {
-  return 'children' in item
+  return 'children' in item;
 }
 
 export interface DashboardSection {
-  id: string
-  label: string
-  items: DashboardNavItem[]
+  id: string;
+  label: string;
+  items: DashboardNavItem[];
 }
 
 /**
@@ -191,13 +191,11 @@ export const DASHBOARD_SECTIONS: DashboardSection[] = [
       },
     ],
   },
-]
+];
 
 /** Flat list of leaf pages (for home shortcuts, etc.). */
 export function flattenDashboardPages(sections = DASHBOARD_SECTIONS): DashboardPage[] {
-  return sections.flatMap(section =>
-    section.items.flatMap(item =>
-      isDashboardNavGroup(item) ? item.children : [item],
-    ),
-  )
+  return sections.flatMap((section) =>
+    section.items.flatMap((item) => (isDashboardNavGroup(item) ? item.children : [item])),
+  );
 }

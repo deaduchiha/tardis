@@ -1,13 +1,9 @@
-import type { DashboardNavGroup, DashboardPage } from '@/constants/dashboard-pages'
-import type { AuthUser } from '@/server/utils/session'
-import { ChevronLeft } from 'lucide-react'
-import { useEffect, useState } from 'react'
-import { Link, useLocation, useRouteLoaderData } from 'react-router'
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from '@/components/ui/collapsible'
+import type { DashboardNavGroup, DashboardPage } from '@/constants/dashboard-pages';
+import type { AuthUser } from '@/server/utils/session';
+import { ChevronLeft } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Link, useLocation, useRouteLoaderData } from 'react-router';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import {
   Sidebar,
   SidebarContent,
@@ -24,45 +20,40 @@ import {
   SidebarMenuSubItem,
   SidebarRail,
   SidebarSeparator,
-} from '@/components/ui/sidebar'
-import {
-  DASHBOARD_SECTIONS,
-  isDashboardNavGroup,
-} from '@/constants/dashboard-pages'
-import { getRoleLabel, hasPermission, isRole } from '@/constants/permissions'
-import { useBranding } from '@/hooks/use-branding'
-import { cn } from '@/lib/utils'
-import { ModeToggle } from '../mode-toggle'
-import Logout from './logout'
+} from '@/components/ui/sidebar';
+import { DASHBOARD_SECTIONS, isDashboardNavGroup } from '@/constants/dashboard-pages';
+import { getRoleLabel, hasPermission, isRole } from '@/constants/permissions';
+import { useBranding } from '@/hooks/use-branding';
+import { cn } from '@/lib/utils';
+import { ModeToggle } from '../mode-toggle';
+import Logout from './logout';
 
 function isNavActive(pathname: string, path: string, siblingPaths: string[] = []) {
-  if (path === '/dashboard')
-    return pathname === '/dashboard' || pathname === '/dashboard/'
+  if (path === '/dashboard') return pathname === '/dashboard' || pathname === '/dashboard/';
 
   // Prefer a longer sibling (e.g. /dashboard/parts/analytics over /dashboard/parts)
   const longerSiblingMatches = siblingPaths.some(
-    sibling =>
-      sibling !== path
-      && sibling.length > path.length
-      && sibling.startsWith(`${path}/`)
-      && (pathname === sibling || pathname.startsWith(`${sibling}/`)),
-  )
-  if (longerSiblingMatches)
-    return false
+    (sibling) =>
+      sibling !== path &&
+      sibling.length > path.length &&
+      sibling.startsWith(`${path}/`) &&
+      (pathname === sibling || pathname.startsWith(`${sibling}/`)),
+  );
+  if (longerSiblingMatches) return false;
 
-  return pathname === path || pathname.startsWith(`${path}/`)
+  return pathname === path || pathname.startsWith(`${path}/`);
 }
 
 function SidebarNavLink({
   page,
   siblingPaths = [],
 }: {
-  page: DashboardPage
-  siblingPaths?: string[]
+  page: DashboardPage;
+  siblingPaths?: string[];
 }) {
-  const { pathname } = useLocation()
-  const isActive = isNavActive(pathname, page.path, siblingPaths)
-  const Icon = page.Icon
+  const { pathname } = useLocation();
+  const isActive = isNavActive(pathname, page.path, siblingPaths);
+  const Icon = page.Icon;
 
   return (
     <SidebarMenuItem>
@@ -73,31 +64,27 @@ function SidebarNavLink({
         </Link>
       </SidebarMenuButton>
     </SidebarMenuItem>
-  )
+  );
 }
 
 function SidebarNavGroupItem({ group }: { group: DashboardNavGroup }) {
-  const { pathname } = useLocation()
-  const siblingPaths = group.children.map(child => child.path)
-  const childActive = group.children.some(child =>
+  const { pathname } = useLocation();
+  const siblingPaths = group.children.map((child) => child.path);
+  const childActive = group.children.some((child) =>
     isNavActive(pathname, child.path, siblingPaths),
-  )
-  const [open, setOpen] = useState(childActive)
-  const Icon = group.Icon
+  );
+  const [open, setOpen] = useState(childActive);
+  const Icon = group.Icon;
 
   useEffect(() => {
-    if (childActive)
-      setOpen(true)
-  }, [childActive])
+    if (childActive) setOpen(true);
+  }, [childActive]);
 
   return (
     <Collapsible open={open} onOpenChange={setOpen} className="group/collapsible">
       <SidebarMenuItem>
         <CollapsibleTrigger asChild>
-          <SidebarMenuButton
-            tooltip={group.label}
-            isActive={childActive}
-          >
+          <SidebarMenuButton tooltip={group.label} isActive={childActive}>
             <Icon />
             <span>{group.label}</span>
             <ChevronLeft
@@ -111,8 +98,8 @@ function SidebarNavGroupItem({ group }: { group: DashboardNavGroup }) {
         <CollapsibleContent>
           <SidebarMenuSub>
             {group.children.map((page) => {
-              const isActive = isNavActive(pathname, page.path, siblingPaths)
-              const ChildIcon = page.Icon
+              const isActive = isNavActive(pathname, page.path, siblingPaths);
+              const ChildIcon = page.Icon;
               return (
                 <SidebarMenuSubItem key={page.path}>
                   <SidebarMenuSubButton asChild isActive={isActive}>
@@ -122,18 +109,18 @@ function SidebarNavGroupItem({ group }: { group: DashboardNavGroup }) {
                     </Link>
                   </SidebarMenuSubButton>
                 </SidebarMenuSubItem>
-              )
+              );
             })}
           </SidebarMenuSub>
         </CollapsibleContent>
       </SidebarMenuItem>
     </Collapsible>
-  )
+  );
 }
 
 function BrandHeader({ user }: { user: AuthUser | null }) {
-  const { displayName, logoSrc } = useBranding()
-  const roleLabel = user && isRole(user.role) ? getRoleLabel(user.role) : null
+  const { displayName, logoSrc } = useBranding();
+  const roleLabel = user && isRole(user.role) ? getRoleLabel(user.role) : null;
 
   return (
     <div className="flex items-center gap-3 px-2 py-1.5 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
@@ -148,35 +135,28 @@ function BrandHeader({ user }: { user: AuthUser | null }) {
         </span>
       </div>
     </div>
-  )
+  );
 }
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
-  const data = useRouteLoaderData('dashboard') as { user?: AuthUser | null } | undefined
-  const user = data?.user ?? null
-  const role = isRole(user?.role) ? user.role : null
+  const data = useRouteLoaderData('dashboard') as { user?: AuthUser | null } | undefined;
+  const user = data?.user ?? null;
+  const role = isRole(user?.role) ? user.role : null;
 
-  const sections = DASHBOARD_SECTIONS
-    .map(section => ({
-      ...section,
-      items: section.items
-        .map((item) => {
-          if (!isDashboardNavGroup(item))
-            return hasPermission(role, item.permission) ? item : null
+  const sections = DASHBOARD_SECTIONS.map((section) => ({
+    ...section,
+    items: section.items
+      .map((item) => {
+        if (!isDashboardNavGroup(item)) return hasPermission(role, item.permission) ? item : null;
 
-          const children = item.children.filter(child =>
-            hasPermission(role, child.permission),
-          )
-          if (children.length === 0)
-            return null
-          // Single visible child → promote to a flat link (less nesting noise)
-          if (children.length === 1)
-            return children[0]!
-          return { ...item, children }
-        })
-        .filter((item): item is NonNullable<typeof item> => item != null),
-    }))
-    .filter(section => section.items.length > 0)
+        const children = item.children.filter((child) => hasPermission(role, child.permission));
+        if (children.length === 0) return null;
+        // Single visible child → promote to a flat link (less nesting noise)
+        if (children.length === 1) return children[0]!;
+        return { ...item, children };
+      })
+      .filter((item): item is NonNullable<typeof item> => item != null),
+  })).filter((section) => section.items.length > 0);
 
   return (
     <Sidebar collapsible="icon" side="right" {...props}>
@@ -190,16 +170,16 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
             <SidebarGroupLabel>{section.label}</SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu>
-                {section.items.map(item =>
-                  isDashboardNavGroup(item)
-                    ? <SidebarNavGroupItem key={item.id} group={item} />
-                    : <SidebarNavLink key={item.path} page={item} />,
+                {section.items.map((item) =>
+                  isDashboardNavGroup(item) ? (
+                    <SidebarNavGroupItem key={item.id} group={item} />
+                  ) : (
+                    <SidebarNavLink key={item.path} page={item} />
+                  ),
                 )}
               </SidebarMenu>
             </SidebarGroupContent>
-            {index < sections.length - 1 && (
-              <SidebarSeparator className="mx-0 mt-2" />
-            )}
+            {index < sections.length - 1 && <SidebarSeparator className="mx-0 mt-2" />}
           </SidebarGroup>
         ))}
       </SidebarContent>
@@ -218,5 +198,5 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>
-  )
+  );
 }

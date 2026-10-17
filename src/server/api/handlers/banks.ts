@@ -1,10 +1,10 @@
-import { ORPCError } from '@orpc/server'
-import { eq } from 'drizzle-orm'
-import z from 'zod'
-import { requirePermission } from '@/server/api/middleware'
-import { db } from '@/server/db'
-import { listQueryInputSchema, runListQuery } from '@/server/db/list-query'
-import { banks } from '@/server/db/schema'
+import { ORPCError } from '@orpc/server';
+import { eq } from 'drizzle-orm';
+import z from 'zod';
+import { requirePermission } from '@/server/api/middleware';
+import { db } from '@/server/db';
+import { listQueryInputSchema, runListQuery } from '@/server/db/list-query';
+import { banks } from '@/server/db/schema';
 
 const getBanks = requirePermission('api:banks:read')
   .input(listQueryInputSchema(banks))
@@ -14,45 +14,45 @@ const getBanks = requirePermission('api:banks:read')
       input,
       searchColumns: ['name', 'cardNumber'],
       defaultSort: { field: 'id', direction: 'desc' },
-    })
+    });
 
     return {
       success: true,
       data: items,
       pagination,
-    }
-  })
+    };
+  });
 
 const getBank = requirePermission('api:banks:read')
-  .input(z.object({
-    id: z.coerce.number().int().min(1),
-  }))
+  .input(
+    z.object({
+      id: z.coerce.number().int().min(1),
+    }),
+  )
   .handler(async ({ input }) => {
-    const bank = await db
-      .select()
-      .from(banks)
-      .where(eq(banks.id, input.id))
-      .get()
+    const bank = await db.select().from(banks).where(eq(banks.id, input.id)).get();
 
     if (!bank) {
       throw new ORPCError('NOT_FOUND', {
         message: 'Bank not found',
-      })
+      });
     }
 
     return {
       success: true,
       bank,
-    }
-  })
+    };
+  });
 
 const createOrUpdateBank = requirePermission('api:banks:write')
-  .input(z.object({
-    id: z.coerce.number().int().min(1).optional(),
-    name: z.string().trim().min(1),
-    cardNumber: z.string().trim().min(1),
-    balance: z.coerce.number().int().min(0).default(0),
-  }))
+  .input(
+    z.object({
+      id: z.coerce.number().int().min(1).optional(),
+      name: z.string().trim().min(1),
+      cardNumber: z.string().trim().min(1),
+      balance: z.coerce.number().int().min(0).default(0),
+    }),
+  )
   .handler(async ({ input }) => {
     if (input.id) {
       const [bank] = await db
@@ -63,18 +63,18 @@ const createOrUpdateBank = requirePermission('api:banks:write')
           balance: input.balance,
         })
         .where(eq(banks.id, input.id))
-        .returning()
+        .returning();
 
       if (!bank) {
         throw new ORPCError('NOT_FOUND', {
           message: 'Bank not found',
-        })
+        });
       }
 
       return {
         success: true,
         bank,
-      }
+      };
     }
 
     const [bank] = await db
@@ -84,45 +84,44 @@ const createOrUpdateBank = requirePermission('api:banks:write')
         cardNumber: input.cardNumber,
         balance: input.balance,
       })
-      .returning()
+      .returning();
 
     if (!bank) {
       throw new ORPCError('INTERNAL_SERVER_ERROR', {
         message: 'Failed to create bank',
-      })
+      });
     }
 
     return {
       success: true,
       bank,
-    }
-  })
+    };
+  });
 
 const deleteBank = requirePermission('api:banks:write')
-  .input(z.object({
-    id: z.coerce.number().int().min(1),
-  }))
+  .input(
+    z.object({
+      id: z.coerce.number().int().min(1),
+    }),
+  )
   .handler(async ({ input }) => {
-    const [bank] = await db
-      .delete(banks)
-      .where(eq(banks.id, input.id))
-      .returning()
+    const [bank] = await db.delete(banks).where(eq(banks.id, input.id)).returning();
 
     if (!bank) {
       throw new ORPCError('NOT_FOUND', {
         message: 'Bank not found',
-      })
+      });
     }
 
     return {
       success: true,
       bank,
-    }
-  })
+    };
+  });
 
 export default {
   getBanks,
   getBank,
   createOrUpdateBank,
   deleteBank,
-}
+};

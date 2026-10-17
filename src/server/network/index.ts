@@ -1,60 +1,55 @@
 /* eslint-disable node/prefer-global/process */
-import { randomUUID } from 'node:crypto'
-import { createServer } from 'node:http'
-import { networkInterfaces } from 'node:os'
-import { onError, ORPCError, ValidationError } from '@orpc/server'
-import { RPCHandler } from '@orpc/server/node'
-import { RequestHeadersPlugin } from '@orpc/server/plugins'
-import { app } from 'electron'
-import z from 'zod'
-import { router } from '@/server/api/router'
-import { logError, logInfo } from '@/server/utils/logger'
+import { randomUUID } from 'node:crypto';
+import { createServer } from 'node:http';
+import { networkInterfaces } from 'node:os';
+import { onError, ORPCError, ValidationError } from '@orpc/server';
+import { RPCHandler } from '@orpc/server/node';
+import { RequestHeadersPlugin } from '@orpc/server/plugins';
+import { app } from 'electron';
+import z from 'zod';
+import { router } from '@/server/api/router';
+import { logError, logInfo } from '@/server/utils/logger';
 
 export interface NetworkServerOptions {
-  port: number
-  host?: string
+  port: number;
+  host?: string;
   /** Persistent host identity advertised to clients (survives IP changes). */
-  hostId?: string
+  hostId?: string;
   /** Computer name advertised to clients. */
-  hostName?: string
+  hostName?: string;
 }
 
 export interface NetworkServer {
-  port: number
-  host: string
-  serverId: string
-  lanAddresses: string[]
-  close: () => Promise<void>
+  port: number;
+  host: string;
+  serverId: string;
+  lanAddresses: string[];
+  close: () => Promise<void>;
 }
 
-const SERVER_ID = randomUUID()
+const SERVER_ID = randomUUID();
 
 function getAppVersion() {
   try {
-    return app.getVersion() || '0.0.0'
-  }
-  catch {
-    return process.env.npm_package_version || '0.0.0'
+    return app.getVersion() || '0.0.0';
+  } catch {
+    return process.env.npm_package_version || '0.0.0';
   }
 }
 
 /** Non-internal IPv4 addresses suitable for LAN client URLs. */
 export function listLanIpv4Addresses(): string[] {
-  const nets = networkInterfaces()
-  const addresses: string[] = []
+  const nets = networkInterfaces();
+  const addresses: string[] = [];
   for (const entries of Object.values(nets)) {
-    if (!entries)
-      continue
+    if (!entries) continue;
     for (const entry of entries) {
-      if (entry.family !== 'IPv4')
-        continue
-      if (entry.internal)
-        continue
-      if (!addresses.includes(entry.address))
-        addresses.push(entry.address)
+      if (entry.family !== 'IPv4') continue;
+      if (entry.internal) continue;
+      if (!addresses.includes(entry.address)) addresses.push(entry.address);
     }
   }
-  return addresses
+  return addresses;
 }
 
 function buildHealthBody(options: NetworkServerOptions) {
@@ -69,49 +64,47 @@ function buildHealthBody(options: NetworkServerOptions) {
     minimumClientVersion: '0.0.0',
     serverTime: new Date().toISOString(),
     product: 'tardis',
-  }
+  };
 }
 
 export async function startNetworkServer(options: NetworkServerOptions): Promise<NetworkServer> {
-  const listenHost = options.host ?? '0.0.0.0'
-  const port = options.port
+  const listenHost = options.host ?? '0.0.0.0';
+  const port = options.port;
 
   const rpcHandler = new RPCHandler(router, {
-    plugins: [
-      new RequestHeadersPlugin(),
-    ],
+    plugins: [new RequestHeadersPlugin()],
     clientInterceptors: [
       onError((error) => {
         if (
-          error instanceof ORPCError
-          && error.code === 'BAD_REQUEST'
-          && error.cause instanceof ValidationError
+          error instanceof ORPCError &&
+          error.code === 'BAD_REQUEST' &&
+          error.cause instanceof ValidationError
         ) {
-          const zodError = new z.ZodError(error.cause.issues as z.core.$ZodIssue[])
+          const zodError = new z.ZodError(error.cause.issues as z.core.$ZodIssue[]);
           throw new ORPCError('INPUT_VALIDATION_FAILED', {
             status: 422,
             message: z.prettifyError(zodError),
             data: z.flattenError(zodError),
             cause: error.cause,
-          })
+          });
         }
       }),
     ],
     interceptors: [
       onError((error) => {
-        logError('ORPC HTTP error', error)
+        logError('ORPC HTTP error', error);
       }),
     ],
-  })
+  });
 
   const server = createServer(async (req, res) => {
-    const requestId = randomUUID()
-    const startedAt = Date.now()
-    const remoteAddress = req.socket.remoteAddress ?? 'unknown'
-    res.setHeader('X-Request-Id', requestId)
-    res.setHeader('Access-Control-Allow-Origin', '*')
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, x-orpc-source')
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
+    const requestId = randomUUID();
+    const startedAt = Date.now();
+    const remoteAddress = req.socket.remoteAddress ?? 'unknown';
+    res.setHeader('X-Request-Id', requestId);
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, x-orpc-source');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
 
     const logFailure = (status: number, path: string) => {
       logError('HTTP request failed', {
@@ -121,77 +114,77 @@ export async function startNetworkServer(options: NetworkServerOptions): Promise
         remote: remoteAddress,
         status,
         ms: Date.now() - startedAt,
-      })
-    }
+      });
+    };
 
     if (req.method === 'OPTIONS') {
-      res.statusCode = 204
-      res.end()
-      return
+      res.statusCode = 204;
+      res.end();
+      return;
     }
 
-    const url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`)
+    const url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`);
 
     if (req.method === 'GET' && (url.pathname === '/health' || url.pathname === '/')) {
-      res.statusCode = 200
-      res.setHeader('Content-Type', 'application/json; charset=utf-8')
-      res.end(JSON.stringify(buildHealthBody(options)))
-      return
+      res.statusCode = 200;
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.end(JSON.stringify(buildHealthBody(options)));
+      return;
     }
 
     try {
       const result = await rpcHandler.handle(req, res, {
         prefix: '/rpc',
         context: {},
-      })
+      });
 
       if (!result.matched) {
-        res.statusCode = 404
-        res.setHeader('Content-Type', 'application/json; charset=utf-8')
-        res.end(JSON.stringify({ error: 'Not found' }))
-        logFailure(404, url.pathname)
+        res.statusCode = 404;
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        res.end(JSON.stringify({ error: 'Not found' }));
+        logFailure(404, url.pathname);
       }
-    }
-    catch (err) {
+    } catch (err) {
       logError('Network request failed', {
         id: requestId,
         remote: remoteAddress,
         path: url.pathname,
         err,
-      })
+      });
       if (!res.headersSent) {
-        res.statusCode = 500
-        res.setHeader('Content-Type', 'application/json; charset=utf-8')
-        res.end(JSON.stringify({ error: 'Internal server error' }))
-        logFailure(500, url.pathname)
+        res.statusCode = 500;
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        res.end(JSON.stringify({ error: 'Internal server error' }));
+        logFailure(500, url.pathname);
       }
     }
-  })
+  });
 
   await new Promise<void>((resolve, reject) => {
-    server.once('error', reject)
+    server.once('error', reject);
     server.listen(port, listenHost, () => {
-      server.off('error', reject)
-      resolve()
-    })
-  })
+      server.off('error', reject);
+      resolve();
+    });
+  });
 
-  const lanAddresses = listLanIpv4Addresses()
+  const lanAddresses = listLanIpv4Addresses();
   logInfo('Tardis network API listening', {
     host: listenHost,
     port,
     serverId: SERVER_ID,
     lanAddresses,
-    clientUrls: lanAddresses.map(ip => `http://${ip}:${port}`),
-  })
+    clientUrls: lanAddresses.map((ip) => `http://${ip}:${port}`),
+  });
 
   return {
     port,
     host: listenHost,
     serverId: SERVER_ID,
     lanAddresses,
-    close: () => new Promise((resolve, reject) => {
-      server.close(err => (err ? reject(err) : resolve()))
-    }),
-  }
+    close: () =>
+      new Promise((resolve, reject) => {
+        server.close((err) => (err ? reject(err) : resolve()));
+      }),
+  };
 }

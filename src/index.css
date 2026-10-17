@@ -1,92 +1,92 @@
-@import "tailwindcss";
-@import "tw-animate-css";
-@import "shadcn/tailwind.css";
-@import "@fontsource-variable/geist";
-@import "@fontsource-variable/inter";
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import 'shadcn/tailwind.css';
+@import '@fontsource-variable/geist';
+@import '@fontsource-variable/inter';
 
 @font-face {
-  font-family: "Arad";
-  src: url("/fonts/AradFD-Thin.woff2") format("woff2");
+  font-family: 'Arad';
+  src: url('/fonts/AradFD-Thin.woff2') format('woff2');
   font-weight: 100;
   font-style: normal;
   font-display: swap;
 }
 
 @font-face {
-  font-family: "Arad";
-  src: url("/fonts/AradFD-ExtraLight.woff2") format("woff2");
+  font-family: 'Arad';
+  src: url('/fonts/AradFD-ExtraLight.woff2') format('woff2');
   font-weight: 200;
   font-style: normal;
   font-display: swap;
 }
 
 @font-face {
-  font-family: "Arad";
-  src: url("/fonts/AradFD-Light.woff2") format("woff2");
+  font-family: 'Arad';
+  src: url('/fonts/AradFD-Light.woff2') format('woff2');
   font-weight: 300;
   font-style: normal;
   font-display: swap;
 }
 
 @font-face {
-  font-family: "AradEN";
-  src: url("/fonts/Arad-Regular.woff2") format("woff2");
+  font-family: 'AradEN';
+  src: url('/fonts/Arad-Regular.woff2') format('woff2');
   font-weight: 400;
   font-style: normal;
   font-display: swap;
 }
 
 @font-face {
-  font-family: "Arad";
-  src: url("/fonts/AradFD-Regular.woff2") format("woff2");
+  font-family: 'Arad';
+  src: url('/fonts/AradFD-Regular.woff2') format('woff2');
   font-weight: 400;
   font-style: normal;
   font-display: swap;
 }
 
 @font-face {
-  font-family: "Arad";
-  src: url("/fonts/AradFD-Medium.woff2") format("woff2");
+  font-family: 'Arad';
+  src: url('/fonts/AradFD-Medium.woff2') format('woff2');
   font-weight: 500;
   font-style: normal;
   font-display: swap;
 }
 
 @font-face {
-  font-family: "Arad";
-  src: url("/fonts/AradFD-SemiBold.woff2") format("woff2");
+  font-family: 'Arad';
+  src: url('/fonts/AradFD-SemiBold.woff2') format('woff2');
   font-weight: 600;
   font-style: normal;
   font-display: swap;
 }
 
 @font-face {
-  font-family: "Arad";
-  src: url("/fonts/AradFD-Bold.woff2") format("woff2");
+  font-family: 'Arad';
+  src: url('/fonts/AradFD-Bold.woff2') format('woff2');
   font-weight: 700;
   font-style: normal;
   font-display: swap;
 }
 
 @font-face {
-  font-family: "Arad";
-  src: url("/fonts/AradFD-ExtraBold.woff2") format("woff2");
+  font-family: 'Arad';
+  src: url('/fonts/AradFD-ExtraBold.woff2') format('woff2');
   font-weight: 800;
   font-style: normal;
   font-display: swap;
 }
 
 @font-face {
-  font-family: "Arad";
-  src: url("/fonts/AradFD-Black.woff2") format("woff2");
+  font-family: 'Arad';
+  src: url('/fonts/AradFD-Black.woff2') format('woff2');
   font-weight: 900;
   font-style: normal;
   font-display: swap;
 }
 
 @font-face {
-  font-family: "Arad";
-  src: url("/fonts/AradFD-ExtraBlack.woff2") format("woff2");
+  font-family: 'Arad';
+  src: url('/fonts/AradFD-ExtraBlack.woff2') format('woff2');
   font-weight: 950;
   font-style: normal;
   font-display: swap;
@@ -95,8 +95,8 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-arad: "Arad";
-  --font-arad-en: "AradEN";
+  --font-arad: 'Arad';
+  --font-arad-en: 'AradEN';
   --font-heading: var(--font-sans);
   --font-sans: 'Inter Variable', sans-serif;
   --color-sidebar-ring: var(--sidebar-ring);
@@ -276,21 +276,22 @@ body {
 @layer base {
   * {
     @apply border-border outline-ring/50;
-    }
+  }
   body {
     @apply font-arad bg-background text-foreground;
-    }
+  }
   html {
     @apply font-sans;
-    }
-  button:not(:disabled), [role="button"]:not(:disabled) {
+  }
+  button:not(:disabled),
+  [role='button']:not(:disabled) {
     cursor: pointer;
   }
 }
 
 @layer base {
   button:not(:disabled),
-  [role="button"]:not(:disabled) {
+  [role='button']:not(:disabled) {
     cursor: pointer;
   }
 }

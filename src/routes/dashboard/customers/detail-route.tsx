@@ -1,24 +1,30 @@
-import type { ApiClientOutputs } from '@/server/api/client'
-import { useQuery } from '@tanstack/react-query'
-import { Link, useParams } from 'react-router'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { formatCustomerName } from '@/lib/customer-name'
-import { apiClient } from '@/server/api/client'
+import type { ApiClientOutputs } from '@/server/api/client';
+import { useQuery } from '@tanstack/react-query';
+import { Link, useParams } from 'react-router';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import { formatCustomerName } from '@/lib/customer-name';
+import { apiClient } from '@/server/api/client';
 
-type Customer = ApiClientOutputs['customers']['getCustomer']['customer']
-type InvoiceRow = ApiClientOutputs['invoices']['getInvoices']['data'][number]
+type Customer = ApiClientOutputs['customers']['getCustomer']['customer'];
+type InvoiceRow = ApiClientOutputs['invoices']['getInvoices']['data'][number];
 
 function formatCurrency(value: number | null | undefined) {
-  if (value == null)
-    return '-'
-  return new Intl.NumberFormat('fa-IR').format(value)
+  if (value == null) return '-';
+  return new Intl.NumberFormat('fa-IR').format(value);
 }
 
 function CustomerDetailPage() {
-  const params = useParams()
-  const customerId = params.customerId ? Number(params.customerId) : undefined
+  const params = useParams();
+  const customerId = params.customerId ? Number(params.customerId) : undefined;
 
   const { data: customerData, isLoading: customerLoading } = useQuery(
     customerId
@@ -30,7 +36,7 @@ function CustomerDetailPage() {
           queryFn: async () => undefined,
           enabled: false,
         },
-  )
+  );
 
   const { data: invoicesData, isLoading: invoicesLoading } = useQuery(
     customerId
@@ -49,10 +55,10 @@ function CustomerDetailPage() {
           queryFn: async () => undefined,
           enabled: false,
         },
-  )
+  );
 
-  const customer = customerData?.customer as Customer | undefined
-  const invoices = (invoicesData?.data ?? []) as InvoiceRow[]
+  const customer = customerData?.customer as Customer | undefined;
+  const invoices = (invoicesData?.data ?? []) as InvoiceRow[];
 
   return (
     <div className="space-y-4">
@@ -62,14 +68,10 @@ function CustomerDetailPage() {
             جزئیات مشتری
             {customer ? ` #${customer.id}` : ''}
           </h1>
-          <p className="text-xs text-muted-foreground">
-            اطلاعات کامل مشتری و فاکتورهای مرتبط.
-          </p>
+          <p className="text-xs text-muted-foreground">اطلاعات کامل مشتری و فاکتورهای مرتبط.</p>
         </div>
         <Button asChild variant="outline" size="sm">
-          <Link to="/dashboard/customers">
-            بازگشت به لیست مشتریان
-          </Link>
+          <Link to="/dashboard/customers">بازگشت به لیست مشتریان</Link>
         </Button>
       </div>
 
@@ -87,59 +89,45 @@ function CustomerDetailPage() {
           {customer && (
             <div className="grid gap-3 text-xs md:grid-cols-2">
               <div>
-                <span className="font-semibold">نام:</span>
-                {' '}
-                <span>{customer.firstName}</span>
+                <span className="font-semibold">نام:</span> <span>{customer.firstName}</span>
               </div>
               <div>
-                <span className="font-semibold">نام خانوادگی:</span>
-                {' '}
+                <span className="font-semibold">نام خانوادگی:</span>{' '}
                 <span>{customer.lastName?.trim() || '-'}</span>
               </div>
               <div className="md:col-span-2">
-                <span className="font-semibold">نام کامل:</span>
-                {' '}
+                <span className="font-semibold">نام کامل:</span>{' '}
                 <span>{formatCustomerName(customer)}</span>
               </div>
               <div>
-                <span className="font-semibold">شماره تماس:</span>
-                {' '}
+                <span className="font-semibold">شماره تماس:</span>{' '}
                 <span>{customer.phone ?? '-'}</span>
               </div>
               <div>
-                <span className="font-semibold">جنسیت:</span>
-                {' '}
+                <span className="font-semibold">جنسیت:</span>{' '}
                 <span>
-                  {customer.gender === 'male'
-                    ? 'مرد'
-                    : customer.gender === 'female'
-                      ? 'زن'
-                      : '-'}
+                  {customer.gender === 'male' ? 'مرد' : customer.gender === 'female' ? 'زن' : '-'}
                 </span>
               </div>
               <div>
-                <span className="font-semibold">تاریخ تولد:</span>
-                {' '}
-                <span>{customer.birthDate ? customer.birthDate.toLocaleDateString('fa-IR') : '-'}</span>
+                <span className="font-semibold">تاریخ تولد:</span>{' '}
+                <span>
+                  {customer.birthDate ? customer.birthDate.toLocaleDateString('fa-IR') : '-'}
+                </span>
               </div>
               <div className="md:col-span-2">
-                <span className="font-semibold">آدرس:</span>
-                {' '}
-                <span>{customer.address ?? '-'}</span>
+                <span className="font-semibold">آدرس:</span> <span>{customer.address ?? '-'}</span>
               </div>
               <div>
-                <span className="font-semibold">نوع مشتری:</span>
-                {' '}
+                <span className="font-semibold">نوع مشتری:</span>{' '}
                 <span>{customer.isPartner ? 'همکار' : 'عادی'}</span>
               </div>
               <div>
-                <span className="font-semibold">تاریخ ایجاد:</span>
-                {' '}
+                <span className="font-semibold">تاریخ ایجاد:</span>{' '}
                 <span>{customer.createdAt.toLocaleDateString('fa')}</span>
               </div>
               <div>
-                <span className="font-semibold">آخرین به‌روزرسانی:</span>
-                {' '}
+                <span className="font-semibold">آخرین به‌روزرسانی:</span>{' '}
                 <span>{customer.updatedAt.toLocaleDateString('fa')}</span>
               </div>
             </div>
@@ -171,11 +159,9 @@ function CustomerDetailPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {invoices.map(inv => (
+                {invoices.map((inv) => (
                   <TableRow key={inv.id}>
-                    <TableCell className="text-center text-xs">
-                      {inv.id}
-                    </TableCell>
+                    <TableCell className="text-center text-xs">{inv.id}</TableCell>
                     <TableCell className="text-right text-xs">
                       {inv.type === 'sell'
                         ? 'فروش'
@@ -200,9 +186,7 @@ function CustomerDetailPage() {
                     </TableCell>
                     <TableCell className="text-right text-xs">
                       <Button asChild variant="outline" size="xs">
-                        <Link to={`/dashboard/invoices/${inv.id}`}>
-                          مشاهده فاکتور
-                        </Link>
+                        <Link to={`/dashboard/invoices/${inv.id}`}>مشاهده فاکتور</Link>
                       </Button>
                     </TableCell>
                   </TableRow>
@@ -213,7 +197,7 @@ function CustomerDetailPage() {
         </CardContent>
       </Card>
     </div>
-  )
+  );
 }
 
-export default CustomerDetailPage
+export default CustomerDetailPage;

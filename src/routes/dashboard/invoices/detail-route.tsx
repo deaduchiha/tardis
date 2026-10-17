@@ -1,9 +1,9 @@
-import { useParams } from 'react-router'
-import { InvoiceDetailView } from '@/components/dashboard/invoices/invoice-detail-view'
+import { useParams } from 'react-router';
+import { InvoiceDetailView } from '@/components/dashboard/invoices/invoice-detail-view';
 
 function InvoiceDetailPage() {
-  const params = useParams()
-  const invoiceId = params.invoiceId ? Number(params.invoiceId) : Number.NaN
+  const params = useParams();
+  const invoiceId = params.invoiceId ? Number(params.invoiceId) : Number.NaN;
 
   if (!Number.isFinite(invoiceId) || invoiceId < 1) {
     return (
@@ -13,10 +13,10 @@ function InvoiceDetailPage() {
       >
         شناسه فاکتور نامعتبر است.
       </div>
-    )
+    );
   }
 
-  return <InvoiceDetailView invoiceId={invoiceId} />
+  return <InvoiceDetailView invoiceId={invoiceId} />;
 }
 
-export default InvoiceDetailPage
+export default InvoiceDetailPage;

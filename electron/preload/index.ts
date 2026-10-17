@@ -1,5 +1,5 @@
-import type { AppUpdateStatus } from '../shared/update-types'
-import { contextBridge, ipcRenderer } from 'electron'
+import type { AppUpdateStatus } from '../shared/update-types';
+import { contextBridge, ipcRenderer } from 'electron';
 
 contextBridge.exposeInMainWorld('electronAPI', {
   isElectron: true,
@@ -14,32 +14,32 @@ contextBridge.exposeInMainWorld('electronAPI', {
   restartApp: () => ipcRenderer.invoke('app-config:restart'),
   getAppVersion: () => ipcRenderer.invoke('app-config:get-app-version') as Promise<string>,
   getNetworkDiagnostics: () => ipcRenderer.invoke('app-config:get-network-diagnostics'),
-  logClientError: (payload: {
-    message?: string
-    apiBaseUrl?: string
-    context?: string
-  }) => ipcRenderer.invoke('app-config:log-client-error', payload),
+  logClientError: (payload: { message?: string; apiBaseUrl?: string; context?: string }) =>
+    ipcRenderer.invoke('app-config:log-client-error', payload),
   getBranding: () => ipcRenderer.invoke('app-config:get-branding'),
   pickLogo: () => ipcRenderer.invoke('app-config:pick-logo'),
   clearLogo: () => ipcRenderer.invoke('app-config:clear-logo'),
   getUpdateStatus: () => ipcRenderer.invoke('app-update:get-status') as Promise<AppUpdateStatus>,
-  getUpdateAuthState: () => ipcRenderer.invoke('app-update:get-auth-state') as Promise<{
-    configured: boolean
-    source: 'env' | 'file' | 'none'
-  }>,
-  setGithubUpdateToken: (token: string | null) => ipcRenderer.invoke('app-update:set-github-token', token) as Promise<{
-    configured: boolean
-    source: 'env' | 'file' | 'none'
-  }>,
+  getUpdateAuthState: () =>
+    ipcRenderer.invoke('app-update:get-auth-state') as Promise<{
+      configured: boolean;
+      source: 'env' | 'file' | 'none';
+    }>,
+  setGithubUpdateToken: (token: string | null) =>
+    ipcRenderer.invoke('app-update:set-github-token', token) as Promise<{
+      configured: boolean;
+      source: 'env' | 'file' | 'none';
+    }>,
   checkForUpdates: () => ipcRenderer.invoke('app-update:check') as Promise<AppUpdateStatus>,
-  installUpdate: () => ipcRenderer.invoke('app-update:install') as Promise<{ ok: boolean, error?: string }>,
+  installUpdate: () =>
+    ipcRenderer.invoke('app-update:install') as Promise<{ ok: boolean; error?: string }>,
   onUpdateStatus: (callback: (status: AppUpdateStatus) => void) => {
     const listener = (_event: Electron.IpcRendererEvent, status: AppUpdateStatus) => {
-      callback(status)
-    }
-    ipcRenderer.on('app-update:status', listener)
+      callback(status);
+    };
+    ipcRenderer.on('app-update:status', listener);
     return () => {
-      ipcRenderer.removeListener('app-update:status', listener)
-    }
+      ipcRenderer.removeListener('app-update:status', listener);
+    };
   },
-})
+});

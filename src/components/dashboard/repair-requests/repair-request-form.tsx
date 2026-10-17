@@ -1,30 +1,32 @@
-import type { InvoiceFormValues } from '@/components/dashboard/invoices/parts/types'
-import type { ApiClientOutputs } from '@/server/api/client'
-import { RiArrowDownSLine, RiArrowRightLine, RiToolsLine } from '@remixicon/react'
-import { useMutation, useQuery } from '@tanstack/react-query'
-import { useEffect, useMemo } from 'react'
-import { Controller, FormProvider, useForm, useWatch } from 'react-hook-form'
-import { Link } from 'react-router'
-import { toast } from 'sonner'
-import { CustomerPicker } from '@/components/dashboard/invoices/parts/customer-picker'
-import { InvoiceItemsSection } from '@/components/dashboard/invoices/parts/invoice-items-section'
-import { sanitizeNumber } from '@/components/dashboard/invoices/parts/types'
-import { Button } from '@/components/ui/button'
-import { Calendar } from '@/components/ui/calendar'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Field, FieldContent, FieldError, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
+import type { InvoiceFormValues } from '@/components/dashboard/invoices/parts/types';
+import type { ApiClientOutputs } from '@/server/api/client';
+import { RiArrowDownSLine, RiArrowRightLine, RiToolsLine } from '@remixicon/react';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { useEffect, useMemo } from 'react';
+import { Controller, FormProvider, useForm, useWatch } from 'react-hook-form';
+import { Link } from 'react-router';
+import { toast } from 'sonner';
+import { CustomerPicker } from '@/components/dashboard/invoices/parts/customer-picker';
+import { InvoiceItemsSection } from '@/components/dashboard/invoices/parts/invoice-items-section';
+import { sanitizeNumber } from '@/components/dashboard/invoices/parts/types';
+import { Button } from '@/components/ui/button';
+import { Calendar } from '@/components/ui/calendar';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Field, FieldContent, FieldError, FieldLabel } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Textarea } from '@/components/ui/textarea'
-import { cn, formatDateForInput, parseLocalDate, toLocalDateString } from '@/lib/utils'
-import { apiClient } from '@/server/api/client'
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Textarea } from '@/components/ui/textarea';
+import { cn, formatDateForInput, parseLocalDate, toLocalDateString } from '@/lib/utils';
+import { apiClient } from '@/server/api/client';
 
-type RepairRequestDetail = ApiClientOutputs['repairRequests']['get']
+type RepairRequestDetail = ApiClientOutputs['repairRequests']['get'];
 
 function emptyValues(): InvoiceFormValues {
   return {
@@ -42,18 +44,18 @@ function emptyValues(): InvoiceFormValues {
     repairToolItems: [],
     sellItems: [],
     buyItems: [],
-  }
+  };
 }
 
 function mapDetailToValues(detail: RepairRequestDetail): InvoiceFormValues {
-  const type = detail.request.type === 'service' ? 'service' : 'repair'
+  const type = detail.request.type === 'service' ? 'service' : 'repair';
   const mappedItems = detail.items.length
-    ? detail.items.map(i => ({
+    ? detail.items.map((i) => ({
         name: i.name,
         description: i.description,
         price: i.price,
       }))
-    : []
+    : [];
 
   return {
     type,
@@ -65,42 +67,45 @@ function mapDetailToValues(detail: RepairRequestDetail): InvoiceFormValues {
     paidAmount: detail.request.paidAmount ?? 0,
     costAmount: detail.request.costAmount ?? null,
     description: detail.request.description ?? '',
-    serviceItems: type === 'service'
-      ? (mappedItems.length
-          ? mappedItems.map(i => ({ name: i.name, price: i.price }))
-          : [{ name: '', price: null }])
-      : [],
-    repairItems: type === 'repair'
-      ? (mappedItems.length
-          ? mappedItems.map(i => ({
+    serviceItems:
+      type === 'service'
+        ? mappedItems.length
+          ? mappedItems.map((i) => ({ name: i.name, price: i.price }))
+          : [{ name: '', price: null }]
+        : [],
+    repairItems:
+      type === 'repair'
+        ? mappedItems.length
+          ? mappedItems.map((i) => ({
               name: i.name,
               description: i.description,
               price: i.price,
             }))
-          : [{ name: '', description: '', price: null }])
-      : [],
-    repairToolItems: type === 'repair'
-      ? (detail.repairToolItems ?? []).map(t => ({
-          partItemId: t.partItemId,
-          quantity: t.quantity,
-          unitPrice: t.unitPrice,
-          unitCost: t.cost ?? null,
-          serial: t.serial,
-          partLabel: t.partLabel,
-        }))
-      : [],
+          : [{ name: '', description: '', price: null }]
+        : [],
+    repairToolItems:
+      type === 'repair'
+        ? (detail.repairToolItems ?? []).map((t) => ({
+            partItemId: t.partItemId,
+            quantity: t.quantity,
+            unitPrice: t.unitPrice,
+            unitCost: t.cost ?? null,
+            serial: t.serial,
+            partLabel: t.partLabel,
+          }))
+        : [],
     sellItems: [],
     buyItems: [],
-  }
+  };
 }
 
 function formatMoney(value: number) {
-  return value.toLocaleString('fa-IR')
+  return value.toLocaleString('fa-IR');
 }
 
 interface RepairRequestFormProps {
-  requestId?: number
-  onSuccess?: (id: number) => void
+  requestId?: number;
+  onSuccess?: (id: number) => void;
 }
 
 export function RepairRequestForm({ requestId, onSuccess }: RepairRequestFormProps) {
@@ -112,7 +117,7 @@ export function RepairRequestForm({ requestId, onSuccess }: RepairRequestFormPro
           queryFn: async () => undefined,
           enabled: false,
         },
-  )
+  );
 
   const { data: banksData } = useQuery(
     apiClient.banks.getBanks.queryOptions({
@@ -122,94 +127,102 @@ export function RepairRequestForm({ requestId, onSuccess }: RepairRequestFormPro
         sort: { field: 'id', direction: 'desc' },
       },
     }),
-  )
-  const banks = banksData?.data ?? []
+  );
+  const banks = banksData?.data ?? [];
 
   const form = useForm<InvoiceFormValues>({
     defaultValues: emptyValues(),
-  })
-  const { handleSubmit, reset, control, setValue } = form
-  const values = useWatch({ control }) as InvoiceFormValues
-  const requestType = values.type === 'service' ? 'service' : 'repair'
+  });
+  const { handleSubmit, reset, control, setValue } = form;
+  const values = useWatch({ control }) as InvoiceFormValues;
+  const requestType = values.type === 'service' ? 'service' : 'repair';
 
   useEffect(() => {
-    if (detail)
-      reset(mapDetailToValues(detail))
-  }, [detail, reset])
+    if (detail) reset(mapDetailToValues(detail));
+  }, [detail, reset]);
 
   const mutation = useMutation(
     apiClient.repairRequests.createOrUpdate.mutationOptions({
       onSuccess(data) {
-        toast.success(requestId ? 'درخواست به‌روزرسانی شد' : 'درخواست ثبت شد')
-        onSuccess?.(data.request.id)
+        toast.success(requestId ? 'درخواست به‌روزرسانی شد' : 'درخواست ثبت شد');
+        onSuccess?.(data.request.id);
       },
       onError(error: { message?: string }) {
-        toast.error(error.message ?? 'خطا در ثبت درخواست')
+        toast.error(error.message ?? 'خطا در ثبت درخواست');
       },
       meta: { form },
     }),
-  )
+  );
 
   const { itemsTotal, costValue, invoiceTotal, remaining } = useMemo(() => {
     const repairSum = (values.repairItems ?? []).reduce(
       (sum, i) => sum + (sanitizeNumber(i.price) ?? 0),
       0,
-    )
+    );
     const serviceSum = (values.serviceItems ?? []).reduce(
       (sum, i) => sum + (sanitizeNumber(i.price) ?? 0),
       0,
-    )
-    const items = values.type === 'service' ? serviceSum : repairSum
-    const discount = sanitizeNumber(values.discount) ?? 0
-    const paid = sanitizeNumber(values.paidAmount) ?? 0
-    const cost = sanitizeNumber(values.costAmount) ?? 0
-    const total = Math.max(0, items - discount)
+    );
+    const items = values.type === 'service' ? serviceSum : repairSum;
+    const discount = sanitizeNumber(values.discount) ?? 0;
+    const paid = sanitizeNumber(values.paidAmount) ?? 0;
+    const cost = sanitizeNumber(values.costAmount) ?? 0;
+    const total = Math.max(0, items - discount);
     return {
       itemsTotal: items,
       costValue: cost,
       invoiceTotal: total,
       remaining: Math.max(0, total - paid),
-    }
-  }, [values.type, values.repairItems, values.serviceItems, values.discount, values.paidAmount, values.costAmount])
+    };
+  }, [
+    values.type,
+    values.repairItems,
+    values.serviceItems,
+    values.discount,
+    values.paidAmount,
+    values.costAmount,
+  ]);
 
   const onSubmit = handleSubmit((formValues) => {
     if (!formValues.bankId) {
-      toast.error('انتخاب حساب بانکی الزامی است')
-      return
+      toast.error('انتخاب حساب بانکی الزامی است');
+      return;
     }
     if (!formValues.customerId) {
-      toast.error('انتخاب مشتری الزامی است')
-      return
+      toast.error('انتخاب مشتری الزامی است');
+      return;
     }
 
-    const type = formValues.type === 'service' ? 'service' as const : 'repair' as const
+    const type = formValues.type === 'service' ? ('service' as const) : ('repair' as const);
 
-    const repairItems = type === 'repair'
-      ? formValues.repairItems
-          .filter(i => i.name.trim())
-          .map(i => ({
-            name: i.name.trim(),
-            description: i.description.trim(),
-            price: sanitizeNumber(i.price) ?? 0,
-          }))
-      : undefined
+    const repairItems =
+      type === 'repair'
+        ? formValues.repairItems
+            .filter((i) => i.name.trim())
+            .map((i) => ({
+              name: i.name.trim(),
+              description: i.description.trim(),
+              price: sanitizeNumber(i.price) ?? 0,
+            }))
+        : undefined;
 
-    const serviceItems = type === 'service'
-      ? formValues.serviceItems
-          .filter(i => i.name.trim())
-          .map(i => ({
-            name: i.name.trim(),
-            price: sanitizeNumber(i.price) ?? 0,
-          }))
-      : undefined
+    const serviceItems =
+      type === 'service'
+        ? formValues.serviceItems
+            .filter((i) => i.name.trim())
+            .map((i) => ({
+              name: i.name.trim(),
+              price: sanitizeNumber(i.price) ?? 0,
+            }))
+        : undefined;
 
     if (type === 'repair' && !repairItems?.length) {
-      toast.error('حداقل یک آیتم تعمیر وارد کنید')
-      return
+      toast.error('حداقل یک آیتم تعمیر وارد کنید');
+      return;
     }
     if (type === 'service' && !serviceItems?.length) {
-      toast.error('حداقل یک آیتم سرویس وارد کنید')
-      return
+      toast.error('حداقل یک آیتم سرویس وارد کنید');
+      return;
     }
 
     mutation.mutate({
@@ -223,23 +236,24 @@ export function RepairRequestForm({ requestId, onSuccess }: RepairRequestFormPro
       costAmount: sanitizeNumber(formValues.costAmount),
       description: formValues.description.trim() || undefined,
       createdDate: (() => {
-        const ymd = formValues.createdDate || toLocalDateString(new Date())
-        const d = parseLocalDate(ymd)
-        return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12, 0, 0)
+        const ymd = formValues.createdDate || toLocalDateString(new Date());
+        const d = parseLocalDate(ymd);
+        return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12, 0, 0);
       })(),
       repairItems,
       serviceItems,
-      repairToolItems: type === 'repair'
-        ? formValues.repairToolItems
-            .filter(i => i.partItemId != null && (i.quantity ?? 0) > 0)
-            .map(i => ({
-              partItemId: i.partItemId!,
-              quantity: sanitizeNumber(i.quantity) ?? 1,
-              unitPrice: sanitizeNumber(i.unitPrice) ?? 0,
-            }))
-        : undefined,
-    })
-  })
+      repairToolItems:
+        type === 'repair'
+          ? formValues.repairToolItems
+              .filter((i) => i.partItemId != null && (i.quantity ?? 0) > 0)
+              .map((i) => ({
+                partItemId: i.partItemId!,
+                quantity: sanitizeNumber(i.quantity) ?? 1,
+                unitPrice: sanitizeNumber(i.unitPrice) ?? 0,
+              }))
+          : undefined,
+    });
+  });
 
   return (
     <FormProvider {...form}>
@@ -266,27 +280,26 @@ export function RepairRequestForm({ requestId, onSuccess }: RepairRequestFormPro
                       <Select
                         value={field.value === 'service' ? 'service' : 'repair'}
                         onValueChange={(v) => {
-                          const next = v === 'service' ? 'service' : 'repair'
-                          field.onChange(next)
+                          const next = v === 'service' ? 'service' : 'repair';
+                          field.onChange(next);
                           if (next === 'service') {
-                            setValue('repairItems', [])
-                            setValue('repairToolItems', [])
-                            setValue('repairIsConsumable', false)
+                            setValue('repairItems', []);
+                            setValue('repairToolItems', []);
+                            setValue('repairIsConsumable', false);
                             setValue(
                               'serviceItems',
                               values.serviceItems?.length
                                 ? values.serviceItems
                                 : [{ name: '', price: null }],
-                            )
-                          }
-                          else {
-                            setValue('serviceItems', [])
+                            );
+                          } else {
+                            setValue('serviceItems', []);
                             setValue(
                               'repairItems',
                               values.repairItems?.length
                                 ? values.repairItems
                                 : [{ name: '', description: '', price: null }],
-                            )
+                            );
                           }
                         }}
                       >
@@ -306,16 +319,18 @@ export function RepairRequestForm({ requestId, onSuccess }: RepairRequestFormPro
                   name="createdDate"
                   control={control}
                   render={({ field }) => {
-                    const selectedDate = field.value ? parseLocalDate(field.value) : undefined
+                    const selectedDate = field.value ? parseLocalDate(field.value) : undefined;
                     return (
                       <Field className="gap-1.5">
                         <FieldLabel className="text-xs">تاریخ</FieldLabel>
                         <Popover modal={false}>
                           <PopoverTrigger asChild>
-                            <Button type="button" variant="outline" className="h-9 w-full justify-between font-normal">
-                              {selectedDate
-                                ? selectedDate.toLocaleDateString('fa-IR')
-                                : 'انتخاب'}
+                            <Button
+                              type="button"
+                              variant="outline"
+                              className="h-9 w-full justify-between font-normal"
+                            >
+                              {selectedDate ? selectedDate.toLocaleDateString('fa-IR') : 'انتخاب'}
                               <RiArrowDownSLine className="size-4 text-muted-foreground" />
                             </Button>
                           </PopoverTrigger>
@@ -325,15 +340,14 @@ export function RepairRequestForm({ requestId, onSuccess }: RepairRequestFormPro
                               captionLayout="dropdown"
                               selected={selectedDate}
                               onSelect={(date) => {
-                                if (!date)
-                                  return
-                                field.onChange(toLocalDateString(date))
+                                if (!date) return;
+                                field.onChange(toLocalDateString(date));
                               }}
                             />
                           </PopoverContent>
                         </Popover>
                       </Field>
-                    )
+                    );
                   }}
                 />
 
@@ -351,19 +365,18 @@ export function RepairRequestForm({ requestId, onSuccess }: RepairRequestFormPro
                       <FieldContent>
                         <Select
                           value={field.value != null ? String(field.value) : ''}
-                          onValueChange={v => field.onChange(v ? Number(v) : null)}
+                          onValueChange={(v) => field.onChange(v ? Number(v) : null)}
                         >
-                          <SelectTrigger className="h-9 w-full text-right" aria-invalid={fieldState.invalid}>
+                          <SelectTrigger
+                            className="h-9 w-full text-right"
+                            aria-invalid={fieldState.invalid}
+                          >
                             <SelectValue placeholder="انتخاب حساب بانکی" />
                           </SelectTrigger>
                           <SelectContent>
-                            {banks.map(b => (
+                            {banks.map((b) => (
                               <SelectItem key={b.id} value={String(b.id)}>
-                                {b.name}
-                                {' '}
-                                (
-                                {formatMoney(b.balance)}
-                                )
+                                {b.name} ({formatMoney(b.balance)})
                               </SelectItem>
                             ))}
                           </SelectContent>
@@ -391,7 +404,7 @@ export function RepairRequestForm({ requestId, onSuccess }: RepairRequestFormPro
                         <input
                           type="checkbox"
                           checked={field.value}
-                          onChange={e => field.onChange(e.target.checked)}
+                          onChange={(e) => field.onChange(e.target.checked)}
                           className="size-4 shrink-0 rounded border-input accent-primary"
                         />
                       </label>
@@ -435,7 +448,9 @@ export function RepairRequestForm({ requestId, onSuccess }: RepairRequestFormPro
                         dir="ltr"
                         className="h-9 text-left"
                         value={field.value ?? ''}
-                        onChange={e => field.onChange(e.target.value === '' ? null : Number(e.target.value))}
+                        onChange={(e) =>
+                          field.onChange(e.target.value === '' ? null : Number(e.target.value))
+                        }
                       />
                     </Field>
                   )}
@@ -446,12 +461,11 @@ export function RepairRequestForm({ requestId, onSuccess }: RepairRequestFormPro
                   control={control}
                   rules={{
                     validate: (v) => {
-                      const paid = sanitizeNumber(v) ?? 0
-                      if (paid < 0)
-                        return 'مبلغ پرداخت نمی‌تواند منفی باشد'
+                      const paid = sanitizeNumber(v) ?? 0;
+                      if (paid < 0) return 'مبلغ پرداخت نمی‌تواند منفی باشد';
                       if (paid > invoiceTotal)
-                        return `نباید بیشتر از مبلغ نهایی (${formatMoney(invoiceTotal)}) باشد`
-                      return true
+                        return `نباید بیشتر از مبلغ نهایی (${formatMoney(invoiceTotal)}) باشد`;
+                      return true;
                     },
                   }}
                   render={({ field, fieldState }) => (
@@ -465,7 +479,9 @@ export function RepairRequestForm({ requestId, onSuccess }: RepairRequestFormPro
                         className="h-9 text-left"
                         aria-invalid={fieldState.invalid}
                         value={field.value ?? ''}
-                        onChange={e => field.onChange(e.target.value === '' ? null : Number(e.target.value))}
+                        onChange={(e) =>
+                          field.onChange(e.target.value === '' ? null : Number(e.target.value))
+                        }
                       />
                       <FieldError errors={fieldState.error ? [fieldState.error] : undefined} />
                     </Field>
@@ -488,7 +504,9 @@ export function RepairRequestForm({ requestId, onSuccess }: RepairRequestFormPro
                         dir="ltr"
                         className="h-9 text-left"
                         value={field.value ?? ''}
-                        onChange={e => field.onChange(e.target.value === '' ? null : Number(e.target.value))}
+                        onChange={(e) =>
+                          field.onChange(e.target.value === '' ? null : Number(e.target.value))
+                        }
                       />
                     </Field>
                   )}
@@ -519,10 +537,8 @@ export function RepairRequestForm({ requestId, onSuccess }: RepairRequestFormPro
         <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border/60 bg-background/90 backdrop-blur-md">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-2.5">
             <div className="text-sm">
-              <span className="text-muted-foreground">نهایی:</span>
-              {' '}
-              <strong className=" ">{formatMoney(invoiceTotal)}</strong>
-              {' '}
+              <span className="text-muted-foreground">نهایی:</span>{' '}
+              <strong className=" ">{formatMoney(invoiceTotal)}</strong>{' '}
               <span className="text-xs text-muted-foreground">تومان</span>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -533,18 +549,14 @@ export function RepairRequestForm({ requestId, onSuccess }: RepairRequestFormPro
                 </Link>
               </Button>
               <Button type="submit" size="sm" disabled={mutation.isPending}>
-                {mutation.isPending
-                  ? 'در حال ثبت…'
-                  : requestId
-                    ? 'ذخیره تغییرات'
-                    : 'ثبت درخواست'}
+                {mutation.isPending ? 'در حال ثبت…' : requestId ? 'ذخیره تغییرات' : 'ثبت درخواست'}
               </Button>
             </div>
           </div>
         </div>
       </form>
     </FormProvider>
-  )
+  );
 }
 
 function SummaryCell({
@@ -552,18 +564,17 @@ function SummaryCell({
   value,
   emphasize,
 }: {
-  label: string
-  value: number
-  emphasize?: boolean
+  label: string;
+  value: number;
+  emphasize?: boolean;
 }) {
   return (
     <div className="text-right">
       <p className="text-[11px] text-muted-foreground">{label}</p>
       <p className={cn('text-sm  ', emphasize && 'font-semibold')}>
-        {formatMoney(value)}
-        {' '}
+        {formatMoney(value)}{' '}
         <span className="text-[10px] font-normal text-muted-foreground">تومان</span>
       </p>
     </div>
-  )
+  );
 }

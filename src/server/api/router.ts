@@ -1,18 +1,18 @@
-import analytics from './handlers/analytics'
-import backup from './handlers/backup'
-import banks from './handlers/banks'
-import checks from './handlers/checks'
-import currencies from './handlers/currencies'
-import customers from './handlers/customers'
-import invoices from './handlers/invoices'
-import parts from './handlers/parts'
-import printers from './handlers/printers'
-import products from './handlers/products'
-import purchases from './handlers/purchases'
-import repairRequests from './handlers/repair-requests'
-import technicianMonitor from './handlers/technician-monitor'
-import user from './handlers/user'
-import workshopUsages from './handlers/workshop-usages'
+import analytics from './handlers/analytics';
+import backup from './handlers/backup';
+import banks from './handlers/banks';
+import checks from './handlers/checks';
+import currencies from './handlers/currencies';
+import customers from './handlers/customers';
+import invoices from './handlers/invoices';
+import parts from './handlers/parts';
+import printers from './handlers/printers';
+import products from './handlers/products';
+import purchases from './handlers/purchases';
+import repairRequests from './handlers/repair-requests';
+import technicianMonitor from './handlers/technician-monitor';
+import user from './handlers/user';
+import workshopUsages from './handlers/workshop-usages';
 
 /** Business API served over LAN HTTP (host only). */
 export const router = {
@@ -32,5 +32,5 @@ export const router = {
   backup,
   /** Host printers — every PC prints through the host */
   printers,
-}
-export type Router = typeof router
+};
+export type Router = typeof router;

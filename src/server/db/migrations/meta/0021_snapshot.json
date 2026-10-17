@@ -54,16 +54,12 @@
       "indexes": {
         "banks_name_unique": {
           "name": "banks_name_unique",
-          "columns": [
-            "name"
-          ],
+          "columns": ["name"],
           "isUnique": true
         },
         "banks_cardNumber_unique": {
           "name": "banks_cardNumber_unique",
-          "columns": [
-            "cardNumber"
-          ],
+          "columns": ["cardNumber"],
           "isUnique": true
         }
       },
@@ -115,9 +111,7 @@
       "indexes": {
         "currencies_name_unique": {
           "name": "currencies_name_unique",
-          "columns": [
-            "name"
-          ],
+          "columns": ["name"],
           "isUnique": true
         }
       },
@@ -205,9 +199,7 @@
       "indexes": {
         "customers_phone_unique": {
           "name": "customers_phone_unique",
-          "columns": [
-            "phone"
-          ],
+          "columns": ["phone"],
           "isUnique": true
         }
       },
@@ -299,12 +291,8 @@
           "name": "invoice_items_invoiceId_invoices_id_fk",
           "tableFrom": "invoice_items",
           "tableTo": "invoices",
-          "columnsFrom": [
-            "invoiceId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["invoiceId"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -312,12 +300,8 @@
           "name": "invoice_items_productId_products_id_fk",
           "tableFrom": "invoice_items",
           "tableTo": "products",
-          "columnsFrom": [
-            "productId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["productId"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -402,12 +386,8 @@
           "name": "invoice_part_usages_invoiceId_invoices_id_fk",
           "tableFrom": "invoice_part_usages",
           "tableTo": "invoices",
-          "columnsFrom": [
-            "invoiceId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["invoiceId"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -415,12 +395,8 @@
           "name": "invoice_part_usages_partItemId_part_items_id_fk",
           "tableFrom": "invoice_part_usages",
           "tableTo": "part_items",
-          "columnsFrom": [
-            "partItemId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["partItemId"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -428,12 +404,8 @@
           "name": "invoice_part_usages_usedByUserId_users_id_fk",
           "tableFrom": "invoice_part_usages",
           "tableTo": "users",
-          "columnsFrom": [
-            "usedByUserId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["usedByUserId"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -562,12 +534,8 @@
           "name": "invoices_customerId_customers_id_fk",
           "tableFrom": "invoices",
           "tableTo": "customers",
-          "columnsFrom": [
-            "customerId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["customerId"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -575,12 +543,8 @@
           "name": "invoices_bankId_banks_id_fk",
           "tableFrom": "invoices",
           "tableTo": "banks",
-          "columnsFrom": [
-            "bankId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["bankId"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -671,9 +635,7 @@
       "indexes": {
         "part_items_serial_unique": {
           "name": "part_items_serial_unique",
-          "columns": [
-            "serial"
-          ],
+          "columns": ["serial"],
           "isUnique": true
         }
       },
@@ -682,12 +644,8 @@
           "name": "part_items_partId_parts_id_fk",
           "tableFrom": "part_items",
           "tableTo": "parts",
-          "columnsFrom": [
-            "partId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["partId"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -820,9 +778,7 @@
       "indexes": {
         "product_items_serialNumber_unique": {
           "name": "product_items_serialNumber_unique",
-          "columns": [
-            "serialNumber"
-          ],
+          "columns": ["serialNumber"],
           "isUnique": true
         }
       },
@@ -831,12 +787,8 @@
           "name": "product_items_productId_products_id_fk",
           "tableFrom": "product_items",
           "tableTo": "products",
-          "columnsFrom": [
-            "productId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["productId"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -844,12 +796,8 @@
           "name": "product_items_invoiceItemId_invoice_items_id_fk",
           "tableFrom": "product_items",
           "tableTo": "invoice_items",
-          "columnsFrom": [
-            "invoiceItemId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["invoiceItemId"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -981,12 +929,8 @@
           "name": "repair_request_items_repairRequestId_repair_requests_id_fk",
           "tableFrom": "repair_request_items",
           "tableTo": "repair_requests",
-          "columnsFrom": [
-            "repairRequestId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["repairRequestId"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1050,12 +994,8 @@
           "name": "repair_request_tool_items_repairRequestId_repair_requests_id_fk",
           "tableFrom": "repair_request_tool_items",
           "tableTo": "repair_requests",
-          "columnsFrom": [
-            "repairRequestId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["repairRequestId"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1063,12 +1003,8 @@
           "name": "repair_request_tool_items_partItemId_part_items_id_fk",
           "tableFrom": "repair_request_tool_items",
           "tableTo": "part_items",
-          "columnsFrom": [
-            "partItemId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["partItemId"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1226,12 +1162,8 @@
           "name": "repair_requests_customerId_customers_id_fk",
           "tableFrom": "repair_requests",
           "tableTo": "customers",
-          "columnsFrom": [
-            "customerId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["customerId"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1239,12 +1171,8 @@
           "name": "repair_requests_bankId_banks_id_fk",
           "tableFrom": "repair_requests",
           "tableTo": "banks",
-          "columnsFrom": [
-            "bankId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["bankId"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1252,12 +1180,8 @@
           "name": "repair_requests_createdByUserId_users_id_fk",
           "tableFrom": "repair_requests",
           "tableTo": "users",
-          "columnsFrom": [
-            "createdByUserId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["createdByUserId"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1265,12 +1189,8 @@
           "name": "repair_requests_reviewedByUserId_users_id_fk",
           "tableFrom": "repair_requests",
           "tableTo": "users",
-          "columnsFrom": [
-            "reviewedByUserId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["reviewedByUserId"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1278,12 +1198,8 @@
           "name": "repair_requests_acceptedInvoiceId_invoices_id_fk",
           "tableFrom": "repair_requests",
           "tableTo": "invoices",
-          "columnsFrom": [
-            "acceptedInvoiceId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["acceptedInvoiceId"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1387,9 +1303,7 @@
       "indexes": {
         "users_username_unique": {
           "name": "users_username_unique",
-          "columns": [
-            "username"
-          ],
+          "columns": ["username"],
           "isUnique": true
         }
       },
@@ -1503,12 +1417,8 @@
           "name": "workshop_part_usages_partItemId_part_items_id_fk",
           "tableFrom": "workshop_part_usages",
           "tableTo": "part_items",
-          "columnsFrom": [
-            "partItemId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["partItemId"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1516,12 +1426,8 @@
           "name": "workshop_part_usages_usedByUserId_users_id_fk",
           "tableFrom": "workshop_part_usages",
           "tableTo": "users",
-          "columnsFrom": [
-            "usedByUserId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["usedByUserId"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1529,12 +1435,8 @@
           "name": "workshop_part_usages_productId_products_id_fk",
           "tableFrom": "workshop_part_usages",
           "tableTo": "products",
-          "columnsFrom": [
-            "productId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["productId"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1542,12 +1444,8 @@
           "name": "workshop_part_usages_voidedByUserId_users_id_fk",
           "tableFrom": "workshop_part_usages",
           "tableTo": "users",
-          "columnsFrom": [
-            "voidedByUserId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["voidedByUserId"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1623,12 +1521,8 @@
           "name": "checks_createdByUserId_users_id_fk",
           "tableFrom": "checks",
           "tableTo": "users",
-          "columnsFrom": [
-            "createdByUserId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["createdByUserId"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }

@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react'
-import { Trash } from 'lucide-react'
+import type { ReactNode } from 'react';
+import { Trash } from 'lucide-react';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -10,11 +10,21 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   AlertDialogTrigger,
-} from '@/components/ui/alert-dialog'
-import { Button } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
+} from '@/components/ui/alert-dialog';
+import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 
-function DeleteDialog({ title, description, onConfirm, isPending }: { title: string, description: () => ReactNode, onConfirm: () => void, isPending?: boolean }) {
+function DeleteDialog({
+  title,
+  description,
+  onConfirm,
+  isPending,
+}: {
+  title: string;
+  description: () => ReactNode;
+  onConfirm: () => void;
+  isPending?: boolean;
+}) {
   return (
     <AlertDialog>
       <AlertDialogTrigger>
@@ -25,17 +35,17 @@ function DeleteDialog({ title, description, onConfirm, isPending }: { title: str
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
-          <AlertDialogDescription>
-            {description()}
-          </AlertDialogDescription>
+          <AlertDialogDescription>{description()}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogAction variant="destructive" onClick={onConfirm} disabled={isPending}>حذف</AlertDialogAction>
+          <AlertDialogAction variant="destructive" onClick={onConfirm} disabled={isPending}>
+            حذف
+          </AlertDialogAction>
           <AlertDialogCancel>انصراف</AlertDialogCancel>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
-  )
+  );
 }
 
-export default DeleteDialog
+export default DeleteDialog;

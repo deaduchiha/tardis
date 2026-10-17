@@ -113,6 +113,20 @@ export function InvoiceForm({ invoice, onSuccess }: InvoiceFormProps) {
       if (cost != null && cost >= 0) payload.costAmount = cost;
     }
 
+    if (values.type === 'service' || values.type === 'repair') {
+      // Existing invoices send null when the cost is empty so a previously saved cost is removed
+      const internalAmount = sanitizeNumber(values.internalCostAmount) ?? 0;
+      if (internalAmount > 0) {
+        payload.internalCost = {
+          supplierId: values.internalCostSupplier?.id ?? null,
+          amount: internalAmount,
+          description: values.internalCostDescription.trim() || undefined,
+        };
+      } else if (invoice?.id) {
+        payload.internalCost = null;
+      }
+    }
+
     if (values.type === 'service') {
       payload.serviceItems = values.serviceItems
         .filter((i) => i.name.trim())

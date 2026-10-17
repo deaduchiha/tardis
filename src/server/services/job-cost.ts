@@ -1,6 +1,13 @@
 import type { AppDb } from './purchases';
-import { and, eq, inArray, sql } from 'drizzle-orm';
-import { invoiceItems, invoicePartUsages, invoices, partItems, parts } from '@/server/db/schema';
+import { and, eq, inArray, like, ne, sql } from 'drizzle-orm';
+import {
+  customers,
+  invoiceItems,
+  invoicePartUsages,
+  invoices,
+  partItems,
+  parts,
+} from '@/server/db/schema';
 
 type Db = AppDb | Parameters<Parameters<AppDb['transaction']>[0]>[0];
 
@@ -38,6 +45,27 @@ export async function getJobCost(database: Db, invoiceId: number) {
         eq(invoices.status, 'posted'),
       ),
     );
+  // The internal cost typed on the job form: its bill is found by the job-cost:<jobId>: request-id prefix
+  const internalCost =
+    (await database
+      .select({
+        supplierId: invoices.customerId,
+        supplierName: sql<string>`trim(${customers.firstName} || ' ' || ${customers.lastName})`,
+        amount: invoiceItems.totalPrice,
+        description: invoiceItems.name,
+      })
+      .from(invoiceItems)
+      .innerJoin(invoices, eq(invoices.id, invoiceItems.invoiceId))
+      .leftJoin(customers, eq(customers.id, invoices.customerId))
+      .where(
+        and(
+          eq(invoiceItems.jobInvoiceId, invoiceId),
+          eq(invoices.type, 'buy'),
+          ne(invoices.status, 'canceled'),
+          like(invoices.clientRequestId, `job-cost:${invoiceId}:%`),
+        ),
+      )
+      .get()) ?? null;
   const partsCost = partLines.reduce((sum, line) => sum + line.quantity * (line.unitCost ?? 0), 0);
   const outsourcedCost = supplierLines.reduce((sum, line) => sum + line.amount, 0);
   const hasUnknownCost = partLines.some((line) => line.unitCost == null);
@@ -55,6 +83,7 @@ export async function getJobCost(database: Db, invoiceId: number) {
     hasUnknownCost,
     partLines,
     supplierLines,
+    internalCost,
   };
 }
 

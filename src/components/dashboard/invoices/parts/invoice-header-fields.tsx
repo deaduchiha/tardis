@@ -17,6 +17,7 @@ import {
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { parseLocalDate, toLocalDateString } from '@/lib/utils';
+import { SupplierPicker } from '@/components/dashboard/purchases/pickers';
 import { CustomerPicker } from './customer-picker';
 import { sanitizeNumber } from './types';
 
@@ -332,6 +333,70 @@ export function InvoiceHeaderFields({
               )}
             />
           )}
+
+          {(values.type === 'service' || values.type === 'repair') &&
+            values.costSource !== 'manual' && (
+              <div className="grid gap-3 rounded-lg border border-dashed p-3 sm:col-span-2">
+                <p className="text-xs font-medium">
+                  هزینه تأمین‌کننده (داخلی — روی فاکتور مشتری نمایش داده نمی‌شود)
+                </p>
+                <Controller
+                  name="internalCostAmount"
+                  control={control}
+                  render={({ field }) => (
+                    <Field>
+                      <FieldLabel>مبلغ هزینه داخلی</FieldLabel>
+                      <FieldContent>
+                        <Input
+                          type="number"
+                          inputMode="numeric"
+                          min={0}
+                          value={field.value ?? ''}
+                          onChange={(e) =>
+                            field.onChange(e.target.value === '' ? null : Number(e.target.value))
+                          }
+                          className="text-right"
+                          placeholder="مثلاً هزینه بیرون‌سپاری"
+                        />
+                      </FieldContent>
+                    </Field>
+                  )}
+                />
+                <Controller
+                  name="internalCostSupplier"
+                  control={control}
+                  render={({ field }) => (
+                    <Field>
+                      <FieldLabel>تأمین‌کننده (اختیاری)</FieldLabel>
+                      <FieldContent>
+                        <SupplierPicker
+                          id="internal-cost-supplier"
+                          value={field.value}
+                          onChange={field.onChange}
+                        />
+                      </FieldContent>
+                    </Field>
+                  )}
+                />
+                <Controller
+                  name="internalCostDescription"
+                  control={control}
+                  render={({ field }) => (
+                    <Field>
+                      <FieldLabel>شرح</FieldLabel>
+                      <FieldContent>
+                        <Input
+                          value={field.value}
+                          onChange={field.onChange}
+                          className="text-right"
+                          placeholder="مثلاً رنگ‌کاری بدنه"
+                        />
+                      </FieldContent>
+                    </Field>
+                  )}
+                />
+              </div>
+            )}
 
           <Controller
             name="paidAmount"

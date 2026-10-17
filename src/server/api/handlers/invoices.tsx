@@ -26,7 +26,7 @@ import {
   products,
 } from '@/server/db/schema';
 import { getJobCost, recomputeJobCost } from '@/server/services/job-cost';
-import { cancelPurchase, payPurchase } from '@/server/services/purchases';
+import { cancelPurchase, payPurchase, syncJobInternalCost } from '@/server/services/purchases';
 
 const getInvoices = requirePermission('page:invoices')
   .input(listQueryInputSchema(invoices))
@@ -399,6 +399,18 @@ const createOrUpdateInvoiceInput = z.object({
   repairIsConsumable: z.boolean().optional(),
   /** Optional cost amount; only for sell, service, repair. Ignored for buy. */
   costAmount: z.coerce.number().int().min(0).optional(),
+  /**
+   * Internal supplier cost of a service/repair job. Never shown to the customer.
+   * Omitted = leave the linked supplier bill as is; null or amount 0 = remove it.
+   */
+  internalCost: z
+    .object({
+      supplierId: z.coerce.number().int().min(1).nullable().optional(),
+      amount: z.coerce.number().int().min(0),
+      description: z.string().trim().max(200).optional(),
+    })
+    .nullable()
+    .optional(),
   customerId: z.coerce.number().int().min(1).optional(),
   bankId: z.coerce.number().int().min(1).optional(),
   status: z.enum(['draft', 'paid', 'canceled']).optional(),
@@ -945,6 +957,14 @@ const createOrUpdateInvoice = requirePermission('page:invoices')
       // Repair tool usages: deduct stock and persist lines (previous usages already restored on update)
       if (repairToolItems.length) {
         await applyRepairToolItems(tx, invoiceId, repairToolItems, context.user?.id, costSnapshots);
+      }
+      // Internal supplier cost lives in a supplier bill, so it is saved with the invoice in this transaction
+      if (input.internalCost !== undefined) {
+        if (input.internalCost && input.internalCost.amount > 0 && !derivedCost)
+          throw new ORPCError('BAD_REQUEST', {
+            message: 'هزینه داخلی فقط برای فاکتورهای خدمات و تعمیر جدید ثبت می‌شود',
+          });
+        await syncJobInternalCost(tx, invoiceId, input.internalCost ?? null, context.user?.id);
       }
       // Derived job cost must reflect the usages just written (and any linked supplier lines)
       await recomputeJobCost(tx, [invoiceId]);

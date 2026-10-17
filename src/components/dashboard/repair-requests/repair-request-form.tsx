@@ -38,6 +38,9 @@ function emptyValues(): InvoiceFormValues {
     discount: 0,
     paidAmount: 0,
     costAmount: null,
+    internalCostAmount: null,
+    internalCostSupplier: null,
+    internalCostDescription: '',
     description: '',
     serviceItems: [],
     repairItems: [{ name: '', description: '', price: null }],
@@ -66,6 +69,9 @@ function mapDetailToValues(detail: RepairRequestDetail): InvoiceFormValues {
     discount: detail.request.discount ?? 0,
     paidAmount: detail.request.paidAmount ?? 0,
     costAmount: detail.request.costAmount ?? null,
+    internalCostAmount: null,
+    internalCostSupplier: null,
+    internalCostDescription: '',
     description: detail.request.description ?? '',
     serviceItems:
       type === 'service'

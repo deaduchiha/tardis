@@ -42,3 +42,6 @@ electron.vite.config.d.ts
 *.njsproj
 *.sln
 *.sw?
+
+# tasks
+app-tasks

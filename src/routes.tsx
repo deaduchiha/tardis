@@ -28,6 +28,7 @@ import WorkshopUsageFormPage from './routes/dashboard/workshop-usages/form-route
 import WorkshopUsagesPage from './routes/dashboard/workshop-usages/route';
 import LoginPage from './routes/route';
 import SetupPage from './routes/setup/route';
+import { ErrorPage } from '@/components/error-page';
 
 export const router = createHashRouter([
   {
@@ -43,6 +44,7 @@ export const router = createHashRouter([
   {
     id: 'dashboard',
     path: '/dashboard',
+    errorElement: <ErrorPage />,
     Component: DashboardLayout,
     middleware: [authMiddleware],
     loader: DashboardLayout.loader,

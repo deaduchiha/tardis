@@ -1,6 +1,6 @@
 import { RiArrowRightLine } from '@remixicon/react'
 import { useQuery } from '@tanstack/react-query'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, Navigate, useNavigate, useParams } from 'react-router'
 import InvoiceForm from '@/components/dashboard/invoices/invoice-form'
 import { Button } from '@/components/ui/button'
 import { apiClient } from '@/server/api/client'
@@ -23,6 +23,10 @@ function InvoiceFormPage() {
   )
 
   const invoice = data?.invoice
+
+  // Purchases are edited in their own form
+  if (invoice?.type === 'buy')
+    return <Navigate to={`/dashboard/purchases/${invoice.id}/edit`} replace />
 
   return (
     <div className="space-y-4" dir="rtl">

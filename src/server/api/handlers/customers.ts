@@ -56,6 +56,8 @@ const createOrUpdateCustomer = authMiddleware
     birthDate: z.coerce.date().optional(),
     address: z.string().trim().min(1).nullable().optional(),
     isPartner: z.boolean().optional(),
+    /** Omit to keep the current value */
+    isSupplier: z.boolean().optional(),
   }))
   .handler(async ({ input }) => {
     // Enforce phone uniqueness before write (if provided)
@@ -92,6 +94,7 @@ const createOrUpdateCustomer = authMiddleware
           birthDate: input.birthDate,
           address: input.address,
           isPartner: input.isPartner ?? false,
+          ...(input.isSupplier !== undefined ? { isSupplier: input.isSupplier } : {}),
         })
         .where(eq(customers.id, input.id))
         .returning()
@@ -119,6 +122,7 @@ const createOrUpdateCustomer = authMiddleware
         birthDate: input.birthDate,
         address: input.address,
         isPartner: input.isPartner ?? false,
+        isSupplier: input.isSupplier ?? false,
       })
       .returning()
 

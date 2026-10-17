@@ -150,7 +150,8 @@ const createOrUpdateProduct = requirePermission('page:products:write')
           category: input.category,
           hasSubProducts: input.hasSubProducts ?? false,
           qty: input.qty,
-          boughtPrice: input.hasSubProducts ? 0 : input.boughtPrice,
+          // Serial products: cost is the weighted average maintained by purchases — keep it
+          ...(input.hasSubProducts ? {} : { boughtPrice: input.boughtPrice }),
           price: input.price,
         })
         .where(eq(products.id, input.id))

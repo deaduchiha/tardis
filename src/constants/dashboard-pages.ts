@@ -12,6 +12,7 @@ import {
   List,
   ScrollText,
   Settings2,
+  ShoppingCart,
   Users,
   Wrench,
 } from 'lucide-react'
@@ -100,6 +101,13 @@ export const DASHBOARD_SECTIONS: DashboardSection[] = [
         Icon: Box,
         label: 'محصولات',
         permission: 'page:products',
+      },
+      {
+        path: '/dashboard/purchases',
+        Icon: ShoppingCart,
+        label: 'خریدها',
+        detailLabel: 'خرید',
+        permission: 'page:purchases',
       },
       {
         id: 'parts',

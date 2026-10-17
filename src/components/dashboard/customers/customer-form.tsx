@@ -43,6 +43,7 @@ interface CustomerFormInput {
   birthDate: string
   address: string
   isPartner: boolean
+  isSupplier: boolean
 }
 
 const genderOptions = [
@@ -61,6 +62,7 @@ function CustomerForm({ customer, onSuccess }: CustomerFormProps) {
       birthDate: formatDateForInput(customer?.birthDate),
       address: customer?.address ?? '',
       isPartner: customer?.isPartner ?? false,
+      isSupplier: customer?.isSupplier ?? false,
     },
   })
 
@@ -93,6 +95,7 @@ function CustomerForm({ customer, onSuccess }: CustomerFormProps) {
       birthDate: values.birthDate ? new Date(parseLocalDate(values.birthDate).getFullYear(), parseLocalDate(values.birthDate).getMonth(), parseLocalDate(values.birthDate).getDate(), 12, 0, 0) : undefined,
       address: values.address.trim() || undefined,
       isPartner: values.isPartner,
+      isSupplier: values.isSupplier,
     })
   })
 
@@ -276,6 +279,25 @@ function CustomerForm({ customer, onSuccess }: CustomerFormProps) {
           />
 
           <Controller
+            name="isSupplier"
+            control={form.control}
+            render={({ field }) => (
+              <label className="flex w-fit cursor-pointer items-start gap-2 rounded-lg border px-3 py-2 text-sm">
+                <input
+                  type="checkbox"
+                  className="mt-0.5 size-4 accent-primary"
+                  checked={field.value}
+                  onChange={e => field.onChange(e.target.checked)}
+                />
+                <span>
+                  تأمین‌کننده
+                  <span className="block text-xs text-muted-foreground">از این شخص کالا می‌خرید (در فرم خرید نمایش داده می‌شود)</span>
+                </span>
+              </label>
+            )}
+          />
+
+          <Controller
             name="phone"
             control={form.control}
             rules={{ required: 'شماره تماس الزامی است' }}
@@ -335,6 +357,7 @@ function CustomerForm({ customer, onSuccess }: CustomerFormProps) {
                 birthDate: formatDateForInput(customer?.birthDate),
                 address: customer?.address ?? '',
                 isPartner: customer?.isPartner ?? false,
+                isSupplier: customer?.isSupplier ?? false,
               })}
           >
             بازنشانی

@@ -362,6 +362,7 @@ const getInventoryValueByCategory = requirePermission('api:analytics')
       .select({
         category: products.category,
         value: sql<number>`(${products.qty} * ${products.price})`.as('value'),
+        cost: sql<number>`(max(${products.qty}, 0) * ${products.boughtPrice})`.as('cost'),
       })
       .from(products)
       .where(eq(products.hasSubProducts, false))
@@ -371,6 +372,7 @@ const getInventoryValueByCategory = requirePermission('api:analytics')
       .select({
         category: products.category,
         value: sql<number>`coalesce(sum(${productItems.price}), 0)`.as('value'),
+        cost: sql<number>`coalesce(sum(${productItems.boughtPrice}), 0)`.as('cost'),
       })
       .from(products)
       .innerJoin(productItems, eq(productItems.productId, products.id))
@@ -393,6 +395,8 @@ const getInventoryValueByCategory = requirePermission('api:analytics')
       accessory: 0,
     }
     let total = 0
+    /** Same stock valued at weighted-average / unit purchase cost */
+    let totalCost = 0
 
     const add = (category: string | null, v: number) => {
       const n = Number(v) || 0
@@ -405,10 +409,10 @@ const getInventoryValueByCategory = requirePermission('api:analytics')
         byCategory.accessory += n
     }
 
-    for (const row of simpleRows)
+    for (const row of [...simpleRows, ...subRows]) {
       add(row.category, row.value)
-    for (const row of subRows)
-      add(row.category, row.value)
+      totalCost += Number(row.cost) || 0
+    }
 
     const lowStock = await db.select({ id: products.id, name: products.name, category: products.category, qty: products.qty })
       .from(products)
@@ -419,6 +423,7 @@ const getInventoryValueByCategory = requirePermission('api:analytics')
       success: true,
       byCategory,
       total,
+      totalCost,
       lowStock,
     }
   })

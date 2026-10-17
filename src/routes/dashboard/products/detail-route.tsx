@@ -39,13 +39,13 @@ function ProductDetailPage() {
   const { data: statsData, isLoading, refetch: refetchStats } = useQuery(
     productId
       ? apiClient.products.getProductStats.queryOptions({
-        input: { id: productId },
-      })
+          input: { id: productId },
+        })
       : {
-        queryKey: ['products', 'detail', 'invalid'],
-        queryFn: async () => undefined,
-        enabled: false,
-      },
+          queryKey: ['products', 'detail', 'invalid'],
+          queryFn: async () => undefined,
+          enabled: false,
+        },
   )
 
   const product = statsData?.product as Product | undefined
@@ -70,19 +70,19 @@ function ProductDetailPage() {
   } = useQuery(
     productId
       ? apiClient.products.getProductUnits.queryOptions({
-        input: {
-          productId,
-          search: debouncedUnitsSearch || undefined,
-          stockFilter: unitsStockFilter,
-          page: unitsPage,
-          pageSize: unitsPageSize,
-        },
-      })
+          input: {
+            productId,
+            search: debouncedUnitsSearch || undefined,
+            stockFilter: unitsStockFilter,
+            page: unitsPage,
+            pageSize: unitsPageSize,
+          },
+        })
       : {
-        queryKey: ['products', 'units', 'invalid'],
-        queryFn: async () => undefined,
-        enabled: false,
-      },
+          queryKey: ['products', 'units', 'invalid'],
+          queryFn: async () => undefined,
+          enabled: false,
+        },
   )
 
   const units = (unitsData?.items ?? []) as (ProductUnit & { isSold?: boolean })[]
@@ -172,10 +172,20 @@ function ProductDetailPage() {
                 <span>{unitCountInStock.toLocaleString('fa-IR')}</span>
               </div>
               <div>
-                <span className="font-semibold">قیمت خرید:</span>
+                <span className="font-semibold">میانگین قیمت خرید:</span>
                 {' '}
                 <span>
-                  {product.hasSubProducts ? 'بر اساس زیرمحصول‌ها' : `${formatRial(product.boughtPrice)} تومان`}
+                  {`${formatRial(product.boughtPrice)} تومان`}
+                  {product.hasSubProducts && <span className="text-muted-foreground"> (هر واحد بهای خودش را دارد)</span>}
+                </span>
+              </div>
+              <div>
+                <span className="font-semibold">آخرین خرید:</span>
+                {' '}
+                <span>
+                  {product.lastBoughtPrice != null
+                    ? `${formatRial(product.lastBoughtPrice)} تومان${product.lastBoughtAt ? ` · ${new Date(product.lastBoughtAt).toLocaleDateString('fa-IR')}` : ''}`
+                    : '—'}
                 </span>
               </div>
               <div>

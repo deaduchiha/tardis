@@ -113,7 +113,6 @@ export function InvoiceHeaderFields({ banks, isSubmitting, isEdit, onSubmitInten
                         <SelectItem value="sell">فروش</SelectItem>
                         <SelectItem value="service">سرویس</SelectItem>
                         <SelectItem value="repair">تعمیر</SelectItem>
-                        <SelectItem value="buy">خرید</SelectItem>
                       </SelectContent>
                     </Select>
                   </FieldContent>

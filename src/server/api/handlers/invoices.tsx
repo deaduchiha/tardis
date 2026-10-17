@@ -18,6 +18,7 @@ import {
   productItems,
   products,
 } from '@/server/db/schema'
+import { cancelPurchase, payPurchase } from '@/server/services/purchases'
 
 const getInvoices = authMiddleware
   .input(listQueryInputSchema(invoices))
@@ -248,6 +249,13 @@ const settleInvoice = requirePermission('page:invoices')
     deliveryDate: z.coerce.date().optional(),
   }))
   .handler(async ({ input }) => {
+    const target = await db.select({ type: invoices.type }).from(invoices).where(eq(invoices.id, input.id)).get()
+    if (target?.type === 'buy') {
+      // Purchases keep stock/cost/bank consistent in one place
+      const { invoice } = await payPurchase(db, { id: input.id })
+      return { success: true, invoice }
+    }
+
     return db.transaction(async (tx) => {
       const invoice = await tx
         .select()
@@ -398,6 +406,9 @@ const createOrUpdateInvoiceInput = z.object({
 const createOrUpdateInvoice = requirePermission('page:invoices')
   .input(createOrUpdateInvoiceInput)
   .handler(async ({ input, context }) => {
+    if (input.type === 'buy') {
+      throw new ORPCError('BAD_REQUEST', { message: 'خرید را از بخش «خریدها» ثبت یا ویرایش کنید' })
+    }
     return db.transaction(async (tx) => {
       const isUpdate = !!input.id
 
@@ -1047,6 +1058,10 @@ const cancelInvoice = requirePermission('page:invoices')
     id: z.coerce.number().int().min(1),
   }))
   .handler(async ({ input }) => {
+    const target = await db.select({ type: invoices.type }).from(invoices).where(eq(invoices.id, input.id)).get()
+    if (target?.type === 'buy')
+      return cancelPurchase(db, input.id)
+
     return db.transaction(async (tx) => {
       const invoice = await tx
         .select()

@@ -11,7 +11,7 @@ import {
   RiUser3Line,
 } from '@remixicon/react'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { Link } from 'react-router'
+import { Link, Navigate } from 'react-router'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -226,6 +226,10 @@ export function InvoiceDetailView({ invoiceId }: { invoiceId: number }) {
       </div>
     )
   }
+
+  // Purchases have their own screen (stock, cost and payments are managed there)
+  if (inv.type === 'buy')
+    return <Navigate to={`/dashboard/purchases/${inv.id}`} replace />
 
   const customer = inv.customer
   const costAmount = (inv as { costAmount?: number | null }).costAmount

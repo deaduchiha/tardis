@@ -124,71 +124,71 @@ function PrintDiagnosticsPanel({
         ? <p className="text-xs text-muted-foreground">در حال بارگذاری وضعیت…</p>
         : diagnosticsQuery.isError
           ? (
-              <p className="text-xs text-destructive">
-                دریافت وضعیت ناموفق بود.
-              </p>
-            )
+            <p className="text-xs text-destructive">
+              دریافت وضعیت ناموفق بود.
+            </p>
+          )
           : diag
             ? (
-                <div className="grid gap-2 rounded-lg border border-border/60 bg-muted/20 p-3 text-xs sm:grid-cols-2">
-                  <p>
-                    <span className="text-muted-foreground">سیستم‌عامل: </span>
-                    <span className="font-mono tabular-nums">{diag.platform}</span>
-                    {' '}
-                    (
-                    {diag.arch}
-                    )
-                  </p>
-                  <p>
-                    <span className="text-muted-foreground">بک‌اند چاپ: </span>
-                    <span className="font-mono">{diag.thermalBackend}</span>
-                  </p>
-                  <p>
-                    <span className="text-muted-foreground">Electron: </span>
-                    <span className="font-mono">{diag.electronVersion ?? '—'}</span>
-                  </p>
-                  <p>
-                    <span className="text-muted-foreground">نسخه اپ: </span>
-                    <span className="font-mono">{diag.appVersion}</span>
-                  </p>
-                  <p className="sm:col-span-2">
-                    <span className="text-muted-foreground">چاپگر ذخیره‌شده: </span>
-                    {diag.savedPrinterName ?? '— (انتخاب نشده)'}
-                  </p>
-                  <p className="sm:col-span-2">
-                    <span className="text-muted-foreground">تطبیق نام: </span>
-                    {diag.savedPrinterName
-                      ? diag.printerResolved
-                        ? (
-                            <span className="text-emerald-700 dark:text-emerald-400">
-                              یافت شد →
-                              {' '}
-                              {diag.resolvedPrinterName}
-                            </span>
-                          )
-                        : (
-                            <span className="text-destructive">
-                              در لیست چاپگرهای سیستم پیدا نشد
-                            </span>
-                          )
+              <div className="grid gap-2 rounded-lg border border-border/60 bg-muted/20 p-3 text-xs sm:grid-cols-2">
+                <p>
+                  <span className="text-muted-foreground">سیستم‌عامل: </span>
+                  <span className="font-mono  s">{diag.platform}</span>
+                  {' '}
+                  (
+                  {diag.arch}
+                  )
+                </p>
+                <p>
+                  <span className="text-muted-foreground">بک‌اند چاپ: </span>
+                  <span className="font-mono">{diag.thermalBackend}</span>
+                </p>
+                <p>
+                  <span className="text-muted-foreground">Electron: </span>
+                  <span className="font-mono">{diag.electronVersion ?? '—'}</span>
+                </p>
+                <p>
+                  <span className="text-muted-foreground">نسخه اپ: </span>
+                  <span className="font-mono">{diag.appVersion}</span>
+                </p>
+                <p className="sm:col-span-2">
+                  <span className="text-muted-foreground">چاپگر ذخیره‌شده: </span>
+                  {diag.savedPrinterName ?? '— (انتخاب نشده)'}
+                </p>
+                <p className="sm:col-span-2">
+                  <span className="text-muted-foreground">تطبیق نام: </span>
+                  {diag.savedPrinterName
+                    ? diag.printerResolved
+                      ? (
+                        <span className="text-emerald-700 dark:text-emerald-400">
+                          یافت شد →
+                          {' '}
+                          {diag.resolvedPrinterName}
+                        </span>
+                      )
                       : (
-                          <span className="text-amber-700 dark:text-amber-400">
-                            برای چاپ حرارتی یک چاپگر با نام انتخاب کنید
-                          </span>
-                        )}
-                  </p>
-                  <p className="sm:col-span-2">
-                    <span className="text-muted-foreground">کارهای در صف چاپ: </span>
-                    <span className="font-mono tabular-nums">{diag.queuedJobs}</span>
-                  </p>
-                  <p className="sm:col-span-2">
-                    <span className="text-muted-foreground">چاپگرهای میزبان: </span>
-                    {diag.printers.length === 0
-                      ? 'هیچ'
-                      : diag.printers.map(p => p.displayName || p.name).join(' · ')}
-                  </p>
-                </div>
-              )
+                        <span className="text-destructive">
+                          در لیست چاپگرهای سیستم پیدا نشد
+                        </span>
+                      )
+                    : (
+                      <span className="text-amber-700 dark:text-amber-400">
+                        برای چاپ حرارتی یک چاپگر با نام انتخاب کنید
+                      </span>
+                    )}
+                </p>
+                <p className="sm:col-span-2">
+                  <span className="text-muted-foreground">کارهای در صف چاپ: </span>
+                  <span className="font-mono  s">{diag.queuedJobs}</span>
+                </p>
+                <p className="sm:col-span-2">
+                  <span className="text-muted-foreground">چاپگرهای میزبان: </span>
+                  {diag.printers.length === 0
+                    ? 'هیچ'
+                    : diag.printers.map(p => p.displayName || p.name).join(' · ')}
+                </p>
+              </div>
+            )
             : null}
 
       <div className="space-y-2">
@@ -359,12 +359,12 @@ function PrinterSettings() {
                     </SelectItem>
                     {selected !== NONE_VALUE
                       && !printers.some(p => p.name === selected) && (
-                      <SelectItem value={selected}>
-                        {selected}
-                        {' '}
-                        (ذخیره‌شده)
-                      </SelectItem>
-                    )}
+                        <SelectItem value={selected}>
+                          {selected}
+                          {' '}
+                          (ذخیره‌شده)
+                        </SelectItem>
+                      )}
                     {printers.map(printer => (
                       <SelectItem key={printer.name} value={printer.name}>
                         {printer.displayName || printer.name}

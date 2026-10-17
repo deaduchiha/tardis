@@ -162,6 +162,13 @@
       "when": 1792242876283,
       "tag": "0022_app_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "6",
+      "when": 1792243853852,
+      "tag": "0023_purchases",
+      "breakpoints": true
     }
   ]
 }

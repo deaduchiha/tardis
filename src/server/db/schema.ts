@@ -26,6 +26,8 @@ export const customers = sqliteTable('customers', {
   birthDate: integer({ mode: 'timestamp' }),
   address: text(),
   isPartner: integer({ mode: 'boolean' }).default(false),
+  /** Contact we buy from (shown in the purchases supplier picker) */
+  isSupplier: integer({ mode: 'boolean' }).notNull().default(false),
   createdAt: integer({ mode: 'timestamp' }).notNull().$default(() => new Date()),
   updatedAt: integer({ mode: 'timestamp' }).notNull().$onUpdate(() => new Date()),
 })
@@ -58,8 +60,12 @@ export const products = sqliteTable('products', {
   // When true, this product is managed via physical units (product_items / serials)
   hasSubProducts: integer({ mode: 'boolean' }).notNull().default(false),
   qty: integer().notNull().default(0),
+  /** Weighted-average unit cost, maintained by purchases */
   boughtPrice: integer().notNull().default(0),
   price: integer().notNull(),
+  /** Unit cost of the most recent purchase */
+  lastBoughtPrice: integer(),
+  lastBoughtAt: integer({ mode: 'timestamp' }),
   createdAt: integer({ mode: 'timestamp' }).notNull().$default(() => new Date()),
   updatedAt: integer({ mode: 'timestamp' }).notNull().$onUpdate(() => new Date()),
 })

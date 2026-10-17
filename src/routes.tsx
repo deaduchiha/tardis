@@ -15,6 +15,9 @@ import PartDetailPage from './routes/dashboard/parts/detail-route'
 import PartsPage from './routes/dashboard/parts/route'
 import ProductDetailPage from './routes/dashboard/products/detail-route'
 import ProductsPage from './routes/dashboard/products/route'
+import PurchaseDetailPage from './routes/dashboard/purchases/detail-route'
+import PurchaseFormPage from './routes/dashboard/purchases/form-route'
+import PurchasesPage from './routes/dashboard/purchases/route'
 import RepairRequestDetailPage from './routes/dashboard/repair-requests/detail-route'
 import RepairRequestFormPage from './routes/dashboard/repair-requests/form-route'
 import RepairRequestsPage from './routes/dashboard/repair-requests/route'
@@ -75,6 +78,22 @@ export const router = createHashRouter([
       {
         path: '/dashboard/invoices/:invoiceId',
         Component: InvoiceDetailPage,
+      },
+      {
+        path: '/dashboard/purchases',
+        Component: PurchasesPage,
+      },
+      {
+        path: '/dashboard/purchases/new',
+        Component: PurchaseFormPage,
+      },
+      {
+        path: '/dashboard/purchases/:purchaseId/edit',
+        Component: PurchaseFormPage,
+      },
+      {
+        path: '/dashboard/purchases/:purchaseId',
+        Component: PurchaseDetailPage,
       },
       {
         path: '/dashboard/products',

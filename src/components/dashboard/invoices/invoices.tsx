@@ -570,7 +570,7 @@ function Invoices() {
                                   size="icon-sm"
                                   title="مشاهده"
                                 >
-                                  <Link to={`/dashboard/invoices/${inv.id}`}>
+                                  <Link to={inv.type === 'buy' ? `/dashboard/purchases/${inv.id}` : `/dashboard/invoices/${inv.id}`}>
                                     <RiEyeLine className="size-4" />
                                   </Link>
                                 </Button>
@@ -580,7 +580,7 @@ function Invoices() {
                                   size="icon-sm"
                                   title="ویرایش"
                                 >
-                                  <Link to={`/dashboard/invoices/${inv.id}/edit`}>
+                                  <Link to={inv.type === 'buy' ? `/dashboard/purchases/${inv.id}/edit` : `/dashboard/invoices/${inv.id}/edit`}>
                                     <RiPencilLine className="size-4" />
                                   </Link>
                                 </Button>

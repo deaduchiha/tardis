@@ -5,6 +5,8 @@ export const PERMISSIONS = {
   'page:home': ['sudo', 'admin', 'accountant', 'technician'],
   'page:customers': ['sudo', 'admin', 'accountant'],
   'page:invoices': ['sudo', 'admin', 'accountant'],
+  /** خریدها: ثبت خرید، پرداخت به تأمین‌کننده و گزارش خرید */
+  'page:purchases': ['sudo', 'admin', 'accountant'],
   'page:products': ['sudo', 'admin', 'accountant', 'technician'],
   /** تعریف، ویرایش و حذف محصول — تکنسین فقط مشاهده می‌کند */
   'page:products:write': ['sudo', 'admin', 'accountant'],
@@ -68,6 +70,7 @@ export const PATH_PERMISSIONS: ReadonlyArray<{
   { path: '/dashboard/settings', permission: 'page:settings' },
   { path: '/dashboard/customers', permission: 'page:customers' },
   { path: '/dashboard/invoices', permission: 'page:invoices' },
+  { path: '/dashboard/purchases', permission: 'page:purchases' },
   { path: '/dashboard/products', permission: 'page:products' },
   { path: '/dashboard/parts', permission: 'page:parts' },
   { path: '/dashboard/repair-requests', permission: 'page:repair-requests' },

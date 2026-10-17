@@ -8,6 +8,7 @@ import invoices from './handlers/invoices'
 import parts from './handlers/parts'
 import printers from './handlers/printers'
 import products from './handlers/products'
+import purchases from './handlers/purchases'
 import repairRequests from './handlers/repair-requests'
 import technicianMonitor from './handlers/technician-monitor'
 import user from './handlers/user'
@@ -23,6 +24,7 @@ export const router = {
   banks,
   checks,
   invoices,
+  purchases,
   repairRequests,
   workshopUsages,
   technicianMonitor,

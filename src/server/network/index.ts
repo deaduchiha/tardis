@@ -13,6 +13,10 @@ import { logError, logInfo } from '@/server/utils/logger'
 export interface NetworkServerOptions {
   port: number
   host?: string
+  /** Persistent host identity advertised to clients (survives IP changes). */
+  hostId?: string
+  /** Computer name advertised to clients. */
+  hostName?: string
 }
 
 export interface NetworkServer {
@@ -53,10 +57,13 @@ export function listLanIpv4Addresses(): string[] {
   return addresses
 }
 
-function buildHealthBody() {
+function buildHealthBody(options: NetworkServerOptions) {
   return {
     ok: true,
     serverId: SERVER_ID,
+    hostId: options.hostId ?? SERVER_ID,
+    hostName: options.hostName ?? null,
+    apiPort: options.port,
     serverVersion: getAppVersion(),
     schemaVersion: 10,
     minimumClientVersion: '0.0.0',
@@ -128,7 +135,7 @@ export async function startNetworkServer(options: NetworkServerOptions): Promise
     if (req.method === 'GET' && (url.pathname === '/health' || url.pathname === '/')) {
       res.statusCode = 200
       res.setHeader('Content-Type', 'application/json; charset=utf-8')
-      res.end(JSON.stringify(buildHealthBody()))
+      res.end(JSON.stringify(buildHealthBody(options)))
       return
     }
 

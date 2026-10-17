@@ -7,6 +7,11 @@ contextBridge.exposeInMainWorld('electronAPI', {
   setAppConfig: (patch: Record<string, unknown>) => ipcRenderer.invoke('app-config:set', patch),
   getApiBaseUrl: () => ipcRenderer.invoke('app-config:get-api-base-url'),
   testHostHealth: (url?: string) => ipcRenderer.invoke('app-config:test-health', url),
+  discoverHosts: () => ipcRenderer.invoke('app-config:discover-hosts'),
+  reconnectHost: () => ipcRenderer.invoke('app-config:reconnect'),
+  connectHost: (url: string) => ipcRenderer.invoke('app-config:connect-host', url),
+  setupAsHost: () => ipcRenderer.invoke('app-config:setup-as-host'),
+  restartApp: () => ipcRenderer.invoke('app-config:restart'),
   getAppVersion: () => ipcRenderer.invoke('app-config:get-app-version') as Promise<string>,
   getNetworkDiagnostics: () => ipcRenderer.invoke('app-config:get-network-diagnostics'),
   logClientError: (payload: {

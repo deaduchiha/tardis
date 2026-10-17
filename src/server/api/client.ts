@@ -5,6 +5,7 @@ import { RPCLink as FetchRPCLink } from '@orpc/client/fetch'
 import { RPCLink as MessagePortRPCLink } from '@orpc/client/message-port'
 import { createTanstackQueryUtils } from '@orpc/tanstack-query'
 import { getAuthToken } from '@/lib/auth'
+import { isLikelyNetworkError } from '@/lib/network-error'
 
 export interface HostHealthResult {
   ok: boolean
@@ -13,6 +14,39 @@ export interface HostHealthResult {
   status?: number
   body?: unknown
   error?: string
+}
+
+export type DiscoverySource = 'last-url' | 'hostname' | 'broadcast' | 'subnet-scan' | 'manual'
+
+export interface DiscoveredHost {
+  hostId: string
+  hostName: string | null
+  url: string
+  address: string
+  port: number
+  version: string | null
+  source: DiscoverySource
+}
+
+export type ReconnectResult
+  = | { ok: true, changed: boolean, hostUrl: string | null }
+    | { ok: false, reason: 'none' | 'paired-not-found' | 'ambiguous' | 'verify-failed', found: DiscoveredHost[] }
+
+export type ConnectHostResult
+  = | { ok: true, host: DiscoveredHost, modeChanged: boolean }
+    | { ok: false, error: string }
+
+export interface AppConfigView {
+  mode: 'host' | 'client'
+  hostUrl?: string
+  hostPort: number
+  lastVerifiedAt?: string
+  displayName?: string
+  logoFileName?: string
+  hostId: string
+  pairedHostId?: string
+  pairedHostName?: string
+  setupCompleted: boolean
 }
 
 export interface NetworkDiagnostics {
@@ -49,24 +83,15 @@ declare global {
   interface Window {
     electronAPI?: {
       isElectron: boolean
-      getAppConfig: () => Promise<{
-        mode: 'host' | 'client'
-        hostUrl?: string
-        hostPort: number
-        lastVerifiedAt?: string
-        displayName?: string
-        logoFileName?: string
-      }>
-      setAppConfig: (patch: Record<string, unknown>) => Promise<{
-        mode: 'host' | 'client'
-        hostUrl?: string
-        hostPort: number
-        lastVerifiedAt?: string
-        displayName?: string
-        logoFileName?: string
-      }>
+      getAppConfig: () => Promise<AppConfigView>
+      setAppConfig: (patch: Record<string, unknown>) => Promise<AppConfigView>
       getApiBaseUrl: () => Promise<string>
       testHostHealth: (url?: string) => Promise<HostHealthResult>
+      discoverHosts: () => Promise<DiscoveredHost[]>
+      reconnectHost: () => Promise<ReconnectResult>
+      connectHost: (url: string) => Promise<ConnectHostResult>
+      setupAsHost: () => Promise<{ ok: true }>
+      restartApp: () => Promise<{ ok: true }>
       getAppVersion: () => Promise<string>
       getNetworkDiagnostics: () => Promise<NetworkDiagnostics>
       logClientError: (payload: {
@@ -123,8 +148,40 @@ export function clearApiBaseUrlCache() {
   cachedBaseUrl = null
 }
 
+/**
+ * On a network failure (host IP changed, Wi‑Fi blip) ask the main process to
+ * find the host again, then retry the request once against the new address.
+ */
+async function fetchWithReconnect(request: Request): Promise<Response> {
+  const retryCopy = request.clone()
+  try {
+    return await fetch(request)
+  }
+  catch (err) {
+    if (request.signal.aborted || !window.electronAPI?.reconnectHost || !isLikelyNetworkError(err))
+      throw err
+    const result = await window.electronAPI.reconnectHost().catch(() => null)
+    if (!result?.ok)
+      throw err
+    const oldBase = cachedBaseUrl
+    clearApiBaseUrlCache()
+    const newBase = await resolveApiBaseUrl()
+    const url = oldBase && newBase && retryCopy.url.startsWith(oldBase)
+      ? newBase + retryCopy.url.slice(oldBase.length)
+      : retryCopy.url
+    const hasBody = retryCopy.method !== 'GET' && retryCopy.method !== 'HEAD'
+    return fetch(url, {
+      method: retryCopy.method,
+      headers: retryCopy.headers,
+      body: hasBody ? await retryCopy.arrayBuffer() : undefined,
+      signal: retryCopy.signal,
+    })
+  }
+}
+
 const httpLink = new FetchRPCLink({
   url: async () => `${await resolveApiBaseUrl()}/rpc`,
+  fetch: request => fetchWithReconnect(request),
   headers: () => {
     const token = getAuthToken()
     return token ? { Authorization: `Bearer ${token}` } : {}

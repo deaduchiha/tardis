@@ -1,7 +1,9 @@
-import { useMutation } from '@tanstack/react-query'
-import { useEffect } from 'react'
+import { RiWifiLine } from '@remixicon/react'
+import { useMutation, useQuery } from '@tanstack/react-query'
+import { useEffect, useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
-import { useNavigate } from 'react-router'
+import { redirect, useNavigate } from 'react-router'
+import { HostPicker } from '@/components/host-picker'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -10,6 +12,13 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { useBranding } from '@/hooks/use-branding'
@@ -18,6 +27,60 @@ import { formatNetworkError, isLikelyNetworkError, logClientNetworkError } from 
 import { cn } from '@/lib/utils'
 import { queryClient, resetAuthSessionCache } from '@/query-client'
 import { apiClient, resolveApiBaseUrl } from '@/server/api/client'
+
+/** Lets a client re-pick its host without logging in (host IP changed, new host PC…). */
+function ConnectionSettingsLink({ onConnected }: { onConnected: () => void }) {
+  const [open, setOpen] = useState(false)
+  const { data: config, refetch } = useQuery({
+    queryKey: ['app-config'],
+    queryFn: async () => window.electronAPI?.getAppConfig() ?? null,
+  })
+
+  if (config?.mode !== 'client')
+    return null
+
+  return (
+    <>
+      <button
+        type="button"
+        className="mx-auto flex items-center gap-1.5 text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+        onClick={() => setOpen(true)}
+      >
+        <RiWifiLine className="size-3.5" />
+        تنظیمات اتصال به میزبان
+        {config.hostUrl
+          ? (
+              <span className="font-mono text-[10px]" dir="ltr">
+                (
+                {config.hostUrl}
+                )
+              </span>
+            )
+          : null}
+      </button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>اتصال به سیستم میزبان</DialogTitle>
+            <DialogDescription>
+              برنامه به‌طور خودکار میزبان را در شبکه پیدا می‌کند. اگر سیستم میزبان عوض شده، آن را از لیست انتخاب کنید.
+            </DialogDescription>
+          </DialogHeader>
+          {open && (
+            <HostPicker
+              currentHostId={config.pairedHostId}
+              onConnected={() => {
+                setOpen(false)
+                void refetch()
+                onConnected()
+              }}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
+    </>
+  )
+}
 
 function LoginPage() {
   const navigate = useNavigate()
@@ -158,6 +221,7 @@ function LoginPage() {
               </form>
             </CardContent>
           </Card>
+          <ConnectionSettingsLink onConnected={() => form.clearErrors('root')} />
         </div>
       </div>
     </div>
@@ -166,7 +230,11 @@ function LoginPage() {
 
 export default LoginPage
 
-LoginPage.loader = () => {
+LoginPage.loader = async () => {
+  const config = await window.electronAPI?.getAppConfig().catch(() => null)
+  if (config && !config.setupCompleted)
+    throw redirect('/setup')
   removeAuthToken()
   resetAuthSessionCache()
+  return null
 }

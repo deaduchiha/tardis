@@ -24,8 +24,14 @@ import TechnicianMonitorPage from './routes/dashboard/technicians/monitor-route'
 import WorkshopUsageFormPage from './routes/dashboard/workshop-usages/form-route'
 import WorkshopUsagesPage from './routes/dashboard/workshop-usages/route'
 import LoginPage from './routes/route'
+import SetupPage from './routes/setup/route'
 
 export const router = createHashRouter([
+  {
+    path: '/setup',
+    Component: SetupPage,
+    loader: SetupPage.loader,
+  },
   {
     path: '/login',
     Component: LoginPage,

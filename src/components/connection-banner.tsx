@@ -1,21 +1,49 @@
 import type { AppUpdateStatus } from '@/server/api/client'
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { isVersionOlder, readHealthVersions } from '@/lib/app-version'
 import { cn } from '@/lib/utils'
+import { queryClient } from '@/query-client'
+import { clearApiBaseUrlCache } from '@/server/api/client'
+
+/** Retry delays while the host is unreachable (Wi‑Fi drop, IP change, host asleep). */
+const RETRY_BACKOFF_MS = [2_000, 5_000, 15_000, 30_000]
+const HEALTHY_POLL_MS = 8_000
+
+async function checkHostWithReconnect() {
+  const api = window.electronAPI
+  if (!api?.testHostHealth)
+    return { ok: true as const }
+  const health = await api.testHostHealth()
+  if (health.ok)
+    return health
+
+  // Host may have a new IP — search the network and re-check
+  const reconnect = await api.reconnectHost?.().catch(() => null)
+  if (!reconnect?.ok)
+    return health
+  clearApiBaseUrlCache()
+  const retried = await api.testHostHealth()
+  if (retried.ok)
+    void queryClient.invalidateQueries({ predicate: q => q.queryKey[0] !== 'host-health' })
+  return retried
+}
 
 /** Persistent banner when the host API is unreachable, or a newer host build is available. */
 export function ConnectionBanner() {
   const [updateStatus, setUpdateStatus] = useState<AppUpdateStatus | null>(null)
 
-  const { data: health } = useQuery({
+  const failuresRef = useRef(0)
+  const { data: health, refetch, isFetching } = useQuery({
     queryKey: ['host-health'],
     queryFn: async () => {
-      if (!window.electronAPI?.testHostHealth)
-        return { ok: true as const }
-      return window.electronAPI.testHostHealth()
+      const result = await checkHostWithReconnect()
+      failuresRef.current = result.ok ? 0 : failuresRef.current + 1
+      return result
     },
-    refetchInterval: 8_000,
+    refetchInterval: () => failuresRef.current === 0
+      ? HEALTHY_POLL_MS
+      : RETRY_BACKOFF_MS[Math.min(failuresRef.current - 1, RETRY_BACKOFF_MS.length - 1)],
     refetchOnWindowFocus: true,
     retry: false,
   })
@@ -115,6 +143,15 @@ export function ConnectionBanner() {
           : null}
         {' '}
         تا زمان وصل شدن، ثبت و ویرایش را انجام ندهید.
+        {' '}
+        <button
+          type="button"
+          className="underline underline-offset-2 disabled:opacity-60"
+          disabled={isFetching}
+          onClick={() => void refetch()}
+        >
+          {isFetching ? 'در حال جستجوی میزبان…' : 'جستجوی دوباره میزبان'}
+        </button>
       </div>
     )
   }

@@ -22,6 +22,10 @@ function pathnameFromRequest(request: Request): string {
 }
 
 export const authMiddleware: MiddlewareFunction = async ({ context, request }, next) => {
+  const config = await window.electronAPI?.getAppConfig().catch(() => null)
+  if (config && !config.setupCompleted)
+    throw redirect('/setup')
+
   const token = getAuthToken()
 
   if (!token)

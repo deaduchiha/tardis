@@ -7,18 +7,20 @@ import { electronApp, is, optimizer } from '@electron-toolkit/utils'
 import { onError, ORPCError, ValidationError } from '@orpc/server'
 import { RPCHandler } from '@orpc/server/message-port'
 import { RequestHeadersPlugin } from '@orpc/server/plugins'
-import { app, BrowserWindow, ipcMain, nativeImage, shell } from 'electron'
+import { app, BrowserWindow, ipcMain, nativeImage, powerMonitor, powerSaveBlocker, shell } from 'electron'
 import z from 'zod'
 import icon from '@/public/icon.png?asset'
 import { localRouter } from '@/server/api/router'
 import { initializeDb } from '@/server/db'
 import { startNetworkServer } from '@/server/network'
+import { DISCOVERY_PORT, startDiscoveryResponder } from '@/server/network/discovery'
 import { getLogFilePath, logError, logInfo, readLogTail } from '@/server/utils/logger'
 import {
   applyBrandingIcon,
   clearCustomLogo,
   getBrandingInfo,
   getLocalApiBaseUrl,
+  getMachineName,
   getNetworkDiagnosticsSnapshot,
   pickAndSaveLogo,
   readAppConfig,
@@ -27,6 +29,7 @@ import {
   writeAppConfig,
 } from './app-config'
 import { setupAutoUpdater } from './auto-update'
+import { connectToHost, discoverAllHosts, reconnectToHost } from './host-connection'
 
 const execFileAsync = promisify(execFile)
 
@@ -64,6 +67,7 @@ const localHandler = new RPCHandler(localRouter, {
 
 let mainWindow: BrowserWindow | null
 let networkClose: (() => Promise<void>) | null = null
+let discoveryClose: (() => Promise<void>) | null = null
 
 function applyAppIcon() {
   // Prefer sudo-configured branding logo when it's a raster image
@@ -117,24 +121,44 @@ function createWindow() {
   }
 }
 
+const FIREWALL_RULES = [
+  { name: 'Tardis Host API', protocol: 'TCP', port: (apiPort: number) => apiPort },
+  { name: 'Tardis Discovery', protocol: 'UDP', port: () => DISCOVERY_PORT },
+] as const
+
+/**
+ * Allow inbound API + discovery on every network profile. Wi‑Fi networks are
+ * often classified as "Public" by Windows, so `profile=any` matters. The NSIS
+ * installer adds the same rules with admin rights; this is a best-effort retry.
+ */
 async function ensureWindowsFirewallRule(port: number) {
   if (process.platform !== 'win32')
     return { attempted: false as const }
 
   const command = windowsFirewallAllowCommand(port)
   try {
-    await execFileAsync('netsh', [
-      'advfirewall',
-      'firewall',
-      'add',
-      'rule',
-      'name=Tardis Host API',
-      'dir=in',
-      'action=allow',
-      'protocol=TCP',
-      `localport=${port}`,
-    ], { windowsHide: true, timeout: 15_000 })
-    logInfo('Windows firewall rule ensured', { port, command })
+    for (const rule of FIREWALL_RULES) {
+      await execFileAsync('netsh', [
+        'advfirewall',
+        'firewall',
+        'delete',
+        'rule',
+        `name=${rule.name}`,
+      ], { windowsHide: true, timeout: 15_000 }).catch(() => {})
+      await execFileAsync('netsh', [
+        'advfirewall',
+        'firewall',
+        'add',
+        'rule',
+        `name=${rule.name}`,
+        'dir=in',
+        'action=allow',
+        `protocol=${rule.protocol}`,
+        `localport=${rule.port(port)}`,
+        'profile=any',
+      ], { windowsHide: true, timeout: 15_000 })
+    }
+    logInfo('Windows firewall rules ensured', { port, command })
     return { attempted: true as const, ok: true as const, command }
   }
   catch (err) {
@@ -164,7 +188,10 @@ async function testHostHealth(url?: string) {
 
   const base = validated.url
   try {
-    const res = await fetch(`${base}/health`, { method: 'GET' })
+    const res = await fetch(`${base}/health`, {
+      method: 'GET',
+      signal: AbortSignal.timeout(4_000),
+    })
     const body = await res.json().catch(() => null)
     if (res.ok) {
       const result = {
@@ -204,25 +231,57 @@ async function testHostHealth(url?: string) {
 app.whenReady().then(async () => {
   const config = readAppConfig()
 
-  if (config.mode === 'host') {
+  if (!config.setupCompleted) {
+    logInfo('First run — waiting for setup screen', { hostId: config.hostId })
+  }
+  else if (config.mode === 'host') {
     try {
       await initializeDb()
-      const network = await startNetworkServer({ port: config.hostPort })
+      const network = await startNetworkServer({
+        port: config.hostPort,
+        hostId: config.hostId,
+        hostName: getMachineName(),
+      })
       networkClose = network.close
       logInfo('Host mode ready', {
         port: network.port,
-        serverId: network.serverId,
+        hostId: config.hostId,
         lanAddresses: network.lanAddresses,
       })
       await ensureWindowsFirewallRule(network.port)
+      // Keep the host reachable for Wi‑Fi clients
+      powerSaveBlocker.start('prevent-app-suspension')
     }
     catch (err) {
       logError('Failed to start host mode', err)
     }
+
+    try {
+      const discovery = await startDiscoveryResponder({
+        hostId: config.hostId,
+        hostName: getMachineName(),
+        apiPort: config.hostPort,
+        version: app.getVersion(),
+        onError: err => logError('Discovery responder error', err),
+      })
+      discoveryClose = discovery.close
+      logInfo('Discovery responder listening', { port: discovery.port })
+    }
+    catch (err) {
+      // Clients still find the host via subnet scan
+      logError('Failed to start discovery responder', err)
+    }
   }
   else {
     logInfo('Client mode — skipping local DB init', { hostUrl: config.hostUrl })
+    // Find the host early (its IP may have changed while we were off)
+    void reconnectToHost()
   }
+
+  powerMonitor.on('resume', () => {
+    if (readAppConfig().mode === 'client')
+      void reconnectToHost()
+  })
 
   electronApp.setAppUserModelId('com.nikzad-softwares.tardis')
 
@@ -247,6 +306,24 @@ app.whenReady().then(async () => {
     }
   })
   ipcMain.handle('app-config:test-health', (_event, url?: string) => testHostHealth(url))
+  ipcMain.handle('app-config:discover-hosts', () => discoverAllHosts())
+  ipcMain.handle('app-config:reconnect', () => reconnectToHost())
+  ipcMain.handle('app-config:connect-host', async (_event, url: string) => {
+    const result = await connectToHost(url)
+    // A running host server/DB must be shut down → restart into client mode
+    if (result.ok && networkClose)
+      setTimeout(relaunch, 300)
+    return result
+  })
+  ipcMain.handle('app-config:setup-as-host', () => {
+    writeAppConfig({ mode: 'host', setupCompleted: true })
+    setTimeout(relaunch, 300)
+    return { ok: true as const }
+  })
+  ipcMain.handle('app-config:restart', () => {
+    setTimeout(relaunch, 300)
+    return { ok: true as const }
+  })
   ipcMain.handle('app-config:get-app-version', () => app.getVersion())
   ipcMain.handle('app-config:get-network-diagnostics', async () => {
     const snapshot = getNetworkDiagnosticsSnapshot()
@@ -315,4 +392,10 @@ app.on('window-all-closed', () => {
 
 app.on('before-quit', () => {
   void networkClose?.().catch(() => {})
+  void discoveryClose?.().catch(() => {})
 })
+
+function relaunch() {
+  app.relaunch()
+  app.exit(0)
+}

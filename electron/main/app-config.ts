@@ -1,8 +1,11 @@
+import { randomUUID } from 'node:crypto'
 import fs from 'node:fs'
+import { hostname } from 'node:os'
 import { extname, join } from 'node:path'
 import process from 'node:process'
 import { app, dialog, nativeImage } from 'electron'
 import { listLanIpv4Addresses } from '@/server/network'
+import { DISCOVERY_PORT } from '@/server/network/discovery'
 
 export type AppMode = 'host' | 'client'
 
@@ -24,6 +27,14 @@ export interface AppConfig {
   displayName?: string
   /** Filename under userData/branding/ for custom logo */
   logoFileName?: string
+  /** Persistent identity of this machine when it acts as host (survives IP changes) */
+  hostId: string
+  /** Client: `hostId` of the host this client belongs to */
+  pairedHostId?: string
+  /** Client: host computer name, used to find it again by name */
+  pairedHostName?: string
+  /** False until the first-run setup screen chose host or client */
+  setupCompleted: boolean
 }
 
 export interface BrandingInfo {
@@ -36,10 +47,11 @@ export interface BrandingInfo {
 export const DEFAULT_HOST_PORT = 4317
 export const DEFAULT_DISPLAY_NAME = 'تاردیس'
 
-const DEFAULT_CONFIG: AppConfig = {
+const DEFAULT_CONFIG: Omit<AppConfig, 'hostId'> = {
   mode: 'host',
   hostPort: DEFAULT_HOST_PORT,
   displayName: DEFAULT_DISPLAY_NAME,
+  setupCompleted: false,
 }
 
 const LOGO_MIME: Record<string, string> = {
@@ -126,7 +138,19 @@ export function validateHostUrl(raw: string | undefined | null): {
 }
 
 export function windowsFirewallAllowCommand(port: number): string {
-  return `netsh advfirewall firewall add rule name="Tardis Host API" dir=in action=allow protocol=TCP localport=${port}`
+  return [
+    `netsh advfirewall firewall add rule name="Tardis Host API" dir=in action=allow protocol=TCP localport=${port} profile=any`,
+    `netsh advfirewall firewall add rule name="Tardis Discovery" dir=in action=allow protocol=UDP localport=${DISCOVERY_PORT} profile=any`,
+  ].join(' && ')
+}
+
+export function getMachineName(): string {
+  try {
+    return hostname()
+  }
+  catch {
+    return ''
+  }
 }
 
 function configPath() {
@@ -140,30 +164,63 @@ export function brandingDir() {
   return dir
 }
 
-export function readAppConfig(): AppConfig {
+function parseConfigFile(): Partial<AppConfig> | null {
   try {
-    const raw = fs.readFileSync(configPath(), 'utf8')
-    const parsed = JSON.parse(raw) as Partial<AppConfig>
-    const hostUrlRaw = typeof parsed.hostUrl === 'string' ? parsed.hostUrl : undefined
-    const normalizedHost = hostUrlRaw ? normalizeHostUrl(hostUrlRaw) ?? undefined : undefined
-    return {
-      ...DEFAULT_CONFIG,
-      ...parsed,
-      hostUrl: normalizedHost,
-      hostPort: typeof parsed.hostPort === 'number' && parsed.hostPort > 0
-        ? parsed.hostPort
-        : DEFAULT_HOST_PORT,
-      mode: parsed.mode === 'client' ? 'client' : 'host',
-      displayName: typeof parsed.displayName === 'string' && parsed.displayName.trim()
-        ? parsed.displayName.trim()
-        : DEFAULT_DISPLAY_NAME,
-      logoFileName: typeof parsed.logoFileName === 'string' && parsed.logoFileName
-        ? parsed.logoFileName
-        : undefined,
-    }
+    return JSON.parse(fs.readFileSync(configPath(), 'utf8')) as Partial<AppConfig>
   }
   catch {
-    return { ...DEFAULT_CONFIG }
+    return null
+  }
+}
+
+function optionalString(value: unknown): string | undefined {
+  return typeof value === 'string' && value.trim() ? value.trim() : undefined
+}
+
+export function readAppConfig(): AppConfig {
+  const parsed = parseConfigFile()
+  if (!parsed) {
+    // First run: give this machine a stable identity right away
+    const fresh: AppConfig = { ...DEFAULT_CONFIG, hostId: randomUUID() }
+    persist(fresh)
+    return fresh
+  }
+
+  const hostUrlRaw = typeof parsed.hostUrl === 'string' ? parsed.hostUrl : undefined
+  const normalizedHost = hostUrlRaw ? normalizeHostUrl(hostUrlRaw) ?? undefined : undefined
+  const config: AppConfig = {
+    ...DEFAULT_CONFIG,
+    ...parsed,
+    hostUrl: normalizedHost,
+    hostPort: typeof parsed.hostPort === 'number' && parsed.hostPort > 0
+      ? parsed.hostPort
+      : DEFAULT_HOST_PORT,
+    mode: parsed.mode === 'client' ? 'client' : 'host',
+    displayName: typeof parsed.displayName === 'string' && parsed.displayName.trim()
+      ? parsed.displayName.trim()
+      : DEFAULT_DISPLAY_NAME,
+    logoFileName: typeof parsed.logoFileName === 'string' && parsed.logoFileName
+      ? parsed.logoFileName
+      : undefined,
+    hostId: optionalString(parsed.hostId) ?? randomUUID(),
+    pairedHostId: optionalString(parsed.pairedHostId),
+    pairedHostName: optionalString(parsed.pairedHostName),
+    // Installs from before the setup screen existed are already configured
+    setupCompleted: parsed.setupCompleted !== false,
+  }
+
+  if (!parsed.hostId || parsed.setupCompleted === undefined)
+    persist(config)
+  return config
+}
+
+function persist(config: AppConfig) {
+  try {
+    fs.mkdirSync(app.getPath('userData'), { recursive: true })
+    fs.writeFileSync(configPath(), `${JSON.stringify(config, null, 2)}\n`, 'utf8')
+  }
+  catch {
+    // Read-only profile; identity will be regenerated next time
   }
 }
 
@@ -195,11 +252,18 @@ export function writeAppConfig(next: Partial<AppConfig>): AppConfig {
     logoFileName: next.logoFileName !== undefined
       ? (next.logoFileName || undefined)
       : current.logoFileName,
+    // Identity is never changed from outside
+    hostId: current.hostId,
   }
   if (next.logoFileName === '' || next.logoFileName === null)
     delete merged.logoFileName
   if (nextHostUrl === undefined)
     delete merged.hostUrl
+
+  for (const key of ['pairedHostId', 'pairedHostName'] as const) {
+    if (merged[key] === '' || merged[key] === null)
+      delete merged[key]
+  }
 
   fs.writeFileSync(configPath(), `${JSON.stringify(merged, null, 2)}\n`, 'utf8')
   return readAppConfig()

@@ -3,6 +3,7 @@ import { RiFileCopyLine, RiRefreshLine } from '@remixicon/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
+import { HostPicker } from '@/components/host-picker'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -49,6 +50,7 @@ function SystemSettings() {
   const [hostPort, setHostPort] = useState('4317')
   const [displayName, setDisplayName] = useState('')
   const [testing, setTesting] = useState(false)
+  const [showHostPicker, setShowHostPicker] = useState(false)
   const [updateStatus, setUpdateStatus] = useState<AppUpdateStatus>({ status: 'idle' })
   const [checkingUpdate, setCheckingUpdate] = useState(false)
   const [updateAuth, setUpdateAuth] = useState<UpdateAuthState>({ configured: false, source: 'none' })
@@ -533,7 +535,18 @@ function SystemSettings() {
                   {' '}
                   شروع شود. از IP نمایش‌داده‌شده روی سیستم میزبان استفاده کنید.
                 </p>
+                <p className="text-[11px] text-muted-foreground">
+                  اگر IP میزبان تغییر کند، این سیستم خودکار آن را دوباره در شبکه پیدا می‌کند.
+                </p>
                 <div className="flex flex-wrap justify-end gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setShowHostPicker(v => !v)}
+                  >
+                    {showHostPicker ? 'بستن جستجو' : 'جستجوی میزبان در شبکه'}
+                  </Button>
                   <Button
                     type="button"
                     size="sm"
@@ -556,6 +569,19 @@ function SystemSettings() {
                     ذخیره آدرس
                   </Button>
                 </div>
+                {showHostPicker && (
+                  <div className="rounded-lg border border-border/60 p-3">
+                    <HostPicker
+                      currentHostId={config?.pairedHostId}
+                      onConnected={(result) => {
+                        setHostUrl(result.host.url)
+                        setShowHostPicker(false)
+                        void refetch()
+                        void diagnosticsQuery.refetch()
+                      }}
+                    />
+                  </div>
+                )}
               </div>
             )}
 

@@ -11,6 +11,8 @@ import { logError, logInfo, readLogTail } from '@/server/utils/logger';
 import { printQueue } from '@/server/utils/print-queue';
 import { matchPrinterName, printToPdf } from '@/server/utils/print-react-to-pdf';
 import { InvoicePrint } from './invoice-templates/invoice-print';
+import { PayslipPrint } from './invoice-templates/payslip-print';
+import { buildPayslipPrintPayload } from './payroll';
 import { buildInvoicePrintPayload } from './invoices';
 import {
   getHostBrandingName,
@@ -147,6 +149,43 @@ const printInvoice = requirePermission('api:print')
     }
   });
 
+/** Payslip (فرم حقوق) on the host printer — one copy for the employee, optionally one for the store. */
+const printPayslip = requirePermission('api:print')
+  .input(
+    z.object({
+      id: z.coerce.number().int().min(1),
+      copies: z.coerce.number().int().min(1).max(2).default(1),
+    }),
+  )
+  .handler(async ({ input, context }) => {
+    const payload = await buildPayslipPrintPayload(input.id);
+    const { settings, copy } = await resolveSettings();
+    const printerName = requirePrinter(settings.printerName);
+    const copyLabels = input.copies === 2 ? ['نسخه کارمند', 'نسخه فروشگاه'] : ['نسخه کارمند'];
+
+    logInfo('printers.printPayslip queued', {
+      payslipId: input.id,
+      copies: copyLabels.length,
+      by: context.user?.username ?? null,
+      printerName,
+    });
+
+    try {
+      for (const copyLabel of copyLabels) {
+        await printQueue.run(() =>
+          printToPdf(
+            <PayslipPrint {...payload} copyLabel={copyLabel} storeName={copy.storeName} />,
+            { silent: true, deviceName: printerName },
+            { useAradFont: true, pageFormat: 'thermal80' },
+          ),
+        );
+      }
+      return { success: true as const, printerName };
+    } catch (err) {
+      wrapPrintError(err);
+    }
+  });
+
 const getDiagnostics = requirePermission('api:diagnostics').handler(async () => {
   const [printers, { settings }] = await Promise.all([listSystemPrinters(), resolveSettings()]);
   const saved = settings.printerName;
@@ -229,6 +268,7 @@ export default {
   getSettings,
   saveSettings,
   printInvoice,
+  printPayslip,
   getDiagnostics,
   getLocalLogs,
   testPrint,

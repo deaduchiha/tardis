@@ -1,0 +1,294 @@
+import { ORPCError } from '@orpc/server';
+import { jalaliMonthLabel } from '@/lib/purchases/jalali-months';
+import { and, desc, eq, inArray, ne } from 'drizzle-orm';
+import z from 'zod';
+import { requirePermission } from '@/server/api/middleware';
+import { db } from '@/server/db';
+import {
+  banks,
+  employees,
+  invoices,
+  payslipLineInvoices,
+  payslipLines,
+  payslipPayments,
+  payslips,
+} from '@/server/db/schema';
+import {
+  finalizePayslip,
+  generatePayslipDraft,
+  payPayslip,
+  payPeriodFor,
+  previewPayslip,
+  updatePayslipAdjustments,
+  voidPayslip,
+  voidPayslipPayment,
+} from '@/server/services/payroll';
+
+const id = z.coerce.number().int().min(1);
+const money = z.coerce.number().int().min(0).max(1_000_000_000_000);
+const optionalText = z.string().trim().max(500).nullish();
+const requestId = z.string().trim().min(8).max(100);
+
+/** Any day inside the wanted Jalali month. The client sends the day it has selected. */
+const anyDay = z.coerce.date();
+
+/** Month overview: every active employee with a live preview or their saved payslip. */
+const monthOverview = requirePermission('page:payroll')
+  .input(z.object({ day: anyDay }))
+  .handler(async ({ input }) => {
+    const { periodKey, start, end } = payPeriodFor(input.day);
+    const staff = await db
+      .select({
+        id: employees.id,
+        firstName: employees.firstName,
+        lastName: employees.lastName,
+        department: employees.department,
+      })
+      .from(employees)
+      .where(eq(employees.isActive, true))
+      .orderBy(employees.firstName, employees.id);
+
+    const saved = await db
+      .select()
+      .from(payslips)
+      .where(and(eq(payslips.periodKey, periodKey), ne(payslips.status, 'voided')));
+    const savedByEmployee = new Map(saved.map((slip) => [slip.employeeId, slip]));
+
+    const rows = await Promise.all(
+      staff.map(async (person) => {
+        const preview = await previewPayslip(db, person.id, input.day);
+        const slip = savedByEmployee.get(person.id) ?? null;
+        return {
+          employee: person,
+          payslipId: slip?.id ?? null,
+          status: slip?.status ?? 'none',
+          baseSalary: slip?.baseSalary ?? preview.baseSalary,
+          commissionTotal: slip?.commissionTotal ?? preview.commission.commissionTotal,
+          bonus: slip?.bonus ?? 0,
+          deductions: slip?.deductions ?? 0,
+          netAmount: slip?.netAmount ?? preview.netAmount,
+          unknownCostCount: preview.commission.unknownCostInvoiceIds.length,
+          hasPlan: preview.planId != null,
+        };
+      }),
+    );
+    return {
+      success: true as const,
+      periodKey,
+      periodStart: start,
+      periodEnd: end,
+      rows,
+    };
+  });
+
+/** Creates or refreshes draft payslips for the given employees (default: all active). */
+const generateDrafts = requirePermission('api:payroll:pay')
+  .input(z.object({ day: anyDay, employeeIds: z.array(id).max(500).optional() }))
+  .handler(async ({ input }) => {
+    const targets = input.employeeIds?.length
+      ? input.employeeIds
+      : (
+          await db.select({ id: employees.id }).from(employees).where(eq(employees.isActive, true))
+        ).map((row) => row.id);
+
+    const results: { employeeId: number; ok: boolean; message?: string }[] = [];
+    for (const employeeId of targets) {
+      try {
+        await generatePayslipDraft(db, employeeId, input.day);
+        results.push({ employeeId, ok: true });
+      } catch (err) {
+        results.push({
+          employeeId,
+          ok: false,
+          message: err instanceof Error ? err.message : 'خطای ناشناخته',
+        });
+      }
+    }
+    return { success: true as const, results };
+  });
+
+const getPayslip = requirePermission('page:payroll')
+  .input(z.object({ id }))
+  .handler(async ({ input }) => {
+    const slip = await db.select().from(payslips).where(eq(payslips.id, input.id)).get();
+    if (!slip) throw new ORPCError('NOT_FOUND', { message: 'فیش حقوق یافت نشد' });
+
+    const employee = await db
+      .select()
+      .from(employees)
+      .where(eq(employees.id, slip.employeeId))
+      .get();
+    const lines = await db
+      .select()
+      .from(payslipLines)
+      .where(eq(payslipLines.payslipId, slip.id))
+      .orderBy(payslipLines.id);
+    const lineInvoices = lines.length
+      ? await db
+          .select({
+            payslipLineId: payslipLineInvoices.payslipLineId,
+            invoiceId: payslipLineInvoices.invoiceId,
+            profit: payslipLineInvoices.profit,
+            type: invoices.type,
+            totalPrice: invoices.totalPrice,
+            deliveryDate: invoices.deliveryDate,
+          })
+          .from(payslipLineInvoices)
+          .innerJoin(invoices, eq(invoices.id, payslipLineInvoices.invoiceId))
+          .where(
+            inArray(
+              payslipLineInvoices.payslipLineId,
+              lines.map((line) => line.id),
+            ),
+          )
+      : [];
+    const payments = await db
+      .select({
+        id: payslipPayments.id,
+        amount: payslipPayments.amount,
+        method: payslipPayments.method,
+        bankId: payslipPayments.bankId,
+        bankName: banks.name,
+        paidAt: payslipPayments.paidAt,
+        reference: payslipPayments.reference,
+        status: payslipPayments.status,
+      })
+      .from(payslipPayments)
+      .leftJoin(banks, eq(banks.id, payslipPayments.bankId))
+      .where(eq(payslipPayments.payslipId, slip.id))
+      .orderBy(desc(payslipPayments.paidAt));
+
+    return {
+      success: true as const,
+      payslip: slip,
+      employee,
+      lines: lines.map((line) => ({
+        ...line,
+        invoiceTypes: JSON.parse(line.invoiceTypes) as string[],
+        invoices: lineInvoices.filter((row) => row.payslipLineId === line.id),
+      })),
+      payments,
+    };
+  });
+
+const updateAdjustments = requirePermission('page:payroll')
+  .input(
+    z.object({
+      id,
+      bonus: money,
+      bonusNote: optionalText,
+      deductions: money,
+      deductionNote: optionalText,
+    }),
+  )
+  .handler(async ({ input }) => {
+    await updatePayslipAdjustments(db, input.id, input);
+    return { success: true as const };
+  });
+
+const finalize = requirePermission('api:payroll:pay')
+  .input(z.object({ id }))
+  .handler(async ({ input, context }) => {
+    await finalizePayslip(db, input.id, context.user!.id);
+    return { success: true as const };
+  });
+
+const pay = requirePermission('api:payroll:pay')
+  .input(
+    z.object({
+      payslipId: id,
+      amount: z.coerce.number().int().min(1, 'مبلغ باید بیشتر از صفر باشد').max(1_000_000_000_000),
+      bankId: id,
+      method: z.enum(['bank_transfer', 'cash', 'other']).default('bank_transfer'),
+      paidAt: z.coerce.date().default(() => new Date()),
+      reference: optionalText,
+      notes: optionalText,
+      clientRequestId: requestId,
+    }),
+  )
+  .handler(async ({ input, context }) => {
+    const result = await payPayslip(db, {
+      ...input,
+      reference: input.reference ?? null,
+      notes: input.notes ?? null,
+      userId: context.user!.id,
+    });
+    return { success: true as const, ...result };
+  });
+
+const voidPayment = requirePermission('api:payroll:void')
+  .input(z.object({ paymentId: id }))
+  .handler(async ({ input, context }) => {
+    await voidPayslipPayment(db, input.paymentId, context.user!.id);
+    return { success: true as const };
+  });
+
+const voidSlip = requirePermission('api:payroll:void')
+  .input(z.object({ id }))
+  .handler(async ({ input, context }) => {
+    await voidPayslip(db, input.id, context.user!.id);
+    return { success: true as const };
+  });
+
+const METHOD_LABELS: Record<string, string> = {
+  bank_transfer: 'واریز بانکی',
+  cash: 'نقدی',
+  other: 'سایر',
+};
+
+/** Data for the thermal payslip template: one place that decides what a payslip prints. */
+export async function buildPayslipPrintPayload(payslipId: number) {
+  const slip = await db.select().from(payslips).where(eq(payslips.id, payslipId)).get();
+  if (!slip) throw new ORPCError('NOT_FOUND', { message: 'فیش حقوق یافت نشد' });
+  const employee = await db.select().from(employees).where(eq(employees.id, slip.employeeId)).get();
+  if (!employee) throw new ORPCError('NOT_FOUND', { message: 'کارمند یافت نشد' });
+
+  const lines = await db
+    .select()
+    .from(payslipLines)
+    .where(eq(payslipLines.payslipId, slip.id))
+    .orderBy(payslipLines.id);
+  const lastPayment = await db
+    .select({ paidAt: payslipPayments.paidAt, method: payslipPayments.method })
+    .from(payslipPayments)
+    .where(and(eq(payslipPayments.payslipId, slip.id), eq(payslipPayments.status, 'active')))
+    .orderBy(desc(payslipPayments.paidAt))
+    .limit(1)
+    .get();
+
+  const dateFormat = (d: Date) => d.toLocaleDateString('fa-IR', { dateStyle: 'medium' });
+  const money = (n: number) => new Intl.NumberFormat('fa-IR').format(n);
+
+  return {
+    formNumber: slip.formNumber,
+    periodLabel: jalaliMonthLabel(slip.periodStart),
+    paymentDate: dateFormat(lastPayment?.paidAt ?? slip.finalizedAt ?? new Date()),
+    paymentMethodLabel: lastPayment ? (METHOD_LABELS[lastPayment.method] ?? '—') : '—',
+    employeeName: `${employee.firstName} ${employee.lastName}`.trim(),
+    fatherName: employee.fatherName ?? '',
+    nationalId: employee.nationalId ?? '',
+    department: employee.department ?? '',
+    baseSalary: slip.baseSalary,
+    commissionLines: lines.map((line) => ({
+      label: line.label,
+      detail: `${line.rateBp / 100}٪ از سود ${money(line.basisAmount)} تومان`,
+      amount: line.amount,
+    })),
+    bonus: slip.bonus,
+    bonusNote: slip.bonusNote ?? '',
+    deductions: slip.deductions,
+    deductionNote: slip.deductionNote ?? '',
+    netAmount: slip.netAmount,
+  };
+}
+
+export default {
+  monthOverview,
+  generateDrafts,
+  get: getPayslip,
+  updateAdjustments,
+  finalize,
+  pay,
+  voidPayment,
+  void: voidSlip,
+};

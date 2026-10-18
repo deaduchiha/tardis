@@ -91,6 +91,8 @@ export interface InvoiceFormValues {
   type: InvoiceType;
   repairIsConsumable: boolean;
   customerId: number | null;
+  /** کارشناس مسئول فاکتور (پورسانت) */
+  staffId: number | null;
   bankId: number | null;
   createdDate: string;
   discount: number | null;
@@ -120,6 +122,7 @@ export function mapDetailToValues(
     costSource: invoice?.costSource ?? 'derived',
     repairIsConsumable: !!invoice?.repairIsConsumable,
     customerId: invoice?.customerId ?? null,
+    staffId: (invoice as { staffId?: number | null } | undefined)?.staffId ?? null,
     bankId: invoice?.bankId ?? null,
     createdDate: formatDateForInput(invoice?.createdDate ?? new Date()),
     discount: invoice?.discount ?? 0,

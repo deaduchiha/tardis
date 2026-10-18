@@ -4,6 +4,8 @@ import AnalyticsPage from './routes/dashboard/analytics/route';
 import BanksPage from './routes/dashboard/banks/route';
 import ChecksFormPage from './routes/dashboard/checks/form-route';
 import ChecksPage from './routes/dashboard/checks/route';
+import PayrollRoutePage from './routes/dashboard/payroll/route';
+import StaffPage from './routes/dashboard/staff/route';
 import CustomerDetailPage from './routes/dashboard/customers/detail-route';
 import CustomersPage from './routes/dashboard/customers/route';
 import InvoiceDetailPage from './routes/dashboard/invoices/detail-route';
@@ -156,6 +158,14 @@ export const router = createHashRouter([
       {
         path: '/dashboard/checks/new',
         Component: ChecksFormPage,
+      },
+      {
+        path: '/dashboard/staff',
+        Component: StaffPage,
+      },
+      {
+        path: '/dashboard/payroll',
+        Component: PayrollRoutePage,
       },
       {
         path: '/dashboard/settings',

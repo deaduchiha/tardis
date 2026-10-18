@@ -412,6 +412,8 @@ const createOrUpdateInvoiceInput = z.object({
     .nullable()
     .optional(),
   customerId: z.coerce.number().int().min(1).optional(),
+  /** کارشناس مسئول (پورسانت) — null clears it */
+  staffId: z.coerce.number().int().min(1).nullish(),
   bankId: z.coerce.number().int().min(1).optional(),
   status: z.enum(['draft', 'paid', 'canceled']).optional(),
   serviceItems: z.array(serviceItemSchema).optional(),
@@ -669,6 +671,7 @@ const createOrUpdateInvoice = requirePermission('page:invoices')
             costAmount: derivedCost ? 0 : costAmountValue,
             costSource: derivedCost ? 'derived' : (originalInvoice?.costSource ?? 'manual'),
             customerId: input.customerId,
+            staffId: input.staffId,
             bankId: input.bankId,
             totalPrice,
           })
@@ -706,6 +709,7 @@ const createOrUpdateInvoice = requirePermission('page:invoices')
             costAmount: derivedCost ? 0 : costAmountValue,
             costSource: derivedCost ? 'derived' : (originalInvoice?.costSource ?? 'manual'),
             customerId: input.customerId,
+            staffId: input.staffId,
             bankId: input.bankId,
             totalPrice,
           })

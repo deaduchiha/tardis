@@ -29,6 +29,14 @@ export const PERMISSIONS = {
   /** ثبت و مدیریت چک‌ها — ادمین و حسابدار */
   'page:checks': ['sudo', 'admin', 'accountant'],
   'page:settings': ['sudo', 'admin', 'accountant'],
+  /** کارمندان و طرح حقوق — ادمین */
+  'page:staff': ['sudo', 'admin'],
+  /** فیش‌های حقوق و پورسانت — ادمین و حسابدار */
+  'page:payroll': ['sudo', 'admin', 'accountant'],
+  /** پرداخت و چاپ فیش حقوق */
+  'api:payroll:pay': ['sudo', 'admin', 'accountant'],
+  /** باطل کردن فیش یا پرداخت حقوق */
+  'api:payroll:void': ['sudo', 'admin'],
   /** عیب‌یابی چاپ و لاگ‌های محلی — فقط sudo */
   'page:diagnostics': ['sudo'],
   'api:analytics': ['sudo', 'admin'],
@@ -68,6 +76,8 @@ export const PATH_PERMISSIONS: ReadonlyArray<{
   { path: '/dashboard/workshop-usages', permission: 'page:workshop-usages' },
   { path: '/dashboard/banks', permission: 'page:banks' },
   { path: '/dashboard/checks', permission: 'page:checks' },
+  { path: '/dashboard/staff', permission: 'page:staff' },
+  { path: '/dashboard/payroll', permission: 'page:payroll' },
   { path: '/dashboard/settings', permission: 'page:settings' },
   { path: '/dashboard/customers', permission: 'page:customers' },
   { path: '/dashboard/invoices', permission: 'page:invoices' },

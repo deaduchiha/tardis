@@ -13,6 +13,7 @@ import {
   invoices,
   productItems,
   products,
+  payslipPayments,
   supplierPayments,
   workshopPartUsages,
 } from '@/server/db/schema';
@@ -93,9 +94,25 @@ const getSummary = requirePermission('api:analytics')
           input.toDate ? lte(workshopPartUsages.createdAt, input.toDate) : undefined,
         ),
       );
+    // Salary payments (فیش حقوق) are business expenses, like workshop usage
+    const [salaries] = await db
+      .select({
+        amount: sql<number>`coalesce(sum(${payslipPayments.amount}), 0)`,
+      })
+      .from(payslipPayments)
+      .where(
+        and(
+          eq(payslipPayments.status, 'active'),
+          input.fromDate ? gte(payslipPayments.paidAt, input.fromDate) : undefined,
+          input.toDate ? lte(payslipPayments.paidAt, input.toDate) : undefined,
+        ),
+      );
     const overheadTotal =
       !input.type && !input.customerId && !input.bankId
-        ? overhead.unlinkedServices + overhead.canceledJobs + Number(workshop?.amount ?? 0)
+        ? overhead.unlinkedServices +
+          overhead.canceledJobs +
+          Number(workshop?.amount ?? 0) +
+          Number(salaries?.amount ?? 0)
         : 0;
     const result = summarizeInvoices(
       list.map((inv) => ({

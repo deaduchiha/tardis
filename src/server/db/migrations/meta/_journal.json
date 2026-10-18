@@ -176,6 +176,13 @@
       "when": 1792263431280,
       "tag": "0024_supplier_bills",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "6",
+      "when": 1792315389710,
+      "tag": "0025_payroll",
+      "breakpoints": true
     }
   ]
 }

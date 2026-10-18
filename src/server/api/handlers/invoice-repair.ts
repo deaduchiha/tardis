@@ -3,7 +3,14 @@ import { recomputeJobCost } from '@/server/services/job-cost';
 import { ORPCError } from '@orpc/server';
 import { eq, inArray } from 'drizzle-orm';
 import { deductPartItems, restorePartItems } from '@/server/api/handlers/part-stock';
-import { invoiceItems, invoicePartUsages, invoices, partItems, parts } from '@/server/db/schema';
+import {
+  employees,
+  invoiceItems,
+  invoicePartUsages,
+  invoices,
+  partItems,
+  parts,
+} from '@/server/db/schema';
 
 export type { DbTx };
 
@@ -97,10 +104,21 @@ export async function createInvoiceFromRequestPayload(
 
   const isRepair = payload.type === 'repair';
   const toolItems = isRepair ? (payload.repairToolItems ?? []) : [];
+  // The technician who submitted the request earns commission on this job when linked to a staff profile
+  const staffId = usedByUserId
+    ? (
+        await tx
+          .select({ id: employees.id })
+          .from(employees)
+          .where(eq(employees.userId, usedByUserId))
+          .get()
+      )?.id
+    : undefined;
 
   const [created] = await tx
     .insert(invoices)
     .values({
+      staffId,
       deliveryDate: null,
       createdDate: payload.createdDate ?? new Date(),
       discount,

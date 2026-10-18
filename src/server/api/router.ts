@@ -4,8 +4,10 @@ import banks from './handlers/banks';
 import checks from './handlers/checks';
 import currencies from './handlers/currencies';
 import customers from './handlers/customers';
+import employees from './handlers/employees';
 import invoices from './handlers/invoices';
 import parts from './handlers/parts';
+import payroll from './handlers/payroll';
 import printers from './handlers/printers';
 import products from './handlers/products';
 import purchases from './handlers/purchases';
@@ -23,6 +25,8 @@ export const router = {
   parts,
   banks,
   checks,
+  employees,
+  payroll,
   invoices,
   purchases,
   repairRequests,

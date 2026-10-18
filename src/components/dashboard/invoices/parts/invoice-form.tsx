@@ -97,6 +97,9 @@ export function InvoiceForm({ invoice, onSuccess }: InvoiceFormProps) {
       repairIsConsumable:
         values.type === 'repair' ? (values.repairIsConsumable ?? false) : undefined,
       customerId: values.customerId ?? undefined,
+      staffId: ['sell', 'service', 'repair'].includes(values.type)
+        ? (values.staffId ?? null)
+        : null,
       bankId: values.bankId ?? undefined,
       createdDate: (() => {
         const ymd = values.createdDate || toLocalDateString(new Date());

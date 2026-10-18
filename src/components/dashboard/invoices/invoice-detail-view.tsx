@@ -375,13 +375,13 @@ export function InvoiceDetailView({ invoiceId }: { invoiceId: number }) {
         </DetailSection>
 
         {['sell', 'service', 'repair'].includes(inv.type) && (
-          <DetailSection title="کارشناس مسئول (پورسانت)" icon={RiUser3Line}>
+          <DetailSection title="کارشناسان (پورسانت)" icon={RiUser3Line}>
             <div className="max-w-xs text-sm">
               <InvoiceStaffCell
                 invoiceId={inv.id}
                 type={inv.type}
                 status={inv.status}
-                staffId={inv.staffId}
+                staff={inv.staff}
               />
             </div>
           </DetailSection>

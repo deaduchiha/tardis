@@ -1,14 +1,16 @@
 import type { AppDb } from './purchases';
 import { ORPCError } from '@orpc/server';
-import { and, asc, desc, eq, gte, inArray, isNull, lt, lte, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, lt, lte, ne, notExists, sql } from 'drizzle-orm';
 import { jalaliMonthKey, startOfJalaliMonth } from '@/lib/purchases/jalali-months';
 import { calculateInvoiceProfit, type CostableInvoiceType } from '@/lib/invoice-cost';
+import { applyShare, FULL_SHARE_BP, type StaffShare } from '@/lib/invoice-staff';
 import {
   banks,
   commissionRules,
   customers,
   employees,
   invoices,
+  invoiceStaff,
   payslipLineInvoices,
   payslipLines,
   payslipPayments,
@@ -33,7 +35,8 @@ export interface CommissionRuleInput {
 export interface CommissionInvoice {
   id: number;
   type: CostableInvoiceType;
-  staffId: number | null;
+  /** Technicians who worked on the invoice and their shares (empty = unassigned) */
+  staff: StaffShare[];
   totalPrice: number;
   costAmount: number | null;
   repairIsConsumable: boolean | null;
@@ -47,7 +50,8 @@ export interface CommissionLine {
   basisAmount: number;
   amount: number;
   invoiceCount: number;
-  invoices: { invoiceId: number; profit: number }[];
+  /** profit is the employee's part (profit × share); shareBp is that share */
+  invoices: { invoiceId: number; profit: number; shareBp: number }[];
 }
 
 export interface CommissionResult {
@@ -73,10 +77,15 @@ export function computeCommission(input: {
 }): CommissionResult {
   const unknown = new Set<number>();
   const lines = input.rules.map((rule): CommissionLine => {
-    const matched: { invoiceId: number; profit: number }[] = [];
+    const matched: { invoiceId: number; profit: number; shareBp: number }[] = [];
     for (const invoice of input.invoices) {
       if (!rule.invoiceTypes.includes(invoice.type as CommissionInvoiceType)) continue;
-      if (rule.scope === 'own' && invoice.staffId !== input.employeeId) continue;
+      // "own" counts only the share of the job this employee worked on; "all" is the whole pool
+      const share =
+        rule.scope === 'own'
+          ? invoice.staff.find((row) => row.employeeId === input.employeeId)
+          : { employeeId: input.employeeId, shareBp: FULL_SHARE_BP };
+      if (!share) continue;
       // Consumable repairs are expenses, not income, so they never earn commission.
       if (invoice.type === 'repair' && invoice.repairIsConsumable) continue;
       const profit = calculateInvoiceProfit({
@@ -89,7 +98,11 @@ export function computeCommission(input: {
         unknown.add(invoice.id);
         continue;
       }
-      matched.push({ invoiceId: invoice.id, profit });
+      matched.push({
+        invoiceId: invoice.id,
+        profit: applyShare(profit, share.shareBp),
+        shareBp: share.shareBp,
+      });
     }
     const basisAmount = matched.reduce((sum, row) => sum + row.profit, 0);
     return {
@@ -159,7 +172,6 @@ async function loadPeriodInvoices(db: Db, start: Date, end: Date): Promise<Commi
     .select({
       id: invoices.id,
       type: invoices.type,
-      staffId: invoices.staffId,
       totalPrice: invoices.totalPrice,
       costAmount: invoices.costAmount,
       repairIsConsumable: invoices.repairIsConsumable,
@@ -173,10 +185,32 @@ async function loadPeriodInvoices(db: Db, start: Date, end: Date): Promise<Commi
         lt(invoices.deliveryDate, end),
       ),
     );
+  const staffRows = rows.length
+    ? await db
+        .select({
+          invoiceId: invoiceStaff.invoiceId,
+          employeeId: invoiceStaff.employeeId,
+          shareBp: invoiceStaff.shareBp,
+        })
+        .from(invoiceStaff)
+        .where(
+          inArray(
+            invoiceStaff.invoiceId,
+            rows.map((row) => row.id),
+          ),
+        )
+    : [];
+  const staffByInvoice = new Map<number, StaffShare[]>();
+  for (const row of staffRows) {
+    const list = staffByInvoice.get(row.invoiceId) ?? [];
+    list.push({ employeeId: row.employeeId, shareBp: row.shareBp });
+    staffByInvoice.set(row.invoiceId, list);
+  }
   return rows.map((row) => ({
     ...row,
     type: row.type as CostableInvoiceType,
     repairIsConsumable: row.repairIsConsumable ?? false,
+    staff: staffByInvoice.get(row.id) ?? [],
   }));
 }
 
@@ -298,6 +332,7 @@ export async function generatePayslipDraft(db: AppDb, employeeId: number, anyDay
             payslipLineId: saved.id,
             invoiceId: row.invoiceId,
             profit: row.profit,
+            shareBp: row.shareBp,
           })),
         );
       }
@@ -524,7 +559,12 @@ export async function listUnassignedPaidInvoices(db: Db, start: Date, end: Date)
       and(
         eq(invoices.status, 'paid'),
         inArray(invoices.type, [...COMMISSION_INVOICE_TYPES]),
-        isNull(invoices.staffId),
+        notExists(
+          db
+            .select({ one: sql`1` })
+            .from(invoiceStaff)
+            .where(eq(invoiceStaff.invoiceId, invoices.id)),
+        ),
         gte(invoices.deliveryDate, start),
         lt(invoices.deliveryDate, end),
       ),

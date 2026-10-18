@@ -1,5 +1,5 @@
-import type { Table } from 'drizzle-orm';
-import { and, asc, desc, eq, getTableColumns, gte, isNull, like, lte, or, sql } from 'drizzle-orm';
+import type { SQL, Table } from 'drizzle-orm';
+import { and, asc, desc, eq, getTableColumns, gte, like, lte, or, sql } from 'drizzle-orm';
 import z from 'zod';
 import { db } from '@/server/db';
 
@@ -12,8 +12,6 @@ const filterOpSchema = z
     to: z.any().optional(),
     gte: z.any().optional(),
     lte: z.any().optional(),
-    /** true → column IS NULL (e.g. invoices without an assigned staff member) */
-    isNull: z.boolean().optional(),
   })
   .refine(
     (obj) =>
@@ -22,8 +20,7 @@ const filterOpSchema = z
       obj.from !== undefined ||
       obj.to !== undefined ||
       obj.gte !== undefined ||
-      obj.lte !== undefined ||
-      obj.isNull !== undefined,
+      obj.lte !== undefined,
     { message: 'Filter object must include at least one operator' },
   );
 
@@ -65,7 +62,6 @@ interface FilterRange {
 interface FilterObject {
   eq?: unknown;
   like?: unknown;
-  isNull?: boolean;
 }
 
 type FilterObjectWithRange = FilterObject & FilterRange;
@@ -97,8 +93,6 @@ function buildCondition(column: unknown, value: unknown) {
 
     if (obj.eq !== undefined) parts.push(eq(column as any, coerceFilterBound(obj.eq) as any));
 
-    if (obj.isNull === true) parts.push(isNull(column as any));
-
     if (obj.like !== undefined) parts.push(like(column as any, `%${String(obj.like)}%`));
 
     const from = obj.from ?? obj.gte;
@@ -125,6 +119,8 @@ export async function runListQuery<T extends Table>(params: {
   searchColumns?: (keyof T['_']['columns'])[];
   /** When search is present, these conditions are ORed with searchColumn likes (e.g. related table match). */
   extraSearchConditions?: any[];
+  /** Extra condition ANDed with the filters (e.g. a NOT EXISTS subquery on a related table). */
+  extraWhere?: SQL;
   defaultSort?: { field: keyof T['_']['columns']; direction?: 'asc' | 'desc' };
 }) {
   const { table, input } = params;
@@ -155,6 +151,8 @@ export async function runListQuery<T extends Table>(params: {
     if (params.extraSearchConditions?.length) searchParts.push(...params.extraSearchConditions);
     if (searchParts.length) whereParts.push(or(...searchParts));
   }
+
+  if (params.extraWhere) whereParts.push(params.extraWhere);
 
   const whereClause = whereParts.length ? and(...whereParts) : undefined;
 

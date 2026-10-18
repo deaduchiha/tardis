@@ -10,6 +10,7 @@ import { useEffect, useState } from 'react';
 import { FormProvider, useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { FieldGroup } from '@/components/ui/field';
+import { rowsError, rowsToShares } from '@/lib/invoice-staff';
 import { printInvoice } from '@/lib/print-invoice';
 import { parseLocalDate, toLocalDateString } from '@/lib/utils';
 import { apiClient } from '@/server/api/client';
@@ -91,15 +92,21 @@ export function InvoiceForm({ invoice, onSuccess }: InvoiceFormProps) {
       return;
     }
 
+    const staffError = ['sell', 'service', 'repair'].includes(values.type)
+      ? rowsError(values.staff)
+      : null;
+    if (staffError) {
+      toast.error(staffError);
+      return;
+    }
+
     const payload: CreateOrUpdateInvoiceInput = {
       id: invoice?.id,
       type: values.type,
       repairIsConsumable:
         values.type === 'repair' ? (values.repairIsConsumable ?? false) : undefined,
       customerId: values.customerId ?? undefined,
-      staffId: ['sell', 'service', 'repair'].includes(values.type)
-        ? (values.staffId ?? null)
-        : null,
+      staff: ['sell', 'service', 'repair'].includes(values.type) ? rowsToShares(values.staff) : [],
       bankId: values.bankId ?? undefined,
       createdDate: (() => {
         const ymd = values.createdDate || toLocalDateString(new Date());

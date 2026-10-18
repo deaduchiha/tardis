@@ -183,6 +183,13 @@
       "when": 1792315389710,
       "tag": "0025_payroll",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "6",
+      "when": 1792323358446,
+      "tag": "0026_invoice_staff_shares",
+      "breakpoints": true
     }
   ]
 }

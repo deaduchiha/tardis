@@ -175,7 +175,7 @@ function getColumns(
             invoiceId={row.original.id}
             type={row.original.type}
             status={row.original.status}
-            staffId={row.original.staffId}
+            staff={row.original.staff}
           />
         </div>
       ),
@@ -352,9 +352,8 @@ function Invoices() {
     if (listQuery.type !== 'all') f.type = { eq: listQuery.type };
     if (listQuery.status !== 'all') f.status = { eq: listQuery.status };
     if (listQuery.bankId !== 'all') f.bankId = { eq: listQuery.bankId };
-    if (listQuery.staff === 'none') f.staffId = { isNull: true };
     return Object.keys(f).length ? f : undefined;
-  }, [listQuery.type, listQuery.status, listQuery.bankId, listQuery.staff]);
+  }, [listQuery.type, listQuery.status, listQuery.bankId]);
 
   const { data: invoicesData, refetch } = useQuery(
     apiClient.invoices.getInvoices.queryOptions({
@@ -364,6 +363,7 @@ function Invoices() {
         sort: { field: 'id', direction: 'desc' },
         search: listQuery.q.trim() || undefined,
         filters,
+        unassigned: listQuery.staff === 'none' ? true : undefined,
       },
     }),
   );

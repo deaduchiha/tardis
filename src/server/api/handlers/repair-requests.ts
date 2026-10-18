@@ -3,6 +3,7 @@ import { and, count, desc, eq, inArray } from 'drizzle-orm';
 import z from 'zod';
 import { isRole } from '@/constants/permissions';
 import { formatCustomerName } from '@/lib/customer-name';
+import { staffSharesSchema } from '@/lib/invoice-staff';
 import {
   assertRepairToolsAvailable,
   createInvoiceFromRequestPayload,
@@ -460,8 +461,8 @@ const acceptRepairRequest = requirePermission('api:repair-requests:review')
   .input(
     z.object({
       id: z.coerce.number().int().min(1),
-      /** Omitted → the technician's linked employee; null → no staff; number → that employee */
-      staffId: z.coerce.number().int().min(1).nullish(),
+      /** Omitted → the technician's linked employee (100%); a list → exactly those shares; [] → nobody */
+      staff: staffSharesSchema.optional(),
     }),
   )
   .handler(async ({ input, context }) => {
@@ -488,7 +489,7 @@ const acceptRepairRequest = requirePermission('api:repair-requests:review')
 
       const requestType = request.type === 'service' ? ('service' as const) : ('repair' as const);
 
-      if (input.staffId != null) await assertActiveEmployee(tx, input.staffId);
+      for (const share of input.staff ?? []) await assertActiveEmployee(tx, share.employeeId);
 
       const items = await tx
         .select()
@@ -513,7 +514,7 @@ const acceptRepairRequest = requirePermission('api:repair-requests:review')
           repairIsConsumable: request.repairIsConsumable,
           costAmount: request.costAmount,
           customerId: request.customerId,
-          staffId: input.staffId,
+          staff: input.staff,
           bankId: request.bankId,
           items: items.map((i) => ({
             name: i.name,

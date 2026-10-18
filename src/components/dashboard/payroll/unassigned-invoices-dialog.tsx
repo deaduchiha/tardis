@@ -79,7 +79,7 @@ export function UnassignedInvoicesDialog({
                     invoiceId={row.id}
                     type={row.type}
                     status={row.status}
-                    staffId={null}
+                    staff={[]}
                   />
                 </TableCell>
               </TableRow>

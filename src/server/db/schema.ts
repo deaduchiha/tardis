@@ -1,7 +1,7 @@
 import type { Role } from '@/constants/permissions';
 import { relations, sql } from 'drizzle-orm';
 import type { AnySQLiteColumn } from 'drizzle-orm/sqlite-core';
-import { check, index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { check, index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 import { passwordText } from '../utils/password';
 
 export const users = sqliteTable('users', {
@@ -126,7 +126,7 @@ export const invoices = sqliteTable(
     costAmount: integer(),
     customerId: integer().references(() => customers.id),
     bankId: integer().references(() => banks.id),
-    /** کارشناس مسئول فاکتور — basis for commission (پورسانت) */
+    /** @deprecated Superseded by `invoice_staff` (several technicians per job). No longer read or written. */
     staffId: integer().references((): AnySQLiteColumn => employees.id),
     createdAt: integer({ mode: 'timestamp' })
       .notNull()
@@ -464,7 +464,7 @@ export const salaryPlans = sqliteTable(
 /**
  * One commission rule of a plan.
  * invoiceTypes: JSON array of `sell | service | repair`.
- * scope: `own` = invoices assigned to the employee (staffId); `all` = all matching invoices.
+ * scope: `own` = invoices the employee worked on (their invoice_staff share); `all` = all matching invoices.
  * rateBp: percent in basis points (5000 = 50%).
  */
 export const commissionRules = sqliteTable(
@@ -485,6 +485,30 @@ export const commissionRules = sqliteTable(
   (table) => [
     check('commission_rate_range', sql`${table.rateBp} >= 0 and ${table.rateBp} <= 10000`),
     check('commission_scope', sql`${table.scope} in ('own', 'all')`),
+  ],
+);
+
+/**
+ * Who worked on an invoice and how the job (and its profit) is split between them.
+ * shareBp is in basis points; the shares of one invoice add up to 10000. A job done by
+ * two technicians is two rows, usually 5000 each.
+ */
+export const invoiceStaff = sqliteTable(
+  'invoice_staff',
+  {
+    id: integer().primaryKey({ autoIncrement: true }),
+    invoiceId: integer()
+      .notNull()
+      .references(() => invoices.id, { onDelete: 'cascade' }),
+    employeeId: integer()
+      .notNull()
+      .references(() => employees.id),
+    shareBp: integer().notNull(),
+  },
+  (table) => [
+    uniqueIndex('invoice_staff_invoice_employee_idx').on(table.invoiceId, table.employeeId),
+    index('invoice_staff_employee_idx').on(table.employeeId),
+    check('invoice_staff_share_range', sql`${table.shareBp} > 0 and ${table.shareBp} <= 10000`),
   ],
 );
 
@@ -560,7 +584,10 @@ export const payslipLineInvoices = sqliteTable(
     invoiceId: integer()
       .notNull()
       .references(() => invoices.id),
+    /** The employee's part of the invoice profit (already multiplied by the share) */
     profit: integer().notNull().default(0),
+    /** Share of the invoice this employee worked on, in basis points (10000 = whole job) */
+    shareBp: integer().notNull().default(10000),
   },
   (table) => [index('payslip_line_invoices_line_idx').on(table.payslipLineId)],
 );

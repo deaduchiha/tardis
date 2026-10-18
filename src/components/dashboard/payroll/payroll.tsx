@@ -236,6 +236,13 @@ function PayslipDialog({
                       >
                         <span>
                           {line.label}: فاکتور #{row.invoiceId}
+                          {row.shareBp < 10000 && (
+                            <span className="text-muted-foreground">
+                              {' '}
+                              · سهم {new Intl.NumberFormat('fa-IR').format(row.shareBp / 100)}٪ از
+                              کار
+                            </span>
+                          )}
                         </span>
                         <span>سود {fmt(row.profit)} ت</span>
                       </li>

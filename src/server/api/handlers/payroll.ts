@@ -151,6 +151,7 @@ const getPayslip = requirePermission('page:payroll')
             payslipLineId: payslipLineInvoices.payslipLineId,
             invoiceId: payslipLineInvoices.invoiceId,
             profit: payslipLineInvoices.profit,
+            shareBp: payslipLineInvoices.shareBp,
             type: invoices.type,
             totalPrice: invoices.totalPrice,
             deliveryDate: invoices.deliveryDate,

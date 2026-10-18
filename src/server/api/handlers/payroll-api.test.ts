@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { banks, invoices } from '@/server/db/schema';
+import { banks, invoices, invoiceStaff } from '@/server/db/schema';
 import { getApiHarness } from '@/server/test-utils/api-harness';
 
 const harness = await getApiHarness();
@@ -154,13 +154,15 @@ describe('employees and payroll API (real procedures, test DB)', () => {
       .values({
         type: 'service',
         status: 'paid',
-        staffId: emp.employee.id,
         totalPrice: 2_000_000,
         costAmount: null,
         costSource: 'manual',
         deliveryDate: payPeriodFor(day).start,
       })
       .returning();
+    await testDb.db
+      .insert(invoiceStaff)
+      .values({ invoiceId: unknown!.id, employeeId: emp.employee.id, shareBp: 10000 });
     await admin.payroll.generateDrafts({ day, employeeIds: [emp.employee.id] });
     const payslipId = (await accountant.payroll.monthOverview({ day })).rows.find(
       (r) => r.employee.id === emp.employee.id,

@@ -1,12 +1,15 @@
 import type { AppDb } from './purchases';
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import { eq } from 'drizzle-orm';
+import { type StaffShare } from '@/lib/invoice-staff';
 import { createInvoiceFromRequestPayload } from '@/server/api/handlers/invoice-repair';
 import {
   banks,
   commissionRules,
   employees,
   invoices,
+  invoiceStaff,
+  payslipLineInvoices,
   payslipPayments,
   payslips,
   salaryPlans,
@@ -39,11 +42,17 @@ const now = new Date();
 const { start: periodStart } = payPeriodFor(now);
 const inPeriod = new Date(periodStart.getTime() + 2 * 86_400_000);
 
-async function insertPaidInvoice(values: Partial<typeof invoices.$inferInsert> & { type: string }) {
+async function insertPaidInvoice(
+  values: Partial<typeof invoices.$inferInsert> & { type: string; staff?: StaffShare[] },
+) {
+  const { staff = [], ...invoiceValues } = values;
   const [row] = await db
     .insert(invoices)
-    .values({ status: 'paid', deliveryDate: inPeriod, totalPrice: 0, ...values })
+    .values({ status: 'paid', deliveryDate: inPeriod, totalPrice: 0, ...invoiceValues })
     .returning();
+  if (staff.length) {
+    await db.insert(invoiceStaff).values(staff.map((share) => ({ invoiceId: row!.id, ...share })));
+  }
   return row!.id;
 }
 
@@ -113,27 +122,27 @@ describe('payroll end to end', () => {
     // Bahman: service profit 1,000,000 → 50% = 500,000; sales profit 2,000,000 → 30% = 600,000
     await insertPaidInvoice({
       type: 'service',
-      staffId: bahmanId,
+      staff: [{ employeeId: bahmanId, shareBp: 10000 }],
       totalPrice: 2_000_000,
       costAmount: 1_000_000,
     });
     await insertPaidInvoice({
       type: 'sell',
-      staffId: bahmanId,
+      staff: [{ employeeId: bahmanId, shareBp: 10000 }],
       totalPrice: 5_000_000,
       costAmount: 3_000_000,
     });
     // Amir: install (service) profit 2,000,000 → 10% = 200,000
     await insertPaidInvoice({
       type: 'service',
-      staffId: amirId,
+      staff: [{ employeeId: amirId, shareBp: 10000 }],
       totalPrice: 3_000_000,
       costAmount: 1_000_000,
     });
     // Someone else's invoice must not count for Bahman or Amir
     await insertPaidInvoice({
       type: 'service',
-      staffId: elhamId,
+      staff: [{ employeeId: elhamId, shareBp: 10000 }],
       totalPrice: 9_000_000,
       costAmount: 0,
     });
@@ -160,7 +169,8 @@ describe('payroll end to end', () => {
       );
     });
     const repair = (await db.select().from(invoices).where(eq(invoices.type, 'repair')).get())!;
-    expect(repair.staffId).toBe(amirId);
+    const links = await db.select().from(invoiceStaff).where(eq(invoiceStaff.invoiceId, repair.id));
+    expect(links).toEqual([expect.objectContaining({ employeeId: amirId, shareBp: 10000 })]);
     // Mark it paid in this period; its cost is unknown (no parts), so it is flagged, not counted
     await db
       .update(invoices)
@@ -173,7 +183,7 @@ describe('payroll end to end', () => {
   it('draft → adjustments → finalize → partial pay → void keeps the bank correct', async () => {
     await insertPaidInvoice({
       type: 'service',
-      staffId: amirId,
+      staff: [{ employeeId: amirId, shareBp: 10000 }],
       totalPrice: 3_000_000,
       costAmount: 1_000_000,
     });
@@ -238,10 +248,49 @@ describe('payroll end to end', () => {
     ).toHaveLength(1);
   });
 
+  it('a job done by two technicians splits the profit, never doubling the payout', async () => {
+    // One service, profit 2,000,000, shared 50/50 by Bahman (50% rule) and Amir (10% rule)
+    await insertPaidInvoice({
+      type: 'service',
+      staff: [
+        { employeeId: bahmanId, shareBp: 5000 },
+        { employeeId: amirId, shareBp: 5000 },
+      ],
+      totalPrice: 3_000_000,
+      costAmount: 1_000_000,
+    });
+    const bahman = await previewPayslip(db, bahmanId, now);
+    const amir = await previewPayslip(db, amirId, now);
+    // Each technician's rule applies to their own half of the profit (1,000,000)
+    expect(bahman.commission.lines[0]!.basisAmount).toBe(1_000_000);
+    expect(bahman.commission.commissionTotal).toBe(500_000);
+    expect(amir.commission.lines[0]!.basisAmount).toBe(1_000_000);
+    expect(amir.commission.commissionTotal).toBe(100_000);
+    expect(amir.commission.lines[0]!.invoices[0]!.shareBp).toBe(5000);
+  });
+
+  it('stores each technician’s share on the payslip for audit', async () => {
+    const invoiceId = await insertPaidInvoice({
+      type: 'service',
+      staff: [
+        { employeeId: amirId, shareBp: 6000 },
+        { employeeId: bahmanId, shareBp: 4000 },
+      ],
+      totalPrice: 3_000_000,
+      costAmount: 1_000_000,
+    });
+    const { payslipId } = await generatePayslipDraft(db, amirId, now);
+    const rows = await db.select().from(payslipLineInvoices).all();
+    expect(rows.filter((row) => row.invoiceId === invoiceId)).toEqual([
+      expect.objectContaining({ shareBp: 6000, profit: 1_200_000 }),
+    ]);
+    expect(payslipId).toBeGreaterThan(0);
+  });
+
   it('a new plan from a later month does not change an earlier month', async () => {
     await insertPaidInvoice({
       type: 'service',
-      staffId: amirId,
+      staff: [{ employeeId: amirId, shareBp: 10000 }],
       totalPrice: 3_000_000,
       costAmount: 1_000_000,
     });

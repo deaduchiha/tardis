@@ -324,7 +324,7 @@ describe('payroll with shared jobs', () => {
       employeeId: id,
       baseSalary: 0,
       effectiveFrom: '1400-01',
-      rules: [{ label: 'سرویس', invoiceTypes: ['service'], scope: 'own', percent }],
+      rules: [{ label: 'سرویس', invoiceTypes: ['service'], percent }],
     });
     return id;
   }

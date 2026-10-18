@@ -3,7 +3,7 @@ import { ORPCError } from '@orpc/server';
 import { and, asc, desc, eq, inArray, lte, ne, notExists, sql } from 'drizzle-orm';
 import { jalaliMonthKey, startOfJalaliMonth } from '@/lib/purchases/jalali-months';
 import { calculateInvoiceProfit, type CostableInvoiceType } from '@/lib/invoice-cost';
-import { applyShare, FULL_SHARE_BP, type StaffShare } from '@/lib/invoice-staff';
+import { applyShare, type StaffShare } from '@/lib/invoice-staff';
 import {
   banks,
   commissionRules,
@@ -28,7 +28,6 @@ export interface CommissionRuleInput {
   id: number;
   label: string;
   invoiceTypes: CommissionInvoiceType[];
-  scope: 'own' | 'all';
   rateBp: number;
 }
 
@@ -80,11 +79,8 @@ export function computeCommission(input: {
     const matched: { invoiceId: number; profit: number; shareBp: number }[] = [];
     for (const invoice of input.invoices) {
       if (!rule.invoiceTypes.includes(invoice.type as CommissionInvoiceType)) continue;
-      // "own" counts only the share of the job this employee worked on; "all" is the whole pool
-      const share =
-        rule.scope === 'own'
-          ? invoice.staff.find((row) => row.employeeId === input.employeeId)
-          : { employeeId: input.employeeId, shareBp: FULL_SHARE_BP };
+      // Commission is earned only on jobs this employee worked on, on their share of each
+      const share = invoice.staff.find((row) => row.employeeId === input.employeeId);
       if (!share) continue;
       // Consumable repairs are expenses, not income, so they never earn commission.
       if (invoice.type === 'repair' && invoice.repairIsConsumable) continue;
@@ -152,7 +148,6 @@ export async function resolveActivePlan(db: Db, employeeId: number, periodKey: s
       id: rule.id,
       label: rule.label,
       invoiceTypes: parseInvoiceTypes(rule.invoiceTypes),
-      scope: rule.scope,
       rateBp: rule.rateBp,
     })),
   };

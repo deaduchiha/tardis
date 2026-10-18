@@ -464,7 +464,8 @@ export const salaryPlans = sqliteTable(
 /**
  * One commission rule of a plan.
  * invoiceTypes: JSON array of `sell | service | repair`.
- * scope: `own` = invoices the employee worked on (their invoice_staff share); `all` = all matching invoices.
+ * scope: always `own` — commission is earned only on invoices the employee worked on, on their
+ * invoice_staff share. (`all` pools were removed; the column stays because SQLite cannot drop it.)
  * rateBp: percent in basis points (5000 = 50%).
  */
 export const commissionRules = sqliteTable(
@@ -476,7 +477,7 @@ export const commissionRules = sqliteTable(
       .references(() => salaryPlans.id, { onDelete: 'cascade' }),
     label: text().notNull(),
     invoiceTypes: text().notNull(),
-    scope: text({ enum: ['own', 'all'] })
+    scope: text({ enum: ['own'] })
       .notNull()
       .default('own'),
     rateBp: integer().notNull(),

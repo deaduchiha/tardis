@@ -31,7 +31,6 @@ import { apiClient } from '@/server/api/client';
 
 type EmployeeRow = ApiClientOutputs['employees']['list']['data'][number];
 type InvoiceType = 'sell' | 'service' | 'repair';
-type Scope = 'own' | 'all';
 
 const INVOICE_TYPE_LABELS: Record<InvoiceType, string> = {
   sell: 'فروش',
@@ -52,7 +51,6 @@ interface EmployeeForm {
 interface RuleForm {
   label: string;
   invoiceTypes: InvoiceType[];
-  scope: Scope;
   percent: number | null;
 }
 
@@ -293,7 +291,6 @@ function PlanDialog({
       (latest?.rules ?? []).map((rule) => ({
         label: rule.label,
         invoiceTypes: rule.invoiceTypes as InvoiceType[],
-        scope: rule.scope as Scope,
         percent: rule.percent,
       })),
     );
@@ -345,7 +342,6 @@ function PlanDialog({
               rules: rules.map((rule) => ({
                 label: rule.label,
                 invoiceTypes: rule.invoiceTypes,
-                scope: rule.scope,
                 percent: rule.percent ?? 0,
               })),
             });
@@ -364,7 +360,14 @@ function PlanDialog({
 
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <span className="text-sm font-medium">پورسانت‌ها</span>
+              <div className="space-y-0.5">
+                <span className="text-sm font-medium">پورسانت‌ها</span>
+                <p className="text-xs text-muted-foreground">
+                  هر کارمند فقط از فاکتورهایی پورسانت می‌گیرد که روی آن‌ها کار کرده است، آن هم به
+                  اندازه سهم خودش از هر کار (اگر چند نفر روی یک کار بوده‌اند، سود بین‌شان تقسیم
+                  می‌شود).
+                </p>
+              </div>
               <Button
                 type="button"
                 size="sm"
@@ -372,7 +375,7 @@ function PlanDialog({
                 onClick={() =>
                   setRules((list) => [
                     ...list,
-                    { label: '', invoiceTypes: ['service'], scope: 'own', percent: 0 },
+                    { label: '', invoiceTypes: ['service'], percent: 0 },
                   ])
                 }
               >
@@ -428,18 +431,6 @@ function PlanDialog({
                     </Button>
                   ))}
                 </div>
-                <Select
-                  value={rule.scope}
-                  onValueChange={(value) => updateRule(index, { scope: value as Scope })}
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="own">فقط فاکتورهایی که این کارمند مسئول آن است</SelectItem>
-                    <SelectItem value="all">همه فاکتورهای این نوع (سهم کل بخش)</SelectItem>
-                  </SelectContent>
-                </Select>
               </div>
             ))}
           </div>

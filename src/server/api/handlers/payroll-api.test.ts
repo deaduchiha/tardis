@@ -22,7 +22,7 @@ describe('employees and payroll API (real procedures, test DB)', () => {
       employeeId: created.employee.id,
       baseSalary: 5_000_000,
       effectiveFrom: '1400-01',
-      rules: [{ label: 'سرویس', invoiceTypes: ['service'], scope: 'own', percent: 50 }],
+      rules: [{ label: 'سرویس', invoiceTypes: ['service'], percent: 50 }],
     });
     expect(saved.planId).toBeGreaterThan(0);
     const detail = await admin.employees.get({ id: created.employee.id });
@@ -145,7 +145,7 @@ describe('employees and payroll API (real procedures, test DB)', () => {
       employeeId: emp.employee.id,
       baseSalary: 1_000_000,
       effectiveFrom: '1400-01',
-      rules: [{ label: 'سرویس', invoiceTypes: ['service'], scope: 'own', percent: 10 }],
+      rules: [{ label: 'سرویس', invoiceTypes: ['service'], percent: 10 }],
     });
     const day = new Date();
     const { payPeriodFor } = await import('@/server/services/payroll');

@@ -30,15 +30,14 @@ import {
 
 // Rules as the client described them.
 const BAHMAN_RULES: CommissionRuleInput[] = [
-  { id: 1, label: 'پورسانت سرویس', invoiceTypes: ['service'], scope: 'own', rateBp: 5000 },
-  { id: 2, label: 'پورسانت فروش', invoiceTypes: ['sell'], scope: 'own', rateBp: 3000 },
+  { id: 1, label: 'پورسانت سرویس', invoiceTypes: ['service'], rateBp: 5000 },
+  { id: 2, label: 'پورسانت فروش', invoiceTypes: ['sell'], rateBp: 3000 },
 ];
 const AMIR_RULES: CommissionRuleInput[] = [
   {
     id: 3,
     label: 'پورسانت نصب و تعمیر',
     invoiceTypes: ['service', 'repair'],
-    scope: 'own',
     rateBp: 1000,
   },
 ];
@@ -127,23 +126,6 @@ describe('computeCommission', () => {
     });
     expect(result.commissionTotal).toBe(0);
   });
-
-  it('scope "all" counts invoices assigned to other staff', () => {
-    const result = computeCommission({
-      employeeId: 1,
-      rules: [{ id: 5, label: 'استخر', invoiceTypes: ['sell'], scope: 'all', rateBp: 1000 }],
-      invoices: [
-        invoice({
-          id: 50,
-          type: 'sell',
-          staff: [{ employeeId: 2, shareBp: 10000 }],
-          totalPrice: 2_000_000,
-          costAmount: 1_000_000,
-        }),
-      ],
-    });
-    expect(result.commissionTotal).toBe(100_000);
-  });
 });
 
 describe('shared jobs', () => {
@@ -162,7 +144,7 @@ describe('shared jobs', () => {
 
   it('each technician earns the rule rate on only their share of the profit', () => {
     const rules: CommissionRuleInput[] = [
-      { id: 9, label: 'سرویس', invoiceTypes: ['service'], scope: 'own', rateBp: 5000 },
+      { id: 9, label: 'سرویس', invoiceTypes: ['service'], rateBp: 5000 },
     ];
     const first = computeCommission({
       employeeId: 1,
@@ -185,7 +167,7 @@ describe('shared jobs', () => {
 
   it('a third person not on the job earns nothing from it', () => {
     const rules: CommissionRuleInput[] = [
-      { id: 9, label: 'سرویس', invoiceTypes: ['service'], scope: 'own', rateBp: 5000 },
+      { id: 9, label: 'سرویس', invoiceTypes: ['service'], rateBp: 5000 },
     ];
     const outsider = computeCommission({
       employeeId: 3,
@@ -196,22 +178,25 @@ describe('shared jobs', () => {
     expect(outsider.lines[0]!.invoiceCount).toBe(0);
   });
 
-  it('scope "all" still counts the whole profit regardless of shares', () => {
+  it('only your own jobs count, however much profit the rest of the team makes', () => {
     const rules: CommissionRuleInput[] = [
-      { id: 9, label: 'استخر', invoiceTypes: ['service'], scope: 'all', rateBp: 1000 },
+      { id: 9, label: 'سرویس', invoiceTypes: ['service'], rateBp: 1000 },
     ];
-    const pool = computeCommission({
+    const bystander = computeCommission({
       employeeId: 3,
       rules,
-      invoices: [shared({ id: 62, type: 'service' })],
+      invoices: [
+        shared({ id: 62, type: 'service' }),
+        shared({ id: 64, type: 'service', totalPrice: 90_000_000, costAmount: 0 }),
+      ],
     });
-    expect(pool.lines[0]!.basisAmount).toBe(2_000_000);
-    expect(pool.commissionTotal).toBe(200_000);
+    expect(bystander.commissionTotal).toBe(0);
+    expect(bystander.lines[0]!.invoiceCount).toBe(0);
   });
 
   it('unassigned jobs count for nobody under "own"', () => {
     const rules: CommissionRuleInput[] = [
-      { id: 9, label: 'سرویس', invoiceTypes: ['service'], scope: 'own', rateBp: 5000 },
+      { id: 9, label: 'سرویس', invoiceTypes: ['service'], rateBp: 5000 },
     ];
     const result = computeCommission({
       employeeId: 1,

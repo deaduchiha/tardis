@@ -31,7 +31,6 @@ const employeeInput = z.object({
 const ruleInput = z.object({
   label: z.string().trim().min(1, 'عنوان پورسانت لازم است').max(200),
   invoiceTypes: z.array(z.enum(COMMISSION_INVOICE_TYPES)).min(1, 'حداقل یک نوع فاکتور انتخاب کنید'),
-  scope: z.enum(['own', 'all']).default('own'),
   /** Percent with up to two decimals, stored as basis points (50 → 5000). */
   percent: z.coerce.number().min(0).max(100),
 });
@@ -100,7 +99,6 @@ const get = requirePermission('page:staff')
             id: rule.id,
             label: rule.label,
             invoiceTypes: JSON.parse(rule.invoiceTypes) as string[],
-            scope: rule.scope,
             percent: rule.rateBp / 100,
           })),
       })),
@@ -203,7 +201,7 @@ const savePlan = requirePermission('page:staff')
             planId: plan.id,
             label: rule.label,
             invoiceTypes: JSON.stringify(rule.invoiceTypes),
-            scope: rule.scope,
+            scope: 'own' as const,
             rateBp: toRateBp(rule.percent),
             sortOrder: index,
           })),

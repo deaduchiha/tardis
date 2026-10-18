@@ -181,7 +181,7 @@ describe('settling interacts correctly with payroll', () => {
       employeeId: created.employee.id,
       baseSalary: 0,
       effectiveFrom: '1400-01',
-      rules: [{ label: 'سرویس', invoiceTypes: ['service'], scope: 'own', percent: 10 }],
+      rules: [{ label: 'سرویس', invoiceTypes: ['service'], percent: 10 }],
     });
     return created.employee.id;
   }

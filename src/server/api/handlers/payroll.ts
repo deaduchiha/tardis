@@ -1,6 +1,6 @@
 import { ORPCError } from '@orpc/server';
 import { jalaliMonthLabel } from '@/lib/purchases/jalali-months';
-import { and, desc, eq, inArray, ne } from 'drizzle-orm';
+import { and, desc, eq, inArray, ne, sql } from 'drizzle-orm';
 import z from 'zod';
 import { requirePermission } from '@/server/api/middleware';
 import { db } from '@/server/db';
@@ -55,10 +55,32 @@ const monthOverview = requirePermission('page:payroll')
       .where(and(eq(payslips.periodKey, periodKey), ne(payslips.status, 'voided')));
     const savedByEmployee = new Map(saved.map((slip) => [slip.employeeId, slip]));
 
+    const activePayments = saved.length
+      ? await db
+          .select({
+            payslipId: payslipPayments.payslipId,
+            paidTotal: sql<number>`coalesce(sum(${payslipPayments.amount}), 0)`,
+          })
+          .from(payslipPayments)
+          .where(
+            and(
+              inArray(
+                payslipPayments.payslipId,
+                saved.map((s) => s.id),
+              ),
+              eq(payslipPayments.status, 'active'),
+            ),
+          )
+          .groupBy(payslipPayments.payslipId)
+      : [];
+    const paidBySlip = new Map(activePayments.map((p) => [p.payslipId, Number(p.paidTotal) || 0]));
+
     const rows = await Promise.all(
       staff.map(async (person) => {
         const preview = await previewPayslip(db, person.id, input.day);
         const slip = savedByEmployee.get(person.id) ?? null;
+        const netAmount = slip?.netAmount ?? preview.netAmount;
+        const paidAmount = slip ? (paidBySlip.get(slip.id) ?? 0) : 0;
         return {
           employee: person,
           payslipId: slip?.id ?? null,
@@ -67,7 +89,9 @@ const monthOverview = requirePermission('page:payroll')
           commissionTotal: slip?.commissionTotal ?? preview.commission.commissionTotal,
           bonus: slip?.bonus ?? 0,
           deductions: slip?.deductions ?? 0,
-          netAmount: slip?.netAmount ?? preview.netAmount,
+          netAmount,
+          paidAmount,
+          remainingAmount: Math.max(0, netAmount - paidAmount),
           unknownCostCount: preview.commission.unknownCostInvoiceIds.length,
           hasPlan: preview.planId != null,
         };
@@ -113,11 +137,33 @@ const generateDrafts = requirePermission('api:payroll:pay')
           await db.select({ id: employees.id }).from(employees).where(eq(employees.isActive, true))
         ).map((row) => row.id);
 
-    const results: { employeeId: number; ok: boolean; message?: string }[] = [];
+    const { periodKey } = payPeriodFor(input.day);
+    const existingSlips = targets.length
+      ? await db
+          .select({ id: payslips.id, employeeId: payslips.employeeId, status: payslips.status })
+          .from(payslips)
+          .where(
+            and(
+              inArray(payslips.employeeId, targets),
+              eq(payslips.periodKey, periodKey),
+              ne(payslips.status, 'voided'),
+            ),
+          )
+      : [];
+    const slipByEmployee = new Map(existingSlips.map((s) => [s.employeeId, s]));
+
+    const results: { employeeId: number; ok: boolean; payslipId?: number; message?: string }[] = [];
     for (const employeeId of targets) {
+      const existing = slipByEmployee.get(employeeId);
+      if (existing && existing.status !== 'draft') {
+        // Finalized or paid payslips are preserved and safely kept during draft generation
+        results.push({ employeeId, ok: true, payslipId: existing.id });
+        continue;
+      }
+
       try {
-        await generatePayslipDraft(db, employeeId, input.day);
-        results.push({ employeeId, ok: true });
+        const { payslipId } = await generatePayslipDraft(db, employeeId, input.day);
+        results.push({ employeeId, ok: true, payslipId });
       } catch (err) {
         results.push({
           employeeId,
@@ -224,6 +270,36 @@ const finalize = requirePermission('api:payroll:pay')
     return { success: true as const };
   });
 
+const saveAndFinalize = requirePermission('api:payroll:pay')
+  .input(
+    z.object({
+      id,
+      bonus: money,
+      bonusNote: optionalText,
+      deductions: money,
+      deductionNote: optionalText,
+    }),
+  )
+  .handler(async ({ input, context }) => {
+    await updatePayslipAdjustments(db, input.id, input);
+    await finalizePayslip(db, input.id, context.user!.id);
+    return { success: true as const };
+  });
+
+const finalizeAll = requirePermission('api:payroll:pay')
+  .input(z.object({ day: anyDay }))
+  .handler(async ({ input, context }) => {
+    const { periodKey } = payPeriodFor(input.day);
+    const drafts = await db
+      .select({ id: payslips.id })
+      .from(payslips)
+      .where(and(eq(payslips.periodKey, periodKey), eq(payslips.status, 'draft')));
+
+    const userId = context.user!.id;
+    await Promise.all(drafts.map((draft) => finalizePayslip(db, draft.id, userId)));
+    return { success: true as const, count: drafts.length };
+  });
+
 const pay = requirePermission('api:payroll:pay')
   .input(
     z.object({
@@ -320,6 +396,8 @@ export default {
   get: getPayslip,
   updateAdjustments,
   finalize,
+  saveAndFinalize,
+  finalizeAll,
   pay,
   voidPayment,
   void: voidSlip,

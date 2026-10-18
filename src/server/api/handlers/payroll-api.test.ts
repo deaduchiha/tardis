@@ -245,4 +245,95 @@ describe('employees and payroll API (real procedures, test DB)', () => {
     const slip = await accountant.payroll.get({ id: payslipId });
     expect(slip.unknownCostInvoiceIds).toEqual([unknown!.id]);
   });
+
+  it('saveAndFinalize updates adjustments and finalizes in one step', async () => {
+    const { admin, accountant } = await clients();
+    const emp = await admin.employees.create({ firstName: 'ذخیره', lastName: 'نهایی' });
+    await admin.employees.savePlan({
+      employeeId: emp.employee.id,
+      baseSalary: 6_000_000,
+      effectiveFrom: '1400-01',
+      rules: [],
+    });
+    const day = new Date();
+    await admin.payroll.generateDrafts({ day, employeeIds: [emp.employee.id] });
+    const payslipId = (await accountant.payroll.monthOverview({ day })).rows.find(
+      (r) => r.employee.id === emp.employee.id,
+    )!.payslipId!;
+
+    await admin.payroll.saveAndFinalize({
+      id: payslipId,
+      bonus: 500_000,
+      bonusNote: 'پاداش فروش',
+      deductions: 200_000,
+      deductionNote: 'کسر غیبت',
+    });
+
+    const slip = await accountant.payroll.get({ id: payslipId });
+    expect(slip.payslip.status).toBe('finalized');
+    expect(slip.payslip.bonus).toBe(500_000);
+    expect(slip.payslip.deductions).toBe(200_000);
+    expect(slip.payslip.netAmount).toBe(6_300_000);
+  });
+
+  it('finalizeAll finalizes all draft payslips for the month in one batch', async () => {
+    const { admin, accountant } = await clients();
+    const emp1 = await admin.employees.create({ firstName: 'گروهی', lastName: 'یک' });
+    const emp2 = await admin.employees.create({ firstName: 'گروهی', lastName: 'دو' });
+    await admin.employees.savePlan({
+      employeeId: emp1.employee.id,
+      baseSalary: 4_000_000,
+      effectiveFrom: '1400-01',
+      rules: [],
+    });
+    await admin.employees.savePlan({
+      employeeId: emp2.employee.id,
+      baseSalary: 5_000_000,
+      effectiveFrom: '1400-01',
+      rules: [],
+    });
+
+    const day = new Date();
+    await admin.payroll.generateDrafts({ day, employeeIds: [emp1.employee.id, emp2.employee.id] });
+
+    const before = await accountant.payroll.monthOverview({ day });
+    const r1Before = before.rows.find((r) => r.employee.id === emp1.employee.id)!;
+    const r2Before = before.rows.find((r) => r.employee.id === emp2.employee.id)!;
+    expect(r1Before.status).toBe('draft');
+    expect(r2Before.status).toBe('draft');
+
+    const result = await admin.payroll.finalizeAll({ day });
+    expect(result.count).toBeGreaterThanOrEqual(2);
+
+    const after = await accountant.payroll.monthOverview({ day });
+    const r1After = after.rows.find((r) => r.employee.id === emp1.employee.id)!;
+    const r2After = after.rows.find((r) => r.employee.id === emp2.employee.id)!;
+    expect(r1After.status).toBe('finalized');
+    expect(r2After.status).toBe('finalized');
+  });
+
+  it('generateDrafts preserves already finalized payslips without reporting errors', async () => {
+    const { admin, accountant } = await clients();
+    const emp = await admin.employees.create({ firstName: 'فیش', lastName: 'نهایی‌شده' });
+    await admin.employees.savePlan({
+      employeeId: emp.employee.id,
+      baseSalary: 7_000_000,
+      effectiveFrom: '1400-01',
+      rules: [],
+    });
+    const day = new Date();
+    await admin.payroll.generateDrafts({ day, employeeIds: [emp.employee.id] });
+    const payslipId = (await accountant.payroll.monthOverview({ day })).rows.find(
+      (r) => r.employee.id === emp.employee.id,
+    )!.payslipId!;
+    await admin.payroll.finalize({ id: payslipId });
+
+    // Running generateDrafts again should safely keep the finalized slip without error
+    const res = await admin.payroll.generateDrafts({ day, employeeIds: [emp.employee.id] });
+    expect(res.results[0]!.ok).toBe(true);
+    expect(res.results[0]!.payslipId).toBe(payslipId);
+
+    const slip = await accountant.payroll.get({ id: payslipId });
+    expect(slip.payslip.status).toBe('finalized');
+  });
 });

@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { cn } from 'cn';
-import { DayPicker, getDefaultClassNames, type DayButton, type Locale } from 'react-day-picker';
+import { getDefaultClassNames, type DayButton, type Locale } from 'react-day-picker';
+import { DayPicker, faIR } from '@daypicker/persian';
 
 import { Button, buttonVariants } from '@/components/ui/button';
 import { ChevronLeftIcon, ChevronRightIcon, ChevronDownIcon } from 'lucide-react';
@@ -30,9 +31,9 @@ function Calendar({
         className,
       )}
       captionLayout={captionLayout}
-      locale={locale}
+      locale={faIR}
       formatters={{
-        formatMonthDropdown: (date) => date.toLocaleString(locale?.code, { month: 'short' }),
+        formatMonthDropdown: (date) => date.toLocaleString(faIR?.code, { month: 'short' }),
         ...formatters,
       }}
       classNames={{
@@ -129,7 +130,7 @@ function Calendar({
 
           return <ChevronDownIcon className={cn('size-4', className)} {...props} />;
         },
-        DayButton: ({ ...props }) => <CalendarDayButton locale={locale} {...props} />,
+        DayButton: ({ ...props }) => <CalendarDayButton locale={faIR} {...props} />,
         WeekNumber: ({ children, ...props }) => {
           return (
             <td {...props}>

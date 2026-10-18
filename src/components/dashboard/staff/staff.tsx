@@ -79,11 +79,14 @@ function EmployeeDialog({
   open,
   onOpenChange,
   editing,
+  linkedUserIds,
   onSaved,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   editing: EmployeeRow | null;
+  /** Users already attached to some employee, so the same person is not added twice */
+  linkedUserIds: Set<number>;
   onSaved: () => void;
 }) {
   const { data: usersData } = useQuery(apiClient.user.listUsers.queryOptions({ input: undefined }));
@@ -185,17 +188,35 @@ function EmployeeDialog({
             </Field>
             <Field className="col-span-2">
               <FieldLabel>حساب کاربری مرتبط</FieldLabel>
-              <Select value={userId} onValueChange={(value) => setUserId(value ?? NONE)}>
+              <Select
+                value={userId}
+                onValueChange={(value) => {
+                  const next = value ?? NONE;
+                  setUserId(next);
+                  const account = (usersData?.data ?? []).find((user) => String(user.id) === next);
+                  if (!account) return;
+                  // Fill the staff fields from the account so the same person is not typed twice
+                  const [first = '', ...rest] = account.name.trim().split(/\s+/);
+                  setForm((f) => ({
+                    ...f,
+                    firstName: first,
+                    lastName: rest.join(' '),
+                    phone: account.phoneNumber ?? f.phone,
+                  }));
+                }}
+              >
                 <SelectTrigger className="w-full">
                   <SelectValue placeholder="بدون حساب کاربری" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value={NONE}>بدون حساب کاربری</SelectItem>
-                  {(usersData?.data ?? []).map((user) => (
-                    <SelectItem key={user.id} value={String(user.id)}>
-                      {user.name}
-                    </SelectItem>
-                  ))}
+                  {(usersData?.data ?? [])
+                    .filter((user) => !linkedUserIds.has(user.id) || user.id === editing?.userId)
+                    .map((user) => (
+                      <SelectItem key={user.id} value={String(user.id)}>
+                        {user.name}
+                      </SelectItem>
+                    ))}
                 </SelectContent>
               </Select>
             </Field>
@@ -535,6 +556,7 @@ export default function StaffList() {
         <EmployeeDialog
           open
           editing={employeeDialog.editing}
+          linkedUserIds={new Set(rows.flatMap((row) => (row.userId == null ? [] : [row.userId])))}
           onOpenChange={(open) => setEmployeeDialog((s) => ({ ...s, open }))}
           onSaved={() => refetch()}
         />

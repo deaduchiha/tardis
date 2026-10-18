@@ -1,10 +1,26 @@
 import type { ApiClientOutputs } from '@/server/api/client';
-import { RiAddLine, RiDeleteBinLine, RiPencilLine } from '@remixicon/react';
+import {
+  RiAddLine,
+  RiArrowRightLine,
+  RiDeleteBinLine,
+  RiLockLine,
+  RiPencilLine,
+} from '@remixicon/react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import DashboardTitle from '@/components/dashboard-title';
 import { MoneyInput } from '@/components/money-input';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -25,11 +41,18 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { jalaliMonthKey, startOfJalaliMonth } from '@/lib/purchases/jalali-months';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import {
+  jalaliMonthKey,
+  jalaliMonthLabel,
+  setJalaliYearMonth,
+  startOfJalaliMonth,
+} from '@/lib/purchases/jalali-months';
 import { JalaliMonthField } from '@/components/jalali-month-field';
 import { apiClient } from '@/server/api/client';
 
 type EmployeeRow = ApiClientOutputs['employees']['list']['data'][number];
+type PlanRow = ApiClientOutputs['employees']['get']['plans'][number];
 type InvoiceType = 'sell' | 'service' | 'repair';
 
 const INVOICE_TYPE_LABELS: Record<InvoiceType, string> = {
@@ -37,6 +60,32 @@ const INVOICE_TYPE_LABELS: Record<InvoiceType, string> = {
   service: 'سرویس / نصب',
   repair: 'تعمیر',
 };
+
+const fmtMoney = (value: number) => new Intl.NumberFormat('fa-IR').format(value);
+
+const BASE_DATE = new Date(2025, 0, 1);
+
+/** «مهر ۱۴۰۵» from a `YYYY-MM` key. */
+function periodKeyLabel(key: string): string {
+  const [year, month] = key.split('-').map(Number);
+  return jalaliMonthLabel(setJalaliYearMonth(BASE_DATE, year!, month!));
+}
+
+function periodKeyToDate(key: string): Date {
+  const [year, month] = key.split('-').map(Number);
+  return setJalaliYearMonth(BASE_DATE, year!, month!);
+}
+
+function planTimingBadge(
+  planId: number,
+  effectiveFrom: string,
+  activePlanId: number | null,
+  currentKey: string,
+): { label: string; variant: 'default' | 'secondary' | 'outline' } {
+  if (planId === activePlanId) return { label: 'طرح جاری', variant: 'default' };
+  if (effectiveFrom > currentKey) return { label: 'طرح آینده', variant: 'secondary' };
+  return { label: 'طرح گذشته', variant: 'outline' };
+}
 
 interface EmployeeForm {
   firstName: string;
@@ -49,6 +98,7 @@ interface EmployeeForm {
 }
 
 interface RuleForm {
+  key?: string;
   label: string;
   invoiceTypes: InvoiceType[];
   percent: number | null;
@@ -263,6 +313,8 @@ function EmployeeDialog({
   );
 }
 
+type PlanEditorMode = { kind: 'list' } | { kind: 'create' } | { kind: 'edit'; plan: PlanRow };
+
 function PlanDialog({
   employeeId,
   onOpenChange,
@@ -271,41 +323,268 @@ function PlanDialog({
   onOpenChange: (open: boolean) => void;
 }) {
   const open = employeeId != null;
-  const { data, refetch } = useQuery({
+  const { data, refetch, isLoading } = useQuery({
     ...apiClient.employees.get.queryOptions({ input: { id: employeeId ?? 0 } }),
     enabled: open,
   });
-  // Any day in the first month the plan applies; the key is derived from it, never typed
-  const [planMonth, setPlanMonth] = useState<Date>(() => new Date());
-  const effectiveFrom = jalaliMonthKey(startOfJalaliMonth(planMonth));
-  const [baseSalary, setBaseSalary] = useState<number | null>(0);
-  const [rules, setRules] = useState<RuleForm[]>([]);
-  const [loadedFor, setLoadedFor] = useState<number | null>(null);
+  const [mode, setMode] = useState<PlanEditorMode>({ kind: 'list' });
+  const [deleteTarget, setDeleteTarget] = useState<PlanRow | null>(null);
+  const [sessionFor, setSessionFor] = useState<number | null>(null);
 
-  // Prefill from the latest plan once it loads
-  if (data && loadedFor !== data.employee.id) {
-    const latest = data.plans[0];
-    setLoadedFor(data.employee.id);
-    setBaseSalary(latest?.baseSalary ?? 0);
-    setRules(
-      (latest?.rules ?? []).map((rule) => ({
-        label: rule.label,
-        invoiceTypes: rule.invoiceTypes as InvoiceType[],
-        percent: rule.percent,
-      })),
-    );
+  // Reset to the timeline whenever a different employee is opened
+  if (open && employeeId != null && sessionFor !== employeeId) {
+    setSessionFor(employeeId);
+    setMode({ kind: 'list' });
+    setDeleteTarget(null);
   }
+  if (!open && sessionFor != null) {
+    setSessionFor(null);
+  }
+
+  const [currentKey] = useState(() => jalaliMonthKey(startOfJalaliMonth(new Date())));
+  // Active plan = latest with effectiveFrom <= current month
+  const activePlanId = data?.plans.find((plan) => plan.effectiveFrom <= currentKey)?.id ?? null;
 
   const save = useMutation(
     apiClient.employees.savePlan.mutationOptions({
       onSuccess() {
         toast.success('طرح حقوق ذخیره شد');
         refetch();
+        setMode({ kind: 'list' });
       },
       onError(err: { message?: string }) {
         toast.error(err.message ?? 'خطا در ذخیره طرح');
       },
     }),
+  );
+
+  const remove = useMutation(
+    apiClient.employees.deletePlan.mutationOptions({
+      onSuccess() {
+        toast.success('طرح حذف شد');
+        setDeleteTarget(null);
+        refetch();
+      },
+      onError(err: { message?: string }) {
+        toast.error(err.message ?? 'خطا در حذف طرح');
+      },
+    }),
+  );
+
+  const startCreate = () => setMode({ kind: 'create' });
+
+  const employeeName = data ? `${data.employee.firstName} ${data.employee.lastName}`.trim() : '';
+
+  return (
+    <>
+      <Dialog
+        open={open}
+        onOpenChange={(value) => {
+          if (!value) setMode({ kind: 'list' });
+          onOpenChange(value);
+        }}
+      >
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg" dir="rtl">
+          <DialogHeader>
+            <DialogTitle>
+              {mode.kind === 'list' && `طرح حقوق${employeeName ? `: ${employeeName}` : ''}`}
+              {mode.kind === 'create' && 'ثبت طرح حقوق جدید'}
+              {mode.kind === 'edit' && `ویرایش طرح ${periodKeyLabel(mode.plan.effectiveFrom)}`}
+            </DialogTitle>
+          </DialogHeader>
+
+          {mode.kind === 'list' && (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs text-muted-foreground">
+                  طرح‌های دارای فیش نهایی قفل می‌شوند. پیش‌نویس‌ها قابل ویرایش‌اند.
+                </p>
+                <Button type="button" size="sm" onClick={startCreate} disabled={!data}>
+                  <RiAddLine className="size-4" /> تعریف طرح جدید
+                </Button>
+              </div>
+
+              {isLoading && <p className="text-sm text-muted-foreground">در حال بارگذاری…</p>}
+              {!isLoading && data && data.plans.length === 0 && (
+                <p className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">
+                  هنوز طرحی ثبت نشده است. با «تعریف طرح جدید» شروع کنید.
+                </p>
+              )}
+              {data && data.plans.length > 0 && (
+                <div className="space-y-3">
+                  {data.plans.map((plan) => {
+                    const badge = planTimingBadge(
+                      plan.id,
+                      plan.effectiveFrom,
+                      activePlanId,
+                      currentKey,
+                    );
+                    return (
+                      <div key={plan.id} className="space-y-3 rounded-md border p-3">
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div className="space-y-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-medium">
+                                {periodKeyLabel(plan.effectiveFrom)}
+                              </span>
+                              <Badge variant={badge.variant}>{badge.label}</Badge>
+                              {plan.isLocked ? (
+                                <Tooltip>
+                                  <TooltipTrigger asChild>
+                                    <span className="inline-flex">
+                                      <Badge variant="outline" className="gap-1">
+                                        <RiLockLine className="size-3" />
+                                        قفل‌شده
+                                      </Badge>
+                                    </span>
+                                  </TooltipTrigger>
+                                  <TooltipContent>
+                                    دارای فیش نهایی یا پرداخت‌شده؛ برای تغییر، طرح جدید از ماه بعد
+                                    بسازید
+                                  </TooltipContent>
+                                </Tooltip>
+                              ) : (
+                                <Badge variant="secondary">قابل ویرایش</Badge>
+                              )}
+                            </div>
+                            <p className="text-sm text-muted-foreground">
+                              حقوق ثابت: {fmtMoney(plan.baseSalary)} تومان
+                              {plan.hasDraftPayslips ? ' · دارای فیش پیش‌نویس' : ''}
+                            </p>
+                          </div>
+                          <div className="flex gap-1">
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={plan.isLocked}
+                              onClick={() => setMode({ kind: 'edit', plan })}
+                            >
+                              <RiPencilLine className="size-4" /> ویرایش
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              disabled={plan.isLocked}
+                              aria-label="حذف طرح"
+                              onClick={() => setDeleteTarget(plan)}
+                            >
+                              <RiDeleteBinLine className="size-4" />
+                            </Button>
+                          </div>
+                        </div>
+                        {plan.rules.length === 0 ? (
+                          <p className="text-xs text-muted-foreground">بدون پورسانت</p>
+                        ) : (
+                          <div className="flex flex-wrap gap-1.5">
+                            {plan.rules.map((rule) => (
+                              <Badge key={rule.id} variant="outline">
+                                {rule.label}: {fmtMoney(rule.percent)}٪
+                                {rule.invoiceTypes.length > 0 &&
+                                  ` (${rule.invoiceTypes
+                                    .map((t) => INVOICE_TYPE_LABELS[t as InvoiceType] ?? t)
+                                    .join('، ')})`}
+                              </Badge>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              <div className="flex justify-end">
+                <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+                  بستن
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {(mode.kind === 'create' || mode.kind === 'edit') && employeeId != null && (
+            <PlanForm
+              key={mode.kind === 'edit' ? mode.plan.id : 'create'}
+              employeeId={employeeId}
+              editing={mode.kind === 'edit' ? mode.plan : null}
+              prefillFrom={mode.kind === 'create' ? (data?.plans[0] ?? null) : null}
+              saving={save.isPending}
+              onCancel={() => setMode({ kind: 'list' })}
+              onSubmit={(payload) => save.mutate(payload)}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <AlertDialog
+        open={deleteTarget != null}
+        onOpenChange={(next) => !next && setDeleteTarget(null)}
+      >
+        <AlertDialogContent dir="rtl">
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              حذف طرح {deleteTarget ? periodKeyLabel(deleteTarget.effectiveFrom) : ''}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              این طرح و قوانین پورسانت آن حذف می‌شوند. فیش‌های پیش‌نویس مربوط دوباره با طرح قبلی محاسبه
+              می‌شوند.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>انصراف</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-white hover:bg-destructive/90"
+              disabled={remove.isPending}
+              onClick={(e) => {
+                e.preventDefault();
+                if (deleteTarget) remove.mutate({ id: deleteTarget.id });
+              }}
+            >
+              {remove.isPending ? 'در حال حذف…' : 'حذف طرح'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
+  );
+}
+
+function PlanForm({
+  employeeId,
+  editing,
+  prefillFrom,
+  saving,
+  onCancel,
+  onSubmit,
+}: {
+  employeeId: number;
+  editing: PlanRow | null;
+  /** Latest plan used to seed a brand-new plan form */
+  prefillFrom: PlanRow | null;
+  saving: boolean;
+  onCancel: () => void;
+  onSubmit: (payload: {
+    employeeId: number;
+    planId?: number;
+    baseSalary: number;
+    effectiveFrom: string;
+    rules: { label: string; invoiceTypes: InvoiceType[]; percent: number }[];
+  }) => void;
+}) {
+  const seed = editing ?? prefillFrom;
+  const [planMonth, setPlanMonth] = useState<Date>(() =>
+    editing ? periodKeyToDate(editing.effectiveFrom) : new Date(),
+  );
+  const effectiveFrom = jalaliMonthKey(startOfJalaliMonth(planMonth));
+  const [baseSalary, setBaseSalary] = useState<number | null>(seed?.baseSalary ?? 0);
+  const [rules, setRules] = useState<RuleForm[]>(() =>
+    (seed?.rules ?? []).map((rule, index) => ({
+      key: rule.id ? String(rule.id) : `seed-${index}`,
+      label: rule.label,
+      invoiceTypes: rule.invoiceTypes as InvoiceType[],
+      percent: rule.percent,
+    })),
   );
 
   const updateRule = (index: number, patch: Partial<RuleForm>) =>
@@ -318,148 +597,128 @@ function PlanDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={(value) => onOpenChange(value)}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg" dir="rtl">
-        <DialogHeader>
-          <DialogTitle>
-            طرح حقوق{data ? `: ${data.employee.firstName} ${data.employee.lastName}` : ''}
-          </DialogTitle>
-        </DialogHeader>
+    <form
+      className="space-y-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (rules.some((rule) => rule.invoiceTypes.length === 0 || !rule.label.trim())) {
+          toast.error('هر پورسانت به یک عنوان و حداقل یک نوع فاکتور نیاز دارد');
+          return;
+        }
+        onSubmit({
+          employeeId,
+          ...(editing ? { planId: editing.id } : {}),
+          baseSalary: baseSalary ?? 0,
+          effectiveFrom,
+          rules: rules.map((rule) => ({
+            label: rule.label,
+            invoiceTypes: rule.invoiceTypes,
+            percent: rule.percent ?? 0,
+          })),
+        });
+      }}
+    >
+      <div className="grid grid-cols-2 gap-3">
+        <Field>
+          <FieldLabel>حقوق ثابت (تومان)</FieldLabel>
+          <MoneyInput value={baseSalary} onChange={setBaseSalary} />
+        </Field>
+        <Field>
+          <FieldLabel>اعمال از ماه (شمسی)</FieldLabel>
+          <JalaliMonthField value={planMonth} onChange={setPlanMonth} />
+        </Field>
+      </div>
 
-        <form
-          className="space-y-4"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (employeeId == null) return;
-            if (rules.some((rule) => rule.invoiceTypes.length === 0 || !rule.label.trim())) {
-              toast.error('هر پورسانت به یک عنوان و حداقل یک نوع فاکتور نیاز دارد');
-              return;
-            }
-            save.mutate({
-              employeeId,
-              baseSalary: baseSalary ?? 0,
-              effectiveFrom,
-              rules: rules.map((rule) => ({
-                label: rule.label,
-                invoiceTypes: rule.invoiceTypes,
-                percent: rule.percent ?? 0,
-              })),
-            });
-          }}
-        >
-          <div className="grid grid-cols-2 gap-3">
-            <Field>
-              <FieldLabel>حقوق ثابت (تومان)</FieldLabel>
-              <MoneyInput value={baseSalary} onChange={setBaseSalary} />
-            </Field>
-            <Field>
-              <FieldLabel>اعمال از ماه (شمسی)</FieldLabel>
-              <JalaliMonthField value={planMonth} onChange={setPlanMonth} />
-            </Field>
+      <div className="space-y-3">
+        <div className="flex items-center justify-between">
+          <div className="space-y-0.5">
+            <span className="text-sm font-medium">پورسانت‌ها</span>
+            <p className="text-xs text-muted-foreground">
+              هر کارمند فقط از فاکتورهایی پورسانت می‌گیرد که روی آن‌ها کار کرده است، آن هم به اندازه
+              سهم خودش از هر کار (اگر چند نفر روی یک کار بوده‌اند، سود بین‌شان تقسیم می‌شود).
+            </p>
           </div>
-
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="space-y-0.5">
-                <span className="text-sm font-medium">پورسانت‌ها</span>
-                <p className="text-xs text-muted-foreground">
-                  هر کارمند فقط از فاکتورهایی پورسانت می‌گیرد که روی آن‌ها کار کرده است، آن هم به
-                  اندازه سهم خودش از هر کار (اگر چند نفر روی یک کار بوده‌اند، سود بین‌شان تقسیم
-                  می‌شود).
-                </p>
-              </div>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() =>
+              setRules((list) => [
+                ...list,
+                {
+                  key: `rule-${list.length}-${Date.now()}`,
+                  label: '',
+                  invoiceTypes: ['service'],
+                  percent: 0,
+                },
+              ])
+            }
+          >
+            <RiAddLine className="size-4" /> افزودن پورسانت
+          </Button>
+        </div>
+        {rules.length === 0 && (
+          <p className="text-sm text-muted-foreground">بدون پورسانت (فقط حقوق ثابت)</p>
+        )}
+        {rules.map((rule, index) => (
+          <div key={rule.key ?? index} className="space-y-2 rounded-md border p-3">
+            <div className="flex gap-2">
+              <Input
+                placeholder="عنوان، مثلاً پورسانت سرویس"
+                value={rule.label}
+                onChange={(e) => updateRule(index, { label: e.target.value })}
+              />
+              <Input
+                className="w-24"
+                type="number"
+                min={0}
+                max={100}
+                step={0.01}
+                dir="ltr"
+                placeholder="٪"
+                value={rule.percent ?? ''}
+                onChange={(e) =>
+                  updateRule(index, {
+                    percent: e.target.value === '' ? null : Number(e.target.value),
+                  })
+                }
+              />
               <Button
                 type="button"
-                size="sm"
-                variant="outline"
-                onClick={() =>
-                  setRules((list) => [
-                    ...list,
-                    { label: '', invoiceTypes: ['service'], percent: 0 },
-                  ])
-                }
+                variant="ghost"
+                size="icon"
+                aria-label="حذف"
+                onClick={() => setRules((list) => list.filter((_, i) => i !== index))}
               >
-                <RiAddLine className="size-4" /> افزودن پورسانت
+                <RiDeleteBinLine className="size-4" />
               </Button>
             </div>
-            {rules.length === 0 && (
-              <p className="text-sm text-muted-foreground">بدون پورسانت (فقط حقوق ثابت)</p>
-            )}
-            {rules.map((rule, index) => (
-              <div key={index} className="space-y-2 rounded-md border p-3">
-                <div className="flex gap-2">
-                  <Input
-                    placeholder="عنوان، مثلاً پورسانت سرویس"
-                    value={rule.label}
-                    onChange={(e) => updateRule(index, { label: e.target.value })}
-                  />
-                  <Input
-                    className="w-24"
-                    type="number"
-                    min={0}
-                    max={100}
-                    step={0.01}
-                    dir="ltr"
-                    placeholder="٪"
-                    value={rule.percent ?? ''}
-                    onChange={(e) =>
-                      updateRule(index, {
-                        percent: e.target.value === '' ? null : Number(e.target.value),
-                      })
-                    }
-                  />
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    aria-label="حذف"
-                    onClick={() => setRules((list) => list.filter((_, i) => i !== index))}
-                  >
-                    <RiDeleteBinLine className="size-4" />
-                  </Button>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {(Object.keys(INVOICE_TYPE_LABELS) as InvoiceType[]).map((type) => (
-                    <Button
-                      key={type}
-                      type="button"
-                      size="sm"
-                      variant={rule.invoiceTypes.includes(type) ? 'default' : 'outline'}
-                      onClick={() => toggleType(index, type)}
-                    >
-                      {INVOICE_TYPE_LABELS[type]}
-                    </Button>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-
-          {data && data.plans.length > 0 && (
-            <div className="space-y-1 text-xs text-muted-foreground">
-              <p>تاریخچه طرح‌ها:</p>
-              {data.plans.map((plan) => (
-                <p key={plan.id} dir="ltr" className="text-start">
-                  {plan.effectiveFrom} — حقوق{' '}
-                  {new Intl.NumberFormat('fa-IR').format(plan.baseSalary)}
-                  {' — '}
-                  {plan.rules.length} پورسانت
-                </p>
+            <div className="flex flex-wrap gap-2">
+              {(Object.keys(INVOICE_TYPE_LABELS) as InvoiceType[]).map((type) => (
+                <Button
+                  key={type}
+                  type="button"
+                  size="sm"
+                  variant={rule.invoiceTypes.includes(type) ? 'default' : 'outline'}
+                  onClick={() => toggleType(index, type)}
+                >
+                  {INVOICE_TYPE_LABELS[type]}
+                </Button>
               ))}
             </div>
-          )}
-
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              بستن
-            </Button>
-            <Button type="submit" disabled={save.isPending || employeeId == null}>
-              ذخیره طرح
-            </Button>
           </div>
-        </form>
-      </DialogContent>
-    </Dialog>
+        ))}
+      </div>
+
+      <div className="flex justify-end gap-2">
+        <Button type="button" variant="outline" onClick={onCancel}>
+          <RiArrowRightLine className="size-4" /> انصراف
+        </Button>
+        <Button type="submit" disabled={saving}>
+          ذخیره طرح
+        </Button>
+      </div>
+    </form>
   );
 }
 
@@ -482,7 +741,7 @@ export default function StaffList() {
     <div className="space-y-4 p-4 md:p-6" dir="rtl">
       <DashboardTitle
         title="کارمندان و طرح حقوق"
-        description="هر کارمند یک طرح حقوق ثابت و پورسانت دارد. تغییر طرح، فیش‌های ماه‌های قبل را تغییر نمی‌دهد."
+        description="هر کارمند تاریخچه‌ای از طرح‌های حقوق دارد. فیش‌های نهایی قفل می‌مانند؛ پیش‌نویس‌ها با ویرایش طرح به‌روز می‌شوند."
       />
       <div className="flex items-center justify-between gap-2">
         <label className="flex items-center gap-2 text-sm">

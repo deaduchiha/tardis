@@ -138,6 +138,81 @@ describe('employees and payroll API (real procedures, test DB)', () => {
     expect(second.duplicate).toBe(true);
     expect((await testDb.db.select().from(banks).get())!.balance).toBe(bank.balance - 400_000);
   });
+  it('allows editing and deleting a plan while only a draft payslip exists', async () => {
+    const { admin, accountant } = await clients();
+    const emp = await admin.employees.create({ firstName: 'ویرایش', lastName: 'پیش‌نویس' });
+    const saved = await admin.employees.savePlan({
+      employeeId: emp.employee.id,
+      baseSalary: 10_000_000,
+      effectiveFrom: '1400-01',
+      rules: [{ label: 'سرویس', invoiceTypes: ['service'], percent: 10 }],
+    });
+    const day = new Date();
+    await admin.payroll.generateDrafts({ day, employeeIds: [emp.employee.id] });
+    const before = await admin.employees.get({ id: emp.employee.id });
+    expect(before.plans[0]!.isLocked).toBe(false);
+    expect(before.plans[0]!.hasDraftPayslips).toBe(true);
+
+    const updated = await admin.employees.savePlan({
+      employeeId: emp.employee.id,
+      planId: saved.planId,
+      baseSalary: 12_000_000,
+      effectiveFrom: '1400-01',
+      rules: [{ label: 'سرویس', invoiceTypes: ['service'], percent: 20 }],
+    });
+    expect(updated.planId).toBeGreaterThan(0);
+    const afterEdit = await admin.employees.get({ id: emp.employee.id });
+    expect(afterEdit.plans).toHaveLength(1);
+    expect(afterEdit.plans[0]!.baseSalary).toBe(12_000_000);
+    expect(afterEdit.plans[0]!.rules[0]!.percent).toBe(20);
+
+    const payslipId = (await accountant.payroll.monthOverview({ day })).rows.find(
+      (r) => r.employee.id === emp.employee.id,
+    )!.payslipId!;
+    expect((await accountant.payroll.get({ id: payslipId })).payslip.baseSalary).toBe(12_000_000);
+
+    // Duplicate month plan can be deleted while still draft-only
+    const extra = await admin.employees.savePlan({
+      employeeId: emp.employee.id,
+      baseSalary: 1,
+      effectiveFrom: '1399-01',
+      rules: [],
+    });
+    await admin.employees.deletePlan({ id: extra.planId });
+    expect((await admin.employees.get({ id: emp.employee.id })).plans).toHaveLength(1);
+  });
+
+  it('refuses to edit or delete a plan once a payslip is finalized', async () => {
+    const { admin } = await clients();
+    const emp = await admin.employees.create({ firstName: 'قفل', lastName: 'نهایی' });
+    const saved = await admin.employees.savePlan({
+      employeeId: emp.employee.id,
+      baseSalary: 8_000_000,
+      effectiveFrom: '1400-01',
+      rules: [],
+    });
+    const day = new Date();
+    await admin.payroll.generateDrafts({ day, employeeIds: [emp.employee.id] });
+    const payslipId = (await admin.payroll.monthOverview({ day })).rows.find(
+      (r) => r.employee.id === emp.employee.id,
+    )!.payslipId!;
+    await admin.payroll.finalize({ id: payslipId });
+
+    const locked = await admin.employees.get({ id: emp.employee.id });
+    expect(locked.plans[0]!.isLocked).toBe(true);
+
+    await expect(
+      admin.employees.savePlan({
+        employeeId: emp.employee.id,
+        planId: saved.planId,
+        baseSalary: 9_000_000,
+        effectiveFrom: '1400-01',
+        rules: [],
+      }),
+    ).rejects.toThrow(/فیش نهایی/);
+    await expect(admin.employees.deletePlan({ id: saved.planId })).rejects.toThrow(/فیش نهایی/);
+  });
+
   it('draft payslip lists paid jobs whose cost is unknown', async () => {
     const { admin, accountant } = await clients();
     const emp = await admin.employees.create({ firstName: 'هزینه', lastName: 'ناشناس' });

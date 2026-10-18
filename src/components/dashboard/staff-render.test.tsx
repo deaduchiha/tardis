@@ -114,6 +114,7 @@ describe('month picker and pages', () => {
 
   it('staff and payroll pages render their loading state without crashing', () => {
     expect(withData(<StaffList />)).toContain('کارمندان');
+    expect(withData(<StaffList />)).toContain('تاریخچه‌ای از طرح');
     const payroll = withData(<PayrollPage />);
     expect(payroll).toContain('فیش حقوق');
     expect(payroll).toContain('ساخت پیش‌نویس');

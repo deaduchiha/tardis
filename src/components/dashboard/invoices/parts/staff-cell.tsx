@@ -14,7 +14,7 @@ import {
 } from '@/lib/invoice-staff';
 import { apiClient } from '@/server/api/client';
 
-const COMMISSION_TYPES = ['sell', 'service', 'repair'];
+const COMMISSION_TYPES = new Set(['sell', 'service', 'repair']);
 
 export interface InvoiceStaffEntry extends StaffShare {
   name: string;
@@ -56,7 +56,7 @@ export function InvoiceStaffCell({
     }),
   );
 
-  if (!COMMISSION_TYPES.includes(type)) return <span className="text-xs">-</span>;
+  if (!COMMISSION_TYPES.has(type)) return <span className="text-xs">-</span>;
 
   const error = rowsError(rows);
 

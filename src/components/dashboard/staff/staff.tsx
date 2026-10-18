@@ -25,7 +25,8 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { jalaliMonthKey } from '@/lib/purchases/jalali-months';
+import { jalaliMonthKey, startOfJalaliMonth } from '@/lib/purchases/jalali-months';
+import { JalaliMonthField } from '@/components/jalali-month-field';
 import { apiClient } from '@/server/api/client';
 
 type EmployeeRow = ApiClientOutputs['employees']['list']['data'][number];
@@ -91,18 +92,29 @@ function EmployeeDialog({
 }) {
   const { data: usersData } = useQuery(apiClient.user.listUsers.queryOptions({ input: undefined }));
   const [userId, setUserId] = useState<string>(editing?.userId ? String(editing.userId) : NONE);
-  const [form, setForm] = useState<EmployeeForm>(() =>
-    editing
-      ? {
-          ...EMPTY_EMPLOYEE,
-          firstName: editing.firstName,
-          lastName: editing.lastName,
-          department: editing.department ?? '',
-          phone: editing.phone ?? '',
-          nationalId: editing.nationalId ?? '',
-        }
-      : EMPTY_EMPLOYEE,
-  );
+  // Editing loads the full record: the list does not carry every field (father name, notes…)
+  const detail = useQuery({
+    ...apiClient.employees.get.queryOptions({ input: { id: editing?.id ?? 0 } }),
+    enabled: editing != null,
+  });
+  const [loaded, setLoaded] = useState(editing == null);
+  const [isActive, setIsActive] = useState(true);
+  const [form, setForm] = useState<EmployeeForm>(EMPTY_EMPLOYEE);
+  if (detail.data && !loaded) {
+    const e = detail.data.employee;
+    setLoaded(true);
+    setIsActive(e.isActive);
+    setUserId(e.userId ? String(e.userId) : NONE);
+    setForm({
+      firstName: e.firstName,
+      lastName: e.lastName,
+      fatherName: e.fatherName ?? '',
+      nationalId: e.nationalId ?? '',
+      phone: e.phone ?? '',
+      department: e.department ?? '',
+      notes: e.notes ?? '',
+    });
+  }
   const set = (key: keyof EmployeeForm) => (value: string) =>
     setForm((f) => ({ ...f, [key]: value }));
 
@@ -157,7 +169,7 @@ function EmployeeDialog({
               // Linking the login account lets technician jobs count toward this person's commission
               userId: userId === NONE ? null : Number(userId),
             };
-            if (editing) updateEmployee.mutate({ id: editing.id, ...payload });
+            if (editing) updateEmployee.mutate({ id: editing.id, ...payload, isActive });
             else createEmployee.mutate(payload);
           }}
         >
@@ -229,11 +241,21 @@ function EmployeeDialog({
               />
             </Field>
           </div>
+          {editing && (
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={isActive}
+                onChange={(e) => setIsActive(e.target.checked)}
+              />
+              کارمند فعال است (غیرفعال‌ها از فیش‌های ماه جدید حذف می‌شوند)
+            </label>
+          )}
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               انصراف
             </Button>
-            <Button type="submit" disabled={saving}>
+            <Button type="submit" disabled={saving || !loaded}>
               ذخیره
             </Button>
           </div>
@@ -255,7 +277,9 @@ function PlanDialog({
     ...apiClient.employees.get.queryOptions({ input: { id: employeeId ?? 0 } }),
     enabled: open,
   });
-  const [effectiveFrom, setEffectiveFrom] = useState(() => jalaliMonthKey(new Date()));
+  // Any day in the first month the plan applies; the key is derived from it, never typed
+  const [planMonth, setPlanMonth] = useState<Date>(() => new Date());
+  const effectiveFrom = jalaliMonthKey(startOfJalaliMonth(planMonth));
   const [baseSalary, setBaseSalary] = useState<number | null>(0);
   const [rules, setRules] = useState<RuleForm[]>([]);
   const [loadedFor, setLoadedFor] = useState<number | null>(null);
@@ -310,10 +334,6 @@ function PlanDialog({
           onSubmit={(event) => {
             event.preventDefault();
             if (employeeId == null) return;
-            if (!/^\d{4}-\d{2}$/.test(effectiveFrom)) {
-              toast.error('ماه را به صورت ۱۴۰۵-۰۷ وارد کنید');
-              return;
-            }
             if (rules.some((rule) => rule.invoiceTypes.length === 0 || !rule.label.trim())) {
               toast.error('هر پورسانت به یک عنوان و حداقل یک نوع فاکتور نیاز دارد');
               return;
@@ -338,12 +358,7 @@ function PlanDialog({
             </Field>
             <Field>
               <FieldLabel>اعمال از ماه (شمسی)</FieldLabel>
-              <Input
-                dir="ltr"
-                placeholder="1405-07"
-                value={effectiveFrom}
-                onChange={(e) => setEffectiveFrom(e.target.value)}
-              />
+              <JalaliMonthField value={planMonth} onChange={setPlanMonth} />
             </Field>
           </div>
 
@@ -525,9 +540,7 @@ export default function StaffList() {
                   {row.firstName} {row.lastName}
                 </TableCell>
                 <TableCell>{row.department ?? '—'}</TableCell>
-                <TableCell dir="ltr" className="text-start">
-                  {row.phone ?? '—'}
-                </TableCell>
+                <TableCell className="text-start">{row.phone ?? '—'}</TableCell>
                 <TableCell>{row.userName ?? '—'}</TableCell>
                 <TableCell>
                   <Badges active={row.isActive} />

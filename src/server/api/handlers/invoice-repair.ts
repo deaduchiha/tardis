@@ -73,6 +73,8 @@ export async function createInvoiceFromRequestPayload(
     repairIsConsumable?: boolean | null;
     costAmount?: number | null;
     customerId?: number | null;
+    /** Responsible employee. undefined → the technician's linked employee; null → none */
+    staffId?: number | null;
     bankId: number;
     items: { name: string; description?: string | null; price: number }[];
     repairToolItems?: { partItemId: number; quantity: number; unitPrice: number }[];
@@ -104,16 +106,20 @@ export async function createInvoiceFromRequestPayload(
 
   const isRepair = payload.type === 'repair';
   const toolItems = isRepair ? (payload.repairToolItems ?? []) : [];
-  // The technician who submitted the request earns commission on this job when linked to a staff profile
-  const staffId = usedByUserId
-    ? (
-        await tx
-          .select({ id: employees.id })
-          .from(employees)
-          .where(eq(employees.userId, usedByUserId))
-          .get()
-      )?.id
-    : undefined;
+  // An explicit choice wins; otherwise the technician who submitted the request earns the commission
+  // when their login is linked to a staff profile
+  const staffId =
+    payload.staffId !== undefined
+      ? (payload.staffId ?? undefined)
+      : usedByUserId
+        ? (
+            await tx
+              .select({ id: employees.id })
+              .from(employees)
+              .where(eq(employees.userId, usedByUserId))
+              .get()
+          )?.id
+        : undefined;
 
   const [created] = await tx
     .insert(invoices)

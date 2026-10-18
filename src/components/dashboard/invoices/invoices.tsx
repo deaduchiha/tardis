@@ -9,6 +9,7 @@ import { toast } from 'sonner';
 import DeleteDialog from '@/components/delete-dialog';
 import TablePagination from '@/components/table-pagination';
 import { Badge } from '@/components/ui/badge';
+import { InvoiceStaffCell } from '@/components/dashboard/invoices/parts/staff-cell';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -40,13 +41,15 @@ interface InvoicesListQuery {
   type: InvoiceTypeFilter;
   status: InvoiceStatusFilter;
   bankId: number | 'all';
+  /** 'none' → only invoices without a responsible staff member */
+  staff: 'all' | 'none';
   page: number;
   pageSize: number;
 }
 
 const INVOICES_LIST_SESSION_KEY = 'tardis.invoices.listQuery';
 const DEFAULT_PAGE_SIZE = 50;
-const LIST_PARAM_KEYS = ['q', 'type', 'status', 'bankId', 'page', 'pageSize'] as const;
+const LIST_PARAM_KEYS = ['q', 'type', 'status', 'bankId', 'staff', 'page', 'pageSize'] as const;
 
 const TYPE_VALUES = new Set<InvoiceTypeFilter>(['all', 'sell', 'service', 'repair', 'buy']);
 const STATUS_VALUES = new Set<InvoiceStatusFilter>(['all', 'draft', 'posted', 'paid', 'canceled']);
@@ -74,6 +77,7 @@ function parseListQuery(params: URLSearchParams): InvoicesListQuery {
     type: typeRaw && TYPE_VALUES.has(typeRaw) ? typeRaw : 'all',
     status: statusRaw && STATUS_VALUES.has(statusRaw) ? statusRaw : 'all',
     bankId,
+    staff: params.get('staff') === 'none' ? 'none' : 'all',
     page: parsePositiveInt(params.get('page'), 1),
     pageSize: parsePositiveInt(params.get('pageSize'), DEFAULT_PAGE_SIZE),
   };
@@ -85,6 +89,7 @@ function listQueryToSearchParams(query: InvoicesListQuery): URLSearchParams {
   if (query.type !== 'all') next.set('type', query.type);
   if (query.status !== 'all') next.set('status', query.status);
   if (query.bankId !== 'all') next.set('bankId', String(query.bankId));
+  if (query.staff === 'none') next.set('staff', 'none');
   if (query.page !== 1) next.set('page', String(query.page));
   if (query.pageSize !== DEFAULT_PAGE_SIZE) next.set('pageSize', String(query.pageSize));
   return next;
@@ -160,6 +165,20 @@ function getColumns(
           </div>
         );
       },
+    },
+    {
+      accessorKey: 'staffId',
+      header: 'کارشناس',
+      cell: ({ row }) => (
+        <div className="w-40 text-right text-xs">
+          <InvoiceStaffCell
+            invoiceId={row.original.id}
+            type={row.original.type}
+            status={row.original.status}
+            staffId={row.original.staffId}
+          />
+        </div>
+      ),
     },
     {
       accessorKey: 'bankId',
@@ -333,8 +352,9 @@ function Invoices() {
     if (listQuery.type !== 'all') f.type = { eq: listQuery.type };
     if (listQuery.status !== 'all') f.status = { eq: listQuery.status };
     if (listQuery.bankId !== 'all') f.bankId = { eq: listQuery.bankId };
+    if (listQuery.staff === 'none') f.staffId = { isNull: true };
     return Object.keys(f).length ? f : undefined;
-  }, [listQuery.type, listQuery.status, listQuery.bankId]);
+  }, [listQuery.type, listQuery.status, listQuery.bankId, listQuery.staff]);
 
   const { data: invoicesData, refetch } = useQuery(
     apiClient.invoices.getInvoices.queryOptions({
@@ -490,6 +510,21 @@ function Invoices() {
                   {b.name}
                 </SelectItem>
               ))}
+            </SelectContent>
+          </Select>
+
+          <Select
+            value={listQuery.staff}
+            onValueChange={(value) =>
+              updateListQuery({ staff: value === 'none' ? 'none' : 'all' }, { resetPage: true })
+            }
+          >
+            <SelectTrigger className="w-44 text-right">
+              <SelectValue placeholder="کارشناس" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">همه فاکتورها</SelectItem>
+              <SelectItem value="none">بدون کارشناس</SelectItem>
             </SelectContent>
           </Select>
         </div>

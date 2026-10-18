@@ -17,6 +17,7 @@ import { listQueryInputSchema, runListQuery } from '@/server/db/list-query';
 import {
   banks,
   customers,
+  employees,
   invoiceItems,
   invoicePartUsages,
   invoices,
@@ -26,6 +27,7 @@ import {
   products,
 } from '@/server/db/schema';
 import { getJobCost, recomputeJobCost } from '@/server/services/job-cost';
+import { assertActiveEmployee } from '@/server/services/payroll';
 import { cancelPurchase, payPurchase, syncJobInternalCost } from '@/server/services/purchases';
 
 const getInvoices = requirePermission('page:invoices')
@@ -87,11 +89,25 @@ const getInvoices = requirePermission('page:invoices')
       );
     }
 
+    const staffIds = Array.from(
+      new Set(items.map((i) => i.staffId).filter((id): id is number => id != null)),
+    );
+    const staffNames = new Map<number, string>();
+    if (staffIds.length) {
+      const staffRows = await db
+        .select({ id: employees.id, firstName: employees.firstName, lastName: employees.lastName })
+        .from(employees)
+        .where(inArray(employees.id, staffIds));
+      for (const row of staffRows)
+        staffNames.set(row.id, `${row.firstName} ${row.lastName}`.trim());
+    }
+
     const data = items.map((inv) => {
       const customer = inv.customerId != null ? (customerMap.get(inv.customerId) ?? null) : null;
       return {
         ...inv,
         customer,
+        staffName: inv.staffId != null ? (staffNames.get(inv.staffId) ?? null) : null,
       };
     });
 
@@ -116,6 +132,16 @@ const getInvoice = requirePermission('page:invoices')
         message: 'Invoice not found',
       });
     }
+
+    const staff =
+      invoice.staffId != null
+        ? await db
+            .select({ firstName: employees.firstName, lastName: employees.lastName })
+            .from(employees)
+            .where(eq(employees.id, invoice.staffId))
+            .get()
+        : undefined;
+    const staffName = staff ? `${staff.firstName} ${staff.lastName}`.trim() : null;
 
     let customer: {
       firstName: string;
@@ -237,7 +263,7 @@ const getInvoice = requirePermission('page:invoices')
 
     return {
       success: true,
-      invoice: { ...invoice, customer },
+      invoice: { ...invoice, customer, staffName },
       items: itemsWithUnit,
       repairToolItems,
       jobCost: await getJobCost(db, invoice.id),
@@ -424,6 +450,40 @@ const createOrUpdateInvoiceInput = z.object({
   buyItems: z.array(buyItemSchema).optional(),
 });
 
+/**
+ * Quick (re)assignment of the responsible staff member (commission basis) without
+ * touching items, status or payments. Open to anyone who can manage invoices.
+ */
+const assignStaff = requirePermission('page:invoices')
+  .input(
+    z.object({
+      invoiceIds: z.array(z.coerce.number().int().min(1)).min(1).max(200),
+      /** null clears the assignment */
+      staffId: z.coerce.number().int().min(1).nullable(),
+    }),
+  )
+  .handler(async ({ input }) => {
+    if (input.staffId != null) await assertActiveEmployee(db, input.staffId);
+    const rows = await db
+      .select({ id: invoices.id, type: invoices.type })
+      .from(invoices)
+      .where(inArray(invoices.id, input.invoiceIds));
+    const eligible = rows
+      .filter((row) => ['sell', 'service', 'repair'].includes(row.type))
+      .map((row) => row.id);
+    if (!eligible.length) {
+      throw new ORPCError('BAD_REQUEST', {
+        message: 'کارشناس فقط برای فاکتور فروش، سرویس یا تعمیر قابل تعیین است',
+      });
+    }
+    await db.update(invoices).set({ staffId: input.staffId }).where(inArray(invoices.id, eligible));
+    return {
+      success: true as const,
+      updated: eligible.length,
+      skipped: input.invoiceIds.length - eligible.length,
+    };
+  });
+
 const createOrUpdateInvoice = requirePermission('page:invoices')
   .input(createOrUpdateInvoiceInput)
   .handler(async ({ input, context }) => {
@@ -450,6 +510,9 @@ const createOrUpdateInvoice = requirePermission('page:invoices')
 
       if (originalInvoice?.type === 'buy')
         throw new ORPCError('BAD_REQUEST', { message: 'خرید را از بخش خریدها ویرایش کنید' });
+      // Only a changed assignment is validated, so editing an old invoice keeps working after its employee is deactivated
+      if (input.staffId != null && input.staffId !== originalInvoice?.staffId)
+        await assertActiveEmployee(tx, input.staffId);
       if (originalInvoice?.repairIsConsumable && input.type !== 'repair')
         throw new ORPCError('BAD_REQUEST', { message: 'نوع هزینه تعمیر قدیمی قابل تغییر نیست' });
       if (originalInvoice?.status === 'canceled')
@@ -644,7 +707,7 @@ const createOrUpdateInvoice = requirePermission('page:invoices')
       let savedInvoice: typeof invoices.$inferSelect;
 
       if (isUpdate) {
-        // Preserve repairIsConsumable when not sent (e.g. تسویه button only sends status/paidAmount)
+        // Preserve repairIsConsumable when not sent by the caller
         const repairIsConsumableValue =
           input.type === 'repair' && input.repairIsConsumable !== undefined
             ? input.repairIsConsumable
@@ -1332,6 +1395,7 @@ export default {
   getInvoices,
   getInvoice,
   settleInvoice,
+  assignStaff,
   createOrUpdateInvoice,
   cancelInvoice,
   getPrintPayload,

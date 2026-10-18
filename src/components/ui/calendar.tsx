@@ -12,7 +12,7 @@ function Calendar({
   showOutsideDays = true,
   captionLayout = 'label',
   buttonVariant = 'ghost',
-  locale,
+  locale: _locale,
   formatters,
   components,
   ...props

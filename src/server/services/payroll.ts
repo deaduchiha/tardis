@@ -1,11 +1,12 @@
 import type { AppDb } from './purchases';
 import { ORPCError } from '@orpc/server';
-import { and, asc, desc, eq, gte, inArray, lt, lte, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNull, lt, lte, ne, sql } from 'drizzle-orm';
 import { jalaliMonthKey, startOfJalaliMonth } from '@/lib/purchases/jalali-months';
 import { calculateInvoiceProfit, type CostableInvoiceType } from '@/lib/invoice-cost';
 import {
   banks,
   commissionRules,
+  customers,
   employees,
   invoices,
   payslipLineInvoices,
@@ -489,4 +490,44 @@ export async function assertEmployee(db: Db, employeeId: number) {
     .where(eq(employees.id, employeeId))
     .get();
   if (!row) throw new ORPCError('NOT_FOUND', { message: 'کارمند یافت نشد' });
+}
+
+/** Staff can only be attached to invoices while active (deactivated people stay on old invoices). */
+export async function assertActiveEmployee(db: Db, employeeId: number) {
+  const row = await db
+    .select({ isActive: employees.isActive })
+    .from(employees)
+    .where(eq(employees.id, employeeId))
+    .get();
+  if (!row) throw new ORPCError('NOT_FOUND', { message: 'کارمند یافت نشد' });
+  if (!row.isActive) throw new ORPCError('BAD_REQUEST', { message: 'این کارمند غیرفعال است' });
+}
+
+/**
+ * Paid sell/service/repair invoices delivered in the period that nobody is responsible for.
+ * They earn no "own" commission, so payroll surfaces them for assignment.
+ */
+export async function listUnassignedPaidInvoices(db: Db, start: Date, end: Date) {
+  return db
+    .select({
+      id: invoices.id,
+      type: invoices.type,
+      status: invoices.status,
+      totalPrice: invoices.totalPrice,
+      deliveryDate: invoices.deliveryDate,
+      customerFirstName: customers.firstName,
+      customerLastName: customers.lastName,
+    })
+    .from(invoices)
+    .leftJoin(customers, eq(customers.id, invoices.customerId))
+    .where(
+      and(
+        eq(invoices.status, 'paid'),
+        inArray(invoices.type, [...COMMISSION_INVOICE_TYPES]),
+        isNull(invoices.staffId),
+        gte(invoices.deliveryDate, start),
+        lt(invoices.deliveryDate, end),
+      ),
+    )
+    .orderBy(desc(invoices.id));
 }

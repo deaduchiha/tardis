@@ -16,6 +16,7 @@ import {
 import {
   finalizePayslip,
   generatePayslipDraft,
+  listUnassignedPaidInvoices,
   payPayslip,
   payPeriodFor,
   previewPayslip,
@@ -72,12 +73,33 @@ const monthOverview = requirePermission('page:payroll')
         };
       }),
     );
+    const unassigned = await listUnassignedPaidInvoices(db, start, end);
     return {
       success: true as const,
       periodKey,
       periodStart: start,
       periodEnd: end,
+      unassignedCount: unassigned.length,
       rows,
+    };
+  });
+
+/** Paid jobs of the month with no responsible staff member (they earn nobody commission). */
+const unassignedInvoices = requirePermission('page:payroll')
+  .input(z.object({ day: anyDay }))
+  .handler(async ({ input }) => {
+    const { start, end } = payPeriodFor(input.day);
+    const rows = await listUnassignedPaidInvoices(db, start, end);
+    return {
+      success: true as const,
+      data: rows.map((row) => ({
+        id: row.id,
+        type: row.type,
+        status: row.status,
+        totalPrice: row.totalPrice,
+        deliveryDate: row.deliveryDate,
+        customerName: `${row.customerFirstName ?? ''} ${row.customerLastName ?? ''}`.trim() || null,
+      })),
     };
   });
 
@@ -158,10 +180,18 @@ const getPayslip = requirePermission('page:payroll')
       .where(eq(payslipPayments.payslipId, slip.id))
       .orderBy(desc(payslipPayments.paidAt));
 
+    // Drafts can still be fixed: list invoices whose cost is missing so they can be completed
+    const unknownCostInvoiceIds =
+      slip.status === 'draft'
+        ? (await previewPayslip(db, slip.employeeId, slip.periodStart)).commission
+            .unknownCostInvoiceIds
+        : [];
+
     return {
       success: true as const,
       payslip: slip,
       employee,
+      unknownCostInvoiceIds,
       lines: lines.map((line) => ({
         ...line,
         invoiceTypes: JSON.parse(line.invoiceTypes) as string[],
@@ -284,6 +314,7 @@ export async function buildPayslipPrintPayload(payslipId: number) {
 
 export default {
   monthOverview,
+  unassignedInvoices,
   generateDrafts,
   get: getPayslip,
   updateAdjustments,

@@ -1,5 +1,5 @@
 import type { Table } from 'drizzle-orm';
-import { and, asc, desc, eq, getTableColumns, gte, like, lte, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, getTableColumns, gte, isNull, like, lte, or, sql } from 'drizzle-orm';
 import z from 'zod';
 import { db } from '@/server/db';
 
@@ -12,6 +12,8 @@ const filterOpSchema = z
     to: z.any().optional(),
     gte: z.any().optional(),
     lte: z.any().optional(),
+    /** true → column IS NULL (e.g. invoices without an assigned staff member) */
+    isNull: z.boolean().optional(),
   })
   .refine(
     (obj) =>
@@ -20,7 +22,8 @@ const filterOpSchema = z
       obj.from !== undefined ||
       obj.to !== undefined ||
       obj.gte !== undefined ||
-      obj.lte !== undefined,
+      obj.lte !== undefined ||
+      obj.isNull !== undefined,
     { message: 'Filter object must include at least one operator' },
   );
 
@@ -62,6 +65,7 @@ interface FilterRange {
 interface FilterObject {
   eq?: unknown;
   like?: unknown;
+  isNull?: boolean;
 }
 
 type FilterObjectWithRange = FilterObject & FilterRange;
@@ -92,6 +96,8 @@ function buildCondition(column: unknown, value: unknown) {
     const parts = [] as any[];
 
     if (obj.eq !== undefined) parts.push(eq(column as any, coerceFilterBound(obj.eq) as any));
+
+    if (obj.isNull === true) parts.push(isNull(column as any));
 
     if (obj.like !== undefined) parts.push(like(column as any, `%${String(obj.like)}%`));
 

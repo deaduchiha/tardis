@@ -11,6 +11,7 @@ import { requirePermission } from '@/server/api/middleware';
 import { db } from '@/server/db';
 import {
   customers,
+  employees,
   partItems,
   parts,
   repairRequestItems,
@@ -18,6 +19,7 @@ import {
   repairRequestToolItems,
   users,
 } from '@/server/db/schema';
+import { assertActiveEmployee } from '@/server/services/payroll';
 
 const repairItemSchema = z.object({
   name: z.string().trim().min(1),
@@ -89,9 +91,13 @@ const listRepairRequests = requirePermission('page:repair-requests')
           createdAt: repairRequests.createdAt,
           updatedAt: repairRequests.updatedAt,
           createdByName: users.name,
+          linkedEmployeeId: employees.id,
+          linkedEmployeeFirst: employees.firstName,
+          linkedEmployeeLast: employees.lastName,
         })
         .from(repairRequests)
         .innerJoin(users, eq(repairRequests.createdByUserId, users.id))
+        .leftJoin(employees, eq(employees.userId, repairRequests.createdByUserId))
         .where(whereClause)
         .orderBy(desc(repairRequests.id))
         .limit(input.pageSize)
@@ -126,9 +132,15 @@ const listRepairRequests = requirePermission('page:repair-requests')
     }
 
     const data = rows.map((row) => {
-      const { createdByName, ...rest } = row;
+      const { createdByName, linkedEmployeeId, linkedEmployeeFirst, linkedEmployeeLast, ...rest } =
+        row;
       return {
         ...rest,
+        /** Staff profile linked to the technician's login — the default commission owner */
+        linkedEmployee:
+          linkedEmployeeId != null
+            ? { id: linkedEmployeeId, name: `${linkedEmployeeFirst} ${linkedEmployeeLast}`.trim() }
+            : null,
         costAmount: isReviewer(role ?? '') ? rest.costAmount : null,
         createdBy: { id: row.createdByUserId, name: createdByName },
         customer: row.customerId != null ? (customerMap.get(row.customerId) ?? null) : null,
@@ -230,10 +242,19 @@ const getRepairRequest = requirePermission('page:repair-requests')
       }
     }
 
+    const linked = await db
+      .select({ id: employees.id, firstName: employees.firstName, lastName: employees.lastName })
+      .from(employees)
+      .where(eq(employees.userId, request.createdByUserId))
+      .get();
+
     return {
       success: true,
       request: {
         ...request,
+        linkedEmployee: linked
+          ? { id: linked.id, name: `${linked.firstName} ${linked.lastName}`.trim() }
+          : null,
         costAmount: isReviewer(role ?? '') ? request.costAmount : null,
         customer,
         createdBy: creator ?? { id: request.createdByUserId, name: '—' },
@@ -439,6 +460,8 @@ const acceptRepairRequest = requirePermission('api:repair-requests:review')
   .input(
     z.object({
       id: z.coerce.number().int().min(1),
+      /** Omitted → the technician's linked employee; null → no staff; number → that employee */
+      staffId: z.coerce.number().int().min(1).nullish(),
     }),
   )
   .handler(async ({ input, context }) => {
@@ -465,6 +488,8 @@ const acceptRepairRequest = requirePermission('api:repair-requests:review')
 
       const requestType = request.type === 'service' ? ('service' as const) : ('repair' as const);
 
+      if (input.staffId != null) await assertActiveEmployee(tx, input.staffId);
+
       const items = await tx
         .select()
         .from(repairRequestItems)
@@ -488,6 +513,7 @@ const acceptRepairRequest = requirePermission('api:repair-requests:review')
           repairIsConsumable: request.repairIsConsumable,
           costAmount: request.costAmount,
           customerId: request.customerId,
+          staffId: input.staffId,
           bankId: request.bankId,
           items: items.map((i) => ({
             name: i.name,

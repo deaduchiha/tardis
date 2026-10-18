@@ -15,6 +15,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
+import { StaffSelect } from '@/components/dashboard/staff/staff-select';
 import { hasPermission, isRole } from '@/constants/permissions';
 import { apiClient } from '@/server/api/client';
 
@@ -31,6 +32,8 @@ export function RepairRequestDetail({ requestId }: { requestId: number }) {
   const canReview = hasPermission(role, 'api:repair-requests:review');
   const isTechnician = role === 'technician';
   const [rejectReason, setRejectReason] = useState('');
+  // undefined → keep the technician's linked employee (the default)
+  const [staffChoice, setStaffChoice] = useState<number | null | undefined>(undefined);
 
   const { data, isLoading, isError, error } = useQuery(
     apiClient.repairRequests.get.queryOptions({ input: { id: requestId } }),
@@ -264,9 +267,21 @@ export function RepairRequestDetail({ requestId }: { requestId: number }) {
               rows={2}
               className="text-right"
             />
+            <div className="space-y-1">
+              <p className="text-sm font-medium">کارشناس مسئول (پورسانت)</p>
+              <StaffSelect
+                value={staffChoice === undefined ? (req.linkedEmployee?.id ?? null) : staffChoice}
+                onChange={setStaffChoice}
+              />
+              {!req.linkedEmployee && staffChoice === undefined && (
+                <p className="text-xs text-destructive">
+                  این تکنسین به کارمندی متصل نیست؛ برای محاسبه پورسانت کارشناس را انتخاب کنید.
+                </p>
+              )}
+            </div>
             <div className="flex flex-wrap gap-2">
               <Button
-                onClick={() => acceptMutation.mutate({ id: req.id })}
+                onClick={() => acceptMutation.mutate({ id: req.id, staffId: staffChoice })}
                 disabled={acceptMutation.isPending || rejectMutation.isPending}
               >
                 پذیرش و ایجاد فاکتور

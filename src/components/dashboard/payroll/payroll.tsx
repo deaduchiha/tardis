@@ -24,9 +24,11 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { jalaliMonthLabel } from '@/lib/purchases/jalali-months';
-import { formatDateForInput, parseLocalDate } from '@/lib/utils';
+import { JalaliDateField } from '@/components/jalali-date-field';
+import { JalaliMonthField } from '@/components/jalali-month-field';
 import { apiClient } from '@/server/api/client';
 import { PayslipPrintButton } from './payslip-print-button';
+import { UnassignedInvoicesDialog } from './unassigned-invoices-dialog';
 
 const STATUS_LABELS: Record<string, string> = {
   none: 'پیش‌نویس نشده',
@@ -74,7 +76,7 @@ function PayslipDialog({
   const [payAmount, setPayAmount] = useState<number | null>(null);
   const [bankId, setBankId] = useState<string>('');
   const [method, setMethod] = useState<'bank_transfer' | 'cash' | 'other'>('bank_transfer');
-  const [paidAt, setPaidAt] = useState(() => formatDateForInput(new Date()));
+  const [paidAt, setPaidAt] = useState<Date>(() => new Date());
   const [reference, setReference] = useState('');
   const [loadedId, setLoadedId] = useState<number | null>(null);
 
@@ -210,6 +212,18 @@ function PayslipDialog({
               </Table>
             </div>
 
+            {data && data.unknownCostInvoiceIds.length > 0 && (
+              <div className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm">
+                <p className="font-medium">
+                  {data.unknownCostInvoiceIds.length} فاکتور بهای تمام‌شده ندارد و در پورسانت حساب
+                  نشده:
+                </p>
+                <p className="mt-1 text-muted-foreground">
+                  شماره فاکتورها: {data.unknownCostInvoiceIds.map((id) => `#${id}`).join('، ')}.
+                  بهای تمام‌شده را در فاکتور وارد کنید و فیش را دوباره بسازید.
+                </p>
+              </div>
+            )}
             {data?.lines.some((line) => line.invoices.length > 0) && (
               <details className="text-sm">
                 <summary className="cursor-pointer">فاکتورهای مبنای محاسبه</summary>
@@ -314,7 +328,7 @@ function PayslipDialog({
                         amount: payAmount ?? remaining,
                         bankId: Number(bankId),
                         method,
-                        paidAt: parseLocalDate(paidAt),
+                        paidAt,
                         reference: reference || null,
                         clientRequestId: crypto.randomUUID(),
                       });
@@ -359,11 +373,7 @@ function PayslipDialog({
                     </Field>
                     <Field>
                       <FieldLabel>تاریخ پرداخت</FieldLabel>
-                      <Input
-                        type="date"
-                        value={paidAt}
-                        onChange={(e) => setPaidAt(e.target.value)}
-                      />
+                      <JalaliDateField value={paidAt} onChange={setPaidAt} />
                     </Field>
                     <Field className="col-span-2">
                       <FieldLabel>شماره پیگیری</FieldLabel>
@@ -411,11 +421,11 @@ function PayslipDialog({
 }
 
 export default function PayrollPage() {
-  const [day, setDay] = useState(() => formatDateForInput(new Date()));
+  const [day, setDay] = useState<Date>(() => new Date());
   const [payslipId, setPayslipId] = useState<number | null>(null);
-  const dayDate = parseLocalDate(day);
+  const [unassignedOpen, setUnassignedOpen] = useState(false);
   const { data, refetch, isLoading } = useQuery(
-    apiClient.payroll.monthOverview.queryOptions({ input: { day: dayDate } }),
+    apiClient.payroll.monthOverview.queryOptions({ input: { day } }),
   );
   const generate = useMutation(
     apiClient.payroll.generateDrafts.mutationOptions({
@@ -442,18 +452,27 @@ export default function PayrollPage() {
 
       <div className="flex flex-wrap items-end gap-3">
         <Field className="w-56">
-          <FieldLabel>ماه (یک روز از ماه را انتخاب کنید)</FieldLabel>
-          <Input type="date" value={day} onChange={(e) => setDay(e.target.value)} />
+          <FieldLabel>ماه حقوق</FieldLabel>
+          <JalaliMonthField value={day} onChange={setDay} className="w-48" />
         </Field>
-        <div className="pb-1 text-sm text-muted-foreground">
-          {data ? jalaliMonthLabel(data.periodStart) : ''}
-        </div>
         <div className="ms-auto">
-          <Button onClick={() => generate.mutate({ day: dayDate })} disabled={generate.isPending}>
+          <Button onClick={() => generate.mutate({ day })} disabled={generate.isPending}>
             ساخت پیش‌نویس همه کارمندان
           </Button>
         </div>
       </div>
+
+      {data && data.unassignedCount > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+          <span>
+            {data.unassignedCount} فاکتور پرداخت‌شده این ماه کارشناس ندارد و در پورسانت هیچ‌کس حساب
+            نمی‌شود.
+          </span>
+          <Button size="sm" variant="outline" onClick={() => setUnassignedOpen(true)}>
+            تعیین کارشناس
+          </Button>
+        </div>
+      )}
 
       <div className="rounded-md border">
         <Table>
@@ -514,9 +533,7 @@ export default function PayrollPage() {
                     <Button
                       size="sm"
                       variant="ghost"
-                      onClick={() =>
-                        generate.mutate({ day: dayDate, employeeIds: [row.employee.id] })
-                      }
+                      onClick={() => generate.mutate({ day, employeeIds: [row.employee.id] })}
                     >
                       ساخت فیش
                     </Button>
@@ -528,6 +545,7 @@ export default function PayrollPage() {
         </Table>
       </div>
 
+      <UnassignedInvoicesDialog day={day} open={unassignedOpen} onOpenChange={setUnassignedOpen} />
       <PayslipDialog
         payslipId={payslipId}
         onOpenChange={(open) => !open && setPayslipId(null)}

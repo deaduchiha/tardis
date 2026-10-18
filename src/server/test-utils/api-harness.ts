@@ -43,13 +43,14 @@ async function init() {
   process.on('exit', () => testDb.cleanup());
 
   // Handlers must be imported only after the mocks above are installed
-  const [employees, payroll, invoices, repairRequests] = await Promise.all([
+  const [employees, payroll, invoices, repairRequests, purchases] = await Promise.all([
     import('@/server/api/handlers/employees').then((m) => m.default),
     import('@/server/api/handlers/payroll').then((m) => m.default),
     import('@/server/api/handlers/invoices').then((m) => m.default),
     import('@/server/api/handlers/repair-requests').then((m) => m.default),
+    import('@/server/api/handlers/purchases').then((m) => m.default),
   ]);
-  const router = { employees, payroll, invoices, repairRequests };
+  const router = { employees, payroll, invoices, repairRequests, purchases };
   const as = (role: keyof typeof TOKENS) =>
     createRouterClient(router, {
       context: { reqHeaders: new Headers({ Authorization: `Bearer ${TOKENS[role]}` }) },

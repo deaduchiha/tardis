@@ -277,11 +277,18 @@ const settleInvoice = requirePermission('page:invoices')
   )
   .handler(async ({ input }) => {
     const target = await db
-      .select({ type: invoices.type })
+      .select({ type: invoices.type, bankId: invoices.bankId, status: invoices.status })
       .from(invoices)
       .where(eq(invoices.id, input.id))
       .get();
-    if (target?.type === 'buy') {
+    if (!target) throw new ORPCError('NOT_FOUND', { message: 'فاکتور یافت نشد' });
+    if (target.type === 'buy') {
+      if (target.bankId == null) {
+        throw new ORPCError('BAD_REQUEST', {
+          message:
+            'حساب بانکی این خرید مشخص نیست؛ پرداخت را از صفحه خریدها با انتخاب حساب ثبت کنید',
+        });
+      }
       // Purchases keep stock/cost/bank consistent in one place
       const { invoice } = await payPurchase(db, { id: input.id });
       return { success: true, invoice };
@@ -290,7 +297,11 @@ const settleInvoice = requirePermission('page:invoices')
     return db.transaction(async (tx) => {
       const invoice = await tx.select().from(invoices).where(eq(invoices.id, input.id)).get();
 
-      if (!invoice) throw new ORPCError('NOT_FOUND', { message: 'Invoice not found' });
+      if (!invoice) throw new ORPCError('NOT_FOUND', { message: 'فاکتور یافت نشد' });
+
+      // Settling is idempotent: a paid invoice keeps its delivery date, because moving it
+      // would silently move the job's commission into another month
+      if (invoice.status === 'paid') return { success: true, invoice };
 
       let balanceDelta: number;
       try {
@@ -306,13 +317,15 @@ const settleInvoice = requirePermission('page:invoices')
 
       if (balanceDelta !== 0) {
         if (invoice.bankId == null)
-          throw new ORPCError('BAD_REQUEST', { message: 'Bank is required' });
+          throw new ORPCError('BAD_REQUEST', {
+            message: 'برای تسویه، حساب بانکی فاکتور باید مشخص باشد',
+          });
 
         const bank = await tx.select().from(banks).where(eq(banks.id, invoice.bankId)).get();
 
         if (!bank)
           throw new ORPCError('BAD_REQUEST', {
-            message: `Bank with id ${invoice.bankId} not found`,
+            message: 'حساب بانکی این فاکتور یافت نشد',
           });
 
         await tx
@@ -720,7 +733,11 @@ const createOrUpdateInvoice = requirePermission('page:invoices')
         const [existing] = await tx
           .update(invoices)
           .set({
-            deliveryDate: input.deliveryDate ?? null,
+            // A paid invoice always has a delivery date (payroll and reports depend on it): keep the
+            // existing one on edit, or stamp it the first time the invoice becomes paid
+            deliveryDate:
+              input.deliveryDate ??
+              (input.status === 'paid' ? (originalInvoice!.deliveryDate ?? new Date()) : null),
             createdDate: input.createdDate ?? originalInvoice!.createdDate,
             discount,
             paidAmount: input.paidAmount ?? 0,
@@ -757,7 +774,7 @@ const createOrUpdateInvoice = requirePermission('page:invoices')
         const [created] = await tx
           .insert(invoices)
           .values({
-            deliveryDate: input.deliveryDate ?? null,
+            deliveryDate: input.deliveryDate ?? (input.status === 'paid' ? now : null),
             createdDate,
             discount,
             paidAmount: input.paidAmount ?? 0,

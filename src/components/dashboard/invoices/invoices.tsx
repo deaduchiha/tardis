@@ -203,7 +203,7 @@ function getColumns(
       header: 'تاریخ تحویل',
       cell: ({ row }) => (
         <div dir="ltr" className="text-right text-xs">
-          {row.original.createdDate.toLocaleDateString('fa-IR')}
+          {row.original.deliveryDate ? row.original.deliveryDate.toLocaleDateString('fa-IR') : '-'}
         </div>
       ),
     },
@@ -597,7 +597,12 @@ function Invoices() {
                               <Button
                                 variant="outline"
                                 size="icon-sm"
-                                disabled={isBusy}
+                                disabled={isBusy || (inv.type === 'buy' && inv.bankId == null)}
+                                title={
+                                  inv.type === 'buy' && inv.bankId == null
+                                    ? 'حساب بانکی این خرید مشخص نیست؛ از صفحه خریدها پرداخت کنید'
+                                    : 'تسویه و تحویل'
+                                }
                                 onClick={() => {
                                   void handleMarkPaidAndDelivered(inv);
                                 }}

@@ -1,6 +1,6 @@
 import type { AppDb } from './purchases';
 import { ORPCError } from '@orpc/server';
-import { and, asc, desc, eq, gte, inArray, lt, lte, ne, notExists, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, lte, ne, notExists, sql } from 'drizzle-orm';
 import { jalaliMonthKey, startOfJalaliMonth } from '@/lib/purchases/jalali-months';
 import { calculateInvoiceProfit, type CostableInvoiceType } from '@/lib/invoice-cost';
 import { applyShare, FULL_SHARE_BP, type StaffShare } from '@/lib/invoice-staff';
@@ -166,6 +166,17 @@ function parseInvoiceTypes(raw: string): CommissionInvoiceType[] {
   );
 }
 
+/**
+ * The day a job counts for payroll: when it was delivered, or when it was created for older
+ * paid invoices that never got a delivery date.
+ */
+const effectiveDate = sql`coalesce(${invoices.deliveryDate}, ${invoices.createdDate})`;
+const inPeriod = (start: Date, end: Date) =>
+  and(
+    sql`${effectiveDate} >= ${Math.floor(start.getTime() / 1000)}`,
+    sql`${effectiveDate} < ${Math.floor(end.getTime() / 1000)}`,
+  );
+
 /** Paid invoices delivered in the period. Scope filtering happens in computeCommission. */
 async function loadPeriodInvoices(db: Db, start: Date, end: Date): Promise<CommissionInvoice[]> {
   const rows = await db
@@ -181,8 +192,7 @@ async function loadPeriodInvoices(db: Db, start: Date, end: Date): Promise<Commi
       and(
         eq(invoices.status, 'paid'),
         inArray(invoices.type, [...COMMISSION_INVOICE_TYPES]),
-        gte(invoices.deliveryDate, start),
-        lt(invoices.deliveryDate, end),
+        inPeriod(start, end),
       ),
     );
   const staffRows = rows.length
@@ -565,8 +575,7 @@ export async function listUnassignedPaidInvoices(db: Db, start: Date, end: Date)
             .from(invoiceStaff)
             .where(eq(invoiceStaff.invoiceId, invoices.id)),
         ),
-        gte(invoices.deliveryDate, start),
-        lt(invoices.deliveryDate, end),
+        inPeriod(start, end),
       ),
     )
     .orderBy(desc(invoices.id));

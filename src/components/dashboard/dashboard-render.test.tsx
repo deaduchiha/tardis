@@ -1,3 +1,4 @@
+import type { AuthUser } from '@/server/utils/session';
 import { describe, expect, it, mock } from 'bun:test';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -11,6 +12,7 @@ const BanksPage = (await import('@/components/dashboard/banks/banks')).default;
 const ChecksPage = (await import('@/components/dashboard/checks/checks')).default;
 const CustomersPage = (await import('@/components/dashboard/customers/customers')).default;
 const ProductsPage = (await import('@/components/dashboard/products/products')).default;
+const { DashboardHomeView } = await import('@/components/dashboard/home/dashboard-home');
 
 /**
  * Server-render smoke tests for core dashboard pages.
@@ -25,6 +27,16 @@ function withData(node: React.ReactNode, seed?: (client: QueryClient) => void) {
       <MemoryRouter>{node}</MemoryRouter>
     </QueryClientProvider>,
   );
+}
+
+function mockUser(role: AuthUser['role'], name: string): AuthUser {
+  return {
+    id: 1,
+    name,
+    role,
+    username: role,
+    phoneNumber: '09000000000',
+  } as AuthUser;
 }
 
 describe('dashboard page render smoke tests', () => {
@@ -51,5 +63,38 @@ describe('dashboard page render smoke tests', () => {
     const html = withData(<ProductsPage />);
     expect(html).toMatch(/محصولات/);
     expect(html).toContain('جستجو محصولات');
+  });
+});
+
+describe('dashboard home executive cockpit', () => {
+  it('admin cockpit shows invoice KPIs, primary actions, and shortcuts', () => {
+    const html = withData(<DashboardHomeView user={mockUser('admin', 'علی ادمین')} />);
+    expect(html).toContain('علی ادمین');
+    expect(html).toContain('فاکتور جدید');
+    expect(html).toContain('خرید جدید');
+    expect(html).toContain('فاکتورهای امروز');
+    expect(html).toContain('روند ۷ روز اخیر');
+    expect(html).toContain('میانبرها');
+    expect(html).toContain('وضعیت فروشگاه');
+    expect(html).toContain('فعالیت اخیر');
+  });
+
+  it('accountant cockpit shows sales KPIs without technician actions', () => {
+    const html = withData(<DashboardHomeView user={mockUser('accountant', 'سارا حسابدار')} />);
+    expect(html).toContain('سارا حسابدار');
+    expect(html).toContain('فاکتور جدید');
+    expect(html).toContain('فروش و درآمد امروز');
+    expect(html).not.toContain('درخواست تعمیر جدید');
+    expect(html).toContain('حسابدار');
+  });
+
+  it('technician cockpit shows repair KPIs and workshop actions', () => {
+    const html = withData(<DashboardHomeView user={mockUser('technician', 'رضا تکنسین')} />);
+    expect(html).toContain('رضا تکنسین');
+    expect(html).toContain('درخواست تعمیر جدید');
+    expect(html).toContain('ثبت مصرف کارگاه');
+    expect(html).toContain('در انتظار بررسی');
+    expect(html).toContain('پذیرفته‌شده');
+    expect(html).not.toContain('فاکتور جدید');
   });
 });

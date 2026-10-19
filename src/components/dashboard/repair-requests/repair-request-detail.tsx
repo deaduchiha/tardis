@@ -15,7 +15,9 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
+import { StaffSharesEditor } from '@/components/dashboard/staff/staff-shares-editor';
 import { hasPermission, isRole } from '@/constants/permissions';
+import { rowsError, rowsToShares, type StaffRow } from '@/lib/invoice-staff';
 import { apiClient } from '@/server/api/client';
 
 function formatCurrency(value: number | null | undefined) {
@@ -31,6 +33,8 @@ export function RepairRequestDetail({ requestId }: { requestId: number }) {
   const canReview = hasPermission(role, 'api:repair-requests:review');
   const isTechnician = role === 'technician';
   const [rejectReason, setRejectReason] = useState('');
+  // undefined → the reviewer has not changed anything: the technician's linked employee gets 100%
+  const [staffRows, setStaffRows] = useState<StaffRow[] | undefined>(undefined);
 
   const { data, isLoading, isError, error } = useQuery(
     apiClient.repairRequests.get.queryOptions({ input: { id: requestId } }),
@@ -79,6 +83,11 @@ export function RepairRequestDetail({ requestId }: { requestId: number }) {
 
   const req = data.request;
   const pending = req.status === 'pending';
+  const defaultStaffRows: StaffRow[] = req.linkedEmployee
+    ? [{ employeeId: req.linkedEmployee.id, percent: 100 }]
+    : [];
+  const shownStaffRows = staffRows ?? defaultStaffRows;
+  const staffError = rowsError(shownStaffRows);
 
   return (
     <div className="mx-auto space-y-6 pb-10" dir="rtl">
@@ -264,10 +273,26 @@ export function RepairRequestDetail({ requestId }: { requestId: number }) {
               rows={2}
               className="text-right"
             />
+            <div className="space-y-1">
+              <p className="text-sm font-medium">کارشناسان (پورسانت)</p>
+              <StaffSharesEditor rows={shownStaffRows} onChange={setStaffRows} />
+              {!req.linkedEmployee && staffRows === undefined && (
+                <p className="text-xs text-destructive">
+                  این تکنسین به کارمندی متصل نیست؛ برای محاسبه پورسانت کارشناس را انتخاب کنید.
+                </p>
+              )}
+            </div>
             <div className="flex flex-wrap gap-2">
               <Button
-                onClick={() => acceptMutation.mutate({ id: req.id })}
-                disabled={acceptMutation.isPending || rejectMutation.isPending}
+                onClick={() =>
+                  acceptMutation.mutate({
+                    id: req.id,
+                    staff: staffRows ? rowsToShares(staffRows) : undefined,
+                  })
+                }
+                disabled={
+                  staffError != null || acceptMutation.isPending || rejectMutation.isPending
+                }
               >
                 پذیرش و ایجاد فاکتور
               </Button>

@@ -19,6 +19,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { parseLocalDate, toLocalDateString } from '@/lib/utils';
 import { SupplierPicker } from '@/components/dashboard/purchases/pickers';
 import { CustomerPicker } from './customer-picker';
+import { StaffField } from './staff-field';
 import { sanitizeNumber } from './types';
 
 interface InvoiceHeaderFieldsProps {
@@ -205,6 +206,8 @@ export function InvoiceHeaderFields({
           />
 
           <CustomerPicker />
+
+          <StaffField />
 
           <Controller
             name="createdDate"

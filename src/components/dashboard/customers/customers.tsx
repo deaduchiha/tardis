@@ -40,7 +40,7 @@ function getColumns(): ColumnDef<ICustomer>[] {
         <div className="text-right text-xs">
           <Link
             to={`/dashboard/customers/${row.original.id}`}
-            className="font-semibold text-primary hover:underline"
+            className="font-semibold text-foreground hover:underline-offset-2 hover:underline"
           >
             {formatCustomerName(row.original)}
           </Link>

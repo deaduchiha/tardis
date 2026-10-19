@@ -9,6 +9,7 @@ import { toast } from 'sonner';
 import DeleteDialog from '@/components/delete-dialog';
 import TablePagination from '@/components/table-pagination';
 import { Badge } from '@/components/ui/badge';
+import { InvoiceStaffCell } from '@/components/dashboard/invoices/parts/staff-cell';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -32,24 +33,27 @@ import { api, apiClient } from '@/server/api/client';
 type IInvoice = ApiClientOutputs['invoices']['getInvoices']['data'][number];
 type IBank = ApiClientOutputs['banks']['getBanks']['data'][number];
 
-type InvoiceTypeFilter = 'all' | 'sell' | 'service' | 'repair' | 'buy';
-type InvoiceStatusFilter = 'all' | 'draft' | 'posted' | 'paid' | 'canceled';
+/** Purchases (`buy`) live on the purchases page, so they are never listed here. */
+type InvoiceTypeFilter = 'all' | 'sell' | 'service' | 'repair';
+type InvoiceStatusFilter = 'all' | 'draft' | 'paid' | 'canceled';
 
 interface InvoicesListQuery {
   q: string;
   type: InvoiceTypeFilter;
   status: InvoiceStatusFilter;
   bankId: number | 'all';
+  /** 'none' → only invoices without a responsible staff member */
+  staff: 'all' | 'none';
   page: number;
   pageSize: number;
 }
 
 const INVOICES_LIST_SESSION_KEY = 'tardis.invoices.listQuery';
 const DEFAULT_PAGE_SIZE = 50;
-const LIST_PARAM_KEYS = ['q', 'type', 'status', 'bankId', 'page', 'pageSize'] as const;
+const LIST_PARAM_KEYS = ['q', 'type', 'status', 'bankId', 'staff', 'page', 'pageSize'] as const;
 
-const TYPE_VALUES = new Set<InvoiceTypeFilter>(['all', 'sell', 'service', 'repair', 'buy']);
-const STATUS_VALUES = new Set<InvoiceStatusFilter>(['all', 'draft', 'posted', 'paid', 'canceled']);
+const TYPE_VALUES = new Set<InvoiceTypeFilter>(['all', 'sell', 'service', 'repair']);
+const STATUS_VALUES = new Set<InvoiceStatusFilter>(['all', 'draft', 'paid', 'canceled']);
 
 function parsePositiveInt(raw: string | null, fallback: number) {
   if (!raw) return fallback;
@@ -74,6 +78,7 @@ function parseListQuery(params: URLSearchParams): InvoicesListQuery {
     type: typeRaw && TYPE_VALUES.has(typeRaw) ? typeRaw : 'all',
     status: statusRaw && STATUS_VALUES.has(statusRaw) ? statusRaw : 'all',
     bankId,
+    staff: params.get('staff') === 'none' ? 'none' : 'all',
     page: parsePositiveInt(params.get('page'), 1),
     pageSize: parsePositiveInt(params.get('pageSize'), DEFAULT_PAGE_SIZE),
   };
@@ -85,6 +90,7 @@ function listQueryToSearchParams(query: InvoicesListQuery): URLSearchParams {
   if (query.type !== 'all') next.set('type', query.type);
   if (query.status !== 'all') next.set('status', query.status);
   if (query.bankId !== 'all') next.set('bankId', String(query.bankId));
+  if (query.staff === 'none') next.set('staff', 'none');
   if (query.page !== 1) next.set('page', String(query.page));
   if (query.pageSize !== DEFAULT_PAGE_SIZE) next.set('pageSize', String(query.pageSize));
   return next;
@@ -162,6 +168,20 @@ function getColumns(
       },
     },
     {
+      accessorKey: 'staffId',
+      header: 'کارشناس',
+      cell: ({ row }) => (
+        <div className="w-40 text-right text-xs">
+          <InvoiceStaffCell
+            invoiceId={row.original.id}
+            type={row.original.type}
+            status={row.original.status}
+            staff={row.original.staff}
+          />
+        </div>
+      ),
+    },
+    {
       accessorKey: 'bankId',
       header: 'حساب بانکی',
       cell: ({ row }) => {
@@ -184,7 +204,7 @@ function getColumns(
       header: 'تاریخ تحویل',
       cell: ({ row }) => (
         <div dir="ltr" className="text-right text-xs">
-          {row.original.createdDate.toLocaleDateString('fa-IR')}
+          {row.original.deliveryDate ? row.original.deliveryDate.toLocaleDateString('fa-IR') : '-'}
         </div>
       ),
     },
@@ -344,6 +364,8 @@ function Invoices() {
         sort: { field: 'id', direction: 'desc' },
         search: listQuery.q.trim() || undefined,
         filters,
+        unassigned: listQuery.staff === 'none' ? true : undefined,
+        excludeTypes: ['buy'],
       },
     }),
   );
@@ -412,7 +434,7 @@ function Invoices() {
         <div>
           <CardTitle>مدیریت فاکتورها</CardTitle>
           <p className="mt-1 text-xs text-muted-foreground">
-            فاکتورهای فروش، خرید، سرویس و تعمیر را ثبت و مدیریت کنید.
+            فاکتورهای فروش، سرویس و تعمیر را ثبت و مدیریت کنید.
           </p>
         </div>
 
@@ -449,7 +471,6 @@ function Invoices() {
               <SelectItem value="sell">فروش</SelectItem>
               <SelectItem value="service">سرویس</SelectItem>
               <SelectItem value="repair">تعمیر</SelectItem>
-              <SelectItem value="buy">خرید</SelectItem>
             </SelectContent>
           </Select>
 
@@ -464,7 +485,6 @@ function Invoices() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">همه وضعیت‌ها</SelectItem>
-              <SelectItem value="posted">ثبت نهایی خرید</SelectItem>
               <SelectItem value="draft">پیش‌نویس</SelectItem>
               <SelectItem value="paid">تسویه شده</SelectItem>
               <SelectItem value="canceled">لغو شده</SelectItem>
@@ -490,6 +510,21 @@ function Invoices() {
                   {b.name}
                 </SelectItem>
               ))}
+            </SelectContent>
+          </Select>
+
+          <Select
+            value={listQuery.staff}
+            onValueChange={(value) =>
+              updateListQuery({ staff: value === 'none' ? 'none' : 'all' }, { resetPage: true })
+            }
+          >
+            <SelectTrigger className="w-44 text-right">
+              <SelectValue placeholder="کارشناس" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">همه فاکتورها</SelectItem>
+              <SelectItem value="none">بدون کارشناس</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -521,24 +556,12 @@ function Invoices() {
                         <TableCell key={cell.id}>
                           <div className="flex items-center gap-2 text-xs">
                             <Button asChild variant="outline" size="icon-sm" title="مشاهده">
-                              <Link
-                                to={
-                                  inv.type === 'buy'
-                                    ? `/dashboard/purchases/${inv.id}`
-                                    : `/dashboard/invoices/${inv.id}`
-                                }
-                              >
+                              <Link to={`/dashboard/invoices/${inv.id}`}>
                                 <RiEyeLine className="size-4" />
                               </Link>
                             </Button>
                             <Button asChild variant="outline" size="icon-sm" title="ویرایش">
-                              <Link
-                                to={
-                                  inv.type === 'buy'
-                                    ? `/dashboard/purchases/${inv.id}/edit`
-                                    : `/dashboard/invoices/${inv.id}/edit`
-                                }
-                              >
+                              <Link to={`/dashboard/invoices/${inv.id}/edit`}>
                                 <RiPencilLine className="size-4" />
                               </Link>
                             </Button>
@@ -563,6 +586,7 @@ function Invoices() {
                                 variant="outline"
                                 size="icon-sm"
                                 disabled={isBusy}
+                                title="تسویه و تحویل"
                                 onClick={() => {
                                   void handleMarkPaidAndDelivered(inv);
                                 }}

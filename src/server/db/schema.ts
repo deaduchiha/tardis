@@ -1,7 +1,7 @@
 import type { Role } from '@/constants/permissions';
 import { relations, sql } from 'drizzle-orm';
 import type { AnySQLiteColumn } from 'drizzle-orm/sqlite-core';
-import { check, index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { check, index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 import { passwordText } from '../utils/password';
 
 export const users = sqliteTable('users', {
@@ -99,38 +99,44 @@ export const banks = sqliteTable('banks', {
     .$onUpdate(() => new Date()),
 });
 
-export const invoices = sqliteTable('invoices', {
-  id: integer().primaryKey({ autoIncrement: true }),
-  clientRequestId: text().unique(),
-  revision: integer().notNull().default(0),
-  costSource: text({ enum: ['manual', 'derived'] })
-    .notNull()
-    .default('manual'),
-  postedAt: integer({ mode: 'timestamp' }),
-  deliveryDate: integer({ mode: 'timestamp' }),
-  createdDate: integer({ mode: 'timestamp' })
-    .notNull()
-    .$default(() => new Date()),
-  totalPrice: integer().notNull().default(0),
-  discount: integer().notNull().default(0),
-  paidAmount: integer().notNull().default(0),
-  description: text(),
-  // type: sell | service | repair | buy
-  type: text().notNull(),
-  // When type is repair: true = consumable (expense, decreases bank), false = income
-  repairIsConsumable: integer({ mode: 'boolean' }).default(false),
-  status: text().notNull().default('draft'), // draft | paid | canceled
-  // Optional cost amount (for sell | service | repair only). Not used for buy.
-  costAmount: integer(),
-  customerId: integer().references(() => customers.id),
-  bankId: integer().references(() => banks.id),
-  createdAt: integer({ mode: 'timestamp' })
-    .notNull()
-    .$default(() => new Date()),
-  updatedAt: integer({ mode: 'timestamp' })
-    .notNull()
-    .$onUpdate(() => new Date()),
-});
+export const invoices = sqliteTable(
+  'invoices',
+  {
+    id: integer().primaryKey({ autoIncrement: true }),
+    clientRequestId: text().unique(),
+    revision: integer().notNull().default(0),
+    costSource: text({ enum: ['manual', 'derived'] })
+      .notNull()
+      .default('manual'),
+    postedAt: integer({ mode: 'timestamp' }),
+    deliveryDate: integer({ mode: 'timestamp' }),
+    createdDate: integer({ mode: 'timestamp' })
+      .notNull()
+      .$default(() => new Date()),
+    totalPrice: integer().notNull().default(0),
+    discount: integer().notNull().default(0),
+    paidAmount: integer().notNull().default(0),
+    description: text(),
+    // type: sell | service | repair | buy
+    type: text().notNull(),
+    // When type is repair: true = consumable (expense, decreases bank), false = income
+    repairIsConsumable: integer({ mode: 'boolean' }).default(false),
+    status: text().notNull().default('draft'), // draft | paid | canceled
+    // Optional cost amount (for sell | service | repair only). Not used for buy.
+    costAmount: integer(),
+    customerId: integer().references(() => customers.id),
+    bankId: integer().references(() => banks.id),
+    /** @deprecated Superseded by `invoice_staff` (several technicians per job). No longer read or written. */
+    staffId: integer().references((): AnySQLiteColumn => employees.id),
+    createdAt: integer({ mode: 'timestamp' })
+      .notNull()
+      .$default(() => new Date()),
+    updatedAt: integer({ mode: 'timestamp' })
+      .notNull()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => [index('invoices_staff_idx').on(table.staffId)],
+);
 
 /** Shared app-wide settings stored on the host (JSON values), e.g. `print`. */
 export const appSettings = sqliteTable('app_settings', {
@@ -406,6 +412,222 @@ export const checks = sqliteTable('checks', {
     .notNull()
     .$onUpdate(() => new Date()),
 });
+
+/** کارمندان حقوق‌بگیر — optionally linked to a login user. */
+export const employees = sqliteTable('employees', {
+  id: integer().primaryKey({ autoIncrement: true }),
+  firstName: text().notNull(),
+  lastName: text().notNull().default(''),
+  fatherName: text(),
+  nationalId: text().unique(),
+  phone: text(),
+  /** بخش، مثلاً «فروش» یا «سرویس و تعمیر» */
+  department: text(),
+  userId: integer()
+    .unique()
+    .references(() => users.id),
+  isActive: integer({ mode: 'boolean' }).notNull().default(true),
+  hireDate: integer({ mode: 'timestamp' }),
+  notes: text(),
+  createdAt: integer({ mode: 'timestamp' })
+    .notNull()
+    .$default(() => new Date()),
+  updatedAt: integer({ mode: 'timestamp' })
+    .notNull()
+    .$onUpdate(() => new Date()),
+});
+
+/**
+ * Versioned salary plan. Active plan for a month = latest row with effectiveFrom <= month.
+ * effectiveFrom: Jalali month key, e.g. `1405-07`. Percentages live on commission_rules.
+ */
+export const salaryPlans = sqliteTable(
+  'salary_plans',
+  {
+    id: integer().primaryKey({ autoIncrement: true }),
+    employeeId: integer()
+      .notNull()
+      .references(() => employees.id, { onDelete: 'cascade' }),
+    baseSalary: integer().notNull().default(0),
+    effectiveFrom: text().notNull(),
+    createdByUserId: integer().references(() => users.id),
+    createdAt: integer({ mode: 'timestamp' })
+      .notNull()
+      .$default(() => new Date()),
+  },
+  (table) => [
+    index('salary_plans_employee_from_idx').on(table.employeeId, table.effectiveFrom),
+    check('salary_plan_base_nonneg', sql`${table.baseSalary} >= 0`),
+  ],
+);
+
+/**
+ * One commission rule of a plan.
+ * invoiceTypes: JSON array of `sell | service | repair`.
+ * scope: always `own` — commission is earned only on invoices the employee worked on, on their
+ * invoice_staff share. (`all` pools were removed; the column stays because SQLite cannot drop it.)
+ * rateBp: percent in basis points (5000 = 50%).
+ */
+export const commissionRules = sqliteTable(
+  'commission_rules',
+  {
+    id: integer().primaryKey({ autoIncrement: true }),
+    planId: integer()
+      .notNull()
+      .references(() => salaryPlans.id, { onDelete: 'cascade' }),
+    label: text().notNull(),
+    invoiceTypes: text().notNull(),
+    scope: text({ enum: ['own'] })
+      .notNull()
+      .default('own'),
+    rateBp: integer().notNull(),
+    sortOrder: integer().notNull().default(0),
+  },
+  (table) => [
+    check('commission_rate_range', sql`${table.rateBp} >= 0 and ${table.rateBp} <= 10000`),
+    check('commission_scope', sql`${table.scope} in ('own', 'all')`),
+  ],
+);
+
+/**
+ * Who worked on an invoice and how the job (and its profit) is split between them.
+ * shareBp is in basis points; the shares of one invoice add up to 10000. A job done by
+ * two technicians is two rows, usually 5000 each.
+ */
+export const invoiceStaff = sqliteTable(
+  'invoice_staff',
+  {
+    id: integer().primaryKey({ autoIncrement: true }),
+    invoiceId: integer()
+      .notNull()
+      .references(() => invoices.id, { onDelete: 'cascade' }),
+    employeeId: integer()
+      .notNull()
+      .references(() => employees.id),
+    shareBp: integer().notNull(),
+  },
+  (table) => [
+    uniqueIndex('invoice_staff_invoice_employee_idx').on(table.invoiceId, table.employeeId),
+    index('invoice_staff_employee_idx').on(table.employeeId),
+    check('invoice_staff_share_range', sql`${table.shareBp} > 0 and ${table.shareBp} <= 10000`),
+  ],
+);
+
+/**
+ * Monthly payslip (فرم پرداخت حقوق). status: draft | finalized | paid | voided.
+ * Amounts are snapshotted when finalized so later invoice edits don't change them.
+ */
+export const payslips = sqliteTable(
+  'payslips',
+  {
+    id: integer().primaryKey({ autoIncrement: true }),
+    formNumber: integer().notNull().unique(),
+    employeeId: integer()
+      .notNull()
+      .references(() => employees.id),
+    periodKey: text().notNull(),
+    periodStart: integer({ mode: 'timestamp' }).notNull(),
+    periodEnd: integer({ mode: 'timestamp' }).notNull(),
+    baseSalary: integer().notNull().default(0),
+    commissionTotal: integer().notNull().default(0),
+    bonus: integer().notNull().default(0),
+    bonusNote: text(),
+    deductions: integer().notNull().default(0),
+    deductionNote: text(),
+    netAmount: integer().notNull().default(0),
+    status: text({ enum: ['draft', 'finalized', 'paid', 'voided'] })
+      .notNull()
+      .default('draft'),
+    finalizedAt: integer({ mode: 'timestamp' }),
+    finalizedByUserId: integer().references(() => users.id),
+    voidedAt: integer({ mode: 'timestamp' }),
+    voidedByUserId: integer().references(() => users.id),
+    createdAt: integer({ mode: 'timestamp' })
+      .notNull()
+      .$default(() => new Date()),
+    updatedAt: integer({ mode: 'timestamp' })
+      .notNull()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => [
+    index('payslips_employee_period_idx').on(table.employeeId, table.periodKey),
+    check('payslip_status', sql`${table.status} in ('draft', 'finalized', 'paid', 'voided')`),
+    check(
+      'payslip_amounts_nonneg',
+      sql`${table.netAmount} >= 0 and ${table.bonus} >= 0 and ${table.deductions} >= 0`,
+    ),
+  ],
+);
+
+/** Snapshot of each commission rule's result on a payslip. */
+export const payslipLines = sqliteTable('payslip_lines', {
+  id: integer().primaryKey({ autoIncrement: true }),
+  payslipId: integer()
+    .notNull()
+    .references(() => payslips.id, { onDelete: 'cascade' }),
+  ruleId: integer().references(() => commissionRules.id),
+  label: text().notNull(),
+  invoiceTypes: text().notNull(),
+  rateBp: integer().notNull(),
+  basisAmount: integer().notNull().default(0),
+  amount: integer().notNull().default(0),
+  invoiceCount: integer().notNull().default(0),
+});
+
+/** Audit trail: which invoice produced how much of a commission line. */
+export const payslipLineInvoices = sqliteTable(
+  'payslip_line_invoices',
+  {
+    id: integer().primaryKey({ autoIncrement: true }),
+    payslipLineId: integer()
+      .notNull()
+      .references(() => payslipLines.id, { onDelete: 'cascade' }),
+    invoiceId: integer()
+      .notNull()
+      .references(() => invoices.id),
+    /** The employee's part of the invoice profit (already multiplied by the share) */
+    profit: integer().notNull().default(0),
+    /** Share of the invoice this employee worked on, in basis points (10000 = whole job) */
+    shareBp: integer().notNull().default(10000),
+  },
+  (table) => [index('payslip_line_invoices_line_idx').on(table.payslipLineId)],
+);
+
+/** Salary payments, mirroring supplier_payments. Reduces the chosen bank balance. */
+export const payslipPayments = sqliteTable(
+  'payslip_payments',
+  {
+    id: integer().primaryKey({ autoIncrement: true }),
+    payslipId: integer()
+      .notNull()
+      .references(() => payslips.id),
+    amount: integer().notNull(),
+    method: text({ enum: ['bank_transfer', 'cash', 'other'] }).notNull(),
+    bankId: integer().references(() => banks.id),
+    paidAt: integer({ mode: 'timestamp' }).notNull(),
+    reference: text(),
+    notes: text(),
+    status: text({ enum: ['active', 'voided'] })
+      .notNull()
+      .default('active'),
+    voidedAt: integer({ mode: 'timestamp' }),
+    voidedByUserId: integer().references(() => users.id),
+    createdByUserId: integer().references(() => users.id),
+    clientRequestId: text().notNull().unique(),
+    createdAt: integer({ mode: 'timestamp' })
+      .notNull()
+      .$default(() => new Date()),
+  },
+  (table) => [
+    index('payslip_payments_payslip_status_idx').on(table.payslipId, table.status),
+    check('payslip_payment_positive', sql`${table.amount} > 0`),
+    check('payslip_payment_status', sql`${table.status} in ('active', 'voided')`),
+    check(
+      'payslip_payment_bank',
+      sql`${table.method} <> 'bank_transfer' or ${table.bankId} is not null`,
+    ),
+  ],
+);
 
 // Relations definitions
 export const usersRelations = relations(users, () => ({}));

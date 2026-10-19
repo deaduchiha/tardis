@@ -1,5 +1,6 @@
 import type { SupplierOption } from '@/components/dashboard/purchases/pickers';
 import type { ApiClientInputs, ApiClientOutputs } from '@/server/api/client';
+import { sharesToRows, type StaffRow, type StaffShare } from '@/lib/invoice-staff';
 import { formatDateForInput } from '@/lib/utils';
 
 export type InvoiceListItem = ApiClientOutputs['invoices']['getInvoices']['data'][number];
@@ -91,6 +92,8 @@ export interface InvoiceFormValues {
   type: InvoiceType;
   repairIsConsumable: boolean;
   customerId: number | null;
+  /** Technicians who worked on it and their shares (commission basis) */
+  staff: StaffRow[];
   bankId: number | null;
   createdDate: string;
   discount: number | null;
@@ -120,6 +123,7 @@ export function mapDetailToValues(
     costSource: invoice?.costSource ?? 'derived',
     repairIsConsumable: !!invoice?.repairIsConsumable,
     customerId: invoice?.customerId ?? null,
+    staff: sharesToRows((invoice as { staff?: StaffShare[] } | undefined)?.staff ?? []),
     bankId: invoice?.bankId ?? null,
     createdDate: formatDateForInput(invoice?.createdDate ?? new Date()),
     discount: invoice?.discount ?? 0,

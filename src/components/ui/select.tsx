@@ -5,7 +5,39 @@ import { Select as SelectPrimitive } from '@base-ui/react/select';
 import { cn } from 'cn';
 import { ChevronDownIcon, CheckIcon, ChevronUpIcon } from 'lucide-react';
 
-const Select = SelectPrimitive.Root;
+/** Plain text of a React node, used to read a SelectItem's Persian label. */
+function nodeText(node: React.ReactNode): string {
+  if (node == null || typeof node === 'boolean') return '';
+  if (typeof node === 'string' || typeof node === 'number') return String(node);
+  if (Array.isArray(node)) return node.map(nodeText).join('');
+  if (React.isValidElement<{ children?: React.ReactNode }>(node))
+    return nodeText(node.props.children);
+  return '';
+}
+
+/**
+ * Collects { value, label } from the SelectItem children, so the trigger shows the
+ * label instead of the raw value (e.g. «مرد», not «male»). Base UI only knows labels
+ * from the `items` prop, so this keeps every call site in sync without repeating them.
+ */
+function collectItems(node: React.ReactNode, out: { value: string; label: string }[] = []) {
+  if (typeof node === 'function') return out;
+  React.Children.forEach(node, (child) => {
+    if (!React.isValidElement<{ children?: React.ReactNode; value?: unknown }>(child)) return;
+    if (child.type === SelectItem) {
+      out.push({ value: String(child.props.value), label: nodeText(child.props.children).trim() });
+      return;
+    }
+    collectItems(child.props.children, out);
+  });
+  return out;
+}
+
+function Select<Value>(props: SelectPrimitive.Root.Props<Value>) {
+  return (
+    <SelectPrimitive.Root<Value> items={props.items ?? collectItems(props.children)} {...props} />
+  );
+}
 
 function SelectGroup({ className, ...props }: SelectPrimitive.Group.Props) {
   return (

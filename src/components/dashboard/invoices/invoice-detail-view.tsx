@@ -1,4 +1,5 @@
 import type { RemixiconComponentType } from '@remixicon/react';
+import { InvoiceStaffCell } from '@/components/dashboard/invoices/parts/staff-cell';
 import type { ApiClientOutputs } from '@/server/api/client';
 import {
   RiArrowRightLine,
@@ -372,6 +373,19 @@ export function InvoiceDetailView({ invoiceId }: { invoiceId: number }) {
             )}
           </div>
         </DetailSection>
+
+        {['sell', 'service', 'repair'].includes(inv.type) && (
+          <DetailSection title="کارشناسان (پورسانت)" icon={RiUser3Line}>
+            <div className="max-w-xs text-sm">
+              <InvoiceStaffCell
+                invoiceId={inv.id}
+                type={inv.type}
+                status={inv.status}
+                staff={inv.staff}
+              />
+            </div>
+          </DetailSection>
+        )}
 
         <DetailSection
           title="تاریخ‌ها"

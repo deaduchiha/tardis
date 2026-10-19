@@ -45,3 +45,48 @@ export function startOfJalaliMonth(date: Date): Date {
     d.setDate(d.getDate() - 1);
   }
 }
+
+/** Shamsi year and month (1–12) of a date. */
+export function jalaliYearMonth(date: Date): { year: number; month: number } {
+  const [year, month] = jalaliMonthKey(date).split('-').map(Number);
+  return { year: year!, month: month! };
+}
+
+/** Moves a date by whole Jalali months, always returning the first day of the target month. */
+export function addJalaliMonths(date: Date, months: number): Date {
+  let current = startOfJalaliMonth(date);
+  const steps = Math.abs(months);
+  for (let i = 0; i < steps; i++) {
+    current =
+      months > 0
+        ? // Every Jalali month is 29–31 days, so +32 days always lands in the next one
+          startOfJalaliMonth(
+            new Date(current.getFullYear(), current.getMonth(), current.getDate() + 32),
+          )
+        : startOfJalaliMonth(
+            new Date(current.getFullYear(), current.getMonth(), current.getDate() - 1),
+          );
+  }
+  return current;
+}
+
+/** First day of the given Shamsi month, derived from `base` so it works without a lookup table. */
+export function setJalaliYearMonth(base: Date, year: number, month: number): Date {
+  const current = jalaliYearMonth(base);
+  return addJalaliMonths(base, (year - current.year) * 12 + (month - current.month));
+}
+
+export const JALALI_MONTH_NAMES = [
+  'فروردین',
+  'اردیبهشت',
+  'خرداد',
+  'تیر',
+  'مرداد',
+  'شهریور',
+  'مهر',
+  'آبان',
+  'آذر',
+  'دی',
+  'بهمن',
+  'اسفند',
+] as const;

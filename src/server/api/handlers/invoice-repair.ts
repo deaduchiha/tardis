@@ -3,7 +3,16 @@ import { recomputeJobCost } from '@/server/services/job-cost';
 import { ORPCError } from '@orpc/server';
 import { eq, inArray } from 'drizzle-orm';
 import { deductPartItems, restorePartItems } from '@/server/api/handlers/part-stock';
-import { invoiceItems, invoicePartUsages, invoices, partItems, parts } from '@/server/db/schema';
+import { FULL_SHARE_BP, validateShares, type StaffShare } from '@/lib/invoice-staff';
+import {
+  employees,
+  invoiceItems,
+  invoicePartUsages,
+  invoices,
+  invoiceStaff,
+  partItems,
+  parts,
+} from '@/server/db/schema';
 
 export type { DbTx };
 
@@ -66,6 +75,8 @@ export async function createInvoiceFromRequestPayload(
     repairIsConsumable?: boolean | null;
     costAmount?: number | null;
     customerId?: number | null;
+    /** Who worked on it. undefined → the requesting technician's linked employee (100%); [] → nobody */
+    staff?: StaffShare[];
     bankId: number;
     items: { name: string; description?: string | null; price: number }[];
     repairToolItems?: { partItemId: number; quantity: number; unitPrice: number }[];
@@ -97,6 +108,23 @@ export async function createInvoiceFromRequestPayload(
 
   const isRepair = payload.type === 'repair';
   const toolItems = isRepair ? (payload.repairToolItems ?? []) : [];
+  // An explicit choice wins; otherwise the technician who submitted the request earns the whole
+  // commission when their login is linked to a staff profile
+  let staff: StaffShare[];
+  if (payload.staff !== undefined) {
+    staff = payload.staff;
+  } else {
+    const linked = usedByUserId
+      ? await tx
+          .select({ id: employees.id })
+          .from(employees)
+          .where(eq(employees.userId, usedByUserId))
+          .get()
+      : undefined;
+    staff = linked ? [{ employeeId: linked.id, shareBp: FULL_SHARE_BP }] : [];
+  }
+  const shareError = validateShares(staff);
+  if (shareError) throw new ORPCError('BAD_REQUEST', { message: shareError });
 
   const [created] = await tx
     .insert(invoices)
@@ -119,6 +147,12 @@ export async function createInvoiceFromRequestPayload(
 
   if (!created) {
     throw new ORPCError('INTERNAL_SERVER_ERROR', { message: 'Failed to create invoice' });
+  }
+
+  if (staff.length) {
+    await tx
+      .insert(invoiceStaff)
+      .values(staff.map((share) => ({ invoiceId: created.id, ...share })));
   }
 
   await tx.insert(invoiceItems).values(

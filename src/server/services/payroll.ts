@@ -1,0 +1,577 @@
+import type { AppDb } from './purchases';
+import { ORPCError } from '@orpc/server';
+import { and, asc, desc, eq, inArray, lte, ne, notExists, sql } from 'drizzle-orm';
+import { jalaliMonthKey, startOfJalaliMonth } from '@/lib/purchases/jalali-months';
+import { calculateInvoiceProfit, type CostableInvoiceType } from '@/lib/invoice-cost';
+import { applyShare, type StaffShare } from '@/lib/invoice-staff';
+import {
+  banks,
+  commissionRules,
+  customers,
+  employees,
+  invoices,
+  invoiceStaff,
+  payslipLineInvoices,
+  payslipLines,
+  payslipPayments,
+  payslips,
+  salaryPlans,
+} from '@/server/db/schema';
+
+type Tx = Parameters<Parameters<AppDb['transaction']>[0]>[0];
+type Db = AppDb | Tx;
+
+export const COMMISSION_INVOICE_TYPES = ['sell', 'service', 'repair'] as const;
+export type CommissionInvoiceType = (typeof COMMISSION_INVOICE_TYPES)[number];
+
+export interface CommissionRuleInput {
+  id: number;
+  label: string;
+  invoiceTypes: CommissionInvoiceType[];
+  rateBp: number;
+}
+
+export interface CommissionInvoice {
+  id: number;
+  type: CostableInvoiceType;
+  /** Technicians who worked on the invoice and their shares (empty = unassigned) */
+  staff: StaffShare[];
+  totalPrice: number;
+  costAmount: number | null;
+  repairIsConsumable: boolean | null;
+}
+
+export interface CommissionLine {
+  ruleId: number;
+  label: string;
+  invoiceTypes: CommissionInvoiceType[];
+  rateBp: number;
+  basisAmount: number;
+  amount: number;
+  invoiceCount: number;
+  /** profit is the employee's part (profit × share); shareBp is that share */
+  invoices: { invoiceId: number; profit: number; shareBp: number }[];
+}
+
+export interface CommissionResult {
+  lines: CommissionLine[];
+  commissionTotal: number;
+  /** Invoices whose cost is unknown, so their profit cannot be counted yet. */
+  unknownCostInvoiceIds: number[];
+}
+
+/** Commission on a basis is floored and never negative: losses do not create a deduction. */
+export function commissionAmount(basisAmount: number, rateBp: number): number {
+  return Math.floor((Math.max(0, basisAmount) * rateBp) / 10_000);
+}
+
+/**
+ * Pure commission calculation. `invoices` must already be limited to the pay period and
+ * to paid invoices; this function only applies each rule to them.
+ */
+export function computeCommission(input: {
+  employeeId: number;
+  rules: CommissionRuleInput[];
+  invoices: CommissionInvoice[];
+}): CommissionResult {
+  const unknown = new Set<number>();
+  const lines = input.rules.map((rule): CommissionLine => {
+    const matched: { invoiceId: number; profit: number; shareBp: number }[] = [];
+    for (const invoice of input.invoices) {
+      if (!rule.invoiceTypes.includes(invoice.type as CommissionInvoiceType)) continue;
+      // Commission is earned only on jobs this employee worked on, on their share of each
+      const share = invoice.staff.find((row) => row.employeeId === input.employeeId);
+      if (!share) continue;
+      // Consumable repairs are expenses, not income, so they never earn commission.
+      if (invoice.type === 'repair' && invoice.repairIsConsumable) continue;
+      const profit = calculateInvoiceProfit({
+        type: invoice.type,
+        repairIsConsumable: invoice.repairIsConsumable,
+        totalPrice: invoice.totalPrice,
+        costAmount: invoice.costAmount,
+      });
+      if (profit == null) {
+        unknown.add(invoice.id);
+        continue;
+      }
+      matched.push({
+        invoiceId: invoice.id,
+        profit: applyShare(profit, share.shareBp),
+        shareBp: share.shareBp,
+      });
+    }
+    const basisAmount = matched.reduce((sum, row) => sum + row.profit, 0);
+    return {
+      ruleId: rule.id,
+      label: rule.label,
+      invoiceTypes: rule.invoiceTypes,
+      rateBp: rule.rateBp,
+      basisAmount,
+      amount: commissionAmount(basisAmount, rule.rateBp),
+      invoiceCount: matched.length,
+      invoices: matched,
+    };
+  });
+  return {
+    lines,
+    commissionTotal: lines.reduce((sum, line) => sum + line.amount, 0),
+    unknownCostInvoiceIds: [...unknown],
+  };
+}
+
+/** Pay period: the Jalali month containing `anyDay`, as [start, end). */
+export function payPeriodFor(anyDay: Date): { periodKey: string; start: Date; end: Date } {
+  const start = startOfJalaliMonth(anyDay);
+  // Every Jalali month is 29–31 days, so +32 days always lands in the next month.
+  const afterStart = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 32);
+  return { periodKey: jalaliMonthKey(start), start, end: startOfJalaliMonth(afterStart) };
+}
+
+/** Latest plan whose effectiveFrom is at or before the period (keys compare as strings). */
+export async function resolveActivePlan(db: Db, employeeId: number, periodKey: string) {
+  const plan = await db
+    .select()
+    .from(salaryPlans)
+    .where(and(eq(salaryPlans.employeeId, employeeId), lte(salaryPlans.effectiveFrom, periodKey)))
+    .orderBy(desc(salaryPlans.effectiveFrom), desc(salaryPlans.id))
+    .limit(1)
+    .get();
+  if (!plan) return null;
+  const rules = await db
+    .select()
+    .from(commissionRules)
+    .where(eq(commissionRules.planId, plan.id))
+    .orderBy(asc(commissionRules.sortOrder), asc(commissionRules.id));
+  return {
+    ...plan,
+    rules: rules.map((rule) => ({
+      id: rule.id,
+      label: rule.label,
+      invoiceTypes: parseInvoiceTypes(rule.invoiceTypes),
+      rateBp: rule.rateBp,
+    })),
+  };
+}
+
+function parseInvoiceTypes(raw: string): CommissionInvoiceType[] {
+  const parsed: unknown = JSON.parse(raw);
+  if (!Array.isArray(parsed)) throw new Error('Invalid commission invoice types');
+  return parsed.filter((t): t is CommissionInvoiceType =>
+    (COMMISSION_INVOICE_TYPES as readonly string[]).includes(String(t)),
+  );
+}
+
+/**
+ * The day a job counts for payroll: when it was delivered, or when it was created for older
+ * paid invoices that never got a delivery date.
+ */
+const effectiveDate = sql`coalesce(${invoices.deliveryDate}, ${invoices.createdDate})`;
+const inPeriod = (start: Date, end: Date) =>
+  and(
+    sql`${effectiveDate} >= ${Math.floor(start.getTime() / 1000)}`,
+    sql`${effectiveDate} < ${Math.floor(end.getTime() / 1000)}`,
+  );
+
+/** Paid invoices delivered in the period. Scope filtering happens in computeCommission. */
+async function loadPeriodInvoices(db: Db, start: Date, end: Date): Promise<CommissionInvoice[]> {
+  const rows = await db
+    .select({
+      id: invoices.id,
+      type: invoices.type,
+      totalPrice: invoices.totalPrice,
+      costAmount: invoices.costAmount,
+      repairIsConsumable: invoices.repairIsConsumable,
+    })
+    .from(invoices)
+    .where(
+      and(
+        eq(invoices.status, 'paid'),
+        inArray(invoices.type, [...COMMISSION_INVOICE_TYPES]),
+        inPeriod(start, end),
+      ),
+    );
+  const staffRows = rows.length
+    ? await db
+        .select({
+          invoiceId: invoiceStaff.invoiceId,
+          employeeId: invoiceStaff.employeeId,
+          shareBp: invoiceStaff.shareBp,
+        })
+        .from(invoiceStaff)
+        .where(
+          inArray(
+            invoiceStaff.invoiceId,
+            rows.map((row) => row.id),
+          ),
+        )
+    : [];
+  const staffByInvoice = new Map<number, StaffShare[]>();
+  for (const row of staffRows) {
+    const list = staffByInvoice.get(row.invoiceId) ?? [];
+    list.push({ employeeId: row.employeeId, shareBp: row.shareBp });
+    staffByInvoice.set(row.invoiceId, list);
+  }
+  return rows.map((row) => ({
+    ...row,
+    type: row.type as CostableInvoiceType,
+    repairIsConsumable: row.repairIsConsumable ?? false,
+    staff: staffByInvoice.get(row.id) ?? [],
+  }));
+}
+
+export interface PayslipPreview {
+  employeeId: number;
+  periodKey: string;
+  periodStart: Date;
+  periodEnd: Date;
+  baseSalary: number;
+  planId: number | null;
+  commission: CommissionResult;
+  netAmount: number;
+}
+
+/** Live preview for one employee and month. Writes nothing. */
+export async function previewPayslip(
+  db: Db,
+  employeeId: number,
+  anyDay: Date,
+): Promise<PayslipPreview> {
+  const { periodKey, start, end } = payPeriodFor(anyDay);
+  const plan = await resolveActivePlan(db, employeeId, periodKey);
+  const invoicesInPeriod = await loadPeriodInvoices(db, start, end);
+  const commission = computeCommission({
+    employeeId,
+    rules: plan?.rules ?? [],
+    invoices: invoicesInPeriod,
+  });
+  const baseSalary = plan?.baseSalary ?? 0;
+  return {
+    employeeId,
+    periodKey,
+    periodStart: start,
+    periodEnd: end,
+    baseSalary,
+    planId: plan?.id ?? null,
+    commission,
+    netAmount: baseSalary + commission.commissionTotal,
+  };
+}
+
+async function nextFormNumber(db: Db): Promise<number> {
+  const row = await db
+    .select({ max: sql<number>`coalesce(max(${payslips.formNumber}), 0)` })
+    .from(payslips)
+    .get();
+  return (row?.max ?? 0) + 1;
+}
+
+/**
+ * Creates or refreshes the draft payslip for an employee and month.
+ * Finalized, paid or voided payslips are frozen and are never rebuilt.
+ */
+export async function generatePayslipDraft(db: AppDb, employeeId: number, anyDay: Date) {
+  const preview = await previewPayslip(db, employeeId, anyDay);
+  return db.transaction(async (tx) => {
+    const existing = await tx
+      .select()
+      .from(payslips)
+      .where(
+        and(
+          eq(payslips.employeeId, employeeId),
+          eq(payslips.periodKey, preview.periodKey),
+          ne(payslips.status, 'voided'),
+        ),
+      )
+      .get();
+    if (existing && existing.status !== 'draft') {
+      throw new ORPCError('BAD_REQUEST', { message: 'این فیش قبلاً نهایی شده و قابل بازسازی نیست' });
+    }
+
+    const values = {
+      periodStart: preview.periodStart,
+      periodEnd: preview.periodEnd,
+      baseSalary: preview.baseSalary,
+      commissionTotal: preview.commission.commissionTotal,
+      netAmount: preview.netAmount + (existing?.bonus ?? 0) - (existing?.deductions ?? 0),
+      updatedAt: new Date(),
+    };
+    if (values.netAmount < 0) {
+      throw new ORPCError('BAD_REQUEST', { message: 'مجموع کسورات بیشتر از مبلغ قابل پرداخت است' });
+    }
+
+    let payslipId: number;
+    if (existing) {
+      payslipId = existing.id;
+      await tx.update(payslips).set(values).where(eq(payslips.id, payslipId));
+      await tx.delete(payslipLines).where(eq(payslipLines.payslipId, payslipId));
+    } else {
+      const [created] = await tx
+        .insert(payslips)
+        .values({
+          ...values,
+          formNumber: await nextFormNumber(tx),
+          employeeId,
+          periodKey: preview.periodKey,
+        })
+        .returning({ id: payslips.id });
+      payslipId = created.id;
+    }
+
+    for (const line of preview.commission.lines) {
+      const [saved] = await tx
+        .insert(payslipLines)
+        .values({
+          payslipId,
+          ruleId: line.ruleId,
+          label: line.label,
+          invoiceTypes: JSON.stringify(line.invoiceTypes),
+          rateBp: line.rateBp,
+          basisAmount: line.basisAmount,
+          amount: line.amount,
+          invoiceCount: line.invoiceCount,
+        })
+        .returning({ id: payslipLines.id });
+      if (line.invoices.length) {
+        await tx.insert(payslipLineInvoices).values(
+          line.invoices.map((row) => ({
+            payslipLineId: saved.id,
+            invoiceId: row.invoiceId,
+            profit: row.profit,
+            shareBp: row.shareBp,
+          })),
+        );
+      }
+    }
+    return { payslipId, preview };
+  });
+}
+
+/** Updates bonus / deductions on a draft payslip and recalculates the net amount. */
+export async function updatePayslipAdjustments(
+  db: AppDb,
+  payslipId: number,
+  adjustments: {
+    bonus: number;
+    bonusNote?: string | null;
+    deductions: number;
+    deductionNote?: string | null;
+  },
+) {
+  return db.transaction(async (tx) => {
+    const slip = await tx.select().from(payslips).where(eq(payslips.id, payslipId)).get();
+    if (!slip) throw new ORPCError('NOT_FOUND', { message: 'فیش حقوق یافت نشد' });
+    if (slip.status !== 'draft') {
+      throw new ORPCError('BAD_REQUEST', { message: 'فقط فیش پیش‌نویس قابل ویرایش است' });
+    }
+    const net = slip.baseSalary + slip.commissionTotal + adjustments.bonus - adjustments.deductions;
+    if (net < 0)
+      throw new ORPCError('BAD_REQUEST', { message: 'مجموع کسورات بیشتر از مبلغ قابل پرداخت است' });
+    await tx
+      .update(payslips)
+      .set({
+        bonus: adjustments.bonus,
+        bonusNote: adjustments.bonusNote ?? null,
+        deductions: adjustments.deductions,
+        deductionNote: adjustments.deductionNote ?? null,
+        netAmount: net,
+        updatedAt: new Date(),
+      })
+      .where(eq(payslips.id, payslipId));
+  });
+}
+
+export async function finalizePayslip(db: AppDb, payslipId: number, userId: number) {
+  const updated = await db
+    .update(payslips)
+    .set({
+      status: 'finalized',
+      finalizedAt: new Date(),
+      finalizedByUserId: userId,
+      updatedAt: new Date(),
+    })
+    .where(and(eq(payslips.id, payslipId), eq(payslips.status, 'draft')))
+    .returning({ id: payslips.id });
+  if (!updated.length) {
+    throw new ORPCError('BAD_REQUEST', { message: 'فقط فیش پیش‌نویس قابل نهایی‌سازی است' });
+  }
+}
+
+export interface PayslipPaymentInput {
+  payslipId: number;
+  amount: number;
+  bankId: number;
+  method: 'bank_transfer' | 'cash' | 'other';
+  paidAt: Date;
+  reference?: string | null;
+  notes?: string | null;
+  clientRequestId: string;
+  userId: number;
+}
+
+/**
+ * Records a salary payment and deducts it from the chosen bank.
+ * Idempotent on clientRequestId: a retried request returns the original payment.
+ */
+export async function payPayslip(db: AppDb, input: PayslipPaymentInput) {
+  return db.transaction(async (tx) => {
+    const existing = await tx
+      .select({ id: payslipPayments.id, payslipId: payslipPayments.payslipId })
+      .from(payslipPayments)
+      .where(eq(payslipPayments.clientRequestId, input.clientRequestId))
+      .get();
+    if (existing) return { paymentId: existing.id, duplicate: true };
+
+    const slip = await tx.select().from(payslips).where(eq(payslips.id, input.payslipId)).get();
+    if (!slip) throw new ORPCError('NOT_FOUND', { message: 'فیش حقوق یافت نشد' });
+    if (slip.status !== 'finalized' && slip.status !== 'paid') {
+      throw new ORPCError('BAD_REQUEST', { message: 'پرداخت فقط برای فیش نهایی‌شده ثبت می‌شود' });
+    }
+
+    const paidRow = await tx
+      .select({ total: sql<number>`coalesce(sum(${payslipPayments.amount}), 0)` })
+      .from(payslipPayments)
+      .where(and(eq(payslipPayments.payslipId, slip.id), eq(payslipPayments.status, 'active')))
+      .get();
+    const alreadyPaid = paidRow?.total ?? 0;
+    if (alreadyPaid + input.amount > slip.netAmount) {
+      throw new ORPCError('BAD_REQUEST', { message: 'مبلغ پرداخت از مانده فیش بیشتر است' });
+    }
+
+    const bank = await tx.select().from(banks).where(eq(banks.id, input.bankId)).get();
+    if (!bank) throw new ORPCError('NOT_FOUND', { message: 'بانک یافت نشد' });
+
+    const [created] = await tx
+      .insert(payslipPayments)
+      .values({
+        payslipId: slip.id,
+        amount: input.amount,
+        method: input.method,
+        bankId: input.bankId,
+        paidAt: input.paidAt,
+        reference: input.reference ?? null,
+        notes: input.notes ?? null,
+        createdByUserId: input.userId,
+        clientRequestId: input.clientRequestId,
+      })
+      .returning({ id: payslipPayments.id });
+
+    await tx
+      .update(banks)
+      .set({ balance: sql`${banks.balance} - ${input.amount}`, updatedAt: new Date() })
+      .where(eq(banks.id, input.bankId));
+
+    if (alreadyPaid + input.amount === slip.netAmount) {
+      await tx
+        .update(payslips)
+        .set({ status: 'paid', updatedAt: new Date() })
+        .where(eq(payslips.id, slip.id));
+    }
+    return { paymentId: created.id, duplicate: false };
+  });
+}
+
+/** Reverses a salary payment: the amount returns to its bank and the payslip reopens if needed. */
+export async function voidPayslipPayment(db: AppDb, paymentId: number, userId: number) {
+  return db.transaction(async (tx) => {
+    const payment = await tx
+      .select()
+      .from(payslipPayments)
+      .where(eq(payslipPayments.id, paymentId))
+      .get();
+    if (!payment) throw new ORPCError('NOT_FOUND', { message: 'پرداخت یافت نشد' });
+    if (payment.status !== 'active')
+      throw new ORPCError('BAD_REQUEST', { message: 'این پرداخت قبلاً باطل شده' });
+
+    await tx
+      .update(payslipPayments)
+      .set({ status: 'voided', voidedAt: new Date(), voidedByUserId: userId })
+      .where(eq(payslipPayments.id, paymentId));
+    if (payment.bankId) {
+      await tx
+        .update(banks)
+        .set({ balance: sql`${banks.balance} + ${payment.amount}`, updatedAt: new Date() })
+        .where(eq(banks.id, payment.bankId));
+    }
+    await tx
+      .update(payslips)
+      .set({ status: 'finalized', updatedAt: new Date() })
+      .where(and(eq(payslips.id, payment.payslipId), eq(payslips.status, 'paid')));
+  });
+}
+
+export async function voidPayslip(db: AppDb, payslipId: number, userId: number) {
+  return db.transaction(async (tx) => {
+    const slip = await tx.select().from(payslips).where(eq(payslips.id, payslipId)).get();
+    if (!slip) throw new ORPCError('NOT_FOUND', { message: 'فیش حقوق یافت نشد' });
+    const active = await tx
+      .select({ id: payslipPayments.id })
+      .from(payslipPayments)
+      .where(and(eq(payslipPayments.payslipId, payslipId), eq(payslipPayments.status, 'active')))
+      .get();
+    if (active)
+      throw new ORPCError('BAD_REQUEST', { message: 'ابتدا پرداخت‌های این فیش را باطل کنید' });
+    await tx
+      .update(payslips)
+      .set({
+        status: 'voided',
+        voidedAt: new Date(),
+        voidedByUserId: userId,
+        updatedAt: new Date(),
+      })
+      .where(eq(payslips.id, payslipId));
+  });
+}
+
+/** Ensures the employee exists before writing plans or payslips. */
+export async function assertEmployee(db: Db, employeeId: number) {
+  const row = await db
+    .select({ id: employees.id })
+    .from(employees)
+    .where(eq(employees.id, employeeId))
+    .get();
+  if (!row) throw new ORPCError('NOT_FOUND', { message: 'کارمند یافت نشد' });
+}
+
+/** Staff can only be attached to invoices while active (deactivated people stay on old invoices). */
+export async function assertActiveEmployee(db: Db, employeeId: number) {
+  const row = await db
+    .select({ isActive: employees.isActive })
+    .from(employees)
+    .where(eq(employees.id, employeeId))
+    .get();
+  if (!row) throw new ORPCError('NOT_FOUND', { message: 'کارمند یافت نشد' });
+  if (!row.isActive) throw new ORPCError('BAD_REQUEST', { message: 'این کارمند غیرفعال است' });
+}
+
+/**
+ * Paid sell/service/repair invoices delivered in the period that nobody is responsible for.
+ * They earn no "own" commission, so payroll surfaces them for assignment.
+ */
+export async function listUnassignedPaidInvoices(db: Db, start: Date, end: Date) {
+  return db
+    .select({
+      id: invoices.id,
+      type: invoices.type,
+      status: invoices.status,
+      totalPrice: invoices.totalPrice,
+      deliveryDate: invoices.deliveryDate,
+      customerFirstName: customers.firstName,
+      customerLastName: customers.lastName,
+    })
+    .from(invoices)
+    .leftJoin(customers, eq(customers.id, invoices.customerId))
+    .where(
+      and(
+        eq(invoices.status, 'paid'),
+        inArray(invoices.type, [...COMMISSION_INVOICE_TYPES]),
+        notExists(
+          db
+            .select({ one: sql`1` })
+            .from(invoiceStaff)
+            .where(eq(invoiceStaff.invoiceId, invoices.id)),
+        ),
+        inPeriod(start, end),
+      ),
+    )
+    .orderBy(desc(invoices.id));
+}

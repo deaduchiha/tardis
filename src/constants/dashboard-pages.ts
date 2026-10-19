@@ -93,6 +93,24 @@ export const DASHBOARD_SECTIONS: DashboardSection[] = [
     ],
   },
   {
+    id: 'payroll',
+    label: 'حقوق',
+    items: [
+      {
+        path: '/dashboard/staff',
+        Icon: Users,
+        label: 'کارمندان',
+        permission: 'page:staff',
+      },
+      {
+        path: '/dashboard/payroll',
+        Icon: ScrollText,
+        label: 'فیش حقوق',
+        permission: 'page:payroll',
+      },
+    ],
+  },
+  {
     id: 'inventory',
     label: 'انبار',
     items: [

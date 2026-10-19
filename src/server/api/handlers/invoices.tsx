@@ -1,8 +1,9 @@
 import type { InvoiceStatus, InvoiceType } from './invoice-balance';
 import { ORPCError } from '@orpc/server';
-import { eq, inArray, like, or } from 'drizzle-orm';
+import { and, eq, inArray, like, notExists, notInArray, or, sql } from 'drizzle-orm';
 import z from 'zod';
 import { formatCustomerName } from '@/lib/customer-name';
+import { staffSharesSchema } from '@/lib/invoice-staff';
 import {
   getInvoiceBalanceEffect,
   getSettlementBalanceDelta,
@@ -20,16 +21,25 @@ import {
   invoiceItems,
   invoicePartUsages,
   invoices,
+  invoiceStaff,
   partItems,
   parts,
   productItems,
   products,
 } from '@/server/db/schema';
 import { getJobCost, recomputeJobCost } from '@/server/services/job-cost';
+import { listInvoiceStaff, replaceInvoiceStaff } from '@/server/services/invoice-staff';
 import { cancelPurchase, payPurchase, syncJobInternalCost } from '@/server/services/purchases';
 
 const getInvoices = requirePermission('page:invoices')
-  .input(listQueryInputSchema(invoices))
+  .input(
+    listQueryInputSchema(invoices).extend({
+      /** true → only invoices nobody is responsible for */
+      unassigned: z.boolean().optional(),
+      /** Invoice types to leave out (e.g. the invoices page hides purchases) */
+      excludeTypes: z.array(z.enum(['sell', 'service', 'repair', 'buy'])).optional(),
+    }),
+  )
   .handler(async ({ input }) => {
     let extraSearchConditions: any[] = [];
     if (input.search?.trim()) {
@@ -49,6 +59,17 @@ const getInvoices = requirePermission('page:invoices')
       input,
       searchColumns: ['description'],
       extraSearchConditions: extraSearchConditions.length ? extraSearchConditions : undefined,
+      extraWhere: and(
+        input.unassigned
+          ? notExists(
+              db
+                .select({ one: sql`1` })
+                .from(invoiceStaff)
+                .where(eq(invoiceStaff.invoiceId, invoices.id)),
+            )
+          : undefined,
+        input.excludeTypes?.length ? notInArray(invoices.type, input.excludeTypes) : undefined,
+      ),
       defaultSort: { field: 'id', direction: 'desc' },
     });
 
@@ -87,11 +108,17 @@ const getInvoices = requirePermission('page:invoices')
       );
     }
 
+    const staffByInvoice = await listInvoiceStaff(
+      db,
+      items.map((item) => item.id),
+    );
+
     const data = items.map((inv) => {
       const customer = inv.customerId != null ? (customerMap.get(inv.customerId) ?? null) : null;
       return {
         ...inv,
         customer,
+        staff: staffByInvoice.get(inv.id) ?? [],
       };
     });
 
@@ -116,6 +143,8 @@ const getInvoice = requirePermission('page:invoices')
         message: 'Invoice not found',
       });
     }
+
+    const staff = (await listInvoiceStaff(db, [invoice.id])).get(invoice.id) ?? [];
 
     let customer: {
       firstName: string;
@@ -237,7 +266,7 @@ const getInvoice = requirePermission('page:invoices')
 
     return {
       success: true,
-      invoice: { ...invoice, customer },
+      invoice: { ...invoice, customer, staff },
       items: itemsWithUnit,
       repairToolItems,
       jobCost: await getJobCost(db, invoice.id),
@@ -253,11 +282,18 @@ const settleInvoice = requirePermission('page:invoices')
   )
   .handler(async ({ input }) => {
     const target = await db
-      .select({ type: invoices.type })
+      .select({ type: invoices.type, bankId: invoices.bankId, status: invoices.status })
       .from(invoices)
       .where(eq(invoices.id, input.id))
       .get();
-    if (target?.type === 'buy') {
+    if (!target) throw new ORPCError('NOT_FOUND', { message: 'فاکتور یافت نشد' });
+    if (target.type === 'buy') {
+      if (target.bankId == null) {
+        throw new ORPCError('BAD_REQUEST', {
+          message:
+            'حساب بانکی این خرید مشخص نیست؛ پرداخت را از صفحه خریدها با انتخاب حساب ثبت کنید',
+        });
+      }
       // Purchases keep stock/cost/bank consistent in one place
       const { invoice } = await payPurchase(db, { id: input.id });
       return { success: true, invoice };
@@ -266,7 +302,11 @@ const settleInvoice = requirePermission('page:invoices')
     return db.transaction(async (tx) => {
       const invoice = await tx.select().from(invoices).where(eq(invoices.id, input.id)).get();
 
-      if (!invoice) throw new ORPCError('NOT_FOUND', { message: 'Invoice not found' });
+      if (!invoice) throw new ORPCError('NOT_FOUND', { message: 'فاکتور یافت نشد' });
+
+      // Settling is idempotent: a paid invoice keeps its delivery date, because moving it
+      // would silently move the job's commission into another month
+      if (invoice.status === 'paid') return { success: true, invoice };
 
       let balanceDelta: number;
       try {
@@ -282,13 +322,15 @@ const settleInvoice = requirePermission('page:invoices')
 
       if (balanceDelta !== 0) {
         if (invoice.bankId == null)
-          throw new ORPCError('BAD_REQUEST', { message: 'Bank is required' });
+          throw new ORPCError('BAD_REQUEST', {
+            message: 'برای تسویه، حساب بانکی فاکتور باید مشخص باشد',
+          });
 
         const bank = await tx.select().from(banks).where(eq(banks.id, invoice.bankId)).get();
 
         if (!bank)
           throw new ORPCError('BAD_REQUEST', {
-            message: `Bank with id ${invoice.bankId} not found`,
+            message: 'حساب بانکی این فاکتور یافت نشد',
           });
 
         await tx
@@ -412,6 +454,8 @@ const createOrUpdateInvoiceInput = z.object({
     .nullable()
     .optional(),
   customerId: z.coerce.number().int().min(1).optional(),
+  /** Technicians and their shares. Omitted keeps the current ones; [] clears them. */
+  staff: staffSharesSchema.optional(),
   bankId: z.coerce.number().int().min(1).optional(),
   status: z.enum(['draft', 'paid', 'canceled']).optional(),
   serviceItems: z.array(serviceItemSchema).optional(),
@@ -421,6 +465,42 @@ const createOrUpdateInvoiceInput = z.object({
   sellItems: z.array(sellItemSchema).optional(),
   buyItems: z.array(buyItemSchema).optional(),
 });
+
+/**
+ * Quick (re)assignment of who worked on invoices (the commission basis) without touching
+ * items, status or payments. Several technicians can share a job. Open to anyone who can
+ * manage invoices.
+ */
+const assignStaff = requirePermission('page:invoices')
+  .input(
+    z.object({
+      invoiceIds: z.array(z.coerce.number().int().min(1)).min(1).max(200),
+      /** Shares must add up to 100%; [] clears the assignment */
+      staff: staffSharesSchema,
+    }),
+  )
+  .handler(async ({ input }) => {
+    const rows = await db
+      .select({ id: invoices.id, type: invoices.type })
+      .from(invoices)
+      .where(inArray(invoices.id, input.invoiceIds));
+    const eligible = rows
+      .filter((row) => ['sell', 'service', 'repair'].includes(row.type))
+      .map((row) => row.id);
+    if (!eligible.length) {
+      throw new ORPCError('BAD_REQUEST', {
+        message: 'کارشناس فقط برای فاکتور فروش، سرویس یا تعمیر قابل تعیین است',
+      });
+    }
+    await db.transaction(async (tx) => {
+      for (const invoiceId of eligible) await replaceInvoiceStaff(tx, invoiceId, input.staff);
+    });
+    return {
+      success: true as const,
+      updated: eligible.length,
+      skipped: input.invoiceIds.length - eligible.length,
+    };
+  });
 
 const createOrUpdateInvoice = requirePermission('page:invoices')
   .input(createOrUpdateInvoiceInput)
@@ -642,7 +722,7 @@ const createOrUpdateInvoice = requirePermission('page:invoices')
       let savedInvoice: typeof invoices.$inferSelect;
 
       if (isUpdate) {
-        // Preserve repairIsConsumable when not sent (e.g. تسویه button only sends status/paidAmount)
+        // Preserve repairIsConsumable when not sent by the caller
         const repairIsConsumableValue =
           input.type === 'repair' && input.repairIsConsumable !== undefined
             ? input.repairIsConsumable
@@ -658,7 +738,11 @@ const createOrUpdateInvoice = requirePermission('page:invoices')
         const [existing] = await tx
           .update(invoices)
           .set({
-            deliveryDate: input.deliveryDate ?? null,
+            // A paid invoice always has a delivery date (payroll and reports depend on it): keep the
+            // existing one on edit, or stamp it the first time the invoice becomes paid
+            deliveryDate:
+              input.deliveryDate ??
+              (input.status === 'paid' ? (originalInvoice!.deliveryDate ?? new Date()) : null),
             createdDate: input.createdDate ?? originalInvoice!.createdDate,
             discount,
             paidAmount: input.paidAmount ?? 0,
@@ -695,7 +779,7 @@ const createOrUpdateInvoice = requirePermission('page:invoices')
         const [created] = await tx
           .insert(invoices)
           .values({
-            deliveryDate: input.deliveryDate ?? null,
+            deliveryDate: input.deliveryDate ?? (input.status === 'paid' ? now : null),
             createdDate,
             discount,
             paidAmount: input.paidAmount ?? 0,
@@ -718,6 +802,9 @@ const createOrUpdateInvoice = requirePermission('page:invoices')
         invoiceId = created.id;
         savedInvoice = created;
       }
+
+      // Who worked on it: omitted keeps the current technicians, a list replaces them
+      if (input.staff !== undefined) await replaceInvoiceStaff(tx, invoiceId, input.staff);
 
       // Insert items
       const itemsToInsert: (typeof invoiceItems.$inferInsert)[] = [];
@@ -1328,6 +1415,7 @@ export default {
   getInvoices,
   getInvoice,
   settleInvoice,
+  assignStaff,
   createOrUpdateInvoice,
   cancelInvoice,
   getPrintPayload,

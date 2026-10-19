@@ -401,7 +401,7 @@ function SystemSettings() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="host">میزبان (Host) — دیتابیس روی این سیستم</SelectItem>
+                    <SelectItem value="host">میزبان — دیتابیس روی این سیستم</SelectItem>
                     <SelectItem value="client">کلاینت — اتصال به میزبان روی شبکه</SelectItem>
                   </SelectContent>
                 </Select>

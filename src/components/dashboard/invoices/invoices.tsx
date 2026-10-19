@@ -33,8 +33,9 @@ import { api, apiClient } from '@/server/api/client';
 type IInvoice = ApiClientOutputs['invoices']['getInvoices']['data'][number];
 type IBank = ApiClientOutputs['banks']['getBanks']['data'][number];
 
-type InvoiceTypeFilter = 'all' | 'sell' | 'service' | 'repair' | 'buy';
-type InvoiceStatusFilter = 'all' | 'draft' | 'posted' | 'paid' | 'canceled';
+/** Purchases (`buy`) live on the purchases page, so they are never listed here. */
+type InvoiceTypeFilter = 'all' | 'sell' | 'service' | 'repair';
+type InvoiceStatusFilter = 'all' | 'draft' | 'paid' | 'canceled';
 
 interface InvoicesListQuery {
   q: string;
@@ -51,8 +52,8 @@ const INVOICES_LIST_SESSION_KEY = 'tardis.invoices.listQuery';
 const DEFAULT_PAGE_SIZE = 50;
 const LIST_PARAM_KEYS = ['q', 'type', 'status', 'bankId', 'staff', 'page', 'pageSize'] as const;
 
-const TYPE_VALUES = new Set<InvoiceTypeFilter>(['all', 'sell', 'service', 'repair', 'buy']);
-const STATUS_VALUES = new Set<InvoiceStatusFilter>(['all', 'draft', 'posted', 'paid', 'canceled']);
+const TYPE_VALUES = new Set<InvoiceTypeFilter>(['all', 'sell', 'service', 'repair']);
+const STATUS_VALUES = new Set<InvoiceStatusFilter>(['all', 'draft', 'paid', 'canceled']);
 
 function parsePositiveInt(raw: string | null, fallback: number) {
   if (!raw) return fallback;
@@ -364,6 +365,7 @@ function Invoices() {
         search: listQuery.q.trim() || undefined,
         filters,
         unassigned: listQuery.staff === 'none' ? true : undefined,
+        excludeTypes: ['buy'],
       },
     }),
   );
@@ -432,7 +434,7 @@ function Invoices() {
         <div>
           <CardTitle>مدیریت فاکتورها</CardTitle>
           <p className="mt-1 text-xs text-muted-foreground">
-            فاکتورهای فروش، خرید، سرویس و تعمیر را ثبت و مدیریت کنید.
+            فاکتورهای فروش، سرویس و تعمیر را ثبت و مدیریت کنید.
           </p>
         </div>
 
@@ -469,7 +471,6 @@ function Invoices() {
               <SelectItem value="sell">فروش</SelectItem>
               <SelectItem value="service">سرویس</SelectItem>
               <SelectItem value="repair">تعمیر</SelectItem>
-              <SelectItem value="buy">خرید</SelectItem>
             </SelectContent>
           </Select>
 
@@ -484,7 +485,6 @@ function Invoices() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">همه وضعیت‌ها</SelectItem>
-              <SelectItem value="posted">ثبت نهایی خرید</SelectItem>
               <SelectItem value="draft">پیش‌نویس</SelectItem>
               <SelectItem value="paid">تسویه شده</SelectItem>
               <SelectItem value="canceled">لغو شده</SelectItem>
@@ -556,24 +556,12 @@ function Invoices() {
                         <TableCell key={cell.id}>
                           <div className="flex items-center gap-2 text-xs">
                             <Button asChild variant="outline" size="icon-sm" title="مشاهده">
-                              <Link
-                                to={
-                                  inv.type === 'buy'
-                                    ? `/dashboard/purchases/${inv.id}`
-                                    : `/dashboard/invoices/${inv.id}`
-                                }
-                              >
+                              <Link to={`/dashboard/invoices/${inv.id}`}>
                                 <RiEyeLine className="size-4" />
                               </Link>
                             </Button>
                             <Button asChild variant="outline" size="icon-sm" title="ویرایش">
-                              <Link
-                                to={
-                                  inv.type === 'buy'
-                                    ? `/dashboard/purchases/${inv.id}/edit`
-                                    : `/dashboard/invoices/${inv.id}/edit`
-                                }
-                              >
+                              <Link to={`/dashboard/invoices/${inv.id}/edit`}>
                                 <RiPencilLine className="size-4" />
                               </Link>
                             </Button>
@@ -597,12 +585,8 @@ function Invoices() {
                               <Button
                                 variant="outline"
                                 size="icon-sm"
-                                disabled={isBusy || (inv.type === 'buy' && inv.bankId == null)}
-                                title={
-                                  inv.type === 'buy' && inv.bankId == null
-                                    ? 'حساب بانکی این خرید مشخص نیست؛ از صفحه خریدها پرداخت کنید'
-                                    : 'تسویه و تحویل'
-                                }
+                                disabled={isBusy}
+                                title="تسویه و تحویل"
                                 onClick={() => {
                                   void handleMarkPaidAndDelivered(inv);
                                 }}

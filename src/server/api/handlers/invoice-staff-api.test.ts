@@ -238,6 +238,32 @@ describe('invoice list and detail', () => {
     expect(ids).not.toContain(shared);
     expect(ids).not.toContain(alone);
   });
+
+  it('excludeTypes hides purchases from the list, alone or combined with unassigned', async () => {
+    const service = await newInvoice();
+    const purchase = await newInvoice({ type: 'buy', status: 'posted', costAmount: null });
+
+    const all = (await accountant.invoices.getInvoices({ page: 1, pageSize: 200 })).data;
+    expect(all.map((r) => r.id)).toContain(purchase);
+
+    const noBuy = await accountant.invoices.getInvoices({
+      page: 1,
+      pageSize: 200,
+      excludeTypes: ['buy'],
+    });
+    expect(noBuy.data.every((r) => r.type !== 'buy')).toBe(true);
+    expect(noBuy.data.map((r) => r.id)).toContain(service);
+
+    const unassignedNoBuy = await accountant.invoices.getInvoices({
+      page: 1,
+      pageSize: 200,
+      unassigned: true,
+      excludeTypes: ['buy'],
+    });
+    const ids = unassignedNoBuy.data.map((r) => r.id);
+    expect(ids).toContain(service);
+    expect(ids).not.toContain(purchase);
+  });
 });
 
 describe('accepting a technician request', () => {

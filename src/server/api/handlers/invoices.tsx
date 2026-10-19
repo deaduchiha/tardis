@@ -1,6 +1,6 @@
 import type { InvoiceStatus, InvoiceType } from './invoice-balance';
 import { ORPCError } from '@orpc/server';
-import { eq, inArray, like, notExists, or, sql } from 'drizzle-orm';
+import { and, eq, inArray, like, notExists, notInArray, or, sql } from 'drizzle-orm';
 import z from 'zod';
 import { formatCustomerName } from '@/lib/customer-name';
 import { staffSharesSchema } from '@/lib/invoice-staff';
@@ -36,6 +36,8 @@ const getInvoices = requirePermission('page:invoices')
     listQueryInputSchema(invoices).extend({
       /** true → only invoices nobody is responsible for */
       unassigned: z.boolean().optional(),
+      /** Invoice types to leave out (e.g. the invoices page hides purchases) */
+      excludeTypes: z.array(z.enum(['sell', 'service', 'repair', 'buy'])).optional(),
     }),
   )
   .handler(async ({ input }) => {
@@ -57,14 +59,17 @@ const getInvoices = requirePermission('page:invoices')
       input,
       searchColumns: ['description'],
       extraSearchConditions: extraSearchConditions.length ? extraSearchConditions : undefined,
-      extraWhere: input.unassigned
-        ? notExists(
-            db
-              .select({ one: sql`1` })
-              .from(invoiceStaff)
-              .where(eq(invoiceStaff.invoiceId, invoices.id)),
-          )
-        : undefined,
+      extraWhere: and(
+        input.unassigned
+          ? notExists(
+              db
+                .select({ one: sql`1` })
+                .from(invoiceStaff)
+                .where(eq(invoiceStaff.invoiceId, invoices.id)),
+            )
+          : undefined,
+        input.excludeTypes?.length ? notInArray(invoices.type, input.excludeTypes) : undefined,
+      ),
       defaultSort: { field: 'id', direction: 'desc' },
     });
 

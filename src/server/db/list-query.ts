@@ -1,5 +1,5 @@
 import type { SQL, Table } from 'drizzle-orm';
-import { and, asc, desc, eq, getTableColumns, gte, like, lte, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, getTableColumns, gte, inArray, like, lte, ne, notInArray, or, sql } from 'drizzle-orm';
 import z from 'zod';
 import { db } from '@/server/db';
 
@@ -7,6 +7,10 @@ import { db } from '@/server/db';
 const filterOpSchema = z
   .object({
     eq: z.union([z.string(), z.number(), z.boolean()]).optional(),
+    ne: z.union([z.string(), z.number(), z.boolean()]).optional(),
+    in: z.array(z.union([z.string(), z.number(), z.boolean()])).optional(),
+    notIn: z.array(z.union([z.string(), z.number(), z.boolean()])).optional(),
+    nin: z.array(z.union([z.string(), z.number(), z.boolean()])).optional(),
     like: z.string().optional(),
     from: z.any().optional(),
     to: z.any().optional(),
@@ -16,6 +20,10 @@ const filterOpSchema = z
   .refine(
     (obj) =>
       obj.eq !== undefined ||
+      obj.ne !== undefined ||
+      obj.in !== undefined ||
+      obj.notIn !== undefined ||
+      obj.nin !== undefined ||
       obj.like !== undefined ||
       obj.from !== undefined ||
       obj.to !== undefined ||
@@ -37,7 +45,11 @@ export function listQueryInputSchema<T extends Table>(table: T) {
   const schema = z.object({
     page: z.number().int().min(1).default(1),
     pageSize: z.number().int().min(1).max(200).default(20),
-    search: z.string().trim().min(1).optional(),
+    search: z
+      .string()
+      .trim()
+      .transform((s) => s || undefined)
+      .optional(),
     sort: z
       .object({
         field: z.enum(fields),
@@ -61,6 +73,10 @@ interface FilterRange {
 
 interface FilterObject {
   eq?: unknown;
+  ne?: unknown;
+  in?: unknown[];
+  notIn?: unknown[];
+  nin?: unknown[];
   like?: unknown;
 }
 
@@ -86,12 +102,29 @@ function coerceFilterBound(value: unknown): unknown {
 function buildCondition(column: unknown, value: unknown) {
   if (value === undefined) return undefined;
 
-  // Allow explicit operators: { eq }, { like }, { from/to } or { gte/lte }
+  // Allow explicit operators: { eq }, { ne }, { in }, { notIn/nin }, { like }, { from/to } or { gte/lte }
   if (isPlainObject(value)) {
     const obj = value as FilterObjectWithRange;
     const parts = [] as any[];
 
     if (obj.eq !== undefined) parts.push(eq(column as any, coerceFilterBound(obj.eq) as any));
+
+    if (obj.ne !== undefined) parts.push(ne(column as any, coerceFilterBound(obj.ne) as any));
+
+    if (obj.in !== undefined) {
+      if (Array.isArray(obj.in) && obj.in.length > 0) {
+        parts.push(inArray(column as any, obj.in as any[]));
+      } else {
+        parts.push(sql`1=0`);
+      }
+    }
+
+    const notInArr = obj.notIn ?? obj.nin;
+    if (notInArr !== undefined) {
+      if (Array.isArray(notInArr) && notInArr.length > 0) {
+        parts.push(notInArray(column as any, notInArr as any[]));
+      }
+    }
 
     if (obj.like !== undefined) parts.push(like(column as any, `%${String(obj.like)}%`));
 

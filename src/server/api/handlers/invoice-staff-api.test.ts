@@ -263,6 +263,21 @@ describe('invoice list and detail', () => {
     const ids = unassignedNoBuy.data.map((r) => r.id);
     expect(ids).toContain(service);
     expect(ids).not.toContain(purchase);
+
+    // JobPicker query from purchase line items (service/repair allocation)
+    const jobs = await accountant.invoices.getInvoices({
+      page: 1,
+      pageSize: 30,
+      sort: { field: 'id', direction: 'desc' },
+      search: '',
+      filters: {
+        type: { in: ['service', 'repair'] },
+        status: { ne: 'canceled' },
+        repairIsConsumable: { eq: false },
+      },
+    });
+    expect(jobs.data.map((r) => r.id)).toContain(service);
+    expect(jobs.data.map((r) => r.id)).not.toContain(purchase);
   });
 });
 

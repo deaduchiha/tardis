@@ -499,7 +499,11 @@ const getProductUnits = authMiddleware
        */
       includeUnitIds: z.array(z.coerce.number().int().min(1)).max(50).optional(),
       /** Search in serialNumber and description (API-side, use with debounce on client). */
-      search: z.string().trim().min(1).optional(),
+      search: z
+        .string()
+        .trim()
+        .transform((s) => s || undefined)
+        .optional(),
       /**
        * When `onlyAvailable` is false: narrow listed units (e.g. product detail table).
        * Ignored when `onlyAvailable` is true (invoice unit picker).

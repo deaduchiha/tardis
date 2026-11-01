@@ -75,7 +75,7 @@ export const purchaseInputSchema = z
   .object({
     id: id.optional(),
     supplierId: id.nullable().optional(),
-    bankId: id.optional(),
+    bankId: id.nullable().optional(),
     clientRequestId: requestId.optional(),
     expectedRevision: z.number().int().nonnegative().optional(),
     post: z.boolean().default(true),

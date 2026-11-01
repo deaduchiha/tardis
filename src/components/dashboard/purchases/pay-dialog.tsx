@@ -1,6 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { toast } from 'sonner';
+import { JalaliDateField } from '@/components/jalali-date-field';
 import { MoneyInput } from '@/components/money-input';
 import { Button } from '@/components/ui/button';
 import {
@@ -13,7 +14,7 @@ import {
 } from '@/components/ui/dialog';
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { formatDateForInput, parseLocalDate } from '@/lib/utils';
+import { formatDateForInput, parseLocalDate, toLocalDateString } from '@/lib/utils';
 import {
   Select,
   SelectContent,
@@ -158,12 +159,10 @@ function PaymentForm({ target, onClose }: { target: PayTarget | null; onClose: (
             </Field>
             <Field>
               <FieldLabel htmlFor={`${formId}-date`}>تاریخ</FieldLabel>
-              <Input
+              <JalaliDateField
                 id={`${formId}-date`}
-                type="date"
-                required
-                value={paidAt}
-                onChange={(e) => setPaidAt(e.target.value)}
+                value={paidAt ? parseLocalDate(paidAt) : new Date()}
+                onChange={(d) => setPaidAt(toLocalDateString(d))}
               />
             </Field>
             <Field>

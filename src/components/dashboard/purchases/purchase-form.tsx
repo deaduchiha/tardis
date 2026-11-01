@@ -1,19 +1,18 @@
 import type { FieldErrors } from 'react-hook-form';
 import type { ProductOption, SupplierOption } from './pickers';
 import type { ApiClientOutputs } from '@/server/api/client';
-import { RiAddLine, RiArrowDownSLine, RiDeleteBinLine, RiHistoryLine } from '@remixicon/react';
+import { RiAddLine, RiDeleteBinLine, RiHistoryLine } from '@remixicon/react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form';
 import { useSearchParams } from 'react-router';
 import { toast } from 'sonner';
+import { JalaliDateField } from '@/components/jalali-date-field';
 import { MoneyInput } from '@/components/money-input';
 import { Button } from '@/components/ui/button';
-import { Calendar } from '@/components/ui/calendar';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import {
   Select,
   SelectContent,
@@ -193,6 +192,9 @@ export function PurchaseForm({ purchase, repeatFrom, onSaved }: PurchaseFormProp
 
   const form = useForm<PurchaseFormValues>({
     defaultValues: (() => {
+      if (purchase) {
+        return valuesFromPurchase(purchase, [], 'edit');
+      }
       const values = emptyValues();
       const jobId = Number(searchParams.get('jobInvoiceId'));
       if (Number.isInteger(jobId) && jobId > 0)
@@ -310,17 +312,17 @@ export function PurchaseForm({ purchase, repeatFrom, onSaved }: PurchaseFormProp
               type: 'part' as const,
               id: l.lineId,
               partId: l.part!.id,
-              qty: l.qty ?? 0,
+              qty: l.qty ?? 1,
               unitCost: l.unitCost ?? 0,
               sellPrice: l.newSellPrice ?? 0,
-              serial: l.serial || null,
+              serial: l.serial?.trim() || null,
             };
           if (l.type === 'service')
             return {
               type: 'service' as const,
               id: l.lineId,
-              name: l.name,
-              description: l.description || undefined,
+              name: l.name.trim(),
+              description: l.description?.trim() || undefined,
               amount: l.unitCost ?? 0,
               jobInvoiceId: l.job?.id ?? null,
             };
@@ -329,7 +331,7 @@ export function PurchaseForm({ purchase, repeatFrom, onSaved }: PurchaseFormProp
             type: 'product' as const,
             id: l.lineId,
             productId: l.product!.id,
-            qty: l.qty ?? 0,
+            qty: l.qty ?? 1,
             unitCost: l.unitCost ?? 0,
             newSellPrice:
               l.newSellPrice != null && l.newSellPrice !== l.product!.sellPrice
@@ -362,16 +364,79 @@ export function PurchaseForm({ purchase, repeatFrom, onSaved }: PurchaseFormProp
     },
     onError: (err: Error) => {
       postRef.current = true;
-      setErrorList([{ id: `${formId}-lines`, message: err.message || 'ثبت خرید ناموفق بود' }]);
+      const message = err.message || 'ثبت خرید ناموفق بود';
+      setErrorList([{ id: `${formId}-lines`, message }]);
+      toast.error(message);
       requestAnimationFrame(() => summaryRef.current?.focus());
     },
   });
 
   const onValid = (values: PurchaseFormValues) => {
     if (!totals.ok) {
-      setErrorList([{ id: `${formId}-discount`, message: TOTALS_ERROR_MESSAGES[totals.error] }]);
+      const errTarget =
+        totals.error === 'PAID_EXCEEDS_TOTAL' ? `${formId}-paid` : `${formId}-discount`;
+      const msg = TOTALS_ERROR_MESSAGES[totals.error];
+      setErrorList([{ id: errTarget, message: msg }]);
+      toast.error(msg);
       requestAnimationFrame(() => summaryRef.current?.focus());
       return;
+    }
+    if (!isEdit && (values.paidAmount ?? 0) > 0 && !values.bankId) {
+      setErrorList([
+        { id: `${formId}-bank`, message: 'برای پرداخت اولیه، حساب بانکی را انتخاب کنید' },
+      ]);
+      toast.error('برای پرداخت اولیه، حساب بانکی را انتخاب کنید');
+      requestAnimationFrame(() => document.getElementById(`${formId}-bank`)?.focus());
+      return;
+    }
+    if (!values.lines || values.lines.length === 0) {
+      setErrorList([{ id: `${formId}-lines`, message: 'حداقل یک ردیف کالا لازم است' }]);
+      toast.error('حداقل یک ردیف کالا لازم است');
+      return;
+    }
+    for (let i = 0; i < values.lines.length; i++) {
+      const l = values.lines[i]!;
+      const rowNum = (i + 1).toLocaleString('fa-IR');
+      if (l.type === 'product' && !l.product) {
+        setErrorList([
+          { id: `${formId}-line-${i}-product`, message: `ردیف ${rowNum}: کالا را انتخاب کنید` },
+        ]);
+        toast.error(`ردیف ${rowNum}: کالا را انتخاب کنید`);
+        requestAnimationFrame(() =>
+          document.getElementById(`${formId}-line-${i}-product`)?.focus(),
+        );
+        return;
+      }
+      if (l.type === 'part' && !l.part) {
+        setErrorList([
+          { id: `${formId}-line-${i}-part`, message: `ردیف ${rowNum}: قطعه را انتخاب کنید` },
+        ]);
+        toast.error(`ردیف ${rowNum}: قطعه را انتخاب کنید`);
+        requestAnimationFrame(() =>
+          document.getElementById(`${formId}-line-${i}-part`)?.focus(),
+        );
+        return;
+      }
+      if (l.type === 'service' && !l.name?.trim()) {
+        setErrorList([
+          { id: `${formId}-line-${i}-name`, message: `ردیف ${rowNum}: نام خدمت را وارد کنید` },
+        ]);
+        toast.error(`ردیف ${rowNum}: نام خدمت را وارد کنید`);
+        requestAnimationFrame(() =>
+          document.getElementById(`${formId}-line-${i}-name`)?.focus(),
+        );
+        return;
+      }
+      if (l.unitCost == null || l.unitCost < 0) {
+        setErrorList([
+          { id: `${formId}-line-${i}-unitCost`, message: `ردیف ${rowNum}: مبلغ را وارد کنید` },
+        ]);
+        toast.error(`ردیف ${rowNum}: مبلغ را وارد کنید`);
+        requestAnimationFrame(() =>
+          document.getElementById(`${formId}-line-${i}-unitCost`)?.focus(),
+        );
+        return;
+      }
     }
     setErrorList([]);
     save.mutate(values);
@@ -380,10 +445,40 @@ export function PurchaseForm({ purchase, repeatFrom, onSaved }: PurchaseFormProp
   const onInvalid = (errs: FieldErrors<PurchaseFormValues>) => {
     postRef.current = true;
     const list: { id: string; message: string }[] = [];
+    if (errs.createdDate)
+      list.push({
+        id: `${formId}-date`,
+        message: errs.createdDate.message ?? 'تاریخ خرید الزامی است',
+      });
+    if (errs.supplier)
+      list.push({
+        id: `${formId}-supplier`,
+        message: errs.supplier.message ?? 'تأمین‌کننده را انتخاب کنید',
+      });
     if (errs.bankId)
       list.push({
         id: `${formId}-bank`,
         message: errs.bankId.message ?? 'حساب بانکی را انتخاب کنید',
+      });
+    if (errs.discount)
+      list.push({
+        id: `${formId}-discount`,
+        message: errs.discount.message ?? 'مبلغ تخفیف نامعتبر است',
+      });
+    if (errs.paidAmount)
+      list.push({
+        id: `${formId}-paid`,
+        message: errs.paidAmount.message ?? 'مبلغ پرداخت‌شده نامعتبر است',
+      });
+    if (errs.paymentDate)
+      list.push({
+        id: `${formId}-payment-date`,
+        message: errs.paymentDate.message ?? 'تاریخ پرداخت اولیه را انتخاب کنید',
+      });
+    if (errs.lines?.root)
+      list.push({
+        id: `${formId}-lines`,
+        message: errs.lines.root.message ?? 'حداقل یک ردیف کالا لازم است',
       });
     errs.lines?.forEach?.((lineErr, i) => {
       if (!lineErr) return;
@@ -396,7 +491,14 @@ export function PurchaseForm({ purchase, repeatFrom, onSaved }: PurchaseFormProp
           });
       }
     });
+    if (list.length === 0 && Object.keys(errs).length > 0) {
+      list.push({
+        id: `${formId}-lines`,
+        message: 'لطفاً خطاهای فرم را برطرف کنید',
+      });
+    }
     setErrorList(list);
+    toast.error('لطفاً خطاهای فرم را برطرف کنید');
     requestAnimationFrame(() => summaryRef.current?.focus());
   };
 
@@ -525,33 +627,12 @@ export function PurchaseForm({ purchase, repeatFrom, onSaved }: PurchaseFormProp
                 return (
                   <Field data-invalid={fieldState.invalid}>
                     <FieldLabel htmlFor={`${formId}-date`}>تاریخ خرید</FieldLabel>
-                    <Popover modal={false}>
-                      <PopoverTrigger asChild>
-                        <Button
-                          id={`${formId}-date`}
-                          type="button"
-                          variant="outline"
-                          className="w-full justify-between font-normal"
-                          aria-invalid={fieldState.invalid || undefined}
-                        >
-                          {date
-                            ? date.toLocaleDateString('fa-IR', { dateStyle: 'medium' })
-                            : 'انتخاب تاریخ'}
-                          <RiArrowDownSLine
-                            className="size-4 text-muted-foreground"
-                            aria-hidden="true"
-                          />
-                        </Button>
-                      </PopoverTrigger>
-                      <PopoverContent align="start" className="w-auto p-0">
-                        <Calendar
-                          mode="single"
-                          captionLayout="dropdown"
-                          selected={date}
-                          onSelect={(d) => d && field.onChange(toLocalDateString(d))}
-                        />
-                      </PopoverContent>
-                    </Popover>
+                    <JalaliDateField
+                      id={`${formId}-date`}
+                      value={date}
+                      onChange={(d) => field.onChange(toLocalDateString(d))}
+                      aria-invalid={fieldState.invalid || undefined}
+                    />
                     <FieldError errors={fieldState.error ? [fieldState.error] : undefined} />
                   </Field>
                 );
@@ -628,9 +709,26 @@ export function PurchaseForm({ purchase, repeatFrom, onSaved }: PurchaseFormProp
                     <Select
                       value={field.value}
                       onValueChange={(v) => {
+                        if (!v) return;
                         field.onChange(v);
                         setValue(`lines.${index}.qty`, 1);
                         setValue(`lines.${index}.unitCost`, null);
+                        setValue(`lines.${index}.newSellPrice`, null);
+                        if (v === 'product') {
+                          setValue(`lines.${index}.part`, null);
+                          setValue(`lines.${index}.name`, '');
+                          setValue(`lines.${index}.job`, null);
+                        } else if (v === 'part') {
+                          setValue(`lines.${index}.product`, null);
+                          setValue(`lines.${index}.name`, '');
+                          setValue(`lines.${index}.serialsText`, '');
+                          setValue(`lines.${index}.job`, null);
+                        } else if (v === 'service') {
+                          setValue(`lines.${index}.product`, null);
+                          setValue(`lines.${index}.part`, null);
+                          setValue(`lines.${index}.serialsText`, '');
+                          setValue(`lines.${index}.serial`, '');
+                        }
                       }}
                     >
                       <SelectTrigger className="w-48" aria-label="نوع ردیف">
@@ -657,6 +755,7 @@ export function PurchaseForm({ purchase, repeatFrom, onSaved }: PurchaseFormProp
                   />
                 ) : (
                   <OtherLine
+                    baseId={`${formId}-line-${index}`}
                     control={control}
                     index={index}
                     onRemove={() => lines.remove(index)}
@@ -684,20 +783,29 @@ export function PurchaseForm({ purchase, repeatFrom, onSaved }: PurchaseFormProp
             <Controller
               control={control}
               name="paymentDate"
-              render={({ field }) => (
-                <Field>
-                  <FieldLabel>تاریخ پرداخت اولیه</FieldLabel>
-                  <Input type="date" {...field} />
-                </Field>
-              )}
+              render={({ field, fieldState }) => {
+                const date = field.value ? parseLocalDate(field.value) : undefined;
+                return (
+                  <Field data-invalid={fieldState.invalid}>
+                    <FieldLabel htmlFor={`${formId}-payment-date`}>تاریخ پرداخت اولیه</FieldLabel>
+                    <JalaliDateField
+                      id={`${formId}-payment-date`}
+                      value={date}
+                      onChange={(d) => field.onChange(toLocalDateString(d))}
+                      aria-invalid={fieldState.invalid || undefined}
+                    />
+                    <FieldError errors={fieldState.error ? [fieldState.error] : undefined} />
+                  </Field>
+                );
+              }}
             />
             <Controller
               control={control}
               name="paymentReference"
               render={({ field }) => (
                 <Field>
-                  <FieldLabel>شماره پیگیری پرداخت</FieldLabel>
-                  <Input {...field} />
+                  <FieldLabel htmlFor={`${formId}-payment-ref`}>شماره پیگیری پرداخت</FieldLabel>
+                  <Input id={`${formId}-payment-ref`} {...field} />
                 </Field>
               )}
             />
@@ -1111,28 +1219,36 @@ function PurchaseLine({
 }
 
 function OtherLine({
+  baseId,
   control,
   index,
   onRemove,
   canRemove,
 }: {
+  baseId: string;
   control: ReturnType<typeof useForm<PurchaseFormValues>>['control'];
   index: number;
   onRemove: () => void;
   canRemove: boolean;
 }) {
   const line = useWatch({ control, name: `lines.${index}` });
+  const lineLabel = `ردیف ${(index + 1).toLocaleString('fa-IR')}`;
   return (
-    <div className="grid gap-3 md:grid-cols-3">
+    <div className="grid gap-3 md:grid-cols-3" aria-label={lineLabel}>
       {line.type === 'part' ? (
         <Controller
           control={control}
           name={`lines.${index}.part`}
           rules={{ required: 'قطعه را انتخاب کنید' }}
           render={({ field, fieldState }) => (
-            <Field>
-              <FieldLabel>قطعه</FieldLabel>
-              <PartPicker value={field.value} onChange={field.onChange} />
+            <Field data-invalid={fieldState.invalid}>
+              <FieldLabel htmlFor={`${baseId}-part`}>قطعه</FieldLabel>
+              <PartPicker
+                id={`${baseId}-part`}
+                value={field.value}
+                onChange={field.onChange}
+                invalid={fieldState.invalid}
+              />
               <FieldError errors={fieldState.error ? [fieldState.error] : undefined} />
             </Field>
           )}
@@ -1143,9 +1259,13 @@ function OtherLine({
           name={`lines.${index}.name`}
           rules={{ required: 'نام خدمت الزامی است' }}
           render={({ field, fieldState }) => (
-            <Field>
-              <FieldLabel>نام خدمت</FieldLabel>
-              <Input {...field} />
+            <Field data-invalid={fieldState.invalid}>
+              <FieldLabel htmlFor={`${baseId}-name`}>نام خدمت</FieldLabel>
+              <Input
+                id={`${baseId}-name`}
+                {...field}
+                aria-invalid={fieldState.invalid || undefined}
+              />
               <FieldError errors={fieldState.error ? [fieldState.error] : undefined} />
             </Field>
           )}
@@ -1156,15 +1276,18 @@ function OtherLine({
           control={control}
           name={`lines.${index}.qty`}
           rules={{ min: { value: 1, message: 'حداقل یک' }, required: 'تعداد الزامی است' }}
-          render={({ field }) => (
-            <Field>
-              <FieldLabel>تعداد</FieldLabel>
+          render={({ field, fieldState }) => (
+            <Field data-invalid={fieldState.invalid}>
+              <FieldLabel htmlFor={`${baseId}-qty`}>تعداد</FieldLabel>
               <Input
+                id={`${baseId}-qty`}
                 type="number"
                 min={1}
                 value={field.value ?? ''}
                 onChange={(e) => field.onChange(Number(e.target.value))}
+                aria-invalid={fieldState.invalid || undefined}
               />
+              <FieldError errors={fieldState.error ? [fieldState.error] : undefined} />
             </Field>
           )}
         />
@@ -1174,11 +1297,16 @@ function OtherLine({
         name={`lines.${index}.unitCost`}
         rules={{ required: 'مبلغ الزامی است', min: { value: 0, message: 'مبلغ نامعتبر' } }}
         render={({ field, fieldState }) => (
-          <Field>
-            <FieldLabel>
+          <Field data-invalid={fieldState.invalid}>
+            <FieldLabel htmlFor={`${baseId}-unitCost`}>
               {line.type === 'service' ? 'مبلغ خدمت (تومان)' : 'بهای واحد (تومان)'}
             </FieldLabel>
-            <MoneyInput value={field.value} onChange={field.onChange} />
+            <MoneyInput
+              id={`${baseId}-unitCost`}
+              value={field.value}
+              onChange={field.onChange}
+              aria-invalid={fieldState.invalid || undefined}
+            />
             <FieldError errors={fieldState.error ? [fieldState.error] : undefined} />
           </Field>
         )}
@@ -1190,8 +1318,8 @@ function OtherLine({
             name={`lines.${index}.newSellPrice`}
             render={({ field }) => (
               <Field>
-                <FieldLabel>قیمت فروش واحد</FieldLabel>
-                <MoneyInput value={field.value} onChange={field.onChange} />
+                <FieldLabel htmlFor={`${baseId}-sell`}>قیمت فروش واحد</FieldLabel>
+                <MoneyInput id={`${baseId}-sell`} value={field.value} onChange={field.onChange} />
               </Field>
             )}
           />
@@ -1200,8 +1328,8 @@ function OtherLine({
             name={`lines.${index}.serial`}
             render={({ field }) => (
               <Field>
-                <FieldLabel>سریال (اختیاری)</FieldLabel>
-                <Input {...field} />
+                <FieldLabel htmlFor={`${baseId}-serial`}>سریال (اختیاری)</FieldLabel>
+                <Input id={`${baseId}-serial`} {...field} />
               </Field>
             )}
           />
@@ -1213,8 +1341,8 @@ function OtherLine({
             name={`lines.${index}.job`}
             render={({ field }) => (
               <Field>
-                <FieldLabel>برای فاکتور (اختیاری)</FieldLabel>
-                <JobPicker value={field.value} onChange={field.onChange} />
+                <FieldLabel htmlFor={`${baseId}-job`}>برای فاکتور (اختیاری)</FieldLabel>
+                <JobPicker id={`${baseId}-job`} value={field.value} onChange={field.onChange} />
                 <Button
                   type="button"
                   variant="ghost"
@@ -1231,15 +1359,21 @@ function OtherLine({
             name={`lines.${index}.description`}
             render={({ field }) => (
               <Field>
-                <FieldLabel>توضیحات</FieldLabel>
-                <Input {...field} />
+                <FieldLabel htmlFor={`${baseId}-desc`}>توضیحات</FieldLabel>
+                <Input id={`${baseId}-desc`} {...field} />
               </Field>
             )}
           />
         </>
       )}
       {canRemove && (
-        <Button type="button" variant="ghost" onClick={onRemove}>
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={onRemove}
+          aria-label={`حذف ${lineLabel}`}
+          className="self-end"
+        >
           حذف ردیف
         </Button>
       )}

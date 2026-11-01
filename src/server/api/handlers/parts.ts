@@ -169,7 +169,11 @@ const getPartItems = authMiddleware
   .input(
     z.object({
       partId: z.coerce.number().int().min(1),
-      search: z.string().trim().min(1).optional(),
+      search: z
+        .string()
+        .trim()
+        .transform((s) => s || undefined)
+        .optional(),
       page: z.coerce.number().int().min(1).default(1),
       pageSize: z.coerce.number().int().min(1).max(100).default(10),
     }),
@@ -358,7 +362,11 @@ const deletePartItem = requirePermission('page:parts:write')
 const getPartItemsForPicker = authMiddleware
   .input(
     z.object({
-      search: z.string().trim().min(1).optional(),
+      search: z
+        .string()
+        .trim()
+        .transform((s) => s || undefined)
+        .optional(),
       /** Always include these ids even if quantity is 0 (edit mode). */
       includePartItemIds: z.array(z.coerce.number().int().min(1)).max(50).optional(),
       limit: z.coerce.number().int().min(1).max(100).default(30),

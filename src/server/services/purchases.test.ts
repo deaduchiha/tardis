@@ -17,6 +17,7 @@ import {
   listPurchases,
   payPurchase,
   productCostInfo,
+  purchaseInputSchema,
   purchaseSummary,
   savePurchase as savePurchaseCommand,
   voidPayment,
@@ -572,5 +573,32 @@ describe('queries', () => {
       to: new Date('2026-03-31'),
     });
     expect(march.count).toBe(1);
+  });
+
+  it('saves an unbanked credit purchase with bankId: null without validation error', async () => {
+    const p = await savePurchase(
+      db,
+      buy({
+        bankId: null,
+        lines: [{ productId: cableId, qty: 5, unitCost: 100_000 }],
+      }),
+    );
+    expect(p.id).toBeGreaterThan(0);
+    const loaded = await getPurchase(db, p.id);
+    expect(loaded.bank).toBeNull();
+    expect(loaded.paidAmount).toBe(0);
+    expect(loaded.remaining).toBe(500_000);
+  });
+
+  it('validates purchaseInputSchema accepts null bankId', () => {
+    const input = {
+      supplierId,
+      bankId: null,
+      createdDate: new Date(),
+      lines: [{ type: 'product' as const, productId: cableId, qty: 1, unitCost: 50_000 }],
+    };
+    const parsed = purchaseInputSchema.parse(input);
+    expect(parsed.bankId).toBeNull();
+    expect(parsed.lines).toHaveLength(1);
   });
 });

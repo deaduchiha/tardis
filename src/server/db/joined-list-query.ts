@@ -7,8 +7,11 @@ import {
   getTableColumns,
   getTableName,
   gte,
+  inArray,
   like,
   lte,
+  ne,
+  notInArray,
   sql,
 } from 'drizzle-orm';
 import z from 'zod';
@@ -18,6 +21,10 @@ import { db } from './index';
 const filterOpSchema = z
   .object({
     eq: z.union([z.string(), z.number(), z.boolean()]).optional(),
+    ne: z.union([z.string(), z.number(), z.boolean()]).optional(),
+    in: z.array(z.union([z.string(), z.number(), z.boolean()])).optional(),
+    notIn: z.array(z.union([z.string(), z.number(), z.boolean()])).optional(),
+    nin: z.array(z.union([z.string(), z.number(), z.boolean()])).optional(),
     like: z.string().optional(),
     from: z.any().optional(),
     to: z.any().optional(),
@@ -27,6 +34,10 @@ const filterOpSchema = z
   .refine(
     (obj) =>
       obj.eq !== undefined ||
+      obj.ne !== undefined ||
+      obj.in !== undefined ||
+      obj.notIn !== undefined ||
+      obj.nin !== undefined ||
       obj.like !== undefined ||
       obj.from !== undefined ||
       obj.to !== undefined ||
@@ -46,6 +57,10 @@ interface FilterRange {
 
 interface FilterObject {
   eq?: unknown;
+  ne?: unknown;
+  in?: unknown[];
+  notIn?: unknown[];
+  nin?: unknown[];
   like?: unknown;
 }
 
@@ -71,12 +86,29 @@ function coerceFilterBound(value: unknown): unknown {
 function buildCondition(column: unknown, value: unknown) {
   if (value === undefined) return undefined;
 
-  // Allow explicit operators: { eq }, { like }, { from/to } or { gte/lte }
+  // Allow explicit operators: { eq }, { ne }, { in }, { notIn/nin }, { like }, { from/to } or { gte/lte }
   if (isPlainObject(value)) {
     const obj = value as FilterObjectWithRange;
     const parts = [] as any[];
 
     if (obj.eq !== undefined) parts.push(eq(column as any, coerceFilterBound(obj.eq) as any));
+
+    if (obj.ne !== undefined) parts.push(ne(column as any, coerceFilterBound(obj.ne) as any));
+
+    if (obj.in !== undefined) {
+      if (Array.isArray(obj.in) && obj.in.length > 0) {
+        parts.push(inArray(column as any, obj.in as any[]));
+      } else {
+        parts.push(sql`1=0`);
+      }
+    }
+
+    const notInArr = obj.notIn ?? obj.nin;
+    if (notInArr !== undefined) {
+      if (Array.isArray(notInArr) && notInArr.length > 0) {
+        parts.push(notInArray(column as any, notInArr as any[]));
+      }
+    }
 
     if (obj.like !== undefined) parts.push(like(column as any, `%${String(obj.like)}%`));
 

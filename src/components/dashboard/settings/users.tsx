@@ -1,6 +1,6 @@
 import type { IUser } from './user-form';
 import type { Role } from '@/constants/permissions';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Pencil, UserPlus } from 'lucide-react';
 import { useState } from 'react';
 import { useRouteLoaderData } from 'react-router';
@@ -38,13 +38,14 @@ function Users() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editUser, setEditUser] = useState<IUser | undefined>(undefined);
 
+  const queryClient = useQueryClient();
   const { data, refetch, isLoading } = useQuery(apiClient.user.listUsers.queryOptions());
 
   const deleteMutation = useMutation(
     apiClient.user.deleteUser.mutationOptions({
       onSuccess() {
         toast.success('کاربر با موفقیت حذف شد');
-        refetch();
+        void queryClient.invalidateQueries({ queryKey: apiClient.user.key() });
       },
       onError(err: { message?: string }) {
         toast.error(err.message ?? 'خطا در حذف کاربر');

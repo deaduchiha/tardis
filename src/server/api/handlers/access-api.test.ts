@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { eq } from 'drizzle-orm';
-import { banks, customers, invoices, products } from '@/server/db/schema';
+import { banks, currencies, customers, invoices, products } from '@/server/db/schema';
 import { getApiHarness } from '@/server/test-utils/api-harness';
 
 const h = await getApiHarness();
@@ -71,5 +71,47 @@ describe('cancelInvoice', () => {
     // A second cancel must not move money again
     await accountant.invoices.cancelInvoice({ id: inv!.id });
     expect((await h.db.select().from(banks).where(eq(banks.id, bank!.id)).get())!.balance).toBe(0);
+  });
+});
+
+describe('deleting rows that are in use', () => {
+  it('bank with an invoice gives a clear message and stays', async () => {
+    const [bank] = await h.db
+      .insert(banks)
+      .values({ name: unique('b'), balance: 0 })
+      .returning();
+    await h.db.insert(invoices).values({ type: 'service', status: 'draft', bankId: bank!.id });
+    await expect(admin.banks.deleteBank({ id: bank!.id })).rejects.toThrow(/قابل حذف نیست/);
+    expect(await h.db.select().from(banks).where(eq(banks.id, bank!.id)).get()).toBeTruthy();
+  });
+});
+
+describe('currency main flag', () => {
+  it('an unknown id leaves the current main currency alone', async () => {
+    const before = await h.db
+      .select()
+      .from(currencies)
+      .where(eq(currencies.isMainCurrency, true))
+      .all();
+    const { default: api } = await import('./currencies');
+    const { createRouterClient } = await import('@orpc/server');
+    const client = createRouterClient(
+      { currencies: api },
+      { context: { reqHeaders: new Headers({ Authorization: 'Bearer tok-admin' }) } },
+    );
+    await expect(
+      client.currencies.createOrUpdateCurrency({
+        id: 999_999,
+        currencyId: 'USD',
+        price: 1,
+        isMainCurrency: true,
+      }),
+    ).rejects.toThrow();
+    const after = await h.db
+      .select()
+      .from(currencies)
+      .where(eq(currencies.isMainCurrency, true))
+      .all();
+    expect(after.length).toBe(before.length);
   });
 });

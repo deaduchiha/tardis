@@ -1,12 +1,15 @@
 import fs from 'node:fs';
 import { join } from 'node:path';
 import process from 'node:process';
-import { app } from 'electron';
+import { app, safeStorage } from 'electron';
 
 const ENV_KEYS = ['TARDIS_GH_UPDATE_TOKEN', 'GH_TOKEN'] as const;
 
 interface UpdateAuthFile {
+  /** Plain token: only written when the OS cannot encrypt, and read for older installs. */
   githubToken?: string;
+  /** Token encrypted with the OS keychain, base64. */
+  githubTokenEnc?: string;
 }
 
 function authFilePath() {
@@ -17,10 +20,22 @@ function readAuthFile(): UpdateAuthFile {
   try {
     const raw = fs.readFileSync(authFilePath(), 'utf8');
     const parsed = JSON.parse(raw) as UpdateAuthFile;
-    return typeof parsed.githubToken === 'string' ? parsed : {};
+    return parsed && typeof parsed === 'object' ? parsed : {};
   } catch {
     return {};
   }
+}
+
+function storedToken(): string {
+  const file = readAuthFile();
+  if (file.githubTokenEnc) {
+    try {
+      return safeStorage.decryptString(Buffer.from(file.githubTokenEnc, 'base64')).trim();
+    } catch {
+      return '';
+    }
+  }
+  return file.githubToken?.trim() ?? '';
 }
 
 export type UpdateAuthState =
@@ -33,15 +48,14 @@ export function resolveGithubUpdateToken(): string | null {
     const value = process.env[key]?.trim();
     if (value) return value;
   }
-  const fromFile = readAuthFile().githubToken?.trim();
-  return fromFile || null;
+  return storedToken() || null;
 }
 
 export function getGithubUpdateAuthState(): UpdateAuthState {
   for (const key of ENV_KEYS) {
     if (process.env[key]?.trim()) return { configured: true, source: 'env' };
   }
-  if (readAuthFile().githubToken?.trim()) return { configured: true, source: 'file' };
+  if (storedToken()) return { configured: true, source: 'file' };
   return { configured: false, source: 'none' };
 }
 
@@ -56,6 +70,9 @@ export function saveGithubUpdateToken(token: string | null | undefined) {
     }
     return getGithubUpdateAuthState();
   }
-  fs.writeFileSync(path, JSON.stringify({ githubToken: trimmed }, null, 2), 'utf8');
+  const content: UpdateAuthFile = safeStorage.isEncryptionAvailable()
+    ? { githubTokenEnc: safeStorage.encryptString(trimmed).toString('base64') }
+    : { githubToken: trimmed };
+  fs.writeFileSync(path, JSON.stringify(content, null, 2), { encoding: 'utf8', mode: 0o600 });
   return getGithubUpdateAuthState();
 }

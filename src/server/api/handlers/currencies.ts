@@ -4,6 +4,7 @@ import z from 'zod';
 import { allowedCurrencies } from '@/constants/currencies';
 import { getLatestPricesFromTJGU } from '@/lib/get-currencies-price';
 import { requirePermission } from '@/server/api/middleware';
+import { deleteUnlessInUse } from '@/server/utils/fk-guard';
 import { db } from '@/server/db';
 import { listQueryInputSchema, runListQuery } from '@/server/db/list-query';
 import { currencies } from '@/server/db/schema';
@@ -68,40 +69,31 @@ const createOrUpdateCurrency = requirePermission('api:currencies')
     // Enforce phone uniqueness before write (if provided)
     const selectedCurrency = allowedCurrencies[input.currencyId]!;
 
-    // Update path
-    if (input.id) {
-      if (input.isMainCurrency) {
-        // set all other currencies as not main
-        await db.update(currencies).set({ isMainCurrency: false });
+    // Clearing the old main flag and saving the new row must succeed or fail together
+    const currency = await db.transaction(async (tx) => {
+      if (input.id) {
+        const existing = await tx
+          .select({ id: currencies.id })
+          .from(currencies)
+          .where(eq(currencies.id, input.id))
+          .get();
+        if (!existing) throw new ORPCError('NOT_FOUND', { message: 'Currency not found' });
       }
-      const [currency] = await db
-        .update(currencies)
-        .set(input)
-        .where(eq(currencies.id, input.id))
+      if (input.isMainCurrency) await tx.update(currencies).set({ isMainCurrency: false });
+      if (input.id) {
+        const [updated] = await tx
+          .update(currencies)
+          .set(input)
+          .where(eq(currencies.id, input.id))
+          .returning();
+        return updated;
+      }
+      const [created] = await tx
+        .insert(currencies)
+        .values({ ...input, ...selectedCurrency })
         .returning();
-
-      if (!currency) {
-        throw new ORPCError('NOT_FOUND', {
-          message: 'Currency not found',
-        });
-      }
-
-      return {
-        success: true,
-        currency,
-      };
-    }
-
-    if (input.isMainCurrency) {
-      // set all other currencies as not main
-      await db.update(currencies).set({ isMainCurrency: false });
-    }
-
-    // Create path
-    const [currency] = await db
-      .insert(currencies)
-      .values({ ...input, ...selectedCurrency })
-      .returning();
+      return created;
+    });
 
     if (!currency) {
       throw new ORPCError('INTERNAL_SERVER_ERROR', {
@@ -122,7 +114,10 @@ const deleteCurrency = requirePermission('api:currencies')
     }),
   )
   .handler(async ({ input }) => {
-    const [currency] = await db.delete(currencies).where(eq(currencies.id, input.id)).returning();
+    const [currency] = await deleteUnlessInUse(
+      () => db.delete(currencies).where(eq(currencies.id, input.id)).returning(),
+      'این ارز در حال استفاده است و قابل حذف نیست',
+    );
 
     if (!currency) {
       throw new ORPCError('NOT_FOUND', {

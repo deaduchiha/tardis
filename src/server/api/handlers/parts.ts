@@ -284,38 +284,42 @@ const createOrUpdatePartItem = requirePermission('page:parts:write')
     }
 
     if (input.id) {
-      const existing = await db.select().from(partItems).where(eq(partItems.id, input.id)).get();
+      const id = input.id;
+      // Read and write in one transaction so stock used in between is not overwritten
+      return db.transaction(async (tx) => {
+        const existing = await tx.select().from(partItems).where(eq(partItems.id, id)).get();
 
-      if (!existing || existing.partId !== input.partId) {
-        throw new ORPCError('NOT_FOUND', {
-          message: 'زیرقطعه یافت نشد',
-        });
-      }
+        if (!existing || existing.partId !== input.partId) {
+          throw new ORPCError('NOT_FOUND', {
+            message: 'زیرقطعه یافت نشد',
+          });
+        }
 
-      if (
-        existing.sourceInvoiceItemId &&
-        (input.cost !== existing.cost ||
-          input.quantity !== existing.quantity ||
-          input.partId !== existing.partId ||
-          serial !== existing.serial)
-      )
-        throw new ORPCError('BAD_REQUEST', {
-          message: 'موجودی و بهای خرید این قطعه از خرید تأمین‌کننده مدیریت می‌شود',
-        });
-      const [item] = await db
-        .update(partItems)
-        .set({
-          serial,
-          cost: input.cost,
-          sellPrice: input.sellPrice,
-          quantity: input.quantity,
-          totalPrice,
-          sellTotalPrice,
-        })
-        .where(eq(partItems.id, input.id))
-        .returning();
+        if (
+          existing.sourceInvoiceItemId &&
+          (input.cost !== existing.cost ||
+            input.quantity !== existing.quantity ||
+            input.partId !== existing.partId ||
+            serial !== existing.serial)
+        )
+          throw new ORPCError('BAD_REQUEST', {
+            message: 'موجودی و بهای خرید این قطعه از خرید تأمین‌کننده مدیریت می‌شود',
+          });
+        const [item] = await tx
+          .update(partItems)
+          .set({
+            serial,
+            cost: input.cost,
+            sellPrice: input.sellPrice,
+            quantity: input.quantity,
+            totalPrice,
+            sellTotalPrice,
+          })
+          .where(eq(partItems.id, id))
+          .returning();
 
-      return { success: true, item };
+        return { success: true, item };
+      });
     }
 
     const [item] = await db

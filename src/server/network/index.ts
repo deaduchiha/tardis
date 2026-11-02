@@ -7,6 +7,7 @@ import { CORSPlugin, RequestHeadersPlugin } from '@orpc/server/plugins';
 import { app } from 'electron';
 import z from 'zod';
 import { router } from '@/server/api/router';
+import { stampRemoteAddress } from '@/server/utils/remote-address';
 import { logError, logInfo } from '@/server/utils/logger';
 
 export interface NetworkServerOptions {
@@ -27,8 +28,6 @@ export interface NetworkServer {
 }
 
 const SERVER_ID = randomUUID();
-
-export const REMOTE_ADDRESS_HEADER = 'x-tardis-remote';
 
 function getAppVersion() {
   try {
@@ -115,9 +114,8 @@ export async function startNetworkServer(options: NetworkServerOptions): Promise
 
   const server = createServer(async (req, res) => {
     const requestId = randomUUID();
-    const remoteAddress = req.socket.remoteAddress ?? 'unknown';
-    // Overwrite whatever the client sent: login throttling trusts this header
-    req.headers[REMOTE_ADDRESS_HEADER] = remoteAddress;
+    // Login throttling and first-run setup trust this header, so it is always set here
+    const remoteAddress = stampRemoteAddress(req);
     const startedAt = Date.now();
     res.setHeader('X-Request-Id', requestId);
 

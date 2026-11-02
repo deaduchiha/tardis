@@ -5,6 +5,7 @@ import { requirePermission } from '@/server/api/middleware';
 import { db } from '@/server/db';
 import { listQueryInputSchema, runListQuery } from '@/server/db/list-query';
 import { banks } from '@/server/db/schema';
+import { deleteUnlessInUse } from '@/server/utils/fk-guard';
 
 const getBanks = requirePermission('api:banks:read')
   .input(listQueryInputSchema(banks))
@@ -105,7 +106,10 @@ const deleteBank = requirePermission('api:banks:write')
     }),
   )
   .handler(async ({ input }) => {
-    const [bank] = await db.delete(banks).where(eq(banks.id, input.id)).returning();
+    const [bank] = await deleteUnlessInUse(
+      () => db.delete(banks).where(eq(banks.id, input.id)).returning(),
+      'این بانک در فاکتور یا تراکنش استفاده شده و قابل حذف نیست',
+    );
 
     if (!bank) {
       throw new ORPCError('NOT_FOUND', {

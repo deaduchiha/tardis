@@ -14,8 +14,11 @@ import {
   recordFailure,
   throttleKey,
 } from '@/server/utils/login-throttle';
+import { deleteUnlessInUse } from '@/server/utils/fk-guard';
+import { REMOTE_ADDRESS_HEADER } from '@/server/utils/remote-address';
 import { createSession } from '@/server/utils/session';
 
+const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
 const LOGIN_FAILED = 'Invalid username or password';
 
 const login = server
@@ -28,7 +31,7 @@ const login = server
   .handler(async ({ input, context }) => {
     const key = throttleKey(
       input.username,
-      context.reqHeaders?.get('x-tardis-remote') ?? undefined,
+      context.reqHeaders?.get(REMOTE_ADDRESS_HEADER) ?? undefined,
     );
     const wait = lockedSeconds(key);
     if (wait > 0) {
@@ -74,7 +77,14 @@ const setupOwner = server
       phoneNumber: z.string().trim().min(1),
     }),
   )
-  .handler(async ({ input }) => {
+  .handler(async ({ input, context }) => {
+    // Only the host PC itself may claim the owner account, never a LAN client
+    const caller = context.reqHeaders?.get(REMOTE_ADDRESS_HEADER);
+    if (!caller || !LOOPBACK.has(caller)) {
+      throw new ORPCError('FORBIDDEN', {
+        message: 'راه‌اندازی اولیه فقط روی سیستم میزبان ممکن است',
+      });
+    }
     const password = await hashPassword(input.password);
     // Single statement: insert only while the table is empty, so two racing calls cannot both win
     const created = await db.run(sql`
@@ -286,7 +296,10 @@ const deleteUser = requirePermission('api:users:write')
       }
     }
 
-    await db.delete(users).where(eq(users.id, input.id)).run();
+    await deleteUnlessInUse(
+      () => db.delete(users).where(eq(users.id, input.id)).run(),
+      'این کاربر فاکتور یا سند ثبت کرده و قابل حذف نیست',
+    );
 
     return { success: true };
   });

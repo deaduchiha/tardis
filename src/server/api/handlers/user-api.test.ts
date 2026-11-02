@@ -61,10 +61,21 @@ describe('login', () => {
 });
 
 describe('first-run setup', () => {
+  it('refuses callers that are not the host itself', async () => {
+    await expect(
+      anon('192.168.1.20').user.setupOwner({
+        name: 'x',
+        username: 'lan-owner',
+        password: 'password-123',
+        phoneNumber: '1',
+      }),
+    ).rejects.toThrow(/میزبان/);
+  });
+
   it('is closed once any user exists', async () => {
     expect((await anon('2.2.2.2').user.needsSetup()).needsSetup).toBe(false);
     await expect(
-      anon('2.2.2.2').user.setupOwner({
+      anon('127.0.0.1').user.setupOwner({
         name: 'x',
         username: 'owner',
         password: 'password-123',

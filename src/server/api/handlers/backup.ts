@@ -7,6 +7,7 @@ import z from 'zod';
 import { requirePermission } from '@/server/api/middleware';
 import { db } from '@/server/db';
 import { logError, logInfo } from '@/server/utils/logger';
+import { isSqliteFile } from '@/server/utils/sqlite-file';
 import { getDbPaths } from '@/server/utils/platform-dir';
 
 function formatTimestamp() {
@@ -34,6 +35,13 @@ async function vacuumInto(destFile: string) {
   } finally {
     client.close();
   }
+}
+
+function relaunchSoon() {
+  setTimeout(() => {
+    app.relaunch();
+    app.exit(0);
+  }, 800);
 }
 
 const pickBackupDirectory = requirePermission('api:backup').handler(async () => {
@@ -143,15 +151,7 @@ const restoreDatabase = requirePermission('api:backup:restore').handler(async ()
       await fs.copyFile(dbPath, rollbackFile);
     }
 
-    // Must be a real SQLite file, or restoring it would brick the app
-    const header = Buffer.alloc(16);
-    const fd = await fs.open(sourcePath, 'r');
-    try {
-      await fd.read(header, 0, 16, 0);
-    } finally {
-      await fd.close();
-    }
-    if (header.toString('latin1') !== 'SQLite format 3\0') {
+    if (!(await isSqliteFile(sourcePath))) {
       throw new ORPCError('BAD_REQUEST', { message: 'فایل انتخاب‌شده یک دیتابیس معتبر نیست.' });
     }
 
@@ -160,17 +160,20 @@ const restoreDatabase = requirePermission('api:backup:restore').handler(async ()
     await fs.copyFile(sourcePath, staged);
     // Close the live connection and drop its WAL files, or they would replay over the restored data
     db.$client.close();
-    await Promise.all([
-      fs.rm(`${dbPath}-wal`, { force: true }),
-      fs.rm(`${dbPath}-shm`, { force: true }),
-    ]);
-    await fs.rename(staged, dbPath);
+    try {
+      await Promise.all([
+        fs.rm(`${dbPath}-wal`, { force: true }),
+        fs.rm(`${dbPath}-shm`, { force: true }),
+      ]);
+      await fs.rename(staged, dbPath);
+    } catch (err) {
+      // The connection is already closed, so restart to reopen the untouched database
+      relaunchSoon();
+      throw err;
+    }
 
     // Reopen on the restored file after this response is sent
-    setTimeout(() => {
-      app.relaunch();
-      app.exit(0);
-    }, 800);
+    relaunchSoon();
 
     logInfo('Database restored from backup', {
       dbPath,

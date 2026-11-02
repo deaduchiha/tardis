@@ -1,4 +1,5 @@
 import { RiLockPasswordLine } from '@remixicon/react';
+import { setAuthToken } from '@/lib/auth';
 import { useMutation } from '@tanstack/react-query';
 import { Controller, useForm } from 'react-hook-form';
 import { toast } from 'sonner';
@@ -25,7 +26,8 @@ function ChangePassword() {
 
   const mutation = useMutation(
     apiClient.user.updatePassword.mutationOptions({
-      onSuccess() {
+      onSuccess(data) {
+        setAuthToken(data.token);
         toast.success('رمز عبور با موفقیت تغییر کرد');
         form.reset();
       },

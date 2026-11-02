@@ -56,9 +56,7 @@ function Backup({ showRestore = false }: { showRestore?: boolean }) {
     apiClient.backup.restoreDatabase.mutationOptions({
       onSuccess(data) {
         if (data.success) {
-          toast.success(
-            'بازیابی با موفقیت انجام شد. لطفاً برنامه را یک‌بار ببندید و دوباره باز کنید.',
-          );
+          toast.success('بازیابی با موفقیت انجام شد. برنامه چند ثانیه دیگر دوباره باز می‌شود.');
         } else if (!data.canceled) {
           toast.error('بازیابی ناموفق بود');
         }

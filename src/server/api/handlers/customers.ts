@@ -1,12 +1,12 @@
 import { ORPCError } from '@orpc/server';
-import { and, eq, ne } from 'drizzle-orm';
+import { and, count, eq, ne } from 'drizzle-orm';
 import z from 'zod';
-import { authMiddleware } from '@/server/api/middleware';
+import { requirePermission } from '@/server/api/middleware';
 import { db } from '@/server/db';
 import { listQueryInputSchema, runListQuery } from '@/server/db/list-query';
-import { customers } from '@/server/db/schema';
+import { customers, invoices } from '@/server/db/schema';
 
-const getCustomers = authMiddleware
+const getCustomers = requirePermission('page:customers')
   .input(listQueryInputSchema(customers))
   .handler(async ({ input }) => {
     const { items, pagination } = await runListQuery({
@@ -23,7 +23,7 @@ const getCustomers = authMiddleware
     };
   });
 
-const getCustomer = authMiddleware
+const getCustomer = requirePermission('page:customers')
   .input(
     z.object({
       id: z.coerce.number().int().min(1),
@@ -44,7 +44,7 @@ const getCustomer = authMiddleware
     };
   });
 
-const createOrUpdateCustomer = authMiddleware
+const createOrUpdateCustomer = requirePermission('page:customers')
   .input(
     z.object({
       id: z.coerce.number().int().min(1).optional(),
@@ -142,13 +142,24 @@ const createOrUpdateCustomer = authMiddleware
     };
   });
 
-const deleteCustomer = authMiddleware
+const deleteCustomer = requirePermission('page:customers')
   .input(
     z.object({
       id: z.coerce.number().int().min(1),
     }),
   )
   .handler(async ({ input }) => {
+    const used = await db
+      .select({ n: count() })
+      .from(invoices)
+      .where(eq(invoices.customerId, input.id))
+      .get();
+    if ((used?.n ?? 0) > 0) {
+      throw new ORPCError('BAD_REQUEST', {
+        message: 'این مشتری فاکتور دارد و قابل حذف نیست',
+      });
+    }
+
     const [customer] = await db.delete(customers).where(eq(customers.id, input.id)).returning();
 
     if (!customer) {

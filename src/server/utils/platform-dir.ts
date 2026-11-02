@@ -14,6 +14,12 @@ function createDirIfNotExists(path: string) {
   }
 }
 
+export function getDataDir() {
+  const dir = getAppPaths().data;
+  createDirIfNotExists(dir);
+  return dir;
+}
+
 export function getDbPaths() {
   const appName = process.env.VITE_APP_NAME || import.meta.env?.VITE_APP_NAME;
 

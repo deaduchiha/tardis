@@ -1,37 +1,25 @@
-import { randomBytes, scryptSync } from 'node:crypto';
-import { customType } from 'drizzle-orm/sqlite-core';
+import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 
-export const passwordText = customType<{ data: string }>({
-  dataType() {
-    return 'text';
-  },
-  fromDriver(value: unknown) {
-    return value as string;
-  },
-  toDriver(value: string) {
-    return hashPassword(value);
-  },
-});
-
-/**
- * Hash a password using scrypt with a random salt
- * @param password - The plain text password to hash
- * @returns The hashed password in the format "salt:hash"
- */
-export function hashPassword(password: string): string {
-  const salt = randomBytes(16).toString('hex');
-  const hash = scryptSync(password, salt, 64).toString('hex');
-  return `${salt}:${hash}`;
+function scryptAsync(password: string, salt: string): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    scrypt(password, salt, 64, (err, key) => (err ? reject(err) : resolve(key)));
+  });
 }
 
-/**
- * Verify a plain text password against a hashed password
- * @param plainPassword - The plain text password to verify
- * @param hashedPassword - The hashed password from the database (format: "salt:hash")
- * @returns True if the password matches, false otherwise
- */
-export function verifyPassword(plainPassword: string, hashedPassword: string): boolean {
+/** Hash a password with scrypt and a random salt. Returns "salt:hash". */
+export async function hashPassword(password: string): Promise<string> {
+  const salt = randomBytes(16).toString('hex');
+  return `${salt}:${(await scryptAsync(password, salt)).toString('hex')}`;
+}
+
+/** Check a plain password against a stored "salt:hash" in constant time. */
+export async function verifyPassword(
+  plainPassword: string,
+  hashedPassword: string,
+): Promise<boolean> {
   const [salt, hash] = hashedPassword.split(':');
-  const hashToVerify = scryptSync(plainPassword, salt, 64).toString('hex');
-  return hash === hashToVerify;
+  if (!salt || !hash) return false;
+  const expected = Buffer.from(hash, 'hex');
+  const actual = await scryptAsync(plainPassword, salt);
+  return expected.length === actual.length && timingSafeEqual(expected, actual);
 }

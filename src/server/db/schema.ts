@@ -2,12 +2,11 @@ import type { Role } from '@/constants/permissions';
 import { relations, sql } from 'drizzle-orm';
 import type { AnySQLiteColumn } from 'drizzle-orm/sqlite-core';
 import { check, index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
-import { passwordText } from '../utils/password';
 
 export const users = sqliteTable('users', {
   id: integer().primaryKey(),
   name: text().notNull(),
-  password: passwordText(),
+  password: text(),
   username: text().unique(),
   phoneNumber: text().notNull(),
   birthDate: integer({ mode: 'timestamp' }),

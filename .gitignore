@@ -45,3 +45,6 @@ electron.vite.config.d.ts
 
 # tasks
 app-tasks
+
+# Customer data
+contacts.txt

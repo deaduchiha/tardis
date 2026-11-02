@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/dialog';
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { OwnerSetupForm } from '@/components/owner-setup-form';
 import { useBranding } from '@/hooks/use-branding';
 import { removeAuthToken, setAuthToken } from '@/lib/auth';
 import {
@@ -79,6 +80,7 @@ function ConnectionSettingsLink({ onConnected }: { onConnected: () => void }) {
 function LoginPage() {
   const navigate = useNavigate();
   const { displayName, logoSrc } = useBranding();
+  const { data: setupState } = useQuery(apiClient.user.needsSetup.queryOptions());
   const form = useForm({
     defaultValues: {
       username: '',
@@ -148,68 +150,72 @@ function LoginPage() {
             </div>
             <h1 className="text-lg font-semibold tracking-tight">{displayName}</h1>
           </div>
-          <Card>
-            <CardHeader>
-              <CardTitle>وارد حساب کاربری خود شوید</CardTitle>
-              <CardDescription>
-                مقادیر خود را وارد کنید تا وارد حساب کاربری خود شوید
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <form id="login-form" onSubmit={onSubmit}>
-                <FieldGroup>
-                  <Controller
-                    control={form.control}
-                    name="username"
-                    rules={{ required: 'نام کاربری الزامی است' }}
-                    render={({ field, fieldState }) => (
-                      <Field data-invalid={fieldState.invalid}>
-                        <FieldLabel htmlFor="username">نام کاربری</FieldLabel>
-                        <Input
-                          {...field}
-                          id="username"
-                          placeholder="نام کاربری خود را وارد کنید"
-                          className="placeholder:text-right"
-                          dir="ltr"
-                        />
-                        <FieldError>{form.formState.errors.username?.message}</FieldError>
-                      </Field>
-                    )}
-                  />
+          {setupState?.needsSetup ? (
+            <OwnerSetupForm />
+          ) : (
+            <Card>
+              <CardHeader>
+                <CardTitle>وارد حساب کاربری خود شوید</CardTitle>
+                <CardDescription>
+                  مقادیر خود را وارد کنید تا وارد حساب کاربری خود شوید
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <form id="login-form" onSubmit={onSubmit}>
+                  <FieldGroup>
+                    <Controller
+                      control={form.control}
+                      name="username"
+                      rules={{ required: 'نام کاربری الزامی است' }}
+                      render={({ field, fieldState }) => (
+                        <Field data-invalid={fieldState.invalid}>
+                          <FieldLabel htmlFor="username">نام کاربری</FieldLabel>
+                          <Input
+                            {...field}
+                            id="username"
+                            placeholder="نام کاربری خود را وارد کنید"
+                            className="placeholder:text-right"
+                            dir="ltr"
+                          />
+                          <FieldError>{form.formState.errors.username?.message}</FieldError>
+                        </Field>
+                      )}
+                    />
 
-                  <Controller
-                    control={form.control}
-                    name="password"
-                    rules={{ required: 'رمز عبور الزامی است' }}
-                    render={({ field, fieldState }) => (
-                      <Field data-invalid={fieldState.invalid}>
-                        <div className="flex items-center">
-                          <FieldLabel htmlFor="password">رمز عبور</FieldLabel>
-                        </div>
-                        <Input
-                          {...field}
-                          id="password"
-                          type="password"
-                          className="placeholder:text-right"
-                          placeholder="رمز عبور خود را وارد کنید"
-                          dir="ltr"
-                        />
-                        <FieldError>{form.formState.errors.password?.message}</FieldError>
-                      </Field>
-                    )}
-                  />
+                    <Controller
+                      control={form.control}
+                      name="password"
+                      rules={{ required: 'رمز عبور الزامی است' }}
+                      render={({ field, fieldState }) => (
+                        <Field data-invalid={fieldState.invalid}>
+                          <div className="flex items-center">
+                            <FieldLabel htmlFor="password">رمز عبور</FieldLabel>
+                          </div>
+                          <Input
+                            {...field}
+                            id="password"
+                            type="password"
+                            className="placeholder:text-right"
+                            placeholder="رمز عبور خود را وارد کنید"
+                            dir="ltr"
+                          />
+                          <FieldError>{form.formState.errors.password?.message}</FieldError>
+                        </Field>
+                      )}
+                    />
 
-                  <FieldError>{form.formState.errors.root?.message}</FieldError>
+                    <FieldError>{form.formState.errors.root?.message}</FieldError>
 
-                  <Field>
-                    <Button type="submit" form="login-form" disabled={isPending}>
-                      {isPending ? 'در حال ورود...' : 'ورود'}
-                    </Button>
-                  </Field>
-                </FieldGroup>
-              </form>
-            </CardContent>
-          </Card>
+                    <Field>
+                      <Button type="submit" form="login-form" disabled={isPending}>
+                        {isPending ? 'در حال ورود...' : 'ورود'}
+                      </Button>
+                    </Field>
+                  </FieldGroup>
+                </form>
+              </CardContent>
+            </Card>
+          )}
           <ConnectionSettingsLink onConnected={() => form.clearErrors('root')} />
         </div>
       </div>

@@ -7,9 +7,15 @@ import { db } from '@/server/db';
 import { listQueryInputSchema, runListQuery } from '@/server/db/list-query';
 import { customers, invoiceItems, invoices, productItems, products } from '@/server/db/schema';
 
+/** Buy prices are for staff who manage money; technicians only see sell data. */
+function hideCosts<T extends object>(role: string | undefined, row: T): T {
+  if (role !== 'technician') return row;
+  return { ...row, boughtPrice: 0, lastBoughtPrice: null } as T;
+}
+
 const getProducts = authMiddleware
   .input(listQueryInputSchema(products))
-  .handler(async ({ input }) => {
+  .handler(async ({ input, context }) => {
     const { items, pagination } = await runListQuery({
       table: products,
       input,
@@ -54,7 +60,7 @@ const getProducts = authMiddleware
 
       if (!hasSub) {
         return {
-          ...p,
+          ...hideCosts(context.user?.role, p),
           unitCount: baseQty,
           inventoryValue: baseQty * baseSellPrice,
         };
@@ -62,7 +68,7 @@ const getProducts = authMiddleware
 
       const agg = aggregates.get(p.id) ?? { unitCount: 0, inventoryValue: 0 };
       return {
-        ...p,
+        ...hideCosts(context.user?.role, p),
         unitCount: agg.unitCount,
         inventoryValue: agg.inventoryValue,
       };
@@ -122,7 +128,7 @@ const getProduct = authMiddleware
       id: z.coerce.number().int().min(1),
     }),
   )
-  .handler(async ({ input }) => {
+  .handler(async ({ input, context }) => {
     const product = await db.select().from(products).where(eq(products.id, input.id)).get();
 
     if (!product) {
@@ -133,7 +139,7 @@ const getProduct = authMiddleware
 
     return {
       success: true,
-      product,
+      product: hideCosts(context.user?.role, product),
     };
   });
 
@@ -513,7 +519,7 @@ const getProductUnits = authMiddleware
       pageSize: z.coerce.number().int().min(1).max(100).default(10),
     }),
   )
-  .handler(async ({ input }) => {
+  .handler(async ({ input, context }) => {
     const baseCondition = eq(productItems.productId, input.productId);
     const availableOnlyCondition = and(
       baseCondition,
@@ -587,7 +593,7 @@ const getProductUnits = authMiddleware
     const items = rows.map((row) => {
       const { linkedItemKind, invoiceId, ...rest } = row;
       return {
-        ...rest,
+        ...hideCosts(context.user?.role, rest),
         isSold: linkedItemKind === 'sell',
         invoiceId: invoiceId ?? null,
         invoiceKind: linkedItemKind === 'sell' || linkedItemKind === 'buy' ? linkedItemKind : null,

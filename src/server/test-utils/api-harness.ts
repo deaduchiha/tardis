@@ -38,24 +38,37 @@ async function init() {
 
   mock.module('@/server/db', () => ({ db: testDb.db }));
   mock.module('@/server/utils/session', () => ({
+    createSession: (u: { id: number }) => `session-${u.id}`,
     getUserByToken: async (token: string) => (byToken.get(token) as AuthUser | undefined) ?? null,
   }));
   process.on('exit', () => testDb.cleanup());
 
   // Handlers must be imported only after the mocks above are installed
-  const [employees, payroll, invoices, repairRequests, purchases, banksApi, checks, products, customers, parts] =
-    await Promise.all([
-      import('@/server/api/handlers/employees').then((m) => m.default),
-      import('@/server/api/handlers/payroll').then((m) => m.default),
-      import('@/server/api/handlers/invoices').then((m) => m.default),
-      import('@/server/api/handlers/repair-requests').then((m) => m.default),
-      import('@/server/api/handlers/purchases').then((m) => m.default),
-      import('@/server/api/handlers/banks').then((m) => m.default),
-      import('@/server/api/handlers/checks').then((m) => m.default),
-      import('@/server/api/handlers/products').then((m) => m.default),
-      import('@/server/api/handlers/customers').then((m) => m.default),
-      import('@/server/api/handlers/parts').then((m) => m.default),
-    ]);
+  const [
+    employees,
+    payroll,
+    invoices,
+    repairRequests,
+    purchases,
+    banksApi,
+    checks,
+    products,
+    customers,
+    parts,
+    user,
+  ] = await Promise.all([
+    import('@/server/api/handlers/employees').then((m) => m.default),
+    import('@/server/api/handlers/payroll').then((m) => m.default),
+    import('@/server/api/handlers/invoices').then((m) => m.default),
+    import('@/server/api/handlers/repair-requests').then((m) => m.default),
+    import('@/server/api/handlers/purchases').then((m) => m.default),
+    import('@/server/api/handlers/banks').then((m) => m.default),
+    import('@/server/api/handlers/checks').then((m) => m.default),
+    import('@/server/api/handlers/products').then((m) => m.default),
+    import('@/server/api/handlers/customers').then((m) => m.default),
+    import('@/server/api/handlers/parts').then((m) => m.default),
+    import('@/server/api/handlers/user').then((m) => m.default),
+  ]);
   const router = {
     employees,
     payroll,
@@ -67,6 +80,7 @@ async function init() {
     products,
     customers,
     parts,
+    user,
   };
   const as = (role: keyof typeof TOKENS) =>
     createRouterClient(router, {

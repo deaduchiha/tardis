@@ -2,9 +2,10 @@ import fs from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { createClient } from '@libsql/client';
 import { ORPCError } from '@orpc/server';
-import { dialog } from 'electron';
+import { app, dialog } from 'electron';
 import z from 'zod';
 import { requirePermission } from '@/server/api/middleware';
+import { db } from '@/server/db';
 import { logError, logInfo } from '@/server/utils/logger';
 import { getDbPaths } from '@/server/utils/platform-dir';
 
@@ -142,7 +143,34 @@ const restoreDatabase = requirePermission('api:backup:restore').handler(async ()
       await fs.copyFile(dbPath, rollbackFile);
     }
 
-    await fs.copyFile(sourcePath, dbPath);
+    // Must be a real SQLite file, or restoring it would brick the app
+    const header = Buffer.alloc(16);
+    const fd = await fs.open(sourcePath, 'r');
+    try {
+      await fd.read(header, 0, 16, 0);
+    } finally {
+      await fd.close();
+    }
+    if (header.toString('latin1') !== 'SQLite format 3\0') {
+      throw new ORPCError('BAD_REQUEST', { message: 'فایل انتخاب‌شده یک دیتابیس معتبر نیست.' });
+    }
+
+    // Copy aside first, then swap: a failed copy never touches the live database
+    const staged = `${dbPath}.restore`;
+    await fs.copyFile(sourcePath, staged);
+    // Close the live connection and drop its WAL files, or they would replay over the restored data
+    db.$client.close();
+    await Promise.all([
+      fs.rm(`${dbPath}-wal`, { force: true }),
+      fs.rm(`${dbPath}-shm`, { force: true }),
+    ]);
+    await fs.rename(staged, dbPath);
+
+    // Reopen on the restored file after this response is sent
+    setTimeout(() => {
+      app.relaunch();
+      app.exit(0);
+    }, 800);
 
     logInfo('Database restored from backup', {
       dbPath,

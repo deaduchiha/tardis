@@ -28,6 +28,8 @@ export interface NetworkServer {
 
 const SERVER_ID = randomUUID();
 
+export const REMOTE_ADDRESS_HEADER = 'x-tardis-remote';
+
 function getAppVersion() {
   try {
     return app.getVersion() || '0.0.0';
@@ -70,11 +72,17 @@ export async function startNetworkServer(options: NetworkServerOptions): Promise
   const listenHost = options.host ?? '0.0.0.0';
   const port = options.port;
 
+  const devOrigin = process.env.ELECTRON_RENDERER_URL
+    ? new URL(process.env.ELECTRON_RENDERER_URL).origin
+    : null;
+
   const rpcHandler = new RPCHandler(router, {
     plugins: [
       // Renderer origin is `null` (file://) in production and the Vite dev server in dev
       new CORSPlugin({
-        origin: (origin) => origin,
+        // Only the app itself: file:// renderer (origin "null") or the dev server
+        origin: (origin) =>
+          origin === 'null' || (devOrigin && origin === devOrigin) ? origin : null,
         allowMethods: ['GET', 'POST', 'OPTIONS'],
         allowHeaders: ['Content-Type', 'Authorization'],
         exposeHeaders: ['X-Request-Id'],
@@ -107,8 +115,10 @@ export async function startNetworkServer(options: NetworkServerOptions): Promise
 
   const server = createServer(async (req, res) => {
     const requestId = randomUUID();
-    const startedAt = Date.now();
     const remoteAddress = req.socket.remoteAddress ?? 'unknown';
+    // Overwrite whatever the client sent: login throttling trusts this header
+    req.headers[REMOTE_ADDRESS_HEADER] = remoteAddress;
+    const startedAt = Date.now();
     res.setHeader('X-Request-Id', requestId);
 
     const logFailure = (status: number, path: string) => {

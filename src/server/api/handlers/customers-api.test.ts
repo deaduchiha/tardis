@@ -5,7 +5,8 @@ const harness = await getApiHarness();
 const { admin, accountant, technician } = harness.clients;
 
 let seq = 0;
-const uniquePhone = () => `09${String(Date.now()).slice(-8)}${String(++seq).padStart(1, '0')}`.slice(0, 11);
+const uniquePhone = () =>
+  `09${String(Date.now()).slice(-8)}${String(++seq).padStart(1, '0')}`.slice(0, 11);
 
 describe('customers API (real procedures, test DB)', () => {
   it('creates, lists, fetches, updates and deletes a customer', async () => {
@@ -79,25 +80,27 @@ describe('customers API (real procedures, test DB)', () => {
     await expect(admin.customers.getCustomer({ id: 999_999_999 })).rejects.toThrow();
   });
 
-  it('accountant and technician (authenticated) can manage customers', async () => {
-    const phone = uniquePhone();
+  it('accountant can manage customers; technician is forbidden', async () => {
     const created = await accountant.customers.createOrUpdateCustomer({
       firstName: 'حسابدار',
       lastName: 'مشتری',
-      phone,
+      phone: uniquePhone(),
     });
     expect(created.customer.id).toBeGreaterThan(0);
 
-    const techPhone = uniquePhone();
-    const byTech = await technician.customers.createOrUpdateCustomer({
-      firstName: 'تکنسین',
-      lastName: 'مشتری',
-      phone: techPhone,
-    });
-    expect(byTech.customer.id).toBeGreaterThan(0);
+    await expect(
+      technician.customers.createOrUpdateCustomer({
+        firstName: 'تکنسین',
+        lastName: 'مشتری',
+        phone: uniquePhone(),
+      }),
+    ).rejects.toThrow();
+    await expect(
+      technician.customers.deleteCustomer({ id: created.customer.id }),
+    ).rejects.toThrow();
+    await expect(technician.customers.getCustomers({} as never)).rejects.toThrow();
 
     await accountant.customers.deleteCustomer({ id: created.customer.id });
-    await technician.customers.deleteCustomer({ id: byTech.customer.id });
   });
 
   it('can mark a customer as supplier', async () => {

@@ -4,8 +4,7 @@ import { join } from 'node:path';
 import process from 'node:process';
 import { migrate } from 'drizzle-orm/libsql/migrator';
 import { drizzle } from 'drizzle-orm/libsql/node';
-import { users } from '@/server/db/schema';
-import { logError, logInfo } from '@/server/utils/logger';
+import { logError } from '@/server/utils/logger';
 import { getDbPaths } from '@/server/utils/platform-dir';
 import * as schema from './schema';
 import { runContactsImport } from './seed-contacts';
@@ -43,44 +42,6 @@ export async function initializeDb() {
   }
 
   if (migrationsOk) {
-    try {
-      await db
-        .insert(users)
-        .values({
-          name: 'Alireza Nikzad',
-          username: '09904100416',
-          password: 'narim!@12',
-          phoneNumber: '09904100416',
-          birthDate: new Date('1990-01-01'),
-          gender: 'male',
-          role: 'sudo',
-        })
-        .onConflictDoNothing()
-        .run();
-      logInfo('Default sudo user ensured');
-    } catch (err) {
-      logError('Default sudo seed failed', err);
-    }
-
-    try {
-      await db
-        .insert(users)
-        .values({
-          name: 'admin',
-          username: 'admin',
-          password: 'admin123',
-          phoneNumber: '09120000000',
-          birthDate: new Date('1990-01-01'),
-          gender: 'male',
-          role: 'admin',
-        })
-        .onConflictDoNothing()
-        .run();
-      logInfo('Default admin user ensured');
-    } catch (err) {
-      logError('Default admin seed failed', err);
-    }
-
     // One-time contacts import (uses _seed_flags so it runs only once per install)
     await runContactsImport(db).catch((err) => {
       logError('Contacts import failed', err);

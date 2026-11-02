@@ -1,14 +1,22 @@
 import type { Role } from '@/constants/permissions';
 import { ORPCError } from '@orpc/server';
-import { and, asc, count, eq, getTableColumns, ne } from 'drizzle-orm';
+import { and, asc, count, eq, getTableColumns, ne, sql } from 'drizzle-orm';
 import z from 'zod';
 import { assignableRoles, ROLES } from '@/constants/permissions';
 import { authMiddleware, requirePermission } from '@/server/api/middleware';
 import { server } from '@/server/api/server';
 import { db } from '@/server/db';
 import { users } from '@/server/db/schema';
-import { verifyPassword } from '@/server/utils/password';
+import { hashPassword, verifyPassword } from '@/server/utils/password';
+import {
+  clearFailures,
+  lockedSeconds,
+  recordFailure,
+  throttleKey,
+} from '@/server/utils/login-throttle';
 import { createSession } from '@/server/utils/session';
+
+const LOGIN_FAILED = 'Invalid username or password';
 
 const login = server
   .input(
@@ -17,24 +25,30 @@ const login = server
       password: z.string().min(8),
     }),
   )
-  .handler(async ({ input }) => {
+  .handler(async ({ input, context }) => {
+    const key = throttleKey(
+      input.username,
+      context.reqHeaders?.get('x-tardis-remote') ?? undefined,
+    );
+    const wait = lockedSeconds(key);
+    if (wait > 0) {
+      throw new ORPCError('TOO_MANY_REQUESTS', {
+        message: `تلاش‌های ناموفق زیاد بود. ${wait} ثانیه دیگر دوباره تلاش کنید`,
+      });
+    }
+
     const user = await db.select().from(users).where(eq(users.username, input.username)).get();
+    const isPasswordValid = user?.password
+      ? await verifyPassword(input.password, user.password)
+      : false;
 
-    if (!user || !user.password) {
-      throw new ORPCError('BAD_REQUEST', {
-        message: 'Invalid phone number or password',
-      });
+    if (!user || !isPasswordValid) {
+      recordFailure(key);
+      throw new ORPCError('BAD_REQUEST', { message: LOGIN_FAILED });
     }
 
-    const isPasswordValid = verifyPassword(input.password, user.password);
-
-    if (!isPasswordValid) {
-      throw new ORPCError('BAD_REQUEST', {
-        message: 'Invalid username or password',
-      });
-    }
-
-    const token = await createSession(user);
+    clearFailures(key);
+    const token = createSession(user);
 
     const { password: _, ...userData } = user;
 
@@ -43,6 +57,38 @@ const login = server
       token,
       user: userData,
     };
+  });
+
+/** True on a fresh install with no users yet: the login page then offers owner creation. */
+const needsSetup = server.handler(async () => ({
+  needsSetup: !(await db.select({ id: users.id }).from(users).limit(1).get()),
+}));
+
+/** Creates the first (sudo) user. Refused as soon as any user exists. */
+const setupOwner = server
+  .input(
+    z.object({
+      name: z.string().trim().min(1),
+      username: z.string().trim().min(1),
+      password: z.string().min(8),
+      phoneNumber: z.string().trim().min(1),
+    }),
+  )
+  .handler(async ({ input }) => {
+    const password = await hashPassword(input.password);
+    // Single statement: insert only while the table is empty, so two racing calls cannot both win
+    const created = await db.run(sql`
+      INSERT INTO users (name, username, password, phoneNumber, role, createdAt, updatedAt)
+      SELECT ${input.name}, ${input.username}, ${password}, ${input.phoneNumber}, 'sudo',
+             ${Math.floor(Date.now() / 1000)}, ${Math.floor(Date.now() / 1000)}
+      WHERE NOT EXISTS (SELECT 1 FROM users)
+    `);
+    if (created.rowsAffected === 0) {
+      throw new ORPCError('FORBIDDEN', { message: 'راه‌اندازی اولیه قبلاً انجام شده است' });
+    }
+    const user = await db.select().from(users).where(eq(users.username, input.username)).get();
+    const { password: _, ...userData } = user!;
+    return { success: true, token: createSession(user!), user: userData };
   });
 
 const me = authMiddleware.handler(async ({ context }) => {
@@ -101,7 +147,7 @@ const createAccountant = requirePermission('api:users:write')
       .values({
         name: input.name.trim(),
         username: input.username.trim(),
-        password: input.password,
+        password: await hashPassword(input.password),
         phoneNumber: input.phoneNumber.trim(),
         role,
       })
@@ -179,7 +225,7 @@ const updateUser = requirePermission('api:users:write')
       role: input.role,
     };
 
-    if (input.password) patch.password = input.password;
+    if (input.password) patch.password = await hashPassword(input.password);
 
     await db.update(users).set(patch).where(eq(users.id, input.id)).run();
 
@@ -268,19 +314,23 @@ const updatePassword = requirePermission('api:users:password')
       });
     }
 
-    if (!verifyPassword(input.currentPassword, user.password)) {
+    if (!(await verifyPassword(input.currentPassword, user.password))) {
       throw new ORPCError('BAD_REQUEST', {
         message: 'رمز عبور فعلی نادرست است',
       });
     }
 
-    await db.update(users).set({ password: input.newPassword }).where(eq(users.id, userId)).run();
+    const newHash = await hashPassword(input.newPassword);
+    await db.update(users).set({ password: newHash }).where(eq(users.id, userId)).run();
 
-    return { success: true };
+    // Old tokens stop working with the old hash, so hand back a fresh one for this session
+    return { success: true, token: createSession({ id: userId, password: newHash }) };
   });
 
 export default {
   login,
+  needsSetup,
+  setupOwner,
   me,
   listUsers,
   createAccountant,

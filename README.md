@@ -1,30 +1,30 @@
-# React + TypeScript + Vite
+# Tardis
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Electron desktop app for a repair and parts shop: invoices, purchases, stock, repairs, payroll, checks, banks and printing. Persian UI.
 
-Currently, two official plugins are available:
+## How it runs
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react/README.md) uses [Babel](https://babeljs.io/) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+- One PC is the **host**. It owns the SQLite database and serves the API on the shop network (`/rpc`, port set in setup).
+- Other PCs are **clients**. They find the host automatically and print through the host's printers.
+- On a fresh database the login page asks for the first user, who becomes the owner (`sudo`). There are no default accounts.
+- The token signing key is generated on first run and stored in the app data folder (`jwt-secret`). It is not in the bundle.
 
-## Expanding the ESLint configuration
+## Develop
 
-If you are developing a production application, we recommend updating the configuration to enable type aware lint rules:
-
-- Configure the top-level `parserOptions` property like this:
-
-```js
-export default {
-  // other rules...
-  parserOptions: {
-    ecmaVersion: 'latest',
-    sourceType: 'module',
-    project: ['./tsconfig.json', './tsconfig.node.json'],
-    tsconfigRootDir: __dirname,
-  },
-};
+```bash
+bun install
+cp .env.example .env
+bun run dev
 ```
 
-- Replace `plugin:@typescript-eslint/recommended` to `plugin:@typescript-eslint/recommended-type-checked` or `plugin:@typescript-eslint/strict-type-checked`
-- Optionally add `plugin:@typescript-eslint/stylistic-type-checked`
-- Install [eslint-plugin-react](https://github.com/jsx-eslint/eslint-plugin-react) and add `plugin:react/recommended` & `plugin:react/jsx-runtime` to the `extends` list
+- `bun test` runs the tests (real SQLite test database, no mocks of the API layer).
+- `bun run check` runs lint, format check and typecheck.
+- `bun run db:migrate` generates a migration after a schema change.
+- `bun run build:mac | build:win | build:linux` builds an installer.
+
+## Layout
+
+- `electron/` main process, preload, host connection, auto update
+- `src/server/` API handlers (`api/handlers`), business logic (`services`), database (`db`), network (`network`)
+- `src/components`, `src/routes` React UI
+- `src/constants/permissions.ts` which role may do what; every API route must use `requirePermission`

@@ -10,6 +10,7 @@ import { createTestDb } from './test-db';
  * every API test file shares them (tests must therefore create their own uniquely named data).
  */
 export const TOKENS = {
+  sudo: 'tok-sudo',
   admin: 'tok-admin',
   accountant: 'tok-accountant',
   technician: 'tok-technician',
@@ -17,7 +18,7 @@ export const TOKENS = {
 
 async function init() {
   const testDb = await createTestDb();
-  const insertUser = async (role: 'admin' | 'accountant' | 'technician', name: string) =>
+  const insertUser = async (role: 'sudo' | 'admin' | 'accountant' | 'technician', name: string) =>
     (
       await testDb.db
         .insert(users)
@@ -25,6 +26,7 @@ async function init() {
         .returning()
     )[0]!;
   const people = {
+    sudo: await insertUser('sudo', 'مدیر'),
     admin: await insertUser('admin', 'ادمین'),
     accountant: await insertUser('accountant', 'حسابدار'),
     technician: await insertUser('technician', 'تکنسین'),
@@ -93,6 +95,7 @@ async function init() {
     bank,
     people,
     clients: {
+      sudo: as('sudo'),
       admin: as('admin'),
       accountant: as('accountant'),
       technician: as('technician'),

@@ -25,7 +25,7 @@ function formatTimestamp() {
 }
 
 /** Safe snapshot via SQLite VACUUM INTO (does not copy a live file naively). */
-async function vacuumInto(destFile: string) {
+export async function vacuumInto(destFile: string) {
   const dbPath = getDbPaths();
   const client = createClient({ url: `file:${dbPath}` });
   try {

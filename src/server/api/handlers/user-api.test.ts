@@ -105,3 +105,46 @@ describe('passwords', () => {
     expect(await verifyPassword('password-123', row!.password!)).toBe(true);
   });
 });
+
+describe('user role rules', () => {
+  const { sudo, admin } = h.clients;
+  const row = async (username: string) =>
+    (await h.db.select().from(users).where(eq(users.username, username)).get())!;
+  const edit = (u: Awaited<ReturnType<typeof row>>, role: 'sudo' | 'admin', extra = {}) => ({
+    id: u.id,
+    name: u.name,
+    username: u.username!,
+    phoneNumber: u.phoneNumber,
+    role,
+    ...extra,
+  });
+
+  it('admin cannot edit a sudo or assign sudo', async () => {
+    await addUser('target-admin', 'password-123');
+    const sudoRow = await row('sudo');
+    await expect(admin.user.updateUser(edit(sudoRow, 'admin'))).rejects.toThrow();
+    await expect(admin.user.updateUser(edit(await row('target-admin'), 'sudo'))).rejects.toThrow();
+  });
+
+  it('the last sudo cannot be demoted or deleted; with two, one may go', async () => {
+    const only = await row('sudo');
+    await expect(sudo.user.updateUser(edit(only, 'admin'))).rejects.toThrow(/مدیر سیستم/);
+    await expect(sudo.user.deleteUser({ id: only.id })).rejects.toThrow();
+    expect((await row('sudo')).role).toBe('sudo');
+
+    await addUser('second-sudo', 'password-123');
+    await h.db.update(users).set({ role: 'sudo' }).where(eq(users.username, 'second-sudo'));
+    const demoted = await sudo.user.updateUser(edit(await row('second-sudo'), 'admin'));
+    expect(demoted.user!.role).toBe('admin');
+  });
+
+  it('editing yourself with a new password returns a fresh token, editing others does not', async () => {
+    const self = await row('sudo');
+    const mine = await sudo.user.updateUser(edit(self, 'sudo', { password: 'brand-new-pass' }));
+    expect(mine.token).toBeTruthy();
+    const other = await sudo.user.updateUser(
+      edit(await row('target-admin'), 'admin', { password: 'brand-new-pass' }),
+    );
+    expect(other.token).toBeUndefined();
+  });
+});

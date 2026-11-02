@@ -1,4 +1,5 @@
 import type { Role } from '@/constants/permissions';
+import { setAuthToken } from '@/lib/auth';
 import type { ApiClientOutputs } from '@/server/api/client';
 import { useMutation } from '@tanstack/react-query';
 import { Controller, useForm } from 'react-hook-form';
@@ -61,7 +62,8 @@ function UserForm({ user, roles, onSuccess }: UserFormProps) {
 
   const updateMutation = useMutation(
     apiClient.user.updateUser.mutationOptions({
-      onSuccess() {
+      onSuccess(data) {
+        if (data.token) setAuthToken(data.token);
         toast.success('کاربر با موفقیت به‌روزرسانی شد');
         onSuccess?.();
       },

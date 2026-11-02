@@ -18,6 +18,18 @@ import { deleteUnlessInUse } from '@/server/utils/fk-guard';
 import { REMOTE_ADDRESS_HEADER } from '@/server/utils/remote-address';
 import { createSession } from '@/server/utils/session';
 
+/** The shop must always keep at least one owner, or restore, diagnostics and user admin become unreachable. */
+async function assertAnotherSudoExists() {
+  const sudoRow = await db
+    .select({ value: count() })
+    .from(users)
+    .where(eq(users.role, 'sudo'))
+    .get();
+  if ((sudoRow?.value ?? 0) <= 1) {
+    throw new ORPCError('BAD_REQUEST', { message: 'حداقل یک مدیر سیستم باید باقی بماند' });
+  }
+}
+
 const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
 const LOGIN_FAILED = 'Invalid username or password';
 
@@ -210,6 +222,8 @@ const updateUser = requirePermission('api:users:write')
       });
     }
 
+    if (existing.role === 'sudo' && input.role !== 'sudo') await assertAnotherSudoExists();
+
     const usernameTaken = await db
       .select({ id: users.id })
       .from(users)
@@ -245,9 +259,16 @@ const updateUser = requirePermission('api:users:write')
       .where(eq(users.id, input.id))
       .get();
 
+    // A new password ends the old tokens, so an owner editing themself gets a fresh one
+    const token =
+      input.password && input.id === context.user?.id
+        ? createSession({ id: input.id, password: patch.password! })
+        : undefined;
+
     return {
       success: true,
       user: updated,
+      token,
     };
   });
 
@@ -282,19 +303,7 @@ const deleteUser = requirePermission('api:users:write')
       });
     }
 
-    if (existing.role === 'sudo') {
-      const sudoRow = await db
-        .select({ value: count() })
-        .from(users)
-        .where(eq(users.role, 'sudo'))
-        .get();
-
-      if ((sudoRow?.value ?? 0) <= 1) {
-        throw new ORPCError('BAD_REQUEST', {
-          message: 'حداقل یک مدیر سیستم باید باقی بماند',
-        });
-      }
-    }
+    if (existing.role === 'sudo') await assertAnotherSudoExists();
 
     await deleteUnlessInUse(
       () => db.delete(users).where(eq(users.id, input.id)).run(),

@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { rotateIfBig } from './log-rotate';
 import { getDbPaths } from './platform-dir';
 
 let cachedLogFilePath: string | undefined;
@@ -10,6 +11,7 @@ export function getLogFilePath() {
   const dbPath = getDbPaths();
   const dir = path.dirname(dbPath);
   cachedLogFilePath = path.join(dir, 'app.log');
+  rotateIfBig(cachedLogFilePath);
   return cachedLogFilePath;
 }
 

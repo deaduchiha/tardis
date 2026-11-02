@@ -161,7 +161,7 @@ function PaymentForm({ target, onClose }: { target: PayTarget | null; onClose: (
               <FieldLabel htmlFor={`${formId}-date`}>تاریخ</FieldLabel>
               <JalaliDateField
                 id={`${formId}-date`}
-                value={paidAt ? parseLocalDate(paidAt) : new Date()}
+                value={paidAt ? parseLocalDate(paidAt) : null}
                 onChange={(d) => setPaidAt(toLocalDateString(d))}
               />
             </Field>

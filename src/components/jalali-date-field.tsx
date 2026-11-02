@@ -67,7 +67,7 @@ export function JalaliDateField({
           mode="single"
           captionLayout="dropdown"
           selected={value ?? undefined}
-          defaultMonth={value ?? new Date()}
+          defaultMonth={value ?? undefined}
           onSelect={(date) => {
             if (date) {
               onChange(date);

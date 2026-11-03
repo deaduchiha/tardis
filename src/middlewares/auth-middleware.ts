@@ -3,6 +3,7 @@ import type { AuthUser } from '@/server/utils/session';
 import { createContext, redirect } from 'react-router';
 import { canAccessPath, isRole } from '@/constants/permissions';
 import { getAuthToken } from '@/lib/auth';
+import { isUnauthorized } from '@/lib/auth-error';
 import { queryClient } from '@/query-client';
 import { apiClient } from '@/server/api/client';
 
@@ -30,8 +31,10 @@ export const authMiddleware: MiddlewareFunction = async ({ context, request }, n
 
   const userProfile = await queryClient
     .fetchQuery(apiClient.user.me.queryOptions({ staleTime: 0 }))
-    .catch(() => {
-      throw redirect('/login');
+    .catch((err) => {
+      // Only a rejected token means "log in again"; a network drop must keep the session
+      if (isUnauthorized(err)) throw redirect('/login');
+      throw err;
     });
 
   const user = userProfile.user;

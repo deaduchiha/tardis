@@ -5,6 +5,8 @@ import {
   currencies,
   customers,
   invoices,
+  partItems,
+  parts,
   products,
   repairRequests,
   supplierPayments,
@@ -187,5 +189,39 @@ describe('settling a purchase', () => {
       .where(eq(supplierPayments.invoiceId, buy!.id))
       .get();
     expect(pay!.createdByUserId).toBe(h.people.accountant.id);
+  });
+});
+
+describe('voiding a workshop usage', () => {
+  it('puts the stock back once even if voided twice', async () => {
+    const [part] = await h.db
+      .insert(parts)
+      .values({ name: unique('part') })
+      .returning();
+    const [lot] = await h.db
+      .insert(partItems)
+      .values({
+        partId: part!.id,
+        cost: 10,
+        sellPrice: 20,
+        quantity: 5,
+        totalPrice: 50,
+        sellTotalPrice: 100,
+      })
+      .returning();
+    const made = await admin.workshopUsages.create({
+      items: [{ partItemId: lot!.id, quantity: 3 }],
+    });
+    const qty = async () =>
+      (await h.db.select().from(partItems).where(eq(partItems.id, lot!.id)).get())!.quantity;
+    expect(await qty()).toBe(2);
+
+    const id = made.usages[0]!.id;
+    await Promise.allSettled([
+      admin.workshopUsages.void({ id }),
+      admin.workshopUsages.void({ id }),
+    ]);
+    await expect(admin.workshopUsages.void({ id })).rejects.toThrow(/قبلاً باطل/);
+    expect(await qty()).toBe(5);
   });
 });

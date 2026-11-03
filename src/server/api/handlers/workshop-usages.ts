@@ -212,39 +212,27 @@ const voidWorkshopUsage = requirePermission('api:workshop-usages:void')
       });
     }
 
-    const usage = await db
-      .select()
-      .from(workshopPartUsages)
-      .where(eq(workshopPartUsages.id, input.id))
-      .get();
-
-    if (!usage) {
-      throw new ORPCError('NOT_FOUND', {
-        message: 'مصرف کارگاه یافت نشد',
-      });
-    }
-
-    if (usage.status === 'voided') {
-      throw new ORPCError('BAD_REQUEST', {
-        message: 'این مصرف قبلاً باطل شده است',
-      });
-    }
-
     await db.transaction(async (tx) => {
-      await restorePartItems(tx, [
-        {
-          partItemId: usage.partItemId,
-          quantity: usage.quantity,
-        },
-      ]);
-      await tx
+      // Flip the status first and only if still active: a second void finds nothing and stops,
+      // so the stock can never be put back twice
+      const [usage] = await tx
         .update(workshopPartUsages)
-        .set({
-          status: 'voided',
-          voidedAt: new Date(),
-          voidedByUserId: userId,
-        })
-        .where(eq(workshopPartUsages.id, usage.id));
+        .set({ status: 'voided', voidedAt: new Date(), voidedByUserId: userId })
+        .where(and(eq(workshopPartUsages.id, input.id), eq(workshopPartUsages.status, 'active')))
+        .returning();
+
+      if (!usage) {
+        const exists = await tx
+          .select({ id: workshopPartUsages.id })
+          .from(workshopPartUsages)
+          .where(eq(workshopPartUsages.id, input.id))
+          .get();
+        throw exists
+          ? new ORPCError('BAD_REQUEST', { message: 'این مصرف قبلاً باطل شده است' })
+          : new ORPCError('NOT_FOUND', { message: 'مصرف کارگاه یافت نشد' });
+      }
+
+      await restorePartItems(tx, [{ partItemId: usage.partItemId, quantity: usage.quantity }]);
     });
 
     return { success: true as const };

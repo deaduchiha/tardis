@@ -1,11 +1,13 @@
 import type { AppConfig } from './app-config';
 import { execFile } from 'node:child_process';
-import { basename, dirname, join } from 'node:path';
+import fs from 'node:fs';
+import { basename, join } from 'node:path';
 import { promisify } from 'node:util';
 import { electronApp, is, optimizer } from '@electron-toolkit/utils';
 import {
   app,
   BrowserWindow,
+  dialog,
   ipcMain,
   nativeImage,
   powerMonitor,
@@ -18,6 +20,7 @@ import { vacuumInto } from '@/server/api/handlers/backup';
 import { initializeDb } from '@/server/db';
 import { startNetworkServer } from '@/server/network';
 import { DISCOVERY_PORT, startDiscoveryResponder } from '@/server/network/discovery';
+import { resolveAutoBackupDir } from '@/server/utils/auto-backup-dir';
 import { runAutoBackup } from '@/server/services/auto-backup';
 import { getDbPaths } from '@/server/utils/platform-dir';
 import { getLogFilePath, logError, logInfo, readLogTail } from '@/server/utils/logger';
@@ -244,6 +247,14 @@ async function bootstrap() {
     // Receipts printed for every PC use the host's branding name
     setBrandingNameProvider(() => getBrandingInfo().displayName);
     try {
+      // Copy first: a bad upgrade must not be the only copy of the day
+      const dbPath = getDbPaths();
+      if (fs.existsSync(dbPath)) {
+        const { dir } = resolveAutoBackupDir();
+        await runAutoBackup(dir, basename(dbPath), vacuumInto).catch((err) =>
+          logError('Auto backup failed', err),
+        );
+      }
       await initializeDb();
       const network = await startNetworkServer({
         port: config.hostPort,
@@ -256,16 +267,16 @@ async function bootstrap() {
         hostId: config.hostId,
         lanAddresses: network.lanAddresses,
       });
-      // Daily safety copy next to the database; a failure here must never stop the host
-      const dbPath = getDbPaths();
-      void runAutoBackup(join(dirname(dbPath), 'auto-backups'), basename(dbPath), vacuumInto).catch(
-        (err) => logError('Auto backup failed', err),
-      );
       await ensureWindowsFirewallRule(network.port);
       // Keep the host reachable for Wi‑Fi clients
       powerSaveBlocker.start('prevent-app-suspension');
     } catch (err) {
       logError('Failed to start host mode', err);
+      dialog.showErrorBox(
+        'Tardis',
+        'راه‌اندازی دیتابیس ناموفق بود. اطلاعات شما دست‌نخورده است و پشتیبان امروز گرفته شده. لطفاً با پشتیبانی تماس بگیرید.\n\n' +
+          (err instanceof Error ? err.message : String(err)),
+      );
     }
 
     try {

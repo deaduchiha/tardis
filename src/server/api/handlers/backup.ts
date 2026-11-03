@@ -7,6 +7,7 @@ import z from 'zod';
 import { requirePermission } from '@/server/api/middleware';
 import { db } from '@/server/db';
 import { logError, logInfo } from '@/server/utils/logger';
+import { saveAutoBackupBase } from '@/server/utils/auto-backup-dir';
 import { isSqliteFile } from '@/server/utils/sqlite-file';
 import { getDbPaths } from '@/server/utils/platform-dir';
 
@@ -59,6 +60,8 @@ const pickBackupDirectory = requirePermission('api:backup').handler(async () => 
     }
 
     const baseDir = result.filePaths[0]!;
+    // The daily automatic copies go to the same folder the owner chose here
+    saveAutoBackupBase(baseDir);
 
     return {
       success: true as const,

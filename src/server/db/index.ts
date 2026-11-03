@@ -8,6 +8,7 @@ import { logError } from '@/server/utils/logger';
 import { getDbPaths } from '@/server/utils/platform-dir';
 import * as schema from './schema';
 import { runContactsImport } from './seed-contacts';
+import { installWriteLock } from './write-lock';
 
 // eslint-disable-next-line import/no-mutable-exports
 export let db: LibSQLDatabase<typeof schema> & {
@@ -31,20 +32,18 @@ export async function initializeDb() {
     casing: 'camelCase',
     schema,
   });
+  installWriteLock(db.$client);
 
-  let migrationsOk = false;
   try {
     await migrate(db, { migrationsFolder: getMigrationsPath() });
-    migrationsOk = true;
   } catch (err) {
     logError('Migration failed', err);
-    // Don't throw: allow app to start; API calls may fail until DB is fixed
+    // Never serve a half-upgraded database: the caller must not start the API
+    throw new Error('Database migration failed', { cause: err });
   }
 
-  if (migrationsOk) {
-    // One-time contacts import (uses _seed_flags so it runs only once per install)
-    await runContactsImport(db).catch((err) => {
-      logError('Contacts import failed', err);
-    });
-  }
+  // One-time contacts import (uses _seed_flags so it runs only once per install)
+  await runContactsImport(db).catch((err) => {
+    logError('Contacts import failed', err);
+  });
 }

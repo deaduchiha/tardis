@@ -58,6 +58,7 @@ async function init() {
     customers,
     parts,
     user,
+    workshopUsages,
   ] = await Promise.all([
     import('@/server/api/handlers/employees').then((m) => m.default),
     import('@/server/api/handlers/payroll').then((m) => m.default),
@@ -70,6 +71,7 @@ async function init() {
     import('@/server/api/handlers/customers').then((m) => m.default),
     import('@/server/api/handlers/parts').then((m) => m.default),
     import('@/server/api/handlers/user').then((m) => m.default),
+    import('@/server/api/handlers/workshop-usages').then((m) => m.default),
   ]);
   const router = {
     employees,
@@ -83,6 +85,7 @@ async function init() {
     customers,
     parts,
     user,
+    workshopUsages,
   };
   const as = (role: keyof typeof TOKENS) =>
     createRouterClient(router, {

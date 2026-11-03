@@ -20,7 +20,14 @@ bun run dev
 - `bun test` runs the tests (real SQLite test database, no mocks of the API layer).
 - `bun run check` runs lint, format check and typecheck.
 - `bun run db:migrate` generates a migration after a schema change.
+- Before building an installer put your `contacts.txt` (`name | phone` per line) in the repo root. It is not committed (customer data); it is copied into the installer and imported once on a fresh install.
 - `bun run build:mac | build:win | build:linux` builds an installer.
+
+## Backups
+
+- Press **Backup** in settings for a manual copy. The folder you pick there is also where the host puts a daily automatic copy (last 7 kept) at start. Pick a USB drive or network share.
+- Until a folder is picked, daily copies go next to the database, which does not survive a dead disk.
+- A copy is also taken before every start, ahead of database upgrades. If an upgrade fails, the host does not start and shows an error; the data is untouched.
 
 ## Layout
 

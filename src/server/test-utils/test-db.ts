@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { migrate } from 'drizzle-orm/libsql/migrator';
 import { drizzle } from 'drizzle-orm/libsql/node';
 import * as schema from '@/server/db/schema';
+import { installWriteLock } from '@/server/db/write-lock';
 
 const MIGRATIONS = join(import.meta.dirname, '../db/migrations');
 
@@ -18,6 +19,7 @@ export async function createTestDbAt(tag?: string) {
     casing: 'camelCase',
     schema,
   });
+  installWriteLock(db.$client);
   if (tag) {
     const folder = join(dir, 'migrations');
     fs.cpSync(MIGRATIONS, folder, { recursive: true });

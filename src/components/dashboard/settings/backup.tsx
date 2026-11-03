@@ -93,7 +93,8 @@ function Backup({ showRestore = false }: { showRestore?: boolean }) {
       <CardHeader>
         <CardTitle>پشتیبان‌گیری و بازیابی دیتابیس</CardTitle>
         <p className="mt-1 text-xs text-muted-foreground">
-          فقط روی سیستم میزبان. پشتیبان با VACUUM INTO گرفته می‌شود. بازیابی فقط برای مدیر سیستم است.
+          فقط روی سیستم میزبان. پوشهٔ انتخابی برای نسخهٔ پشتیبان روزانهٔ خودکار هم استفاده می‌شود؛ بهتر
+          است فلش یا پوشهٔ شبکه باشد. بازیابی فقط برای مدیر سیستم است.
         </p>
       </CardHeader>
       <CardContent className="space-y-4">

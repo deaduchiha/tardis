@@ -1,7 +1,7 @@
 import type { ColumnDef, PaginationState, RowData } from '@tanstack/react-table';
 import type { ICustomer } from './customer-form';
 import { RiAddLine, RiPencilLine } from '@remixicon/react';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { flexRender, getCoreRowModel, useReactTable } from '@tanstack/react-table';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
@@ -94,10 +94,15 @@ function getColumns(): ColumnDef<ICustomer>[] {
         const setEditCustomer = table.options.meta!.setEditCustomer!;
         const setDialogOpen = table.options.meta!.setDialogOpen!;
 
+        const queryClient = useQueryClient();
         const { mutate, isPending } = useMutation(
           apiClient.customers.deleteCustomer.mutationOptions({
             onSuccess() {
               toast.success('مشتری با موفقیت حذف شد');
+              void queryClient.invalidateQueries({ queryKey: apiClient.customers.key() });
+            },
+            onError(err: { message?: string }) {
+              toast.error(err.message ?? 'خطا در حذف مشتری');
             },
           }),
         );

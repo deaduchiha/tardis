@@ -1,7 +1,7 @@
 import type { ColumnDef, RowData } from '@tanstack/react-table';
 import type { ApiClientOutputs } from '@/server/api/client';
 import { RiAddLine, RiPencilLine } from '@remixicon/react';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { flexRender, getCoreRowModel, useReactTable } from '@tanstack/react-table';
 import { useEffect, useMemo, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
@@ -65,10 +65,15 @@ function getColumns(): ColumnDef<IBank>[] {
         const setEditBank = table.options.meta!.setEditBank!;
         const setDialogOpen = table.options.meta!.setDialogOpen!;
 
+        const queryClient = useQueryClient();
         const { mutate, isPending } = useMutation(
           apiClient.banks.deleteBank.mutationOptions({
             onSuccess() {
               toast.success('حساب بانکی با موفقیت حذف شد');
+              void queryClient.invalidateQueries({ queryKey: apiClient.banks.key() });
+            },
+            onError(err: { message?: string }) {
+              toast.error(err.message ?? 'خطا در حذف حساب بانکی');
             },
           }),
         );

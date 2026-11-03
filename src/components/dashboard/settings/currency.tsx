@@ -1,7 +1,7 @@
 import type { ColumnDef, RowData } from '@tanstack/react-table';
 import type { ICurrency } from './currency-form';
 import { RiAddLine, RiMoneyDollarCircleLine, RiPencilLine } from '@remixicon/react';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   flexRender,
   getCoreRowModel,
@@ -57,10 +57,15 @@ function getColumns(): ColumnDef<ICurrency>[] {
         const editCurrency = table.options.meta!.setEditCurrency!;
         const setDialogOpen = table.options.meta!.setDialogOpen!;
 
+        const queryClient = useQueryClient();
         const { mutate, isPending } = useMutation(
           apiClient.currencies.deleteCurrency.mutationOptions({
             onSuccess() {
               toast.success('ارز با موفقیت حذف شد');
+              void queryClient.invalidateQueries({ queryKey: apiClient.currencies.key() });
+            },
+            onError(err: { message?: string }) {
+              toast.error(err.message ?? 'خطا در حذف ارز');
             },
           }),
         );

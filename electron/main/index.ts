@@ -20,6 +20,7 @@ import { vacuumInto } from '@/server/api/handlers/backup';
 import { initializeDb } from '@/server/db';
 import { startNetworkServer } from '@/server/network';
 import { DISCOVERY_PORT, startDiscoveryResponder } from '@/server/network/discovery';
+import { recordAutoBackupResult } from '@/server/utils/auto-backup-status';
 import { resolveAutoBackupDir } from '@/server/utils/auto-backup-dir';
 import { runAutoBackup } from '@/server/services/auto-backup';
 import { getDbPaths } from '@/server/utils/platform-dir';
@@ -251,9 +252,17 @@ async function bootstrap() {
       const dbPath = getDbPaths();
       if (fs.existsSync(dbPath)) {
         const { dir } = resolveAutoBackupDir();
-        await runAutoBackup(dir, basename(dbPath), vacuumInto).catch((err) =>
-          logError('Auto backup failed', err),
-        );
+        try {
+          // null means today's copy already exists, which is also fine
+          await runAutoBackup(dir, basename(dbPath), vacuumInto);
+          recordAutoBackupResult({ ok: true });
+        } catch (err) {
+          logError('Auto backup failed', err);
+          recordAutoBackupResult({
+            ok: false,
+            error: err instanceof Error ? err.message : String(err),
+          });
+        }
       }
       await initializeDb();
       const network = await startNetworkServer({

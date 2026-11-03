@@ -7,7 +7,8 @@ import z from 'zod';
 import { requirePermission } from '@/server/api/middleware';
 import { db } from '@/server/db';
 import { logError, logInfo } from '@/server/utils/logger';
-import { saveAutoBackupBase } from '@/server/utils/auto-backup-dir';
+import { readAutoBackupStatus } from '@/server/utils/auto-backup-status';
+import { resolveAutoBackupDir, saveAutoBackupBase } from '@/server/utils/auto-backup-dir';
 import { isSqliteFile } from '@/server/utils/sqlite-file';
 import { getDbPaths } from '@/server/utils/platform-dir';
 
@@ -44,6 +45,15 @@ function relaunchSoon() {
     app.exit(0);
   }, 800);
 }
+
+const autoBackupStatus = requirePermission('api:backup').handler(async () => {
+  const { dir, sameDisk } = resolveAutoBackupDir();
+  const status = readAutoBackupStatus();
+  const daysSinceOk = status.lastOkAt
+    ? Math.floor((Date.now() - new Date(status.lastOkAt).getTime()) / 86_400_000)
+    : null;
+  return { ...status, daysSinceOk, dir, sameDisk };
+});
 
 const pickBackupDirectory = requirePermission('api:backup').handler(async () => {
   try {
@@ -201,6 +211,7 @@ const restoreDatabase = requirePermission('api:backup:restore').handler(async ()
 });
 
 export default {
+  autoBackupStatus,
   pickBackupDirectory,
   backupDatabase,
   restoreDatabase,

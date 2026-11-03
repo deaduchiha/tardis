@@ -1,5 +1,5 @@
 import { RiDownload2Line, RiFolder3Line, RiUpload2Line } from '@remixicon/react';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -13,6 +13,9 @@ function Backup({ showRestore = false }: { showRestore?: boolean }) {
     if (typeof window === 'undefined') return null;
     return window.localStorage.getItem(BACKUP_BASE_DIR_KEY);
   });
+
+  const { data: auto } = useQuery(apiClient.backup.autoBackupStatus.queryOptions());
+  const autoWarning = auto && (auto.lastError || auto.daysSinceOk === null || auto.daysSinceOk > 3);
 
   const pickDirMutation = useMutation(
     apiClient.backup.pickBackupDirectory.mutationOptions({
@@ -116,6 +119,19 @@ function Backup({ showRestore = false }: { showRestore?: boolean }) {
             {baseDir ?? 'هنوز پوشه‌ای انتخاب نشده است.'}
           </div>
         </div>
+
+        {auto && (
+          <div
+            className={`rounded border px-3 py-2 text-[11px] ${autoWarning ? 'border-destructive text-destructive' : 'bg-muted'}`}
+          >
+            <div>
+              آخرین پشتیبان خودکار:{' '}
+              {auto.lastOkAt ? new Date(auto.lastOkAt).toLocaleString('fa-IR') : 'هنوز انجام نشده'}
+            </div>
+            {auto.lastError && <div>آخرین خطا: {auto.lastError}</div>}
+            {auto.sameDisk && <div>پوشه انتخاب نشده؛ نسخه‌ها روی همین دیسک هستند.</div>}
+          </div>
+        )}
 
         <div className="flex flex-wrap gap-2 justify-end">
           {showRestore && (

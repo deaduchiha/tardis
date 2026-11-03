@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
-import { mkdir, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, rm, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -367,8 +367,7 @@ async function printThermalRaster(content: ReactNode, printerName: string, useAr
     await printEscPosRaw(png, printerName);
   } finally {
     if (!renderWin.isDestroyed()) renderWin.destroy();
-    void unlink(htmlPath).catch(() => {});
-    for (const { file } of ARAD_PRINT_FONTS) void unlink(join(dir, file)).catch(() => {});
+    void rm(dir, { recursive: true, force: true }).catch(() => {});
   }
 }
 
@@ -390,8 +389,7 @@ async function printHtmlDirect(
     await printDirect(win, printOpts);
   } finally {
     if (!win.isDestroyed()) win.destroy();
-    void unlink(htmlPath).catch(() => {});
-    for (const { file } of ARAD_PRINT_FONTS) void unlink(join(dir, file)).catch(() => {});
+    void rm(dir, { recursive: true, force: true }).catch(() => {});
   }
 }
 

@@ -23,7 +23,6 @@
     "build:unpack": "bun run build && electron-builder --dir",
     "build:win": "bun run build && electron-builder --win",
     "build:mac": "bun run build && electron-builder --mac",
-    "build:linux": "bun run build && electron-builder --linux",
     "db:migrate": "drizzle-kit generate",
     "db:studio": "drizzle-kit studio",
     "import:contacts": "bun run scripts/import-contacts.ts"

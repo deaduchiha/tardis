@@ -6,7 +6,7 @@ import { db } from '@/server/db';
 import { listQueryInputSchema, runListQuery } from '@/server/db/list-query';
 import { customers, invoices } from '@/server/db/schema';
 
-const getCustomers = requirePermission('page:customers')
+const getCustomers = requirePermission('api:customers:read')
   .input(listQueryInputSchema(customers))
   .handler(async ({ input }) => {
     const { items, pagination } = await runListQuery({
@@ -23,7 +23,7 @@ const getCustomers = requirePermission('page:customers')
     };
   });
 
-const getCustomer = requirePermission('page:customers')
+const getCustomer = requirePermission('api:customers:read')
   .input(
     z.object({
       id: z.coerce.number().int().min(1),

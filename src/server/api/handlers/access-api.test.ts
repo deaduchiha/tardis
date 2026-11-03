@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'bun:test';
 import { eq } from 'drizzle-orm';
-import { banks, currencies, customers, invoices, products } from '@/server/db/schema';
+import {
+  banks,
+  currencies,
+  customers,
+  invoices,
+  products,
+  repairRequests,
+  supplierPayments,
+} from '@/server/db/schema';
 import { getApiHarness } from '@/server/test-utils/api-harness';
 
 const h = await getApiHarness();
@@ -10,13 +18,12 @@ let seq = 0;
 const unique = (label: string) => `${label}-${Date.now()}-${++seq}`;
 
 describe('role access', () => {
-  it('technician cannot read invoices print data or customers', async () => {
+  it('technician cannot read invoice print data', async () => {
     const [inv] = await h.db
       .insert(invoices)
       .values({ type: 'service', status: 'draft' })
       .returning();
     await expect(technician.invoices.getPrintPayload({ id: inv!.id })).rejects.toThrow();
-    await expect(technician.customers.getCustomer({ id: 1 })).rejects.toThrow();
   });
 
   it('technician sees no buy price on products, accountant does', async () => {
@@ -113,5 +120,72 @@ describe('currency main flag', () => {
       .where(eq(currencies.isMainCurrency, true))
       .all();
     expect(after.length).toBe(before.length);
+  });
+});
+
+describe('what a technician must keep', () => {
+  it('reads customers and files a repair request for one', async () => {
+    const [c] = await h.db
+      .insert(customers)
+      .values({ firstName: 'مشتری', lastName: unique('t'), phone: unique('09') })
+      .returning();
+    const [bank] = await h.db
+      .insert(banks)
+      .values({ name: unique('b'), balance: 0 })
+      .returning();
+    expect(
+      (await technician.customers.getCustomers({ page: 1, pageSize: 5 } as never)).success,
+    ).toBe(true);
+    const made = await technician.repairRequests.createOrUpdate({
+      type: 'service',
+      customerId: c!.id,
+      bankId: bank!.id,
+      serviceItems: [{ name: 'نصب', price: 1000 }],
+    });
+    expect(made.request.customerId).toBe(c!.id);
+  });
+
+  it('cannot see usage analytics of other users', async () => {
+    await expect(technician.parts.getUsageAnalytics({} as never)).rejects.toThrow();
+    expect((await admin.parts.getUsageAnalytics({} as never)).success).toBe(true);
+  });
+});
+
+describe('repair request review', () => {
+  it('reject after accept leaves the request accepted', async () => {
+    const [bank] = await h.db
+      .insert(banks)
+      .values({ name: unique('b'), balance: 0 })
+      .returning();
+    const made = await technician.repairRequests.createOrUpdate({
+      type: 'service',
+      bankId: bank!.id,
+      serviceItems: [{ name: 'نصب', price: 1000 }],
+    });
+    const id = made.request.id;
+    await accountant.repairRequests.accept({ id });
+    await expect(accountant.repairRequests.reject({ id })).rejects.toThrow(/بررسی شده/);
+    const row = await h.db.select().from(repairRequests).where(eq(repairRequests.id, id)).get();
+    expect(row!.status).toBe('accepted');
+  });
+});
+
+describe('settling a purchase', () => {
+  it('records who paid', async () => {
+    const [bank] = await h.db
+      .insert(banks)
+      .values({ name: unique('b'), balance: 1_000_000 })
+      .returning();
+    const [buy] = await h.db
+      .insert(invoices)
+      .values({ type: 'buy', status: 'posted', totalPrice: 100_000, bankId: bank!.id })
+      .returning();
+    await accountant.invoices.settleInvoice({ id: buy!.id });
+    const pay = await h.db
+      .select()
+      .from(supplierPayments)
+      .where(eq(supplierPayments.invoiceId, buy!.id))
+      .get();
+    expect(pay!.createdByUserId).toBe(h.people.accountant.id);
   });
 });

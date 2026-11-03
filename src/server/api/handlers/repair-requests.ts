@@ -583,10 +583,15 @@ const rejectRepairRequest = requirePermission('api:repair-requests:review')
         reviewedAt: new Date(),
         rejectReason: input.rejectReason || null,
       })
-      .where(eq(repairRequests.id, input.id))
+      // Only a still-pending request may flip: an accept that landed first must win
+      .where(and(eq(repairRequests.id, input.id), eq(repairRequests.status, 'pending')))
       .returning();
 
-    return { success: true, request: updated! };
+    if (!updated) {
+      throw new ORPCError('BAD_REQUEST', { message: 'این درخواست قبلاً بررسی شده است' });
+    }
+
+    return { success: true, request: updated };
   });
 
 export default {

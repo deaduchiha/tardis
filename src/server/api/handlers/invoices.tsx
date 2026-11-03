@@ -281,7 +281,7 @@ const settleInvoice = requirePermission('page:invoices')
       deliveryDate: z.coerce.date().optional(),
     }),
   )
-  .handler(async ({ input }) => {
+  .handler(async ({ input, context }) => {
     const target = await db
       .select({ type: invoices.type, bankId: invoices.bankId, status: invoices.status })
       .from(invoices)
@@ -296,7 +296,7 @@ const settleInvoice = requirePermission('page:invoices')
         });
       }
       // Purchases keep stock/cost/bank consistent in one place
-      const { invoice } = await payPurchase(db, { id: input.id });
+      const { invoice } = await payPurchase(db, { id: input.id }, context.user?.id);
       return { success: true, invoice };
     }
 

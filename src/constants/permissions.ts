@@ -4,6 +4,8 @@ export type Role = (typeof ROLES)[number];
 export const PERMISSIONS = {
   'page:home': ['sudo', 'admin', 'accountant', 'technician'],
   'page:customers': ['sudo', 'admin', 'accountant'],
+  /** Reading customers — technicians pick the customer on their repair requests */
+  'api:customers:read': ['sudo', 'admin', 'accountant', 'technician'],
   'page:invoices': ['sudo', 'admin', 'accountant'],
   /** خریدها: ثبت خرید، پرداخت به تأمین‌کننده و گزارش خرید */
   'api:purchases:void-payment': ['sudo', 'admin'],
@@ -83,6 +85,7 @@ export const PATH_PERMISSIONS: ReadonlyArray<{
   { path: '/dashboard/invoices', permission: 'page:invoices' },
   { path: '/dashboard/purchases', permission: 'page:purchases' },
   { path: '/dashboard/products', permission: 'page:products' },
+  { path: '/dashboard/parts/analytics', permission: 'page:technician-monitor' },
   { path: '/dashboard/parts', permission: 'page:parts' },
   { path: '/dashboard/repair-requests', permission: 'page:repair-requests' },
   { path: '/dashboard', permission: 'page:home' },

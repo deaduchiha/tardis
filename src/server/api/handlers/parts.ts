@@ -420,7 +420,8 @@ const getPartItemsForPicker = authMiddleware
 
 type UsageSource = 'invoice' | 'workshop';
 
-const getUsageAnalytics = authMiddleware
+// Every user's usage with buy cost and profit: owners and admins only
+const getUsageAnalytics = requirePermission('page:technician-monitor')
   .input(
     z.object({
       fromDate: z.coerce.date().optional(),

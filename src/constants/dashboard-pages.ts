@@ -142,7 +142,7 @@ export const DASHBOARD_SECTIONS: DashboardSection[] = [
             path: '/dashboard/parts/analytics',
             Icon: BarChart3,
             label: 'تحلیل مصرف',
-            permission: 'page:parts',
+            permission: 'page:technician-monitor',
           },
         ],
       },

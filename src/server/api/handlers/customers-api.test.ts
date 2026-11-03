@@ -80,7 +80,7 @@ describe('customers API (real procedures, test DB)', () => {
     await expect(admin.customers.getCustomer({ id: 999_999_999 })).rejects.toThrow();
   });
 
-  it('accountant can manage customers; technician is forbidden', async () => {
+  it('accountant manages customers; technician can read but not write or delete', async () => {
     const created = await accountant.customers.createOrUpdateCustomer({
       firstName: 'حسابدار',
       lastName: 'مشتری',
@@ -98,7 +98,9 @@ describe('customers API (real procedures, test DB)', () => {
     await expect(
       technician.customers.deleteCustomer({ id: created.customer.id }),
     ).rejects.toThrow();
-    await expect(technician.customers.getCustomers({} as never)).rejects.toThrow();
+    // Technicians still read customers: their repair-request form needs the picker
+    const read = await technician.customers.getCustomer({ id: created.customer.id });
+    expect(read.customer.id).toBe(created.customer.id);
 
     await accountant.customers.deleteCustomer({ id: created.customer.id });
   });

@@ -23,6 +23,7 @@ import { DISCOVERY_PORT, startDiscoveryResponder } from '@/server/network/discov
 import { recordAutoBackupResult } from '@/server/utils/auto-backup-status';
 import { resolveAutoBackupDir } from '@/server/utils/auto-backup-dir';
 import { runAutoBackup } from '@/server/services/auto-backup';
+import { startShopSync } from '@/server/services/shop-sync';
 import { getDbPaths } from '@/server/utils/platform-dir';
 import { getLogFilePath, logError, logInfo, readLogTail } from '@/server/utils/logger';
 import {
@@ -277,6 +278,8 @@ async function bootstrap() {
         lanAddresses: network.lanAddresses,
       });
       await ensureWindowsFirewallRule(network.port);
+      // Read-only copy for the online dashboard; does nothing until configured
+      startShopSync();
       // Keep the host reachable for Wi‑Fi clients
       powerSaveBlocker.start('prevent-app-suspension');
     } catch (err) {

@@ -5,6 +5,7 @@ import DashboardTitle from '@/components/dashboard-title';
 import Backup from '@/components/dashboard/settings/backup';
 import ChangePassword from '@/components/dashboard/settings/change-password';
 import Currency from '@/components/dashboard/settings/currency';
+import OnlineDashboard from '@/components/dashboard/settings/online-dashboard';
 import PrinterSettings from '@/components/dashboard/settings/printer';
 import SystemSettings from '@/components/dashboard/settings/system';
 import Users from '@/components/dashboard/settings/users';
@@ -12,7 +13,7 @@ import { Button } from '@/components/ui/button';
 import { usePermission } from '@/hooks/use-permission';
 import { cn } from '@/lib/utils';
 
-type SettingsTab = 'account' | 'print' | 'system' | 'users' | 'currency' | 'backup';
+type SettingsTab = 'account' | 'print' | 'system' | 'users' | 'currency' | 'backup' | 'online';
 
 interface SettingsSection {
   id: SettingsTab;
@@ -24,6 +25,7 @@ function Settings() {
   const canManageCurrencies = usePermission('api:currencies');
   const canManageBackup = usePermission('api:backup');
   const canRestore = usePermission('api:backup:restore');
+  const canShopSync = usePermission('api:shop-sync');
   const canMode = usePermission('api:system:mode');
   const canConnection = usePermission('api:system:connection');
   const canSystem = canMode || canConnection;
@@ -45,8 +47,9 @@ function Settings() {
     if (canManageUsers) list.push({ id: 'users', label: 'کاربران' });
     if (canManageCurrencies) list.push({ id: 'currency', label: 'ارزها' });
     if (canManageBackup && isHost) list.push({ id: 'backup', label: 'پشتیبان‌گیری' });
+    if (canShopSync) list.push({ id: 'online', label: 'داشبورد آنلاین' });
     return list;
-  }, [canSystem, canManageUsers, canManageCurrencies, canManageBackup, isHost]);
+  }, [canSystem, canManageUsers, canManageCurrencies, canManageBackup, canShopSync, isHost]);
 
   const [searchParams, setSearchParams] = useSearchParams();
   const tabParam = searchParams.get('tab') as SettingsTab | null;
@@ -93,6 +96,7 @@ function Settings() {
         {activeTab === 'users' && canManageUsers && <Users />}
         {activeTab === 'currency' && canManageCurrencies && <Currency />}
         {activeTab === 'backup' && canManageBackup && isHost && <Backup showRestore={canRestore} />}
+        {activeTab === 'online' && canShopSync && <OnlineDashboard />}
       </div>
     </div>
   );

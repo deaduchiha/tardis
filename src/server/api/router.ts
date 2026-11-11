@@ -12,6 +12,7 @@ import printers from './handlers/printers';
 import products from './handlers/products';
 import purchases from './handlers/purchases';
 import repairRequests from './handlers/repair-requests';
+import shopSync from './handlers/shop-sync';
 import technicianMonitor from './handlers/technician-monitor';
 import user from './handlers/user';
 import workshopUsages from './handlers/workshop-usages';
@@ -36,5 +37,7 @@ export const router = {
   backup,
   /** Host printers — every PC prints through the host */
   printers,
+  /** Link to the online dashboard (tardis-games) */
+  shopSync,
 };
 export type Router = typeof router;

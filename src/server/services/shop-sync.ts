@@ -1,18 +1,16 @@
-import fs from 'node:fs';
-import { join } from 'node:path';
 import process from 'node:process';
-import { asc } from 'drizzle-orm';
+import { asc, eq } from 'drizzle-orm';
 import { computeInventoryValue, computeSummary } from '@/server/api/handlers/analytics';
 import { db } from '@/server/db';
-import { products, users } from '@/server/db/schema';
+import { appSettings, products, users } from '@/server/db/schema';
 import { logError, logInfo } from '@/server/utils/logger';
-import { getDataDir } from '@/server/utils/platform-dir';
 
 /** Rolling windows (days) shown online. */
 const RANGES = [7, 30, 90];
 const DAY_MS = 24 * 60 * 60 * 1000;
 const EVERY_MS = 15 * 60 * 1000;
 const FIRST_RUN_DELAY_MS = 30 * 1000;
+const DEFAULT_SITE = 'https://games.tardistech.ir';
 
 export interface ShopSyncConfig {
   /** Full ingest URL, e.g. https://games.example.com/api/ingest/shop */
@@ -102,40 +100,139 @@ export async function pushSnapshot(
   if (!res.ok) throw new Error(`Sync rejected: HTTP ${res.status}`);
 }
 
-/** Env vars win; otherwise `shop-sync.json` {url, token} in the app data folder (owner-only). */
-export function readShopSyncConfig(): ShopSyncConfig | null {
-  const url = process.env.TARDIS_SYNC_URL?.trim();
-  const token = process.env.TARDIS_SYNC_TOKEN?.trim();
-  if (url && token) return { url, token };
-  try {
-    const f = JSON.parse(fs.readFileSync(join(getDataDir(), 'shop-sync.json'), 'utf8')) as Partial<
-      Record<'url' | 'token', unknown>
-    >;
-    if (typeof f.url === 'string' && typeof f.token === 'string' && f.url && f.token) {
-      return { url: f.url.trim(), token: f.token.trim() };
-    }
-  } catch {
-    // not configured
-  }
-  return null;
+export interface ShopLink {
+  /** tardis-games origin the shop is linked to */
+  site: string;
+  token: string;
+  linkedAs: string;
+  linkedAt: number;
 }
 
-/** Push now and then. Never throws: the shop must work offline. Returns a stop function. */
-export function startShopSync(read = readShopSyncConfig, push = pushSnapshot) {
-  let busy = false;
-  const run = async () => {
-    const config = read();
-    if (!config || busy) return;
-    busy = true;
+const LINK_KEY = 'shopSync';
+/** Dev override, e.g. http://localhost:3000 for a local tardis-games. */
+export const syncSite = () => process.env.TARDIS_SYNC_SITE?.trim() || DEFAULT_SITE;
+
+export async function readShopLink(): Promise<ShopLink | null> {
+  const row = await db
+    .select({ value: appSettings.value })
+    .from(appSettings)
+    .where(eq(appSettings.key, LINK_KEY))
+    .get();
+  try {
+    const link = row && (JSON.parse(row.value) as ShopLink);
+    return link && typeof link.token === 'string' && typeof link.site === 'string' ? link : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function readShopSyncConfig(): Promise<ShopSyncConfig | null> {
+  const link = await readShopLink();
+  return link && { url: new URL('/api/ingest/shop', link.site).toString(), token: link.token };
+}
+
+/** Thrown with a message the admin can read (Persian UI). */
+export class ShopLinkError extends Error {}
+
+/**
+ * Sign in to tardis-games with an admin account; the site answers with this shop's sync token.
+ * The password is only forwarded, never stored.
+ */
+export async function linkShop(
+  phone: string,
+  password: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<ShopLink> {
+  const site = syncSite();
+  if (!isSafeSyncUrl(site)) throw new ShopLinkError('آدرس سایت باید https باشد');
+  let res: Response;
+  try {
+    res = await fetchImpl(new URL('/api/shop/link', site), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ phone, password }),
+      signal: AbortSignal.timeout(20_000),
+    });
+  } catch {
+    throw new ShopLinkError('اتصال به سایت برقرار نشد. اینترنت را بررسی کنید.');
+  }
+  if (res.status === 403) throw new ShopLinkError('این حساب در سایت ادمین نیست');
+  if (res.status === 429) throw new ShopLinkError('تلاش زیاد بود؛ چند دقیقه بعد دوباره امتحان کنید');
+  if (res.status === 400 || res.status === 401) {
+    throw new ShopLinkError('شماره موبایل یا رمز عبور اشتباه است');
+  }
+  if (!res.ok) throw new ShopLinkError(`سایت درخواست را نپذیرفت (HTTP ${res.status})`);
+  const body = (await res.json()) as { token?: unknown; linkedAs?: unknown };
+  if (typeof body.token !== 'string' || body.token.length < 32) {
+    throw new ShopLinkError('پاسخ سایت نامعتبر بود');
+  }
+  const link: ShopLink = {
+    site,
+    token: body.token,
+    linkedAs: typeof body.linkedAs === 'string' ? body.linkedAs : '',
+    linkedAt: Date.now(),
+  };
+  const value = JSON.stringify(link);
+  await db
+    .insert(appSettings)
+    .values({ key: LINK_KEY, value })
+    .onConflictDoUpdate({ target: appSettings.key, set: { value } })
+    .run();
+  lastSync = null;
+  void runShopSync();
+  return link;
+}
+
+/** Forget the link here and revoke the token online. Returns false when the site could not be told. */
+export async function unlinkShop(fetchImpl: typeof fetch = fetch) {
+  const link = await readShopLink();
+  await db.delete(appSettings).where(eq(appSettings.key, LINK_KEY)).run();
+  lastSync = null;
+  if (!link) return true;
+  try {
+    const res = await fetchImpl(new URL('/api/shop/unlink', link.site), {
+      method: 'POST',
+      headers: { authorization: `Bearer ${link.token}` },
+      signal: AbortSignal.timeout(20_000),
+    });
+    // 401: already revoked or replaced online
+    return res.ok || res.status === 401;
+  } catch {
+    return false;
+  }
+}
+
+type ReadConfig = () => ShopSyncConfig | null | Promise<ShopSyncConfig | null>;
+
+let busy = false;
+let lastSync: { at: number; ok: boolean } | null = null;
+export const lastShopSync = () => lastSync;
+
+/** One push if linked. Never throws: the shop must work offline. */
+export async function runShopSync(read: ReadConfig = readShopSyncConfig, push = pushSnapshot) {
+  if (busy) return;
+  busy = true;
+  try {
+    const config = await read();
+    if (!config) return;
     try {
       await push(config);
+      lastSync = { at: Date.now(), ok: true };
       logInfo('Shop sync ok');
     } catch (err) {
+      lastSync = { at: Date.now(), ok: false };
       logError('Shop sync failed', err);
-    } finally {
-      busy = false;
     }
-  };
+  } catch (err) {
+    logError('Shop sync failed', err);
+  } finally {
+    busy = false;
+  }
+}
+
+/** Push now and then. Returns a stop function. */
+export function startShopSync(read: ReadConfig = readShopSyncConfig, push = pushSnapshot) {
+  const run = () => runShopSync(read, push);
   const first = setTimeout(run, FIRST_RUN_DELAY_MS);
   const timer = setInterval(run, EVERY_MS);
   return () => {

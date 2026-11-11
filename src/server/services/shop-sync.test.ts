@@ -1,10 +1,18 @@
-import { describe, expect, it, jest } from 'bun:test';
-import { invoices, products, users } from '@/server/db/schema';
-import { getApiHarness } from '@/server/test-utils/api-harness';
+import { afterEach, describe, expect, it, jest } from 'bun:test';
+import { createRouterClient } from '@orpc/server';
+import { appSettings, invoices, products, users } from '@/server/db/schema';
+import { getApiHarness, TOKENS } from '@/server/test-utils/api-harness';
 
 const h = await getApiHarness();
 // Imported after the harness so it sees the test database
-const { buildSnapshot, isSafeSyncUrl, pushSnapshot, startShopSync } = await import('./shop-sync');
+const { buildSnapshot, isSafeSyncUrl, pushSnapshot, readShopSyncConfig, startShopSync } =
+  await import('./shop-sync');
+const shopSync = (await import('@/server/api/handlers/shop-sync')).default;
+const as = (role: keyof typeof TOKENS) =>
+  createRouterClient(
+    { shopSync },
+    { context: { reqHeaders: new Headers({ Authorization: `Bearer ${TOKENS[role]}` }) } },
+  ).shopSync;
 
 const NOW = Date.parse('2026-11-09T12:00:00Z');
 const config = { url: 'https://games.example.com/api/ingest/shop', token: 't'.repeat(40) };
@@ -146,5 +154,85 @@ describe('startShopSync', () => {
     } finally {
       jest.useRealTimers();
     }
+  });
+});
+
+describe('link with the online dashboard', () => {
+  const realFetch = globalThis.fetch;
+  const calls: { url: string; init: RequestInit }[] = [];
+  /** Fake tardis-games: answers /api/shop/link like the real endpoint. */
+  const site = (linkStatus: number) => {
+    calls.length = 0;
+    globalThis.fetch = (async (url: URL | string, init: RequestInit) => {
+      calls.push({ url: String(url), init });
+      if (String(url).endsWith('/api/shop/link')) {
+        return linkStatus === 200
+          ? Response.json({ token: 'k'.repeat(64), linkedAs: 'Owner' })
+          : Response.json({ error: 'no' }, { status: linkStatus });
+      }
+      return Response.json({ ok: true });
+    }) as typeof fetch;
+  };
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+  });
+
+  it('is for admins only', async () => {
+    site(200);
+    await expect(as('accountant').status()).rejects.toThrow();
+    await expect(as('accountant').link({ phone: '0912', password: 'x' })).rejects.toThrow();
+    expect(calls).toHaveLength(0);
+  });
+
+  it('refuses a non-admin or wrong login and stores nothing', async () => {
+    site(403);
+    await expect(as('admin').link({ phone: '09120000000', password: 'p' })).rejects.toThrow(
+      'ادمین نیست',
+    );
+    site(401);
+    await expect(as('admin').link({ phone: '09120000000', password: 'p' })).rejects.toThrow(
+      'اشتباه',
+    );
+    expect(await readShopSyncConfig()).toBeNull();
+    expect((await as('admin').status()).linked).toBe(false);
+  });
+
+  it('links with the issued token, pushes with it, and unlinks', async () => {
+    site(200);
+    await as('admin').link({ phone: '09120000000', password: 'secret-pass' });
+    const linkCall = calls.find((c) => c.url.endsWith('/api/shop/link'))!;
+    expect(linkCall.url).toBe('https://games.tardistech.ir/api/shop/link');
+    expect(JSON.parse(linkCall.init.body as string)).toEqual({
+      phone: '09120000000',
+      password: 'secret-pass',
+    });
+
+    const status = await as('admin').status();
+    expect(status).toMatchObject({ linked: true, linkedAs: 'Owner' });
+    expect(JSON.stringify(status)).not.toContain('k'.repeat(64));
+    // The password is never kept; only the issued token
+    const config = await readShopSyncConfig();
+    expect(config).toEqual({
+      url: 'https://games.tardistech.ir/api/ingest/shop',
+      token: 'k'.repeat(64),
+    });
+    expect(JSON.stringify(await h.db.select().from(appSettings))).not.toContain('secret-pass');
+
+    await as('admin').unlink({});
+    const unlinkCall = calls.find((c) => c.url.endsWith('/api/shop/unlink'))!;
+    expect((unlinkCall.init.headers as Record<string, string>).authorization).toBe(
+      `Bearer ${'k'.repeat(64)}`,
+    );
+    expect(await readShopSyncConfig()).toBeNull();
+  });
+
+  it('still unlinks locally when the site is offline', async () => {
+    site(200);
+    await as('admin').link({ phone: '09120000000', password: 'p' });
+    globalThis.fetch = (async () => {
+      throw new Error('offline');
+    }) as unknown as typeof fetch;
+    expect(await as('admin').unlink({})).toEqual({ revokedOnline: false });
+    expect(await readShopSyncConfig()).toBeNull();
   });
 });

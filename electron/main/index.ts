@@ -278,7 +278,7 @@ async function bootstrap() {
         lanAddresses: network.lanAddresses,
       });
       await ensureWindowsFirewallRule(network.port);
-      // Read-only copy for the online dashboard; does nothing until configured
+      // Read-only copy for the online dashboard; does nothing until an admin links it in Settings
       startShopSync();
       // Keep the host reachable for Wi‑Fi clients
       powerSaveBlocker.start('prevent-app-suspension');

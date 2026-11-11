@@ -53,6 +53,8 @@ export const PERMISSIONS = {
   'api:banks:write': ['sudo', 'admin'],
   'api:currencies': ['sudo', 'admin'],
   'api:backup': ['sudo', 'admin'],
+  /** Link/unlink the shop with the online dashboard */
+  'api:shop-sync': ['sudo', 'admin'],
   /** Dangerous restore — sudo only */
   'api:backup:restore': ['sudo'],
   'api:users:write': ['sudo', 'admin'],

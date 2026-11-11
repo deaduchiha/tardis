@@ -37,10 +37,14 @@ export function ErrorPage() {
         </CardHeader>
 
         <CardContent dir="ltr" className="flex flex-wrap justify-center gap-2">
-          <Button variant="outline" onClick={() => navigate(-1)}>
+          {/* The app opens straight on /dashboard, so there may be no page to go back to */}
+          <Button
+            variant="outline"
+            onClick={() => (window.history.state?.idx > 0 ? navigate(-1) : navigate('/dashboard'))}
+          >
             <RiArrowGoBackLine /> بازگشت
           </Button>
-          <Button variant="outline" onClick={() => navigate('/')}>
+          <Button variant="outline" onClick={() => navigate('/dashboard')}>
             <RiHome4Line /> صفحه اصلی
           </Button>
           {!isNotFound && (

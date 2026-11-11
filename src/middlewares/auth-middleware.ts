@@ -30,7 +30,8 @@ export const authMiddleware: MiddlewareFunction = async ({ context, request }, n
   if (!token) throw redirect('/login');
 
   const userProfile = await queryClient
-    .fetchQuery(apiClient.user.me.queryOptions({ staleTime: 0 }))
+    // No retries: each request already searches the network for the host, so retrying only stalls the startup screen
+    .fetchQuery(apiClient.user.me.queryOptions({ staleTime: 0, retry: false }))
     .catch((err) => {
       // Only a rejected token means "log in again"; a network drop must keep the session
       if (isUnauthorized(err)) throw redirect('/login');

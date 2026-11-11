@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { reportClientError } from '@/lib/report-error';
 import { useEffect } from 'react';
+import { ConnectionSettingsLink } from '@/routes/route';
 
 export function ErrorPage() {
   const error = useRouteError();
@@ -47,6 +48,10 @@ export function ErrorPage() {
               <RiRefreshLine /> تلاش مجدد
             </Button>
           )}
+        </CardContent>
+
+        <CardContent>
+          <ConnectionSettingsLink onConnected={() => window.location.reload()} />
         </CardContent>
 
         {import.meta.env.DEV && !isHttp && (

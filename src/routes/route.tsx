@@ -28,7 +28,7 @@ import { queryClient, resetAuthSessionCache } from '@/query-client';
 import { apiClient, resolveApiBaseUrl } from '@/server/api/client';
 
 /** Lets a client re-pick its host without logging in (host IP changed, new host PC…). */
-function ConnectionSettingsLink({ onConnected }: { onConnected: () => void }) {
+export function ConnectionSettingsLink({ onConnected }: { onConnected: () => void }) {
   const [open, setOpen] = useState(false);
   const { data: config, refetch } = useQuery({
     queryKey: ['app-config'],

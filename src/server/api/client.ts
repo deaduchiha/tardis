@@ -1,10 +1,14 @@
 import type { InferRouterInputs, InferRouterOutputs, RouterClient } from '@orpc/server';
+import type { AppUpdateStatus, UpdateAuthState } from '../../../electron/shared/update-types';
 import type { Router } from '@/server/api/router';
+import type { DiscoveredHost } from '@/server/network/discovery';
 import { createORPCClient } from '@orpc/client';
 import { RPCLink as FetchRPCLink } from '@orpc/client/fetch';
 import { createTanstackQueryUtils } from '@orpc/tanstack-query';
 import { getAuthToken } from '@/lib/auth';
 import { isLikelyNetworkError } from '@/lib/network-error';
+
+export type { AppUpdateStatus, DiscoveredHost, UpdateAuthState };
 
 export interface HostHealthResult {
   ok: boolean;
@@ -13,18 +17,6 @@ export interface HostHealthResult {
   status?: number;
   body?: unknown;
   error?: string;
-}
-
-export type DiscoverySource = 'last-url' | 'hostname' | 'broadcast' | 'subnet-scan' | 'manual';
-
-export interface DiscoveredHost {
-  hostId: string;
-  hostName: string | null;
-  url: string;
-  address: string;
-  port: number;
-  version: string | null;
-  source: DiscoverySource;
 }
 
 export type ReconnectResult =
@@ -67,20 +59,6 @@ export interface NetworkDiagnostics {
   logPath: string;
   recentLog: string;
 }
-
-export type AppUpdateStatus =
-  | { status: 'idle' }
-  | { status: 'disabled'; reason: string }
-  | { status: 'checking' }
-  | { status: 'available'; version: string }
-  | { status: 'not-available'; version: string }
-  | { status: 'downloading'; percent: number; version?: string }
-  | { status: 'downloaded'; version: string }
-  | { status: 'error'; message: string };
-
-export type UpdateAuthState =
-  | { configured: true; source: 'env' | 'file' }
-  | { configured: false; source: 'none' };
 
 declare global {
   interface Window {

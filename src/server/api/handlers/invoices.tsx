@@ -412,25 +412,6 @@ function isCatalogSellItem(
   return item.productId != null && item.productId > 0;
 }
 
-const buyItemSchema = z.object({
-  productId: z.coerce.number().int().min(1),
-  qty: z.coerce.number().int().min(1),
-  price: z.coerce.number().int().min(0),
-  /**
-   * Optional details for each physical unit when buying products that have sub-products.
-   * When provided, units.length must equal qty.
-   */
-  units: z
-    .array(
-      z.object({
-        serialNumber: z.string().trim().min(1).optional().nullable(),
-        price: z.coerce.number().int().min(0).optional(),
-        description: z.string().trim().optional().nullable(),
-      }),
-    )
-    .optional(),
-});
-
 const createOrUpdateInvoiceInput = z.object({
   id: z.coerce.number().int().min(1).optional(),
   deliveryDate: z.coerce.date().optional(),
@@ -440,7 +421,7 @@ const createOrUpdateInvoiceInput = z.object({
   description: z.string().trim().optional(),
   type: z.enum(['sell', 'service', 'repair', 'buy']),
   repairIsConsumable: z.boolean().optional(),
-  /** Optional cost amount; only for sell, service, repair. Ignored for buy. */
+  /** Optional cost amount; only for sell, service, repair. */
   costAmount: z.coerce.number().int().min(0).optional(),
   /**
    * Internal supplier cost of a service/repair job. Never shown to the customer.
@@ -464,7 +445,6 @@ const createOrUpdateInvoiceInput = z.object({
   /** قطعات مصرفی — فقط برای فاکتور تعمیر */
   repairToolItems: z.array(repairToolItemSchema).optional(),
   sellItems: z.array(sellItemSchema).optional(),
-  buyItems: z.array(buyItemSchema).optional(),
 });
 
 /**
@@ -544,7 +524,7 @@ const createOrUpdateInvoice = requirePermission('page:invoices')
         (input.type === 'service' || input.type === 'repair') &&
         !originalInvoice?.repairIsConsumable &&
         (!originalInvoice || originalInvoice.costSource === 'derived');
-      if (input.buyItems?.length || (input.type !== 'sell' && input.sellItems?.length))
+      if (input.type !== 'sell' && input.sellItems?.length)
         throw new ORPCError('BAD_REQUEST', { message: 'نوع اقلام با نوع فاکتور مطابقت ندارد' });
       if (input.status === 'canceled')
         throw new ORPCError('BAD_REQUEST', {
@@ -574,11 +554,9 @@ const createOrUpdateInvoice = requirePermission('page:invoices')
       const repairItems = input.repairItems ?? [];
       const repairToolItems = input.type === 'repair' ? (input.repairToolItems ?? []) : [];
       const sellItems = input.sellItems ?? [];
-      const buyItems = input.buyItems ?? [];
 
-      // When editing, load original sell/buy items so we only apply stock delta (reverse original + apply new)
+      // When editing, load original sell items so we only apply stock delta (reverse original + apply new)
       const originalSellMap = new Map<number, number>();
-      const originalBuyMap = new Map<number, number>();
       let existingItems: (typeof invoiceItems.$inferSelect)[] = [];
       if (isUpdate && input.id) {
         existingItems = await tx
@@ -591,11 +569,6 @@ const createOrUpdateInvoice = requirePermission('page:invoices')
             originalSellMap.set(
               row.productId,
               (originalSellMap.get(row.productId) ?? 0) + (row.qty ?? 0),
-            );
-          } else if (row.kind === 'buy' && row.productId != null) {
-            originalBuyMap.set(
-              row.productId,
-              (originalBuyMap.get(row.productId) ?? 0) + (row.qty ?? 0),
             );
           }
         }
@@ -626,21 +599,6 @@ const createOrUpdateInvoice = requirePermission('page:invoices')
         throw new ORPCError('BAD_REQUEST', {
           message: 'Sell invoice must have at least one sell item',
         });
-      if (input.type === 'buy') {
-        if (!buyItems.length) {
-          throw new ORPCError('BAD_REQUEST', {
-            message: 'Buy invoice must have at least one buy item',
-          });
-        }
-        for (const item of buyItems) {
-          if (item.units && item.units.length !== item.qty) {
-            throw new ORPCError('BAD_REQUEST', {
-              message: 'تعداد زیرمحصول‌های واردشده باید با تعداد خرید برابر باشد',
-            });
-          }
-        }
-      }
-
       // Enforce stock rules for catalog sell lines (متفرقه skips stock)
       // On create: requested qty must be <= current stock.
       // On update: requested qty can reuse the originally sold qty for that invoice,
@@ -704,9 +662,8 @@ const createOrUpdateInvoice = requirePermission('page:invoices')
       const serviceTotal = serviceItems.reduce((sum, item) => sum + item.price, 0);
       const repairTotal = repairItems.reduce((sum, item) => sum + item.price, 0);
       const sellTotal = sellItems.reduce((sum, item) => sum + item.price * item.qty, 0);
-      const buyTotal = buyItems.reduce((sum, item) => sum + item.price * item.qty, 0);
 
-      const itemsTotal = serviceTotal + repairTotal + sellTotal + buyTotal;
+      const itemsTotal = serviceTotal + repairTotal + sellTotal;
       const discount = input.discount ?? 0;
       const totalPrice = Math.max(0, itemsTotal - discount);
       const paid = input.paidAmount ?? 0;
@@ -736,6 +693,9 @@ const createOrUpdateInvoice = requirePermission('page:invoices')
               ? (input.costAmount ?? null)
               : null;
 
+        // The form never sends a status: an edit keeps it, or a settled invoice would turn back into a draft
+        const status = input.status ?? originalInvoice!.status;
+
         const [existing] = await tx
           .update(invoices)
           .set({
@@ -743,14 +703,14 @@ const createOrUpdateInvoice = requirePermission('page:invoices')
             // existing one on edit, or stamp it the first time the invoice becomes paid
             deliveryDate:
               input.deliveryDate ??
-              (input.status === 'paid' ? (originalInvoice!.deliveryDate ?? new Date()) : null),
+              (status === 'paid' ? (originalInvoice!.deliveryDate ?? new Date()) : null),
             createdDate: input.createdDate ?? originalInvoice!.createdDate,
             discount,
             paidAmount: input.paidAmount ?? 0,
             description: input.description,
             type: input.type,
             repairIsConsumable: repairIsConsumableValue,
-            status: input.status ?? 'draft',
+            status,
             costAmount: derivedCost ? 0 : costAmountValue,
             costSource: derivedCost ? 'derived' : (originalInvoice?.costSource ?? 'manual'),
             customerId: input.customerId,
@@ -890,37 +850,6 @@ const createOrUpdateInvoice = requirePermission('page:invoices')
         }
       }
 
-      if (buyItems.length) {
-        const productIds = Array.from(new Set(buyItems.map((i) => i.productId)));
-        const existingProducts = await tx
-          .select()
-          .from(products)
-          .where(inArray(products.id, productIds));
-
-        const productMap = new Map(existingProducts.map((p) => [p.id, p]));
-
-        for (const item of buyItems) {
-          const product = productMap.get(item.productId);
-          if (!product) {
-            throw new ORPCError('BAD_REQUEST', {
-              message: `Product with id ${item.productId} not found`,
-            });
-          }
-
-          itemsToInsert.push({
-            invoiceId,
-            kind: 'buy',
-            name: null,
-            description: null,
-            productId: product.id,
-            productName: product.name,
-            qty: item.qty,
-            price: item.price,
-            totalPrice: item.price * item.qty,
-          } as any);
-        }
-      }
-
       let insertedItems: (typeof invoiceItems.$inferSelect)[] = [];
       if (itemsToInsert.length) {
         insertedItems = await tx
@@ -981,67 +910,6 @@ const createOrUpdateInvoice = requirePermission('page:invoices')
         }
       }
 
-      // When buying, create physical units (productItems) for each bought quantity.
-      // If item.units is provided, use its serial/description/price for each row.
-      if (buyItems.length) {
-        const buyInvoiceItems = insertedItems.filter((i) => i.kind === 'buy');
-        const unitsToInsert: (typeof productItems.$inferInsert)[] = [];
-        const boughtProductIds = Array.from(
-          new Set(buyInvoiceItems.flatMap((item) => (item.productId ? [item.productId] : []))),
-        );
-        const boughtProducts = boughtProductIds.length
-          ? await tx.select().from(products).where(inArray(products.id, boughtProductIds))
-          : [];
-        const boughtProductMap = new Map(boughtProducts.map((product) => [product.id, product]));
-
-        for (const invItem of buyInvoiceItems) {
-          const matchingBuy = buyItems.find((b) => b.productId === invItem.productId);
-          const product = invItem.productId ? boughtProductMap.get(invItem.productId) : undefined;
-          if (!matchingBuy || !product?.hasSubProducts) continue;
-
-          const qty = matchingBuy.qty ?? 0;
-
-          if (matchingBuy.units && matchingBuy.units.length) {
-            for (const u of matchingBuy.units) {
-              const unitPrice = u.price ?? product.price;
-              unitsToInsert.push({
-                productId: invItem.productId!,
-                serialNumber: u.serialNumber ?? null,
-                price: unitPrice,
-                boughtPrice: matchingBuy.price,
-                partnerPrice: null,
-                description: u.description ?? null,
-                status: 'in_stock',
-                // Link created units to this invoice item so we can
-                // reconstruct sub-product metadata when editing.
-                invoiceItemId: invItem.id,
-                createdAt: new Date(),
-                updatedAt: new Date(),
-              } as any);
-            }
-          } else {
-            for (let i = 0; i < qty; i++) {
-              unitsToInsert.push({
-                productId: invItem.productId!,
-                serialNumber: null,
-                price: product.price,
-                boughtPrice: matchingBuy.price,
-                partnerPrice: null,
-                description: null,
-                status: 'in_stock',
-                invoiceItemId: invItem.id,
-                createdAt: new Date(),
-                updatedAt: new Date(),
-              } as any);
-            }
-          }
-        }
-
-        if (unitsToInsert.length) {
-          await tx.insert(productItems).values(unitsToInsert as any);
-        }
-      }
-
       // Repair tool usages: deduct stock and persist lines (previous usages already restored on update)
       if (repairToolItems.length) {
         await applyRepairToolItems(tx, invoiceId, repairToolItems, context.user?.id, costSnapshots);
@@ -1057,41 +925,12 @@ const createOrUpdateInvoice = requirePermission('page:invoices')
       // Derived job cost must reflect the usages just written (and any linked supplier lines)
       await recomputeJobCost(tx, [invoiceId]);
 
-      // Update product stock based on sell / buy (on create: apply new; on update: reverse original then apply new = delta only)
-      if (
-        sellItems.length ||
-        buyItems.length ||
-        originalSellMap.size > 0 ||
-        originalBuyMap.size > 0
-      ) {
-        const stockChanges = new Map<number, number>();
-
-        if (isUpdate) {
-          // Reverse original sell (add back to stock)
-          for (const [productId, qty] of originalSellMap) {
-            stockChanges.set(productId, (stockChanges.get(productId) ?? 0) + qty);
-          }
-          // Apply new sell (subtract from stock) — catalog only
-          for (const item of sellItems) {
-            if (!isCatalogSellItem(item)) continue;
-            stockChanges.set(item.productId, (stockChanges.get(item.productId) ?? 0) - item.qty);
-          }
-          // Reverse original buy (subtract from stock)
-          for (const [productId, qty] of originalBuyMap) {
-            stockChanges.set(productId, (stockChanges.get(productId) ?? 0) - qty);
-          }
-          // Apply new buy (add to stock)
-          for (const item of buyItems) {
-            stockChanges.set(item.productId, (stockChanges.get(item.productId) ?? 0) + item.qty);
-          }
-        } else {
-          for (const item of sellItems) {
-            if (!isCatalogSellItem(item)) continue;
-            stockChanges.set(item.productId, (stockChanges.get(item.productId) ?? 0) - item.qty);
-          }
-          for (const item of buyItems) {
-            stockChanges.set(item.productId, (stockChanges.get(item.productId) ?? 0) + item.qty);
-          }
+      // Update product stock (on create: apply new; on update: reverse original then apply new = delta only)
+      if (sellItems.length || originalSellMap.size > 0) {
+        const stockChanges = new Map<number, number>(originalSellMap);
+        for (const item of sellItems) {
+          if (!isCatalogSellItem(item)) continue;
+          stockChanges.set(item.productId, (stockChanges.get(item.productId) ?? 0) - item.qty);
         }
 
         const productIds = Array.from(stockChanges.keys());

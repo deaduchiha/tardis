@@ -47,7 +47,6 @@ function emptyValues(): InvoiceFormValues {
     repairItems: [{ name: '', description: '', price: null }],
     repairToolItems: [],
     sellItems: [],
-    buyItems: [],
   };
 }
 
@@ -103,7 +102,6 @@ function mapDetailToValues(detail: RepairRequestDetail): InvoiceFormValues {
           }))
         : [],
     sellItems: [],
-    buyItems: [],
   };
 }
 
@@ -384,7 +382,8 @@ export function RepairRequestForm({ requestId, onSuccess }: RepairRequestFormPro
                           <SelectContent>
                             {banks.map((b) => (
                               <SelectItem key={b.id} value={String(b.id)}>
-                                {b.name} ({formatMoney(b.balance)})
+                                {b.name}
+                                {b.balance != null && ` (${formatMoney(b.balance)})`}
                               </SelectItem>
                             ))}
                           </SelectContent>

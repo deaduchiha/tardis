@@ -90,6 +90,17 @@ describe('settleInvoice — income invoices', () => {
     expect((await invoiceOf(id)).deliveryDate?.getTime()).toBe(first.getTime());
   });
 
+  it('cancelling a settled invoice takes back exactly what settling added', async () => {
+    for (const repairIsConsumable of [false, true]) {
+      const bankId = await newBank(5_000_000);
+      const id = await newInvoice({ type: 'repair', bankId, repairIsConsumable });
+      await accountant.invoices.settleInvoice({ id });
+      expect(await balanceOf(bankId)).toBe(repairIsConsumable ? 4_000_000 : 6_000_000);
+      await accountant.invoices.cancelInvoice({ id });
+      expect(await balanceOf(bankId)).toBe(5_000_000);
+    }
+  });
+
   it('a canceled invoice cannot be settled', async () => {
     const bankId = await newBank();
     const id = await newInvoice({ bankId, status: 'canceled' });
@@ -216,16 +227,18 @@ describe('settling interacts correctly with payroll', () => {
     await h.db.insert(invoiceStaff).values({ invoiceId: id, employeeId: a, shareBp: 10_000 });
     expect(await commissionOf(a)).toBe(60_000);
 
+    // Same shape as invoice-form.tsx: it never sends a status
     await accountant.invoices.createOrUpdateInvoice({
       id,
       type: 'service',
       bankId,
-      status: 'paid',
       paidAmount: 1_000_000,
       // The form always resubmits the manual cost of an older invoice
       costAmount: 400_000,
       serviceItems: [{ name: 'سرویس', price: 1_000_000 }],
     });
+    expect((await invoiceOf(id)).status).toBe('paid');
+    expect(await balanceOf(bankId)).toBe(0); // no money moved by an edit that changes no amount
     expect((await invoiceOf(id)).deliveryDate?.getTime()).toBe(periodStart.getTime());
     expect(await commissionOf(a)).toBe(60_000);
   });

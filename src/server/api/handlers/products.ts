@@ -16,6 +16,15 @@ function hideCosts<T extends object>(role: string | undefined, row: T): T {
 const getProducts = authMiddleware
   .input(listQueryInputSchema(products))
   .handler(async ({ input, context }) => {
+    // Filtering or sorting by a hidden cost would reveal it one comparison at a time
+    const costFields = ['boughtPrice', 'lastBoughtPrice'];
+    if (
+      context.user?.role === 'technician' &&
+      (costFields.includes(input.sort?.field ?? '') ||
+        costFields.some((f) => (input.filters as Record<string, unknown> | undefined)?.[f] != null))
+    ) {
+      throw new ORPCError('FORBIDDEN', { message: 'شما دسترسی به این بخش را ندارید' });
+    }
     const { items, pagination } = await runListQuery({
       table: products,
       input,

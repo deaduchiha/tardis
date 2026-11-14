@@ -40,6 +40,14 @@ describe('customers API (real procedures, test DB)', () => {
     });
     expect(byPhone.data.some((c) => c.id === created.customer.id)).toBe(true);
 
+    // An exact phone filter keeps the leading zero (it is text, not a date or number)
+    const exact = await admin.customers.getCustomers({
+      page: 1,
+      pageSize: 50,
+      filters: { phone: { eq: phone } },
+    });
+    expect(exact.data.map((c) => c.id)).toEqual([created.customer.id]);
+
     const one = await admin.customers.getCustomer({ id: created.customer.id });
     expect(one.customer.lastName).toBe('تستی');
 

@@ -78,6 +78,10 @@ describe('banks API (real procedures, test DB)', () => {
       sort: { field: 'id', direction: 'desc' },
     });
     expect(list.success).toBe(true);
+    // They pick a bank but never see the shop's money
+    expect(list.data.length).toBeGreaterThan(0);
+    expect(list.data.every((b) => b.balance === null)).toBe(true);
+    expect((await technician.banks.getBank({ id: harness.bank.id })).bank.balance).toBeNull();
 
     await expect(
       technician.banks.createOrUpdateBank({

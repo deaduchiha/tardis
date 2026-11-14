@@ -16,14 +16,8 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
       <DirectionProvider direction="rtl">
         <ThemeProvider defaultTheme="dark" storageKey="vite-ui-theme">
           <RouterProvider router={router} />
+          <Toaster richColors style={{ fontFamily: 'unset' }} position="bottom-right" closeButton />
         </ThemeProvider>
-        <Toaster
-          richColors
-          theme="light"
-          style={{ fontFamily: 'unset' }}
-          position="bottom-right"
-          closeButton
-        />
       </DirectionProvider>
     </QueryClientProvider>
   </StrictMode>,

@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import { join } from 'node:path';
 import process from 'node:process';
+import type { UpdateAuthState } from '../shared/update-types';
 import { app, safeStorage } from 'electron';
 
 const ENV_KEYS = ['TARDIS_GH_UPDATE_TOKEN', 'GH_TOKEN'] as const;
@@ -37,10 +38,6 @@ function storedToken(): string {
   }
   return file.githubToken?.trim() ?? '';
 }
-
-export type UpdateAuthState =
-  | { configured: true; source: 'env' | 'file' }
-  | { configured: false; source: 'none' };
 
 /** Token for private GitHub Releases. Never log or expose the raw value. */
 export function resolveGithubUpdateToken(): string | null {

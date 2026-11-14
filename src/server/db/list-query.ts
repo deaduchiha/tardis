@@ -1,5 +1,19 @@
 import type { SQL, Table } from 'drizzle-orm';
-import { and, asc, desc, eq, getTableColumns, gte, inArray, like, lte, ne, notInArray, or, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  getTableColumns,
+  gte,
+  inArray,
+  like,
+  lte,
+  ne,
+  notInArray,
+  or,
+  sql,
+} from 'drizzle-orm';
 import z from 'zod';
 import { db } from '@/server/db';
 
@@ -101,15 +115,18 @@ function coerceFilterBound(value: unknown): unknown {
 
 function buildCondition(column: unknown, value: unknown) {
   if (value === undefined) return undefined;
+  // Only date columns get date coercion: a text value like "0110" must stay text
+  const bound = (v: unknown) =>
+    (column as { columnType?: string }).columnType === 'SQLiteTimestamp' ? coerceFilterBound(v) : v;
 
   // Allow explicit operators: { eq }, { ne }, { in }, { notIn/nin }, { like }, { from/to } or { gte/lte }
   if (isPlainObject(value)) {
     const obj = value as FilterObjectWithRange;
     const parts = [] as any[];
 
-    if (obj.eq !== undefined) parts.push(eq(column as any, coerceFilterBound(obj.eq) as any));
+    if (obj.eq !== undefined) parts.push(eq(column as any, bound(obj.eq) as any));
 
-    if (obj.ne !== undefined) parts.push(ne(column as any, coerceFilterBound(obj.ne) as any));
+    if (obj.ne !== undefined) parts.push(ne(column as any, bound(obj.ne) as any));
 
     if (obj.in !== undefined) {
       if (Array.isArray(obj.in) && obj.in.length > 0) {
@@ -129,10 +146,10 @@ function buildCondition(column: unknown, value: unknown) {
     if (obj.like !== undefined) parts.push(like(column as any, `%${String(obj.like)}%`));
 
     const from = obj.from ?? obj.gte;
-    if (from !== undefined) parts.push(gte(column as any, coerceFilterBound(from) as any));
+    if (from !== undefined) parts.push(gte(column as any, bound(from) as any));
 
     const to = obj.to ?? obj.lte;
-    if (to !== undefined) parts.push(lte(column as any, coerceFilterBound(to) as any));
+    if (to !== undefined) parts.push(lte(column as any, bound(to) as any));
 
     if (!parts.length) return undefined;
 
@@ -143,7 +160,7 @@ function buildCondition(column: unknown, value: unknown) {
   if (typeof value === 'string') return like(column as any, `%${value}%`);
 
   // number | boolean | Date
-  return eq(column as any, coerceFilterBound(value) as any);
+  return eq(column as any, bound(value) as any);
 }
 
 export async function runListQuery<T extends Table>(params: {

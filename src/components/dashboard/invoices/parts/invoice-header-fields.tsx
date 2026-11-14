@@ -38,14 +38,7 @@ export function InvoiceHeaderFields({
   const { control, reset } = useFormContext<InvoiceFormValues>();
   const values = useWatch({ control }) as InvoiceFormValues;
 
-  const {
-    serviceItems = [],
-    repairItems = [],
-    sellItems = [],
-    buyItems = [],
-    discount,
-    paidAmount,
-  } = values;
+  const { serviceItems = [], repairItems = [], sellItems = [], discount, paidAmount } = values;
 
   const showCostAmount = values.type === 'sell' || values.costSource === 'manual';
 
@@ -56,12 +49,8 @@ export function InvoiceHeaderFields({
       (sum, i) => sum + (sanitizeNumber(i.price) ?? 0) * (sanitizeNumber(i.qty) ?? 0),
       0,
     );
-    const bTotal = buyItems.reduce(
-      (sum, i) => sum + (sanitizeNumber(i.price) ?? 0) * (sanitizeNumber(i.qty) ?? 0),
-      0,
-    );
-    return sTotal + rTotal + seTotal + bTotal;
-  }, [serviceItems, repairItems, sellItems, buyItems]);
+    return sTotal + rTotal + seTotal;
+  }, [serviceItems, repairItems, sellItems]);
 
   const discountValue = sanitizeNumber(discount) ?? 0;
   const invoiceTotal = Math.max(0, itemsTotal - discountValue);
@@ -120,12 +109,6 @@ export function InvoiceHeaderFields({
                                       price: null,
                                     },
                                   ]
-                              : [],
-                          buyItems:
-                            newType === 'buy'
-                              ? values.buyItems?.length
-                                ? values.buyItems
-                                : [{ productId: null, qty: 1, price: null }]
                               : [],
                         });
                       }}

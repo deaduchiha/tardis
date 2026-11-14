@@ -7,9 +7,16 @@ import { listQueryInputSchema, runListQuery } from '@/server/db/list-query';
 import { banks } from '@/server/db/schema';
 import { deleteUnlessInUse } from '@/server/utils/fk-guard';
 
+/** Technicians pick a bank on repair requests but never see the shop's money. */
+function hideBalance<T extends { balance: number }>(role: string | undefined, bank: T) {
+  return role === 'technician'
+    ? { ...bank, balance: null }
+    : { ...bank, balance: bank.balance as number | null };
+}
+
 const getBanks = requirePermission('api:banks:read')
   .input(listQueryInputSchema(banks))
-  .handler(async ({ input }) => {
+  .handler(async ({ input, context }) => {
     const { items, pagination } = await runListQuery({
       table: banks,
       input,
@@ -19,7 +26,7 @@ const getBanks = requirePermission('api:banks:read')
 
     return {
       success: true,
-      data: items,
+      data: items.map((bank) => hideBalance(context.user?.role, bank)),
       pagination,
     };
   });
@@ -30,7 +37,7 @@ const getBank = requirePermission('api:banks:read')
       id: z.coerce.number().int().min(1),
     }),
   )
-  .handler(async ({ input }) => {
+  .handler(async ({ input, context }) => {
     const bank = await db.select().from(banks).where(eq(banks.id, input.id)).get();
 
     if (!bank) {
@@ -41,7 +48,7 @@ const getBank = requirePermission('api:banks:read')
 
     return {
       success: true,
-      bank,
+      bank: hideBalance(context.user?.role, bank),
     };
   });
 

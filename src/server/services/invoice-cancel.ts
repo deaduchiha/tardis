@@ -1,5 +1,7 @@
 import { ORPCError } from '@orpc/server';
 import { eq, inArray } from 'drizzle-orm';
+import type { InvoiceType } from '@/server/api/handlers/invoice-balance';
+import { getInvoiceBalanceEffect } from '@/server/api/handlers/invoice-balance';
 import { restoreInvoicePartUsages } from '@/server/api/handlers/invoice-repair';
 import type { db as appDb } from '@/server/db';
 import { banks, invoiceItems, invoices, productItems, products } from '@/server/db/schema';
@@ -66,17 +68,18 @@ export function cancelInvoiceById(database: typeof appDb, id: number) {
 
     // Reverse bank balance when canceling only if this invoice was actually applied to the bank (status was 'paid').
     // Draft invoices never affected the bank, so we must not reverse for them.
-    const paidAmount = invoice.paidAmount ?? 0;
-    if (invoice.status === 'paid' && paidAmount > 0 && invoice.bankId != null) {
+    if (invoice.status === 'paid' && invoice.bankId != null) {
+      // Same rule saving used, so cancelling undoes exactly what was applied
+      const applied = getInvoiceBalanceEffect({
+        type: invoice.type as InvoiceType,
+        paidAmount: invoice.paidAmount ?? 0,
+        repairIsConsumable: invoice.repairIsConsumable,
+      });
       const bank = await tx.select().from(banks).where(eq(banks.id, invoice.bankId)).get();
-      if (bank) {
-        const wasExpense =
-          invoice.type === 'buy' ||
-          (invoice.type === 'repair' && Boolean(invoice.repairIsConsumable));
-        const sign = wasExpense ? 1 : -1;
+      if (bank && applied !== 0) {
         await tx
           .update(banks)
-          .set({ balance: bank.balance + sign * paidAmount })
+          .set({ balance: bank.balance - applied })
           .where(eq(banks.id, bank.id));
       }
     }

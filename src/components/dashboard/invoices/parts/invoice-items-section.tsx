@@ -2,7 +2,7 @@ import type { InvoiceFormValues } from './types';
 import { useFieldArray, useFormContext } from 'react-hook-form';
 import { FieldError } from '@/components/ui/field';
 import { InvoiceItemsList } from './invoice-items-list';
-import { getBuyColumns, getSellColumns, useRepairColumns, useServiceColumns } from './item-columns';
+import { getSellColumns, useRepairColumns, useServiceColumns } from './item-columns';
 import { useRepairToolColumns } from './repair-tool-columns';
 
 export function InvoiceItemsSection() {
@@ -17,13 +17,11 @@ export function InvoiceItemsSection() {
   const repairArray = useFieldArray({ control, name: 'repairItems' });
   const repairToolArray = useFieldArray({ control, name: 'repairToolItems' });
   const sellArray = useFieldArray({ control, name: 'sellItems' });
-  const buyArray = useFieldArray({ control, name: 'buyItems' });
 
   const serviceColumns = useServiceColumns();
   const repairColumns = useRepairColumns();
   const repairToolColumns = useRepairToolColumns();
   const sellColumns = getSellColumns();
-  const buyColumns = getBuyColumns();
 
   return (
     <div className="w-full space-y-4">
@@ -101,21 +99,6 @@ export function InvoiceItemsSection() {
           onRemove={(i) => sellArray.remove(i)}
           getRowInvalid={(i) =>
             !!errors.sellItems?.[i] && Object.keys(errors.sellItems[i]).length > 0
-          }
-        />
-      )}
-
-      {type === 'buy' && (
-        <InvoiceItemsList
-          title="آیتم‌های خرید"
-          description="محصول خریداری‌شده، تعداد و قیمت واحد را وارد کنید تا موجودی افزایش یابد."
-          namePrefix="buyItems"
-          columns={buyColumns}
-          fields={buyArray.fields}
-          onAppend={() => buyArray.append({ productId: null, qty: 1, price: null })}
-          onRemove={(i) => buyArray.remove(i)}
-          getRowInvalid={(i) =>
-            !!errors.buyItems?.[i] && Object.keys(errors.buyItems[i]).length > 0
           }
         />
       )}

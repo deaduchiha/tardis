@@ -7,3 +7,7 @@ export type AppUpdateStatus =
   | { status: 'downloading'; percent: number; version?: string }
   | { status: 'downloaded'; version: string }
   | { status: 'error'; message: string };
+
+export type UpdateAuthState =
+  | { configured: true; source: 'env' | 'file' }
+  | { configured: false; source: 'none' };

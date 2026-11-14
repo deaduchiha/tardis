@@ -154,6 +154,21 @@ describe('products API (real procedures, test DB)', () => {
       sort: { field: 'id', direction: 'desc' },
     });
     expect(list.success).toBe(true);
+    // A hidden cost must not leak through filters or sorting either
+    await expect(
+      technician.products.getProducts({
+        page: 1,
+        pageSize: 10,
+        filters: { boughtPrice: { gte: 1 } },
+      }),
+    ).rejects.toThrow(/دسترسی/);
+    await expect(
+      technician.products.getProducts({
+        page: 1,
+        pageSize: 10,
+        sort: { field: 'boughtPrice', direction: 'desc' },
+      }),
+    ).rejects.toThrow(/دسترسی/);
 
     await expect(
       technician.products.createOrUpdateProduct({

@@ -61,7 +61,6 @@ jobs:
           EP_PUBLISH: ${{ startsWith(github.ref, 'refs/tags/v') && 'always' || 'never' }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VITE_APP_NAME: ${{ vars.VITE_APP_NAME }}
-          VITE_JWT_SECRET: ${{ secrets.VITE_JWT_SECRET }}
           VITE_JWT_EXPIRES_IN: ${{ vars.VITE_JWT_EXPIRES_IN }}
 
       - name: Upload windows artifacts

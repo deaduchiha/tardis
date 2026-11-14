@@ -13,7 +13,6 @@ import { promisify } from 'node:util';
 import { ORPCError } from '@orpc/server';
 import { createGenerator } from '@unocss/core';
 import presetWind4 from '@unocss/preset-wind4';
-import { defu } from 'defu';
 import { app, BrowserWindow, nativeImage } from 'electron';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { printEscPosViaWindows } from '@/server/utils/print-escpos-windows';
@@ -158,7 +157,7 @@ function buildPrintOptions(
   printOptions: WebContentsPrintOptions,
   printers: Electron.PrinterInfo[],
 ): WebContentsPrintOptions {
-  const merged = defu(printOptions, { silent: true }) as WebContentsPrintOptions;
+  const merged = { ...printOptions, silent: printOptions.silent ?? true };
   const opts: WebContentsPrintOptions = { silent: merged.silent };
 
   if (printers.length === 0) opts.silent = false;

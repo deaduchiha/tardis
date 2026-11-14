@@ -76,15 +76,6 @@ export interface TradeItemValue {
   unitBoughtPrice?: number | null;
   /** Product-level acquisition cost for an ordinary catalog product. */
   productBoughtPrice?: number | null;
-  /**
-   * For buy invoices with products that have sub-products:
-   * optional array of per-unit metadata (serial, description) to create
-   * physical units with richer details.
-   */
-  unitsMeta?: {
-    serialNumber: string | null;
-    description: string | null;
-  }[];
 }
 
 export interface InvoiceFormValues {
@@ -109,7 +100,6 @@ export interface InvoiceFormValues {
   repairItems: RepairItemValue[];
   repairToolItems: RepairToolItemValue[];
   sellItems: TradeItemValue[];
-  buyItems: TradeItemValue[];
 }
 
 export function mapDetailToValues(
@@ -149,7 +139,6 @@ export function mapDetailToValues(
             },
           ]
         : [],
-    buyItems: [],
   };
 
   if (!detail) return base;
@@ -157,7 +146,6 @@ export function mapDetailToValues(
   const serviceItems: ServiceItemValue[] = [];
   const repairItems: RepairItemValue[] = [];
   const sellItems: TradeItemValue[] = [];
-  const buyItems: TradeItemValue[] = [];
 
   const repairToolItems: RepairToolItemValue[] = (
     (
@@ -223,32 +211,6 @@ export function mapDetailToValues(
           productBoughtPrice: (item as any).productBoughtPrice ?? null,
         });
       }
-    } else if (item.kind === 'buy') {
-      const units = (item as any).units as
-        | {
-            serialNumber: string | null;
-            description: string | null;
-          }[]
-        | undefined;
-
-      const hasUnits = Array.isArray(units) && units.length > 0;
-      const hasSubFlag = (item as any).hasSubProducts;
-
-      buyItems.push({
-        productId: item.productId ?? null,
-        qty: item.qty ?? 1,
-        price: item.price ?? 0,
-        initialQty: item.qty ?? 1,
-        // If we have any attached units and product is marked as serial-based,
-        // treat this row as sub-product based.
-        hasSubProducts: hasSubFlag != null ? Boolean(hasSubFlag) : hasUnits,
-        unitsMeta: hasUnits
-          ? units.map((u) => ({
-              serialNumber: u.serialNumber ?? null,
-              description: u.description ?? null,
-            }))
-          : undefined,
-      });
     }
   }
 
@@ -273,7 +235,6 @@ export function mapDetailToValues(
     repairItems,
     repairToolItems,
     sellItems: sellItems.length ? sellItems : base.sellItems,
-    buyItems,
   };
 }
 

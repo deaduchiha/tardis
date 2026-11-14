@@ -1,21 +1,10 @@
+import type { ConnectHostResult, ReconnectResult } from '../shared/host-types';
 import type { DiscoveredHost } from '@/server/network/discovery';
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 import { findHosts, probeHealth, selectHost } from '@/server/network/discovery';
 import { logError, logInfo } from '@/server/utils/logger';
 import { readAppConfig, validateHostUrl, writeAppConfig } from './app-config';
-
-export type ReconnectResult =
-  | { ok: true; changed: boolean; hostUrl: string | null }
-  | {
-      ok: false;
-      reason: 'none' | 'paired-not-found' | 'ambiguous' | 'verify-failed';
-      found: DiscoveredHost[];
-    };
-
-export type ConnectResult =
-  | { ok: true; host: DiscoveredHost; modeChanged: boolean }
-  | { ok: false; error: string };
 
 function isLegacyId(hostId: string) {
   return hostId.startsWith('legacy:');
@@ -145,7 +134,7 @@ export async function discoverAllHosts(): Promise<DiscoveredHost[]> {
 }
 
 /** Switch this machine to client mode, bound to the host at `url`. */
-export async function connectToHost(url: string): Promise<ConnectResult> {
+export async function connectToHost(url: string): Promise<ConnectHostResult> {
   const validated = validateHostUrl(url);
   if (!validated.ok) return { ok: false, error: validated.error };
 

@@ -44,12 +44,8 @@ async function loadPartRows(tx: DbTx, partItemIds: number[]) {
   return new Map(rows.map((r) => [r.id, r]));
 }
 
-export async function deductPartItems(
-  tx: DbTx,
-  items: PartStockLine[],
-): Promise<Map<number, PartStockRow>> {
-  if (!items.length) return new Map();
-
+/** Throws a Persian error when any part lacks stock; changes nothing. */
+export async function checkPartStock(tx: DbTx, items: PartStockLine[]) {
   const neededById = neededByPartItemId(items);
   const partItemIds = Array.from(neededById.keys());
   const rowMap = await loadPartRows(tx, partItemIds);
@@ -68,7 +64,16 @@ export async function deductPartItems(
       });
     }
   }
+  return { neededById, rowMap };
+}
 
+export async function deductPartItems(
+  tx: DbTx,
+  items: PartStockLine[],
+): Promise<Map<number, PartStockRow>> {
+  if (!items.length) return new Map();
+
+  const { neededById, rowMap } = await checkPartStock(tx, items);
   for (const [partItemId, needed] of neededById) {
     const row = rowMap.get(partItemId)!;
     const newQty = row.quantity - needed;

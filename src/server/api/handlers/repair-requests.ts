@@ -4,10 +4,8 @@ import z from 'zod';
 import { isRole } from '@/constants/permissions';
 import { formatCustomerName } from '@/lib/customer-name';
 import { staffSharesSchema } from '@/lib/invoice-staff';
-import {
-  assertRepairToolsAvailable,
-  createInvoiceFromRequestPayload,
-} from '@/server/api/handlers/invoice-repair';
+import { createInvoiceFromRequestPayload } from '@/server/api/handlers/invoice-repair';
+import { checkPartStock } from '@/server/api/handlers/part-stock';
 import { requirePermission } from '@/server/api/middleware';
 import { db } from '@/server/db';
 import {
@@ -343,7 +341,7 @@ const createOrUpdateRepairRequest = requirePermission('page:repair-requests')
         ? await tx.select().from(partItems).where(inArray(partItems.id, toolIds))
         : [];
       const costs = new Map(costRows.map((r) => [r.id, r.cost]));
-      if (repairToolItems.length) await assertRepairToolsAvailable(tx, repairToolItems);
+      if (repairToolItems.length) await checkPartStock(tx, repairToolItems);
 
       if (input.id) {
         const existing = await tx

@@ -25,7 +25,7 @@ bun run dev
 
 ## Backups
 
-- Press **Backup** in settings for a manual copy. The folder you pick there is also where the host puts a daily automatic copy (last 7 kept) at start. Pick a USB drive or network share.
+- Press **Backup** in settings for a manual copy. The folder you pick there is also where the host puts a daily automatic copy (last 7 kept), at start and while it keeps running. Pick a USB drive or network share.
 - Until a folder is picked, daily copies go next to the database, which does not survive a dead disk.
 - A copy is also taken before every start, ahead of database upgrades. If an upgrade fails, the host does not start and shows an error; the data is untouched.
 

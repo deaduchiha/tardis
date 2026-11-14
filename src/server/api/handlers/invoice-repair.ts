@@ -1,7 +1,7 @@
 import type { DbTx } from '@/server/api/handlers/part-stock';
 import { recomputeJobCost } from '@/server/services/job-cost';
 import { ORPCError } from '@orpc/server';
-import { eq, inArray } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { deductPartItems, restorePartItems } from '@/server/api/handlers/part-stock';
 import { FULL_SHARE_BP, validateShares, type StaffShare } from '@/lib/invoice-staff';
 import {
@@ -10,8 +10,6 @@ import {
   invoicePartUsages,
   invoices,
   invoiceStaff,
-  partItems,
-  parts,
 } from '@/server/db/schema';
 
 export type { DbTx };
@@ -175,82 +173,4 @@ export async function createInvoiceFromRequestPayload(
 
   await recomputeJobCost(tx, [created.id]);
   return created;
-}
-
-/** @deprecated Prefer createInvoiceFromRequestPayload */
-export async function createRepairInvoiceFromPayload(
-  tx: DbTx,
-  payload: {
-    createdDate?: Date | null;
-    discount?: number;
-    paidAmount?: number;
-    description?: string | null;
-    repairIsConsumable?: boolean | null;
-    costAmount?: number | null;
-    customerId?: number | null;
-    bankId: number;
-    repairItems: { name: string; description: string; price: number }[];
-    repairToolItems?: { partItemId: number; quantity: number; unitPrice: number }[];
-  },
-  usedByUserId: number | null | undefined,
-) {
-  return createInvoiceFromRequestPayload(
-    tx,
-    {
-      type: 'repair',
-      createdDate: payload.createdDate,
-      discount: payload.discount,
-      paidAmount: payload.paidAmount,
-      description: payload.description,
-      repairIsConsumable: payload.repairIsConsumable,
-      costAmount: payload.costAmount,
-      customerId: payload.customerId,
-      bankId: payload.bankId,
-      items: payload.repairItems,
-      repairToolItems: payload.repairToolItems,
-    },
-    usedByUserId,
-  );
-}
-
-/** Advisory stock check without mutating (for pending repair requests). */
-export async function assertRepairToolsAvailable(
-  tx: DbTx,
-  toolItems: { partItemId: number; quantity: number }[],
-) {
-  if (!toolItems.length) return;
-
-  const neededById = new Map<number, number>();
-  for (const item of toolItems) {
-    neededById.set(item.partItemId, (neededById.get(item.partItemId) ?? 0) + item.quantity);
-  }
-
-  const partItemIds = Array.from(neededById.keys());
-  const rows = await tx
-    .select({
-      id: partItems.id,
-      quantity: partItems.quantity,
-      serial: partItems.serial,
-      partName: parts.name,
-    })
-    .from(partItems)
-    .innerJoin(parts, eq(partItems.partId, parts.id))
-    .where(inArray(partItems.id, partItemIds));
-
-  const rowMap = new Map(rows.map((r) => [r.id, r]));
-
-  for (const [partItemId, needed] of neededById) {
-    const row = rowMap.get(partItemId);
-    if (!row) {
-      throw new ORPCError('BAD_REQUEST', {
-        message: `زیرقطعه با شناسه ${partItemId} یافت نشد`,
-      });
-    }
-    if (needed > row.quantity) {
-      const label = row.serial ? `${row.partName} (${row.serial})` : row.partName;
-      throw new ORPCError('BAD_REQUEST', {
-        message: `موجودی کافی برای «${label}» نیست (موجودی: ${row.quantity}، درخواستی: ${needed})`,
-      });
-    }
-  }
 }

@@ -1,4 +1,5 @@
 import type { InferRouterInputs, InferRouterOutputs, RouterClient } from '@orpc/server';
+import type { ConnectHostResult, ReconnectResult } from '../../../electron/shared/host-types';
 import type { AppUpdateStatus, UpdateAuthState } from '../../../electron/shared/update-types';
 import type { Router } from '@/server/api/router';
 import type { DiscoveredHost } from '@/server/network/discovery';
@@ -8,7 +9,13 @@ import { createTanstackQueryUtils } from '@orpc/tanstack-query';
 import { getAuthToken } from '@/lib/auth';
 import { isLikelyNetworkError } from '@/lib/network-error';
 
-export type { AppUpdateStatus, DiscoveredHost, UpdateAuthState };
+export type {
+  AppUpdateStatus,
+  ConnectHostResult,
+  DiscoveredHost,
+  ReconnectResult,
+  UpdateAuthState,
+};
 
 export interface HostHealthResult {
   ok: boolean;
@@ -18,18 +25,6 @@ export interface HostHealthResult {
   body?: unknown;
   error?: string;
 }
-
-export type ReconnectResult =
-  | { ok: true; changed: boolean; hostUrl: string | null }
-  | {
-      ok: false;
-      reason: 'none' | 'paired-not-found' | 'ambiguous' | 'verify-failed';
-      found: DiscoveredHost[];
-    };
-
-export type ConnectHostResult =
-  | { ok: true; host: DiscoveredHost; modeChanged: boolean }
-  | { ok: false; error: string };
 
 export interface AppConfigView {
   mode: 'host' | 'client';

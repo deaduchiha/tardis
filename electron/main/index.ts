@@ -238,6 +238,25 @@ if (!app.requestSingleInstanceLock()) {
   void app.whenReady().then(bootstrap);
 }
 
+const AUTO_BACKUP_CHECK_MS = 3 * 60 * 60 * 1000;
+
+/** Daily copy into the folder the owner picked (read each time, so a new pick applies). */
+async function autoBackup() {
+  const dbPath = getDbPaths();
+  if (!fs.existsSync(dbPath)) return;
+  try {
+    // null means today's copy already exists, which is also fine
+    await runAutoBackup(resolveAutoBackupDir().dir, basename(dbPath), vacuumInto);
+    recordAutoBackupResult({ ok: true });
+  } catch (err) {
+    logError('Auto backup failed', err);
+    recordAutoBackupResult({
+      ok: false,
+      error: err instanceof Error ? err.message : String(err),
+    });
+  }
+}
+
 async function bootstrap() {
   electronApp.setAppUserModelId('com.nikzad-softwares.tardis');
 
@@ -250,21 +269,7 @@ async function bootstrap() {
     setBrandingNameProvider(() => getBrandingInfo().displayName);
     try {
       // Copy first: a bad upgrade must not be the only copy of the day
-      const dbPath = getDbPaths();
-      if (fs.existsSync(dbPath)) {
-        const { dir } = resolveAutoBackupDir();
-        try {
-          // null means today's copy already exists, which is also fine
-          await runAutoBackup(dir, basename(dbPath), vacuumInto);
-          recordAutoBackupResult({ ok: true });
-        } catch (err) {
-          logError('Auto backup failed', err);
-          recordAutoBackupResult({
-            ok: false,
-            error: err instanceof Error ? err.message : String(err),
-          });
-        }
-      }
+      await autoBackup();
       await initializeDb();
       const network = await startNetworkServer({
         port: config.hostPort,
@@ -280,6 +285,8 @@ async function bootstrap() {
       await ensureWindowsFirewallRule(network.port);
       // Read-only copy for the online dashboard; does nothing until an admin links it in Settings
       startShopSync();
+      // The host stays on for weeks; it does nothing until the newest copy is a day old
+      setInterval(() => void autoBackup(), AUTO_BACKUP_CHECK_MS);
       // Keep the host reachable for Wi‑Fi clients
       powerSaveBlocker.start('prevent-app-suspension');
     } catch (err) {

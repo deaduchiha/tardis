@@ -3,7 +3,8 @@ import * as cheerio from 'cheerio';
 export async function getLatestPricesFromTJGU() {
   // scrape data from tgju
   const URL = 'https://www.tgju.org/currency';
-  const data = await fetch(URL).then((r) => r.text());
+  // A slow or blocked site must not leave the admin's button spinning
+  const data = await fetch(URL, { signal: AbortSignal.timeout(10_000) }).then((r) => r.text());
   const $ = cheerio.load(data);
 
   const extractPrice = (marketSlug: string): number => {

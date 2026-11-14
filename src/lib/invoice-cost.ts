@@ -124,6 +124,9 @@ export function calculateInvoiceProfit(input: {
 
   if (!isIncome) return null;
 
-  const cost = normalizeInvoiceCost(input.type, input.costAmount);
+  // A service or repair job with no cost typed had no parts or outside work: its cost is 0.
+  // Only a sale needs a real purchase cost to know its profit.
+  const costAmount = input.type === 'sell' ? input.costAmount : (input.costAmount ?? 0);
+  const cost = normalizeInvoiceCost(input.type, costAmount);
   return cost == null ? null : input.totalPrice - cost;
 }

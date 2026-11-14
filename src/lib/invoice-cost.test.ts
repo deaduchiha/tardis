@@ -295,10 +295,15 @@ describe('calculateInvoiceProfit', () => {
     expect(calculateInvoiceProfit({ type: 'sell', totalPrice: 100, costAmount: 150 })).toBe(-50);
   });
 
-  it('returns null when income cost is unknown', () => {
-    expect(
-      calculateInvoiceProfit({ type: 'service', totalPrice: 100, costAmount: null }),
-    ).toBeNull();
+  it('returns null when a sale cost is unknown', () => {
+    expect(calculateInvoiceProfit({ type: 'sell', totalPrice: 100, costAmount: null })).toBeNull();
+  });
+
+  it('treats an empty service or repair cost as zero', () => {
+    expect(calculateInvoiceProfit({ type: 'service', totalPrice: 100, costAmount: null })).toBe(
+      100,
+    );
+    expect(calculateInvoiceProfit({ type: 'repair', totalPrice: 100, costAmount: null })).toBe(100);
   });
 
   it.each([

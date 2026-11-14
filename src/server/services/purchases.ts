@@ -1107,7 +1107,7 @@ export async function purchaseSummary(
     count: Number(totals?.count ?? 0),
     amount,
     paid,
-    payable: amount - paid,
+    payable: Math.max(0, amount - paid),
     cashPaid: Number(cash?.amount ?? 0),
     byKind: byKind.map((r) => ({ kind: r.kind, amount: Number(r.amount) })),
     topProducts: topProducts.map((p) => ({

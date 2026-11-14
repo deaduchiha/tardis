@@ -13,6 +13,8 @@ export interface AnalyticsInvoice {
   paidAmount?: number | null;
   costAmount?: number | null;
   createdDate?: Date | string | number | null;
+  /** When set, the day the invoice counts on (a job counts when delivered, like payroll) */
+  deliveryDate?: Date | string | number | null;
 }
 
 export interface AnalyticsGroup {
@@ -75,10 +77,17 @@ export interface AnalyticsSupplierPayment {
   bankId?: number | null;
 }
 
+/** An active salary payment (فیش حقوق): money that left a bank. */
+export interface AnalyticsSalaryPayment {
+  amount: number;
+  paidAt: Date | string | number;
+}
+
 export function summarizeInvoices(
   list: AnalyticsInvoice[],
   payments: AnalyticsSupplierPayment[] = [],
   overhead = 0,
+  salaryPayments: AnalyticsSalaryPayment[] = [],
 ): InvoiceAnalyticsResult {
   const summary = {
     totalAmount: 0,
@@ -129,7 +138,7 @@ export function summarizeInvoices(
       summary.legacyRepairExpense += total;
     summary.totalAmount += total;
     if (!isExpense) summary.totalRevenue += total;
-    summary.totalDiscount += discount;
+    if (invoice.type !== 'buy') summary.totalDiscount += discount;
     if (isExpense) summary.totalPayable += remaining;
     else summary.totalReceivable += remaining;
 
@@ -159,7 +168,7 @@ export function summarizeInvoices(
     }
     byType.set(invoice.type, typeGroup);
 
-    const dayKey = getDayKey(invoice.createdDate);
+    const dayKey = getDayKey(invoice.deliveryDate ?? invoice.createdDate);
     if (dayKey) {
       const dayGroup = byDay.get(dayKey) ?? createGroup();
       dayGroup.total += total;
@@ -189,6 +198,16 @@ export function summarizeInvoices(
       const group = byDay.get(dayKey) ?? createGroup();
       group.income += Math.max(0, effect);
       group.expense += Math.max(0, -effect);
+      byDay.set(dayKey, group);
+    }
+  }
+  // Salaries are already in overhead (for net profit); here they count as cash out
+  for (const payment of salaryPayments) {
+    summary.totalExpense += payment.amount;
+    const dayKey = getDayKey(payment.paidAt);
+    if (dayKey) {
+      const group = byDay.get(dayKey) ?? createGroup();
+      group.expense += payment.amount;
       byDay.set(dayKey, group);
     }
   }

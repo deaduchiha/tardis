@@ -6,6 +6,7 @@ import { restoreInvoicePartUsages } from '@/server/api/handlers/invoice-repair';
 import type { db as appDb } from '@/server/db';
 import { banks, invoiceItems, invoices, productItems, products } from '@/server/db/schema';
 import { recomputeJobCost } from '@/server/services/job-cost';
+import { assertNotOnFinalizedPayslip } from '@/server/services/payroll';
 
 /** Cancels a non-purchase invoice: gives back stock and sub-product units and reverses the bank effect. */
 export function cancelInvoiceById(database: typeof appDb, id: number) {
@@ -17,6 +18,7 @@ export function cancelInvoiceById(database: typeof appDb, id: number) {
     }
 
     if (invoice.status === 'canceled') return { success: true, invoice };
+    await assertNotOnFinalizedPayslip(tx, [id]);
     // Restore part stock from repair tool usages, then delete usage rows
     await restoreInvoicePartUsages(tx, id);
 

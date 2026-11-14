@@ -30,6 +30,7 @@ import {
 import { getJobCost, recomputeJobCost } from '@/server/services/job-cost';
 import { listInvoiceStaff, replaceInvoiceStaff } from '@/server/services/invoice-staff';
 import { cancelInvoiceById } from '@/server/services/invoice-cancel';
+import { assertNotOnFinalizedPayslip } from '@/server/services/payroll';
 import { cancelPurchase, payPurchase, syncJobInternalCost } from '@/server/services/purchases';
 
 const getInvoices = requirePermission('page:invoices')
@@ -474,6 +475,7 @@ const assignStaff = requirePermission('page:invoices')
       });
     }
     await db.transaction(async (tx) => {
+      await assertNotOnFinalizedPayslip(tx, eligible);
       for (const invoiceId of eligible) await replaceInvoiceStaff(tx, invoiceId, input.staff);
     });
     return {
@@ -502,6 +504,7 @@ const createOrUpdateInvoice = requirePermission('page:invoices')
         if (!originalInvoice) {
           throw new ORPCError('NOT_FOUND', { message: 'Invoice not found' });
         }
+        await assertNotOnFinalizedPayslip(tx, [input.id]);
 
         // Restore part stock from previous repair tool usages before applying the new set
         costSnapshots = await restoreInvoicePartUsages(tx, input.id);

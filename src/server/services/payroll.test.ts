@@ -97,10 +97,10 @@ describe('computeCommission', () => {
     expect(result.commissionTotal).toBe(250_000);
   });
 
-  it('excludes consumable repairs and reports unknown-cost invoices', () => {
+  it('excludes consumable repairs and reports unknown-cost sales', () => {
     const result = computeCommission({
       employeeId: 1,
-      rules: AMIR_RULES,
+      rules: BAHMAN_RULES,
       invoices: [
         invoice({
           id: 30,
@@ -109,11 +109,24 @@ describe('computeCommission', () => {
           totalPrice: 1_000_000,
           costAmount: 0,
         }),
-        invoice({ id: 31, type: 'service', totalPrice: 1_000_000, costAmount: null }),
+        invoice({ id: 31, type: 'sell', totalPrice: 1_000_000, costAmount: null }),
       ],
     });
     expect(result.commissionTotal).toBe(0);
     expect(result.unknownCostInvoiceIds).toEqual([31]);
+  });
+
+  it('pays commission on a service or repair job with no cost entered', () => {
+    const result = computeCommission({
+      employeeId: 1,
+      rules: AMIR_RULES,
+      invoices: [
+        invoice({ id: 32, type: 'service', totalPrice: 1_000_000, costAmount: null }),
+        invoice({ id: 33, type: 'repair', totalPrice: 500_000, costAmount: null }),
+      ],
+    });
+    expect(result.commissionTotal).toBe(150_000);
+    expect(result.unknownCostInvoiceIds).toEqual([]);
   });
 
   it('gives no commission on a net loss', () => {

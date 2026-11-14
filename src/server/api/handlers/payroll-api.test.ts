@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+import { eq } from 'drizzle-orm';
 import { banks, invoices, invoiceStaff } from '@/server/db/schema';
 import { getApiHarness } from '@/server/test-utils/api-harness';
 
@@ -213,21 +214,21 @@ describe('employees and payroll API (real procedures, test DB)', () => {
     await expect(admin.employees.deletePlan({ id: saved.planId })).rejects.toThrow(/فیش نهایی/);
   });
 
-  it('draft payslip lists paid jobs whose cost is unknown', async () => {
+  it('draft payslip lists paid sales whose cost is unknown, and blocks finalizing', async () => {
     const { admin, accountant } = await clients();
     const emp = await admin.employees.create({ firstName: 'هزینه', lastName: 'ناشناس' });
     await admin.employees.savePlan({
       employeeId: emp.employee.id,
       baseSalary: 1_000_000,
       effectiveFrom: '1400-01',
-      rules: [{ label: 'سرویس', invoiceTypes: ['service'], percent: 10 }],
+      rules: [{ label: 'فروش', invoiceTypes: ['sell'], percent: 10 }],
     });
     const day = new Date();
     const { payPeriodFor } = await import('@/server/services/payroll');
     const [unknown] = await testDb.db
       .insert(invoices)
       .values({
-        type: 'service',
+        type: 'sell',
         status: 'paid',
         totalPrice: 2_000_000,
         costAmount: null,
@@ -244,6 +245,10 @@ describe('employees and payroll API (real procedures, test DB)', () => {
     )!.payslipId!;
     const slip = await accountant.payroll.get({ id: payslipId });
     expect(slip.unknownCostInvoiceIds).toEqual([unknown!.id]);
+    await expect(admin.payroll.finalize({ id: payslipId })).rejects.toThrow();
+    // Entering the cost unblocks it (and keeps the shared test DB clean for later tests)
+    await testDb.db.update(invoices).set({ costAmount: 0 }).where(eq(invoices.id, unknown!.id));
+    await admin.payroll.finalize({ id: payslipId });
   });
 
   it('saveAndFinalize updates adjustments and finalizes in one step', async () => {
@@ -274,6 +279,59 @@ describe('employees and payroll API (real procedures, test DB)', () => {
     expect(slip.payslip.bonus).toBe(500_000);
     expect(slip.payslip.deductions).toBe(200_000);
     expect(slip.payslip.netAmount).toBe(6_300_000);
+  });
+
+  it('rejects two commission rules on the same invoice type', async () => {
+    const { admin } = await clients();
+    const emp = await admin.employees.create({ firstName: 'قانون', lastName: 'تکراری' });
+    await expect(
+      admin.employees.savePlan({
+        employeeId: emp.employee.id,
+        baseSalary: 1_000_000,
+        effectiveFrom: '1400-01',
+        rules: [
+          { label: 'الف', invoiceTypes: ['service'], percent: 10 },
+          { label: 'ب', invoiceTypes: ['service', 'repair'], percent: 5 },
+        ],
+      }),
+    ).rejects.toThrow();
+  });
+
+  it('locks an invoice that a finalized payslip already paid commission on', async () => {
+    const { admin } = await clients();
+    const emp = await admin.employees.create({ firstName: 'قفل', lastName: 'فاکتور' });
+    await admin.employees.savePlan({
+      employeeId: emp.employee.id,
+      baseSalary: 1_000_000,
+      effectiveFrom: '1400-01',
+      rules: [{ label: 'سرویس', invoiceTypes: ['service'], percent: 10 }],
+    });
+    const day = new Date();
+    const { payPeriodFor } = await import('@/server/services/payroll');
+    const [job] = await testDb.db
+      .insert(invoices)
+      .values({
+        type: 'service',
+        status: 'paid',
+        totalPrice: 1_000_000,
+        costAmount: null,
+        costSource: 'manual',
+        deliveryDate: payPeriodFor(day).start,
+      })
+      .returning();
+    await testDb.db
+      .insert(invoiceStaff)
+      .values({ invoiceId: job!.id, employeeId: emp.employee.id, shareBp: 10000 });
+    const [{ payslipId }] = (
+      await admin.payroll.generateDrafts({ day, employeeIds: [emp.employee.id] })
+    ).results as { payslipId: number }[];
+    await admin.payroll.finalize({ id: payslipId });
+    const slip = await admin.payroll.get({ id: payslipId });
+    // Empty service cost counts as 0: 10% of the full price
+    expect(slip.payslip.commissionTotal).toBe(100_000);
+    await expect(
+      admin.invoices.assignStaff({ invoiceIds: [job!.id], staff: [] }),
+    ).rejects.toThrow();
   });
 
   it('finalizeAll finalizes all draft payslips for the month in one batch', async () => {

@@ -14,6 +14,8 @@ import {
   payslips,
 } from '@/server/db/schema';
 import {
+  assertKnownCosts,
+  employeesInPeriod,
   finalizePayslip,
   generatePayslipDraft,
   listUnassignedPaidInvoices,
@@ -33,7 +35,7 @@ const requestId = z.string().trim().min(8).max(100);
 /** Any day inside the wanted Jalali month. The client sends the day it has selected. */
 const anyDay = z.coerce.date();
 
-/** Month overview: every active employee with a live preview or their saved payslip. */
+/** Month overview: every employee who is active or has pay in the month, with a preview or their saved payslip. */
 const monthOverview = requirePermission('page:payroll')
   .input(z.object({ day: anyDay }))
   .handler(async ({ input }) => {
@@ -46,7 +48,7 @@ const monthOverview = requirePermission('page:payroll')
         department: employees.department,
       })
       .from(employees)
-      .where(eq(employees.isActive, true))
+      .where(inArray(employees.id, await employeesInPeriod(db, periodKey, start, end)))
       .orderBy(employees.firstName, employees.id);
 
     const saved = await db
@@ -131,13 +133,11 @@ const unassignedInvoices = requirePermission('page:payroll')
 const generateDrafts = requirePermission('api:payroll:pay')
   .input(z.object({ day: anyDay, employeeIds: z.array(id).max(500).optional() }))
   .handler(async ({ input }) => {
+    const { periodKey, start, end } = payPeriodFor(input.day);
     const targets = input.employeeIds?.length
       ? input.employeeIds
-      : (
-          await db.select({ id: employees.id }).from(employees).where(eq(employees.isActive, true))
-        ).map((row) => row.id);
+      : await employeesInPeriod(db, periodKey, start, end);
 
-    const { periodKey } = payPeriodFor(input.day);
     const existingSlips = targets.length
       ? await db
           .select({ id: payslips.id, employeeId: payslips.employeeId, status: payslips.status })
@@ -248,7 +248,7 @@ const getPayslip = requirePermission('page:payroll')
     };
   });
 
-const updateAdjustments = requirePermission('page:payroll')
+const updateAdjustments = requirePermission('api:payroll:pay')
   .input(
     z.object({
       id,
@@ -295,8 +295,13 @@ const finalizeAll = requirePermission('api:payroll:pay')
       .from(payslips)
       .where(and(eq(payslips.periodKey, periodKey), eq(payslips.status, 'draft')));
 
+    // Check every draft first so one bad payslip doesn't leave the month half finalized
+    for (const draft of drafts) {
+      const slip = await db.select().from(payslips).where(eq(payslips.id, draft.id)).get();
+      if (slip) assertKnownCosts(await previewPayslip(db, slip.employeeId, slip.periodStart));
+    }
     const userId = context.user!.id;
-    await Promise.all(drafts.map((draft) => finalizePayslip(db, draft.id, userId)));
+    for (const draft of drafts) await finalizePayslip(db, draft.id, userId);
     return { success: true as const, count: drafts.length };
   });
 

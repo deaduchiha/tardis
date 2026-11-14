@@ -23,11 +23,7 @@ import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from 'recharts';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import {
-  ChartContainer,
-  ChartTooltip,
-  ChartTooltipContent,
-} from '@/components/ui/chart';
+import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   Table,
@@ -177,8 +173,7 @@ function QuickLinkCard({ page }: { page: DashboardPage }) {
 }
 
 function formatTrendTooltip(value: number, metric: 'revenue' | 'count') {
-  const formatted =
-    metric === 'count' ? formatCount(value) : `${formatCount(value)} تومان`;
+  const formatted = metric === 'count' ? formatCount(value) : `${formatCount(value)} تومان`;
   return (
     <span className="flex w-full justify-between gap-4" dir="rtl">
       <span>{chartConfig[metric].label}</span>
@@ -212,11 +207,12 @@ export function DashboardHomeView({ user }: { user: AuthUser | null }) {
     return () => window.clearInterval(id);
   }, []);
 
-  const todayBounds = useMemo(() => {
-    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
-    const end = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
-    return { start, end };
-  }, [now]);
+  // "Today" is the Tehran day, like the week chart, whatever the computer's clock zone is
+  const todayKey = getTehranDayKey(now);
+  const todayBounds = useMemo(
+    () => ({ start: tehranBoundary(todayKey), end: tehranBoundary(todayKey, true) }),
+    [todayKey],
+  );
 
   const weekRange = useMemo(() => getDatePreset('7d', now), [now]);
   const weekFrom = weekRange.from ? tehranBoundary(weekRange.from) : todayBounds.start;
@@ -402,20 +398,25 @@ export function DashboardHomeView({ user }: { user: AuthUser | null }) {
   const todayInvoices = todayInvoicesData?.data ?? [];
   const todayCount = todayInvoicesData?.pagination?.total ?? todayInvoices.length;
   const todayCanceled = todayInvoices.filter((i) => i.status === 'canceled').length;
-  const todayActive = todayInvoices.filter((i) => i.status !== 'canceled');
+  // Sales only, matching analytics revenue: no purchases or consumable repair expenses
+  const todayActive = todayInvoices.filter(
+    (i) =>
+      i.status !== 'canceled' && i.type !== 'buy' && !(i.type === 'repair' && i.repairIsConsumable),
+  );
   const todayAmount = todayActive.reduce((sum, i) => sum + (i.totalPrice ?? 0), 0);
-  const todayPaid = todayActive.reduce((sum, i) => sum + (i.paidAmount ?? 0), 0);
+  const todayPaid = todayActive
+    .filter((i) => i.status === 'paid')
+    .reduce((sum, i) => sum + (i.paidAmount ?? 0), 0);
   const todayOutstanding = todayActive.reduce(
     (sum, i) => sum + Math.max(0, (i.totalPrice ?? 0) - (i.paidAmount ?? 0)),
     0,
   );
 
   const summary = analyticsToday?.summary;
-  const displayCount = todayCount;
-  const displayAmount = canAnalytics && summary ? summary.totalAmount : todayAmount;
+  const displayCount = todayCount - todayCanceled;
+  const displayAmount = canAnalytics && summary ? summary.totalRevenue : todayAmount;
   const displayPaid = canAnalytics && summary ? summary.totalIncome : todayPaid;
-  const displayOutstanding =
-    canAnalytics && summary ? summary.totalOutstanding : todayOutstanding;
+  const displayOutstanding = canAnalytics && summary ? summary.totalReceivable : todayOutstanding;
   const displayProfit = canAnalytics && summary ? summary.totalProfit : null;
 
   const draftCount = draftInvoicesData?.pagination?.total ?? 0;
@@ -451,14 +452,15 @@ export function DashboardHomeView({ user }: { user: AuthUser | null }) {
       }
     } else if (weekInvoicesData?.data) {
       for (const inv of weekInvoicesData.data) {
-        if (inv.status === 'canceled') continue;
+        if (inv.status === 'canceled' || inv.type === 'buy') continue;
+        if (inv.type === 'repair' && inv.repairIsConsumable) continue;
         if (!inv.createdDate) continue;
         const key = getTehranDayKey(
           inv.createdDate instanceof Date ? inv.createdDate : new Date(inv.createdDate),
         );
         const cur = byDay.get(key) ?? { revenue: 0, count: 0 };
         cur.count += 1;
-        if (inv.type !== 'buy') cur.revenue += inv.totalPrice ?? 0;
+        cur.revenue += inv.totalPrice ?? 0;
         byDay.set(key, cur);
       }
     }
@@ -609,7 +611,10 @@ export function DashboardHomeView({ user }: { user: AuthUser | null }) {
             {pendingCheckCount > 0 && (
               <>
                 {' '}
-                · <span className="font-medium text-foreground">{formatCount(pendingCheckCount)}</span>{' '}
+                ·{' '}
+                <span className="font-medium text-foreground">
+                  {formatCount(pendingCheckCount)}
+                </span>{' '}
                 چک در انتظار
               </>
             )}
@@ -663,9 +668,7 @@ export function DashboardHomeView({ user }: { user: AuthUser | null }) {
               title="فاکتورهای امروز"
               value={formatCount(displayCount)}
               subtitle={
-                todayCanceled > 0
-                  ? `${formatCount(todayCanceled)} مورد لغوشده`
-                  : 'ثبت‌شده در امروز'
+                todayCanceled > 0 ? `${formatCount(todayCanceled)} مورد لغوشده` : 'ثبت‌شده در امروز'
               }
               icon={RiBillLine}
               iconClassName="bg-primary/10 text-primary"
@@ -781,9 +784,7 @@ export function DashboardHomeView({ user }: { user: AuthUser | null }) {
                       <ChartTooltip
                         content={
                           <ChartTooltipContent
-                            formatter={(value) =>
-                              formatTrendTooltip(Number(value), chartMetric)
-                            }
+                            formatter={(value) => formatTrendTooltip(Number(value), chartMetric)}
                           />
                         }
                       />
@@ -818,9 +819,7 @@ export function DashboardHomeView({ user }: { user: AuthUser | null }) {
                 <Tabs value={activityTab} onValueChange={setActivityTab} dir="rtl">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <TabsList>
-                      {canInvoices && (
-                        <TabsTrigger value="invoices">فاکتورهای اخیر</TabsTrigger>
-                      )}
+                      {canInvoices && <TabsTrigger value="invoices">فاکتورهای اخیر</TabsTrigger>}
                       {canRepairRequests && (
                         <TabsTrigger value="repairs">درخواست‌های تعمیر</TabsTrigger>
                       )}

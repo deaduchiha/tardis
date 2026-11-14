@@ -147,10 +147,11 @@ function oracle(employeeIndex: number, month: 'this' | 'last') {
       if (row.month !== month || !paidIds.has(row.id)) continue;
       if (!(rule.types as readonly string[]).includes(row.type)) continue;
       if (row.type === 'repair' && row.repairIsConsumable) continue;
-      if (row.costAmount === null) continue;
+      // Only a sale needs a known cost; an empty job cost is 0
+      if (row.costAmount === null && row.type === 'sell') continue;
       const share = row.staff.find((s) => s.employeeId === employeeId);
       if (!share) continue;
-      basis += Math.trunc(((row.totalPrice - row.costAmount) * share.shareBp) / 10_000);
+      basis += Math.trunc(((row.totalPrice - (row.costAmount ?? 0)) * share.shareBp) / 10_000);
     }
     net += Math.floor((Math.max(0, basis) * rule.rate) / 10_000);
   }

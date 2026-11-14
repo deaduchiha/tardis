@@ -230,6 +230,27 @@ export interface PayslipPreview {
   netAmount: number;
 }
 
+/**
+ * Employees who belong on a month's payroll: everyone active, plus inactive staff who worked
+ * on a paid job of the month or already have a payslip for it.
+ */
+export async function employeesInPeriod(db: Db, periodKey: string, start: Date, end: Date) {
+  const active = await db
+    .select({ id: employees.id })
+    .from(employees)
+    .where(eq(employees.isActive, true));
+  const worked = await db
+    .selectDistinct({ id: invoiceStaff.employeeId })
+    .from(invoiceStaff)
+    .innerJoin(invoices, eq(invoices.id, invoiceStaff.invoiceId))
+    .where(and(eq(invoices.status, 'paid'), inPeriod(start, end)));
+  const slipped = await db
+    .select({ id: payslips.employeeId })
+    .from(payslips)
+    .where(and(eq(payslips.periodKey, periodKey), ne(payslips.status, 'voided')));
+  return [...new Set([...active, ...worked, ...slipped].map((row) => row.id))];
+}
+
 /** Live preview for one employee and month. Writes nothing. */
 export async function previewPayslip(
   db: Db,
@@ -380,11 +401,22 @@ export async function updatePayslipAdjustments(
   });
 }
 
+/**
+ * Rebuilds the draft from current invoices, then freezes it. Refuses while a sale in the month
+ * has no cost, because its commission could not be counted later.
+ */
 export async function finalizePayslip(db: AppDb, payslipId: number, userId: number) {
+  const slip = await db.select().from(payslips).where(eq(payslips.id, payslipId)).get();
+  if (!slip || slip.status !== 'draft') {
+    throw new ORPCError('BAD_REQUEST', { message: 'فقط فیش پیش‌نویس قابل نهایی‌سازی است' });
+  }
+  const { preview } = await generatePayslipDraft(db, slip.employeeId, slip.periodStart);
+  assertKnownCosts(preview);
   const updated = await db
     .update(payslips)
     .set({
-      status: 'finalized',
+      // Nothing to pay means nothing left to settle
+      status: sql`case when ${payslips.netAmount} = 0 then 'paid' else 'finalized' end`,
       finalizedAt: new Date(),
       finalizedByUserId: userId,
       updatedAt: new Date(),
@@ -393,6 +425,40 @@ export async function finalizePayslip(db: AppDb, payslipId: number, userId: numb
     .returning({ id: payslips.id });
   if (!updated.length) {
     throw new ORPCError('BAD_REQUEST', { message: 'فقط فیش پیش‌نویس قابل نهایی‌سازی است' });
+  }
+}
+
+export function assertKnownCosts(preview: PayslipPreview) {
+  const ids = preview.commission.unknownCostInvoiceIds;
+  if (ids.length) {
+    throw new ORPCError('BAD_REQUEST', {
+      message: `هزینه فاکتورهای فروش ${ids.map((id) => `#${id}`).join('، ')} ثبت نشده؛ ابتدا هزینه را وارد کنید`,
+    });
+  }
+}
+
+/**
+ * Commission already frozen in a finalized or paid payslip depends on these invoices, so they
+ * must not change (staff, amounts, dates, cancel) until that payslip is voided.
+ */
+export async function assertNotOnFinalizedPayslip(db: Db, invoiceIds: number[]) {
+  if (!invoiceIds.length) return;
+  const row = await db
+    .select({ invoiceId: payslipLineInvoices.invoiceId, formNumber: payslips.formNumber })
+    .from(payslipLineInvoices)
+    .innerJoin(payslipLines, eq(payslipLines.id, payslipLineInvoices.payslipLineId))
+    .innerJoin(payslips, eq(payslips.id, payslipLines.payslipId))
+    .where(
+      and(
+        inArray(payslipLineInvoices.invoiceId, invoiceIds),
+        inArray(payslips.status, ['finalized', 'paid']),
+      ),
+    )
+    .get();
+  if (row) {
+    throw new ORPCError('BAD_REQUEST', {
+      message: `فاکتور #${row.invoiceId} در فیش حقوق شماره ${row.formNumber} نهایی شده است؛ ابتدا آن فیش را باطل کنید`,
+    });
   }
 }
 

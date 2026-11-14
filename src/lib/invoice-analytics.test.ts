@@ -226,3 +226,25 @@ it('uses supplier payment dates for cash, excludes voided/external payments, and
     total: 0,
   });
 });
+
+describe('summarizeInvoices: delivery date, salaries, discounts', () => {
+  it('counts a job on its delivery day, not its created day', () => {
+    const result = summarizeInvoices([invoice({ createdDate: dayOne, deliveryDate: dayTwo })]);
+    expect(result.byDay.map((d) => d.date)).toEqual(['2026-09-21']);
+  });
+
+  it('counts salary payments as cash out on their payment day', () => {
+    const result = summarizeInvoices([invoice()], [], 500, [{ amount: 500, paidAt: dayTwo }]);
+    expect(result.summary.totalExpense).toBe(500);
+    expect(result.summary.totalPaid).toBe(100 - 500);
+    expect(result.byDay.find((d) => d.date === '2026-09-21')?.expense).toBe(500);
+  });
+
+  it('leaves supplier discounts out of the sales discount total', () => {
+    const result = summarizeInvoices([
+      invoice({ discount: 10 }),
+      invoice({ type: 'buy', status: 'posted', discount: 50 }),
+    ]);
+    expect(result.summary.totalDiscount).toBe(10);
+  });
+});

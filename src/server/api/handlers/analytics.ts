@@ -1,5 +1,5 @@
 import type { CostableInvoiceType } from '@/lib/invoice-cost';
-import { and, asc, desc, eq, gte, isNull, lte, ne, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNull, lte, ne, or, sql } from 'drizzle-orm';
 import z from 'zod';
 import { formatCustomerName } from '@/lib/customer-name';
 import { summarizeInvoices } from '@/lib/invoice-analytics';
@@ -41,11 +41,15 @@ const analyticsFilterInput = z
     message: 'Start date must precede end date',
   });
 
+/** A job counts on the day it was delivered (same as payroll), else when it was created. */
+const effectiveDate = sql`coalesce(${invoices.deliveryDate}, ${invoices.createdDate})`;
+const seconds = (date: Date) => Math.floor(date.getTime() / 1000);
+
 function buildInvoiceConditions(input: z.infer<typeof analyticsFilterInput>) {
   const conds: any[] = [or(ne(invoices.type, 'buy'), eq(invoices.status, 'posted'))];
 
-  if (input.fromDate != null) conds.push(gte(invoices.createdDate, input.fromDate));
-  if (input.toDate != null) conds.push(lte(invoices.createdDate, input.toDate));
+  if (input.fromDate != null) conds.push(sql`${effectiveDate} >= ${seconds(input.fromDate)}`);
+  if (input.toDate != null) conds.push(sql`${effectiveDate} <= ${seconds(input.toDate)}`);
   if (input.type) conds.push(eq(invoices.type, input.type));
   if (input.status) conds.push(eq(invoices.status, input.status));
   else
@@ -76,7 +80,8 @@ export async function computeSummary(input: z.infer<typeof analyticsFilterInput>
         input.customerId ? eq(invoices.customerId, input.customerId) : undefined,
         input.bankId ? eq(supplierPayments.bankId, input.bankId) : undefined,
         input.type && input.type !== 'buy' ? sql`0` : undefined,
-        input.status ? eq(invoices.status, input.status) : undefined,
+        // Purchases are only ever 'posted': a sales status filter must not hide them
+        eq(invoices.status, 'posted'),
       ),
     );
   const overhead = await getSupplierOverhead(db, input.fromDate, input.toDate);
@@ -93,9 +98,11 @@ export async function computeSummary(input: z.infer<typeof analyticsFilterInput>
       ),
     );
   // Salary payments (فیش حقوق) are business expenses, like workshop usage
-  const [salaries] = await db
+  const salaryRows = await db
     .select({
-      amount: sql<number>`coalesce(sum(${payslipPayments.amount}), 0)`,
+      amount: payslipPayments.amount,
+      paidAt: payslipPayments.paidAt,
+      bankId: payslipPayments.bankId,
     })
     .from(payslipPayments)
     .where(
@@ -105,13 +112,14 @@ export async function computeSummary(input: z.infer<typeof analyticsFilterInput>
         input.toDate ? lte(payslipPayments.paidAt, input.toDate) : undefined,
       ),
     );
-  const overheadTotal =
-    !input.type && !input.customerId && !input.bankId
-      ? overhead.unlinkedServices +
-        overhead.canceledJobs +
-        Number(workshop?.amount ?? 0) +
-        Number(salaries?.amount ?? 0)
-      : 0;
+  // Overhead and salaries belong to the whole shop, not to one type, customer, bank or status
+  const shopWide = !input.type && !input.customerId && !input.bankId && !input.status;
+  const overheadTotal = shopWide
+    ? overhead.unlinkedServices +
+      overhead.canceledJobs +
+      Number(workshop?.amount ?? 0) +
+      salaryRows.reduce((sum, row) => sum + row.amount, 0)
+    : 0;
   const result = summarizeInvoices(
     list.map((inv) => ({
       ...inv,
@@ -120,6 +128,7 @@ export async function computeSummary(input: z.infer<typeof analyticsFilterInput>
     })),
     paymentRows.map((r) => r.payment),
     overheadTotal,
+    shopWide ? salaryRows : [],
   );
 
   return {
@@ -128,12 +137,7 @@ export async function computeSummary(input: z.infer<typeof analyticsFilterInput>
     attention: list
       .filter((inv) => inv.status !== 'canceled' && (inv.type !== 'buy' || inv.status === 'posted'))
       .filter(
-        (inv) =>
-          inv.totalPrice > inv.paidAmount ||
-          (inv.costAmount == null &&
-            (inv.type === 'sell' ||
-              inv.type === 'service' ||
-              (inv.type === 'repair' && !inv.repairIsConsumable))),
+        (inv) => inv.totalPrice > inv.paidAmount || (inv.costAmount == null && inv.type === 'sell'),
       )
       .sort((a, b) => b.createdDate.getTime() - a.createdDate.getTime())
       .slice(0, 8)
@@ -142,11 +146,7 @@ export async function computeSummary(input: z.infer<typeof analyticsFilterInput>
         type: inv.type,
         outstanding: Math.max(0, inv.totalPrice - inv.paidAmount),
         isExpense: inv.type === 'buy' || (inv.type === 'repair' && !!inv.repairIsConsumable),
-        missingCost:
-          inv.costAmount == null &&
-          (inv.type === 'sell' ||
-            inv.type === 'service' ||
-            (inv.type === 'repair' && !inv.repairIsConsumable)),
+        missingCost: inv.costAmount == null && inv.type === 'sell',
       })),
   };
 }
@@ -166,7 +166,12 @@ const getCustomerAnalytics = requirePermission('api:analytics')
   .handler(async ({ input }) => {
     const limit = input.limit ?? 50;
 
-    const conds = buildInvoiceConditions(input);
+    // Customers are ranked by what they bought from us: no purchases or consumable repairs
+    const conds = [
+      ...buildInvoiceConditions(input),
+      inArray(invoices.type, ['sell', 'service', 'repair']),
+      or(isNull(invoices.repairIsConsumable), eq(invoices.repairIsConsumable, false)),
+    ];
     const baseCond = eq(invoices.customerId, customers.id);
     const allConds = conds.length ? and(baseCond, ...conds) : baseCond;
 
@@ -367,9 +372,25 @@ const getBankAnalytics = requirePermission('api:analytics')
           input.customerId ? eq(invoices.customerId, input.customerId) : undefined,
           input.bankId ? eq(supplierPayments.bankId, input.bankId) : undefined,
           input.type && input.type !== 'buy' ? sql`0` : undefined,
-          input.status ? eq(invoices.status, input.status) : undefined,
+          // Purchases are only ever 'posted': a sales status filter must not hide them
+          eq(invoices.status, 'posted'),
         ),
       );
+    // Salary payments leave the bank too, but belong to no customer, invoice type or status
+    const salaryRows =
+      !input.type && !input.customerId && !input.status
+        ? await db
+            .select({ bankId: payslipPayments.bankId, amount: payslipPayments.amount })
+            .from(payslipPayments)
+            .where(
+              and(
+                eq(payslipPayments.status, 'active'),
+                input.fromDate ? gte(payslipPayments.paidAt, input.fromDate) : undefined,
+                input.toDate ? lte(payslipPayments.paidAt, input.toDate) : undefined,
+                input.bankId ? eq(payslipPayments.bankId, input.bankId) : undefined,
+              ),
+            )
+        : [];
     const data = rows
       .map((row) => ({
         ...row,
@@ -377,7 +398,8 @@ const getBankAnalytics = requirePermission('api:analytics')
           Number(row.totalIn) +
           paymentRows
             .filter((p) => p.bankId === row.id)
-            .reduce((s, p) => s + (p.kind === 'refund' ? p.amount : -p.amount), 0),
+            .reduce((s, p) => s + (p.kind === 'refund' ? p.amount : -p.amount), 0) -
+          salaryRows.filter((p) => p.bankId === row.id).reduce((s, p) => s + p.amount, 0),
       }))
       .sort((a, b) => b.totalIn - a.totalIn);
     return { success: true, data: data.slice(0, limit) };
@@ -447,7 +469,7 @@ export async function computeInventoryValue(input: {
   const simpleRows = await db
     .select({
       category: products.category,
-      value: sql<number>`(${products.qty} * ${products.price})`.as('value'),
+      value: sql<number>`(max(${products.qty}, 0) * ${products.price})`.as('value'),
       cost: sql<number>`(max(${products.qty}, 0) * ${products.boughtPrice})`.as('cost'),
     })
     .from(products)

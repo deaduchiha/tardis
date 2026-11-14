@@ -17,7 +17,7 @@ import {
 const money = z.coerce.number().int().min(0).max(1_000_000_000_000);
 const id = z.coerce.number().int().min(1);
 /** Jalali month key `YYYY-MM`, e.g. 1405-07 */
-const periodKey = z.string().regex(/^\d{4}-\d{2}$/, 'ماه نامعتبر است');
+const periodKey = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'ماه نامعتبر است');
 const optionalText = z.string().trim().max(500).nullish();
 
 const employeeInput = z.object({
@@ -49,7 +49,17 @@ const planInput = z.object({
   planId: id.optional(),
   baseSalary: money,
   effectiveFrom: periodKey,
-  rules: z.array(ruleInput).max(20),
+  // Two rules on the same invoice type would pay commission twice on one job
+  rules: z
+    .array(ruleInput)
+    .max(20)
+    .refine(
+      (rules) => {
+        const types = rules.flatMap((rule) => rule.invoiceTypes);
+        return new Set(types).size === types.length;
+      },
+      { message: 'هر نوع فاکتور فقط در یک قانون پورسانت می‌تواند باشد' },
+    ),
 });
 
 function toRateBp(percent: number) {
@@ -64,10 +74,7 @@ function periodKeyToDate(key: string): Date {
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 /** Nearest later month key among plans, or null when this plan is open-ended. */
-function coverageEndOf(
-  plans: { effectiveFrom: string }[],
-  effectiveFrom: string,
-): string | null {
+function coverageEndOf(plans: { effectiveFrom: string }[], effectiveFrom: string): string | null {
   const later = plans
     .map((p) => p.effectiveFrom)
     .filter((key) => key > effectiveFrom)
@@ -102,9 +109,7 @@ async function payslipsForPlanCoverage(
     );
 }
 
-function lockMeta(
-  slips: { id: number; status: string; periodKey: string }[],
-): {
+function lockMeta(slips: { id: number; status: string; periodKey: string }[]): {
   isLocked: boolean;
   hasDraftPayslips: boolean;
   payslipsCount: number;
@@ -114,7 +119,9 @@ function lockMeta(
     isLocked: slips.some((s) => s.status === 'finalized' || s.status === 'paid'),
     hasDraftPayslips: slips.some((s) => s.status === 'draft'),
     payslipsCount: slips.length,
-    draftPeriodKeys: [...new Set(slips.filter((s) => s.status === 'draft').map((s) => s.periodKey))],
+    draftPeriodKeys: [
+      ...new Set(slips.filter((s) => s.status === 'draft').map((s) => s.periodKey)),
+    ],
   };
 }
 
@@ -124,11 +131,7 @@ async function unlinkRuleIds(tx: Tx, ruleIds: number[]) {
   await tx.update(payslipLines).set({ ruleId: null }).where(inArray(payslipLines.ruleId, ruleIds));
 }
 
-async function insertPlanRules(
-  tx: Tx,
-  planId: number,
-  rules: z.infer<typeof ruleInput>[],
-) {
+async function insertPlanRules(tx: Tx, planId: number, rules: z.infer<typeof ruleInput>[]) {
   if (!rules.length) return;
   await tx.insert(commissionRules).values(
     rules.map((rule, index) => ({
@@ -343,6 +346,24 @@ const savePlan = requirePermission('page:staff')
         );
         await tx.delete(salaryPlans).where(eq(salaryPlans.id, existing.id));
       }
+
+      // The months the plan will cover from its (new) start must not be frozen either
+      const newSlips = await payslipsForPlanCoverage(
+        tx,
+        input.employeeId,
+        input.effectiveFrom,
+        coverageEndOf(
+          allPlans.filter((p) => p.id !== existing?.id),
+          input.effectiveFrom,
+        ),
+      );
+      const newMeta = lockMeta(newSlips);
+      if (newMeta.isLocked) {
+        throw new ORPCError('BAD_REQUEST', {
+          message: 'برای این ماه فیش نهایی شده؛ طرح جدید را از ماه بعد اعمال کنید',
+        });
+      }
+      for (const key of newMeta.draftPeriodKeys) draftPeriodKeys.add(key);
 
       const [plan] = await tx
         .insert(salaryPlans)

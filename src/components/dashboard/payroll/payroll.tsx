@@ -134,6 +134,7 @@ function PayslipDialog({
 
   // Confirmation dialogs (replaces window.confirm)
   const [confirmVoidSlip, setConfirmVoidSlip] = useState(false);
+  const [confirmReopen, setConfirmReopen] = useState(false);
   const [confirmVoidPaymentId, setConfirmVoidPaymentId] = useState<number | null>(null);
 
   const slip = data?.payslip;
@@ -181,6 +182,19 @@ function PayslipDialog({
       },
       onError(err: { message?: string }) {
         toast.error(err.message ?? 'خطا در نهایی‌سازی');
+      },
+    }),
+  );
+
+  const reopen = useMutation(
+    apiClient.payroll.reopen.mutationOptions({
+      onSuccess() {
+        toast.success('فیش به پیش‌نویس بازگشت؛ برای به‌روزرسانی مبالغ، محاسبه را دوباره اجرا کنید');
+        setConfirmReopen(false);
+        refreshAll();
+      },
+      onError(err: { message?: string }) {
+        toast.error(err.message ?? 'خطا در بازگشت به پیش‌نویس');
       },
     }),
   );
@@ -621,6 +635,27 @@ function PayslipDialog({
                 </div>
               )}
 
+              {(slip.status === 'finalized' || slip.status === 'paid') && (
+                <div className="space-y-2">
+                  <Button
+                    variant="outline"
+                    disabled={
+                      reopen.isPending ||
+                      pay.isPending ||
+                      (data?.payments ?? []).some((p) => p.status === 'active')
+                    }
+                    onClick={() => setConfirmReopen(true)}
+                  >
+                    <RiRefreshLine className="size-4" /> بازگشت به پیش‌نویس
+                  </Button>
+                  {(data?.payments ?? []).some((p) => p.status === 'active') && (
+                    <p className="text-xs text-muted-foreground">
+                      این فیش پرداخت فعال دارد و قابل بازگشت نیست.
+                    </p>
+                  )}
+                </div>
+              )}
+
               <div className="flex justify-end pt-2">
                 <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
                   بستن
@@ -630,6 +665,30 @@ function PayslipDialog({
           )}
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={confirmReopen} onOpenChange={setConfirmReopen}>
+        <AlertDialogContent dir="rtl">
+          <AlertDialogHeader>
+            <AlertDialogTitle>بازگشت فیش به پیش‌نویس</AlertDialogTitle>
+            <AlertDialogDescription>
+              قفل نهایی‌سازی این فیش برداشته می‌شود. پاداش، کسورات و توضیحات حفظ می‌شوند. سپس برای
+              محاسبهٔ مجدد، «محاسبه و ساخت پیش‌نویس همه» را اجرا کنید.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>انصراف</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={reopen.isPending}
+              onClick={(e) => {
+                e.preventDefault();
+                if (slip) reopen.mutate({ id: slip.id });
+              }}
+            >
+              {reopen.isPending ? 'در حال بازگشت…' : 'بازگشت به پیش‌نویس'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Confirmation Dialog for Voiding Slip */}
       <AlertDialog open={confirmVoidSlip} onOpenChange={setConfirmVoidSlip}>
@@ -694,6 +753,10 @@ export default function PayrollPage() {
   const [payslipId, setPayslipId] = useState<number | null>(null);
   const [unassignedOpen, setUnassignedOpen] = useState(false);
   const [confirmFinalizeAll, setConfirmFinalizeAll] = useState(false);
+  const [confirmReopenAll, setConfirmReopenAll] = useState(false);
+  const [reopenSkipped, setReopenSkipped] = useState<
+    { id: number; formNumber: number; reason: string }[]
+  >([]);
   const [generatingForEmployeeId, setGeneratingForEmployeeId] = useState<number | null>(null);
 
   const { data, refetch, isLoading } = useQuery(
@@ -705,7 +768,10 @@ export default function PayrollPage() {
       onSuccess(result) {
         const failed = result.results.filter((r) => !r.ok);
         if (failed.length > 0) {
-          const reason = failed.map((f) => f.message).filter(Boolean).join(' · ');
+          const reason = failed
+            .map((f) => f.message)
+            .filter(Boolean)
+            .join(' · ');
           toast.error(reason || `${failed.length} فیش ساخته نشد؛ جزئیات را بررسی کنید`);
         } else {
           toast.success('پیش‌نویس فیش‌ها به‌روزرسانی شد');
@@ -727,6 +793,22 @@ export default function PayrollPage() {
       },
       onError(err: { message?: string }) {
         toast.error(err.message ?? 'خطا در نهایی‌سازی گروهی');
+      },
+    }),
+  );
+
+  const reopenAll = useMutation(
+    apiClient.payroll.reopenAll.mutationOptions({
+      onSuccess(result) {
+        toast.success(
+          `${result.count} فیش به پیش‌نویس بازگشت؛ ${result.skipped.length} فیش دارای پرداخت کنار گذاشته شد`,
+        );
+        setReopenSkipped(result.skipped);
+        setConfirmReopenAll(false);
+        refetch();
+      },
+      onError(err: { message?: string }) {
+        toast.error(err.message ?? 'خطا در بازگشت گروهی به پیش‌نویس');
       },
     }),
   );
@@ -778,12 +860,19 @@ export default function PayrollPage() {
         <div className="flex flex-wrap items-end gap-3">
           <Field className="w-56">
             <FieldLabel>دوره حقوق و دستمزد</FieldLabel>
-            <JalaliMonthField value={day} onChange={setDay} className="w-48" />
+            <JalaliMonthField
+              value={day}
+              onChange={(value) => {
+                setDay(value);
+                setReopenSkipped([]);
+              }}
+              className="w-48"
+            />
           </Field>
           <Button
             variant="outline"
             onClick={() => generate.mutate({ day })}
-            disabled={generate.isPending}
+            disabled={generate.isPending || reopenAll.isPending}
             title="به‌روزرسانی و ساخت پیش‌نویس همه کارمندان"
           >
             <RiRefreshLine className={cn('size-4', generate.isPending && 'animate-spin')} />
@@ -792,11 +881,20 @@ export default function PayrollPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {finalizedCount + paidCount > 0 && (
+            <Button
+              variant="outline"
+              onClick={() => setConfirmReopenAll(true)}
+              disabled={reopenAll.isPending || finalizeAllMutation.isPending || generate.isPending}
+            >
+              <RiRefreshLine className="size-4" /> بازگشت فیش‌های ماه به پیش‌نویس
+            </Button>
+          )}
           {draftCount > 0 && (
             <Button
               className="bg-blue-600 text-white hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-700"
               onClick={() => setConfirmFinalizeAll(true)}
-              disabled={finalizeAllMutation.isPending}
+              disabled={finalizeAllMutation.isPending || reopenAll.isPending}
             >
               <RiCheckDoubleLine className="size-4" />
               نهایی‌سازی همه پیش‌نویس‌ها ({draftCount})
@@ -804,6 +902,19 @@ export default function PayrollPage() {
           )}
         </div>
       </div>
+
+      {reopenSkipped.length > 0 && (
+        <div className="rounded-lg border p-3 text-sm" role="status">
+          <p>فیش‌های زیر به پیش‌نویس برنگشتند:</p>
+          <ul className="mt-2 list-inside list-disc">
+            {reopenSkipped.map((slip) => (
+              <li key={slip.id}>
+                فیش #{fmt(slip.formNumber)}: {slip.reason}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {/* Summary KPI Cards */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -1019,11 +1130,32 @@ export default function PayrollPage() {
       />
 
       {/* Unassigned Invoices Dialog */}
-      <UnassignedInvoicesDialog
-        day={day}
-        open={unassignedOpen}
-        onOpenChange={setUnassignedOpen}
-      />
+      <UnassignedInvoicesDialog day={day} open={unassignedOpen} onOpenChange={setUnassignedOpen} />
+
+      <AlertDialog open={confirmReopenAll} onOpenChange={setConfirmReopenAll}>
+        <AlertDialogContent dir="rtl">
+          <AlertDialogHeader>
+            <AlertDialogTitle>بازگشت فیش‌های ماه به پیش‌نویس</AlertDialogTitle>
+            <AlertDialogDescription>
+              فیش‌های نهایی‌شدهٔ دوره {jalaliMonthLabel(day)} که پرداخت فعال ندارند به پیش‌نویس
+              برمی‌گردند. فیش‌های دارای پرداخت کنار گذاشته می‌شوند. پاداش، کسورات و توضیحات حفظ می‌شوند.
+              سپس «محاسبه و ساخت پیش‌نویس همه» را اجرا کنید.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>انصراف</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={reopenAll.isPending}
+              onClick={(e) => {
+                e.preventDefault();
+                reopenAll.mutate({ day });
+              }}
+            >
+              {reopenAll.isPending ? 'در حال بازگشت…' : 'بازگشت به پیش‌نویس'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Batch Finalize Confirmation */}
       <AlertDialog open={confirmFinalizeAll} onOpenChange={setConfirmFinalizeAll}>
@@ -1039,7 +1171,7 @@ export default function PayrollPage() {
           <AlertDialogFooter>
             <AlertDialogCancel>انصراف</AlertDialogCancel>
             <AlertDialogAction
-              disabled={finalizeAllMutation.isPending}
+              disabled={finalizeAllMutation.isPending || reopenAll.isPending}
               onClick={(e) => {
                 e.preventDefault();
                 finalizeAllMutation.mutate({ day });

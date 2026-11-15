@@ -297,7 +297,7 @@ describe('employees and payroll API (real procedures, test DB)', () => {
     ).rejects.toThrow();
   });
 
-  it('locks an invoice that a finalized payslip already paid commission on', async () => {
+  it('locks commission invoices until the payslip returns to draft', async () => {
     const { admin } = await clients();
     const emp = await admin.employees.create({ firstName: 'قفل', lastName: 'فاکتور' });
     await admin.employees.savePlan({
@@ -332,6 +332,13 @@ describe('employees and payroll API (real procedures, test DB)', () => {
     await expect(
       admin.invoices.assignStaff({ invoiceIds: [job!.id], staff: [] }),
     ).rejects.toThrow();
+    await admin.payroll.reopen({ id: payslipId });
+    await admin.invoices.assignStaff({ invoiceIds: [job!.id], staff: [] });
+    await admin.payroll.generateDrafts({ day, employeeIds: [emp.employee.id] });
+    const refreshed = await admin.payroll.get({ id: payslipId });
+    expect(refreshed.payslip.status).toBe('draft');
+    expect(refreshed.payslip.commissionTotal).toBe(0);
+    expect(refreshed.payslip.netAmount).toBe(1_000_000);
   });
 
   it('finalizeAll finalizes all draft payslips for the month in one batch', async () => {
@@ -394,4 +401,26 @@ describe('employees and payroll API (real procedures, test DB)', () => {
     const slip = await accountant.payroll.get({ id: payslipId });
     expect(slip.payslip.status).toBe('finalized');
   });
+});
+
+it('reopen endpoints require payroll void permission and support single and monthly reopening', async () => {
+  const { admin, accountant } = await clients();
+  const day = new Date('2030-06-15T12:00:00Z');
+  const emp = await admin.employees.create({ firstName: 'بازگشت', lastName: 'تست' });
+  await admin.employees.savePlan({
+    employeeId: emp.employee.id,
+    baseSalary: 1000,
+    effectiveFrom: '1400-01',
+    rules: [],
+  });
+  const gen = await admin.payroll.generateDrafts({ day, employeeIds: [emp.employee.id] });
+  const id = gen.results[0]!.payslipId!;
+  await admin.payroll.finalize({ id });
+  await expect(accountant.payroll.reopen({ id })).rejects.toThrow();
+  await expect(accountant.payroll.reopenAll({ day })).rejects.toThrow();
+  expect((await admin.payroll.reopen({ id })).count).toBe(1);
+  expect((await admin.payroll.get({ id })).payslip.status).toBe('draft');
+  await admin.payroll.finalize({ id });
+  expect((await admin.payroll.reopenAll({ day })).count).toBe(1);
+  expect((await admin.payroll.get({ id })).payslip.status).toBe('draft');
 });

@@ -22,6 +22,8 @@ import {
   payPayslip,
   payPeriodFor,
   previewPayslip,
+  reopenPayslips,
+  voidPayslip,
   updatePayslipAdjustments,
   voidPayslipPayment,
 } from './payroll';
@@ -308,5 +310,115 @@ describe('payroll end to end', () => {
     const after = await previewPayslip(db, amirId, now);
     expect(after.baseSalary).toBe(before.baseSalary);
     expect((await previewPayslip(db, amirId, nextMonth)).baseSalary).toBe(20_000_000);
+  });
+});
+
+describe('reopen finalized payroll', () => {
+  it('preserves adjustments and identity, clears finalization and allows recalculation', async () => {
+    const { payslipId } = await generatePayslipDraft(db, elhamId, now);
+    await updatePayslipAdjustments(db, payslipId, {
+      bonus: 1000,
+      bonusNote: 'پاداش',
+      deductions: 500,
+      deductionNote: 'کسورات',
+    });
+    await finalizePayslip(db, payslipId, adminId);
+    const before = (await db.select().from(payslips).where(eq(payslips.id, payslipId)).get())!;
+    expect(await reopenPayslips(db, { id: payslipId })).toEqual({ count: 1, skipped: [] });
+    const reopened = (await db.select().from(payslips).where(eq(payslips.id, payslipId)).get())!;
+    expect(reopened).toMatchObject({
+      status: 'draft',
+      finalizedAt: null,
+      finalizedByUserId: null,
+      formNumber: before.formNumber,
+      netAmount: before.netAmount,
+      bonus: 1000,
+      bonusNote: 'پاداش',
+      deductions: 500,
+      deductionNote: 'کسورات',
+    });
+    await db
+      .update(salaryPlans)
+      .set({ baseSalary: 20_000_000 })
+      .where(eq(salaryPlans.employeeId, elhamId));
+    expect((await generatePayslipDraft(db, elhamId, now)).payslipId).toBe(payslipId);
+    expect(
+      (await db.select().from(payslips).where(eq(payslips.id, payslipId)).get())!.netAmount,
+    ).toBe(20_000_500);
+    await finalizePayslip(db, payslipId, adminId);
+    expect((await db.select().from(payslips).where(eq(payslips.id, payslipId)).get())!.status).toBe(
+      'finalized',
+    );
+  });
+
+  it('blocks partial and full payments and allows reopening after payment reversal', async () => {
+    const { payslipId } = await generatePayslipDraft(db, elhamId, now);
+    await finalizePayslip(db, payslipId, adminId);
+    const payment = await payPayslip(db, {
+      payslipId,
+      amount: 1_000_000,
+      bankId,
+      method: 'bank_transfer',
+      paidAt: now,
+      userId: adminId,
+      clientRequestId: 'reopen-partial',
+    });
+    await expect(reopenPayslips(db, { id: payslipId })).rejects.toThrow('پرداخت فعال');
+    const rest = await payPayslip(db, {
+      payslipId,
+      amount: 14_000_000,
+      bankId,
+      method: 'bank_transfer',
+      paidAt: now,
+      userId: adminId,
+      clientRequestId: 'reopen-rest',
+    });
+    await expect(reopenPayslips(db, { id: payslipId })).rejects.toThrow('پرداخت فعال');
+    await voidPayslipPayment(db, payment.paymentId, adminId);
+    await voidPayslipPayment(db, rest.paymentId, adminId);
+    await reopenPayslips(db, { id: payslipId });
+    expect((await db.select().from(banks).where(eq(banks.id, bankId)).get())!.balance).toBe(
+      100_000_000,
+    );
+    expect(await db.select().from(payslipPayments)).toHaveLength(2);
+  });
+
+  it('limits a batch to the month, skips payments and includes automatically paid zero slips', async () => {
+    const first = await generatePayslipDraft(db, elhamId, now);
+    const second = await generatePayslipDraft(db, bahmanId, now);
+    await db.update(salaryPlans).set({ baseSalary: 0 }).where(eq(salaryPlans.employeeId, amirId));
+    const zero = await generatePayslipDraft(db, amirId, now);
+    for (const id of [first.payslipId, second.payslipId, zero.payslipId])
+      await finalizePayslip(db, id, adminId);
+    await payPayslip(db, {
+      payslipId: second.payslipId,
+      amount: 100,
+      bankId,
+      method: 'cash',
+      paidAt: now,
+      userId: adminId,
+      clientRequestId: 'reopen-batch-payment',
+    });
+    const other = await generatePayslipDraft(
+      db,
+      elhamId,
+      new Date(periodStart.getTime() - 86400000),
+    );
+    await finalizePayslip(db, other.payslipId, adminId);
+    const result = await reopenPayslips(db, { day: now });
+    expect(result.count).toBe(2);
+    expect(result.skipped).toHaveLength(1);
+    expect(result.skipped[0]!.id).toBe(second.payslipId);
+    const status = async (id: number) =>
+      (await db.select().from(payslips).where(eq(payslips.id, id)).get())!.status;
+    expect(await status(first.payslipId)).toBe('draft');
+    expect(await status(zero.payslipId)).toBe('draft');
+    expect(await status(second.payslipId)).toBe('finalized');
+    expect(await status(other.payslipId)).toBe('finalized');
+    expect((await reopenPayslips(db, { day: now })).count).toBe(0);
+    await expect(reopenPayslips(db, { id: first.payslipId })).rejects.toThrow('فقط فیش');
+    await voidPayslip(db, first.payslipId, adminId);
+    await expect(reopenPayslips(db, { id: first.payslipId })).rejects.toThrow('فقط فیش');
+    await expect(reopenPayslips(db, { id: 999999 })).rejects.toThrow('یافت نشد');
   });
 });

@@ -428,6 +428,52 @@ export async function finalizePayslip(db: AppDb, payslipId: number, userId: numb
   }
 }
 
+/** Reopens frozen slips without changing their amounts, adjustments or payment history. */
+export async function reopenPayslips(db: AppDb, target: { id: number } | { day: Date }) {
+  return db.transaction(async (tx) => {
+    const slips = await tx
+      .select()
+      .from(payslips)
+      .where(
+        'id' in target
+          ? eq(payslips.id, target.id)
+          : and(
+              eq(payslips.periodKey, payPeriodFor(target.day).periodKey),
+              inArray(payslips.status, ['finalized', 'paid']),
+            ),
+      );
+    if ('id' in target && !slips.length) {
+      throw new ORPCError('NOT_FOUND', { message: 'فیش حقوق یافت نشد' });
+    }
+    let count = 0;
+    const skipped: { id: number; formNumber: number; reason: string }[] = [];
+    for (const slip of slips) {
+      if (slip.status !== 'finalized' && slip.status !== 'paid') {
+        throw new ORPCError('BAD_REQUEST', {
+          message: 'فقط فیش نهایی‌شده قابل بازگشت به پیش‌نویس است',
+        });
+      }
+      const activePayment = await tx
+        .select({ id: payslipPayments.id })
+        .from(payslipPayments)
+        .where(and(eq(payslipPayments.payslipId, slip.id), eq(payslipPayments.status, 'active')))
+        .get();
+      if (activePayment) {
+        const reason = 'دارای پرداخت فعال است؛ ابتدا پرداخت‌های فیش را بررسی کنید';
+        if ('id' in target) throw new ORPCError('BAD_REQUEST', { message: reason });
+        skipped.push({ id: slip.id, formNumber: slip.formNumber, reason });
+        continue;
+      }
+      await tx
+        .update(payslips)
+        .set({ status: 'draft', finalizedAt: null, finalizedByUserId: null, updatedAt: new Date() })
+        .where(eq(payslips.id, slip.id));
+      count++;
+    }
+    return { count, skipped };
+  });
+}
+
 export function assertKnownCosts(preview: PayslipPreview) {
   const ids = preview.commission.unknownCostInvoiceIds;
   if (ids.length) {

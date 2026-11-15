@@ -22,6 +22,7 @@ import {
   payPayslip,
   payPeriodFor,
   previewPayslip,
+  reopenPayslips,
   updatePayslipAdjustments,
   voidPayslip,
   voidPayslipPayment,
@@ -305,6 +306,14 @@ const finalizeAll = requirePermission('api:payroll:pay')
     return { success: true as const, count: drafts.length };
   });
 
+const reopen = requirePermission('api:payroll:void')
+  .input(z.object({ id }))
+  .handler(async ({ input }) => ({ success: true as const, ...(await reopenPayslips(db, input)) }));
+
+const reopenAll = requirePermission('api:payroll:void')
+  .input(z.object({ day: anyDay }))
+  .handler(async ({ input }) => ({ success: true as const, ...(await reopenPayslips(db, input)) }));
+
 const pay = requirePermission('api:payroll:pay')
   .input(
     z.object({
@@ -403,6 +412,8 @@ export default {
   finalize,
   saveAndFinalize,
   finalizeAll,
+  reopen,
+  reopenAll,
   pay,
   voidPayment,
   void: voidSlip,

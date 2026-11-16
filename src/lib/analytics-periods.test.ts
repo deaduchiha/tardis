@@ -4,6 +4,7 @@ import {
   buildTrend,
   csvCell,
   getDatePreset,
+  getMonthRange,
   getTehranDayKey,
   percentageChange,
   previousPeriod,
@@ -38,6 +39,22 @@ describe('analytics periods', () => {
       from: '2026-10-08',
       to: '2026-10-08',
     });
+  });
+
+  it('selects the entire previous Jalali month, distinct from the last 30 days', () => {
+    const now = new Date('2026-10-07T10:00:00Z');
+    expect(getDatePreset('lastMonth', now)).toEqual({ from: '2026-08-23', to: '2026-09-22' });
+    expect(getDatePreset('30d', now)).toEqual({ from: '2026-09-08', to: '2026-10-07' });
+    expect(getDatePreset('lastMonth', new Date('2025-03-21T10:00:00Z'))).toEqual({
+      from: '2025-02-19',
+      to: '2025-03-20',
+    });
+  });
+
+  it('includes every day of selected months including leap and non-leap Esfand', () => {
+    expect(getMonthRange(1403, 11)).toEqual({ from: '2025-02-19', to: '2025-03-20' });
+    expect(getMonthRange(1404, 11)).toEqual({ from: '2026-02-20', to: '2026-03-20' });
+    expect(getMonthRange(1405, 0)).toEqual({ from: '2026-03-21', to: '2026-04-20' });
   });
 
   it('creates equal inclusive comparison periods across month and year boundaries', () => {

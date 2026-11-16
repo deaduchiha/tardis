@@ -378,8 +378,7 @@ export default function Analytics() {
         productCategoryFilter={filters.category}
         statusFilter={filters.status}
         onStatusFilterChange={(value) => update('status', value)}
-        onFromDateChange={(value) => update('from', value)}
-        onToDateChange={(value) => update('to', value)}
+        onDateRangeChange={(range) => setFilters((current) => ({ ...current, ...range }))}
         onTypeFilterChange={(value) => update('type', value)}
         onCustomerFilterChange={(value) => update('customer', value)}
         onBankFilterChange={(value) => update('bank', value)}
@@ -389,32 +388,6 @@ export default function Analytics() {
         banksOptions={filterBanks.data?.data ?? []}
         toolbar={
           <>
-            <div className="flex flex-wrap items-center gap-1 rounded-lg bg-muted/60 p-1">
-              {(
-                [
-                  { key: 'today', label: 'امروز' },
-                  { key: '7d', label: '۷ روز' },
-                  { key: '30d', label: '۳۰ روز' },
-                  { key: 'month', label: 'ماه شمسی' },
-                  { key: 'all', label: 'همه' },
-                ] as const
-              ).map((preset) => {
-                const range = getDatePreset(preset.key);
-                const active = filters.from === range.from && filters.to === range.to;
-                return (
-                  <Button
-                    key={preset.key}
-                    size="sm"
-                    variant={active ? 'secondary' : 'ghost'}
-                    aria-pressed={active}
-                    className={cn('h-7 px-3 text-xs', active && 'bg-background shadow-sm')}
-                    onClick={() => setFilters((current) => ({ ...current, ...range }))}
-                  >
-                    {preset.label}
-                  </Button>
-                );
-              })}
-            </div>
             <Button
               size="sm"
               variant={filters.compare && period ? 'secondary' : 'ghost'}
@@ -428,14 +401,6 @@ export default function Analytics() {
           </>
         }
       />
-      {!validRange && (
-        <p
-          role="alert"
-          className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
-        >
-          بازه تاریخ معتبر انتخاب کنید؛ تاریخ شروع باید قبل از پایان باشد.
-        </p>
-      )}
       {(filterCustomers.isError || filterBanks.isError) && (
         <QueryError
           message="گزینه‌های مشتری یا بانک بارگذاری نشدند."

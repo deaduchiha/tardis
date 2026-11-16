@@ -6,7 +6,6 @@ import DashboardTitle from '@/components/dashboard-title';
 import { formatRial, getDefaultDateRange } from '@/components/dashboard/analytics/parts/utils';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Calendar } from '@/components/ui/calendar';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -25,8 +24,10 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { cn, parseLocalDate, toLocalDateString } from '@/lib/utils';
+import { cn } from '@/lib/utils';
 import { apiClient } from '@/server/api/client';
+import { AnalyticsPeriodFilter } from '@/components/dashboard/analytics/parts/period-filter';
+import { tehranBoundary } from '@/lib/analytics-periods';
 
 function formatDate(d: Date | null | undefined) {
   if (!d) return '—';
@@ -79,16 +80,12 @@ export default function PartsAnalytics() {
     return () => clearTimeout(t);
   }, [partSearch]);
 
-  const fromDateValue = fromDate ? parseLocalDate(fromDate) : undefined;
-  const toDateValue = toDate
-    ? (() => {
-        const d = parseLocalDate(toDate);
-        return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59);
-      })()
-    : undefined;
+  const validRange = !fromDate || !toDate || fromDate <= toDate;
+  const fromDateValue = fromDate ? tehranBoundary(fromDate) : undefined;
+  const toDateValue = toDate ? tehranBoundary(toDate, true) : undefined;
 
-  const { data, isLoading } = useQuery(
-    apiClient.parts.getUsageAnalytics.queryOptions({
+  const { data, isLoading } = useQuery({
+    ...apiClient.parts.getUsageAnalytics.queryOptions({
       input: {
         fromDate: fromDateValue,
         toDate: toDateValue,
@@ -98,7 +95,8 @@ export default function PartsAnalytics() {
         recentLimit: 50,
       },
     }),
-  );
+    enabled: validRange,
+  });
 
   const { data: partSearchData, isFetching: partSearchLoading } = useQuery({
     ...apiClient.parts.getParts.queryOptions({
@@ -139,63 +137,15 @@ export default function PartsAnalytics() {
           <CardTitle className="text-base">فیلترها</CardTitle>
         </CardHeader>
         <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          <div className="space-y-1.5">
-            <span className="text-xs text-muted-foreground">از تاریخ</span>
-            <Popover modal={false}>
-              <PopoverTrigger asChild>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="h-9 w-full justify-between text-right font-normal"
-                >
-                  <span className="truncate">
-                    {fromDate
-                      ? parseLocalDate(fromDate).toLocaleDateString('fa-IR')
-                      : 'انتخاب تاریخ'}
-                  </span>
-                  <RiArrowDownSLine className="size-4 text-muted-foreground" />
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent align="start" className="w-auto overflow-hidden p-0">
-                <Calendar
-                  mode="single"
-                  captionLayout="dropdown"
-                  selected={fromDate ? parseLocalDate(fromDate) : undefined}
-                  onSelect={(date) => {
-                    if (!date) return;
-                    setFromDate(toLocalDateString(date));
-                  }}
-                />
-              </PopoverContent>
-            </Popover>
-          </div>
-          <div className="space-y-1.5">
-            <span className="text-xs text-muted-foreground">تا تاریخ</span>
-            <Popover modal={false}>
-              <PopoverTrigger asChild>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="h-9 w-full justify-between text-right font-normal"
-                >
-                  <span className="truncate">
-                    {toDate ? parseLocalDate(toDate).toLocaleDateString('fa-IR') : 'انتخاب تاریخ'}
-                  </span>
-                  <RiArrowDownSLine className="size-4 text-muted-foreground" />
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent align="start" className="w-auto overflow-hidden p-0">
-                <Calendar
-                  mode="single"
-                  captionLayout="dropdown"
-                  selected={toDate ? parseLocalDate(toDate) : undefined}
-                  onSelect={(date) => {
-                    if (!date) return;
-                    setToDate(toLocalDateString(date));
-                  }}
-                />
-              </PopoverContent>
-            </Popover>
+          <div className="sm:col-span-2 lg:col-span-5">
+            <AnalyticsPeriodFilter
+              from={fromDate}
+              to={toDate}
+              onChange={(range) => {
+                setFromDate(range.from);
+                setToDate(range.to);
+              }}
+            />
           </div>
           <div className="space-y-1.5">
             <label className="text-xs text-muted-foreground">کاربر</label>
@@ -203,7 +153,7 @@ export default function PartsAnalytics() {
               value={userFilter === 'all' ? 'all' : String(userFilter)}
               onValueChange={(v) => setUserFilter(v === 'all' ? 'all' : Number(v))}
             >
-              <SelectTrigger className="w-full">
+              <SelectTrigger aria-label="کاربر" className="w-full">
                 <SelectValue placeholder="همه کاربران" />
               </SelectTrigger>
               <SelectContent>
@@ -222,7 +172,7 @@ export default function PartsAnalytics() {
               value={sourceFilter}
               onValueChange={(v) => setSourceFilter(v as typeof sourceFilter)}
             >
-              <SelectTrigger className="w-full">
+              <SelectTrigger aria-label="منبع" className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -255,6 +205,7 @@ export default function PartsAnalytics() {
                 <div className="border-b p-2">
                   <Input
                     type="search"
+                    aria-label="جستجوی قطعه با نام"
                     placeholder="جستجو با نام قطعه..."
                     value={partSearch}
                     onChange={(e) => setPartSearch(e.target.value)}
@@ -305,7 +256,7 @@ export default function PartsAnalytics() {
         </CardContent>
       </Card>
 
-      {isLoading ? (
+      {!validRange ? null : isLoading ? (
         <p className="text-sm text-muted-foreground">در حال بارگذاری...</p>
       ) : (
         <>

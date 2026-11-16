@@ -1,4 +1,5 @@
-import { startOfMonth } from 'date-fns-jalali';
+import { addMonths, endOfMonth, getMonth, getYear, newDate, startOfMonth } from 'date-fns-jalali';
+import { toLocalDateString } from './utils';
 
 const DAY = 86_400_000;
 const dayFormatter = new Intl.DateTimeFormat('en-CA', {
@@ -50,17 +51,29 @@ export function tehranBoundary(day: string, end = false) {
   return new Date(instant - (end ? 1000 : 0));
 }
 
-export function getDatePreset(preset: 'month' | 'today' | '7d' | '30d' | 'all', now = new Date()) {
+export type DatePreset = 'month' | 'lastMonth' | 'today' | '7d' | '30d' | 'all';
+
+export function getJalaliMonth(day = getTehranDayKey(new Date())) {
+  const date = new Date(`${day}T12:00:00`);
+  return { year: getYear(date), month: getMonth(date) };
+}
+
+/** Month is zero-based, matching the Jalali date library. */
+export function getMonthRange(year: number, month: number) {
+  const date = newDate(year, month, 1);
+  return { from: toLocalDateString(date), to: toLocalDateString(endOfMonth(date)) };
+}
+
+export function getDatePreset(preset: DatePreset, now = new Date()) {
   const to = getTehranDayKey(now);
   if (preset === 'all') return { from: '', to: '' };
-  if (preset === 'month') {
-    // Noon makes calendar arithmetic independent of the host's timezone near midnight.
-    const localNoon = new Date(`${to}T12:00:00`);
-    const first = startOfMonth(localNoon);
-    return {
-      from: `${first.getFullYear()}-${String(first.getMonth() + 1).padStart(2, '0')}-${String(first.getDate()).padStart(2, '0')}`,
-      to,
-    };
+  if (preset === 'month' || preset === 'lastMonth') {
+    const first = startOfMonth(new Date(`${to}T12:00:00`));
+    if (preset === 'lastMonth') {
+      const previous = addMonths(first, -1);
+      return getMonthRange(getYear(previous), getMonth(previous));
+    }
+    return { from: toLocalDateString(first), to };
   }
   return { from: shiftDay(to, preset === '7d' ? -6 : preset === '30d' ? -29 : 0), to };
 }

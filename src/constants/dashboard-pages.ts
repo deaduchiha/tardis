@@ -67,6 +67,12 @@ export const DASHBOARD_SECTIONS: DashboardSection[] = [
     label: 'فروش',
     items: [
       {
+        path: '/dashboard/customer-club',
+        Icon: Users,
+        label: 'باشگاه مشتریان',
+        permission: 'page:customer-club',
+      },
+      {
         path: '/dashboard/customers',
         Icon: Users,
         label: 'مشتریان',

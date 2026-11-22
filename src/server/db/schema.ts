@@ -787,3 +787,119 @@ export type Bank = typeof banks.$inferSelect;
 export type Invoice = typeof invoices.$inferSelect;
 export type InvoiceItem = typeof invoiceItems.$inferSelect;
 export type Check = typeof checks.$inferSelect;
+
+/** SMS club data is host-owned; API keys are deliberately kept outside the database. */
+export const smsPreferences = sqliteTable('sms_preferences', {
+  customerId: integer()
+    .primaryKey()
+    .references(() => customers.id, { onDelete: 'cascade' }),
+  phone: text(),
+  consent: text().notNull().default('unknown'),
+  serviceEnabled: integer({ mode: 'boolean' }).notNull().default(true),
+  tags: text().notNull().default('[]'),
+});
+export const smsConsentEvents = sqliteTable('sms_consent_events', {
+  id: integer().primaryKey({ autoIncrement: true }),
+  customerId: integer().notNull(),
+  phone: text(),
+  consent: text().notNull(),
+  source: text().notNull(),
+  actorId: integer().notNull(),
+  at: integer().notNull(),
+});
+export const smsSuppressions = sqliteTable('sms_suppressions', {
+  phone: text().primaryKey(),
+  reason: text().notNull(),
+  at: integer().notNull(),
+});
+export const smsTemplates = sqliteTable('sms_templates', {
+  id: integer().primaryKey({ autoIncrement: true }),
+  key: text().notNull(),
+  name: text().notNull(),
+  kind: text().notNull(),
+  body: text().notNull(),
+  version: integer().notNull(),
+  active: integer({ mode: 'boolean' }).notNull().default(true),
+});
+export const smsCampaigns = sqliteTable('sms_campaigns', {
+  id: integer().primaryKey({ autoIncrement: true }),
+  name: text().notNull(),
+  kind: text().notNull(),
+  status: text().notNull().default('draft'),
+  templateId: integer().notNull(),
+  body: text().notNull(),
+  audience: text().notNull(),
+  exclusions: text().notNull(),
+  variables: text().notNull(),
+  invoiceId: integer(),
+  readyVersion: integer(),
+  actorId: integer().notNull(),
+  createdAt: integer().notNull(),
+  scheduledAt: integer().notNull(),
+  expiresAt: integer(),
+  confirmedAt: integer(),
+  budgetRials: integer().notNull(),
+  estimatedRials: integer().notNull(),
+  configHash: text().notNull(),
+});
+export const smsMessages = sqliteTable(
+  'sms_messages',
+  {
+    id: integer().primaryKey({ autoIncrement: true }),
+    campaignId: integer()
+      .notNull()
+      .references(() => smsCampaigns.id),
+    customerId: integer().notNull(),
+    phone: text().notNull(),
+    name: text().notNull(),
+    text: text().notNull(),
+    parts: integer().notNull(),
+    localId: text().notNull().unique(),
+    providerId: text(),
+    status: text().notNull().default('draft'),
+    reason: text(),
+    costRials: integer(),
+    attempts: integer().notNull().default(0),
+    nextAttemptAt: integer().notNull().default(0),
+    submittedAt: integer(),
+    updatedAt: integer().notNull(),
+  },
+  (table) => [
+    index('sms_queue_idx').on(table.status, table.nextAttemptAt),
+    index('sms_phone_idx').on(table.phone),
+  ],
+);
+export const smsAttempts = sqliteTable('sms_attempts', {
+  id: integer().primaryKey({ autoIncrement: true }),
+  messageId: integer().notNull(),
+  at: integer().notNull(),
+  result: text().notNull(),
+});
+export const smsFulfillment = sqliteTable('sms_fulfillment', {
+  invoiceId: integer()
+    .primaryKey()
+    .references(() => invoices.id, { onDelete: 'cascade' }),
+  status: text().notNull().default('pending'),
+  version: integer().notNull().default(0),
+  updatedAt: integer().notNull(),
+});
+export const smsSegments = sqliteTable('sms_segments', {
+  id: integer().primaryKey({ autoIncrement: true }),
+  name: text().notNull(),
+  filter: text().notNull(),
+});
+export const smsRedemptions = sqliteTable(
+  'sms_redemptions',
+  {
+    id: integer().primaryKey({ autoIncrement: true }),
+    campaignId: integer()
+      .notNull()
+      .references(() => smsCampaigns.id),
+    invoiceId: integer()
+      .notNull()
+      .references(() => invoices.id),
+    actorId: integer().notNull(),
+    at: integer().notNull(),
+  },
+  (table) => [uniqueIndex('sms_redemption_unique').on(table.campaignId, table.invoiceId)],
+);

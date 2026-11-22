@@ -257,6 +257,11 @@ export function InvoiceDetailView({ invoiceId }: { invoiceId: number }) {
             </Link>
           </Button>
           <div className="flex flex-wrap gap-2">
+            <Button asChild size="sm" variant="outline">
+              <Link to={`/dashboard/customer-club?orderId=${inv.id}`}>
+                وضعیت آماده دریافت و پیامک
+              </Link>
+            </Button>
             <Button
               type="button"
               variant="outline"

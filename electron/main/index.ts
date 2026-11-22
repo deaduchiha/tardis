@@ -23,6 +23,7 @@ import { DISCOVERY_PORT, startDiscoveryResponder } from '@/server/network/discov
 import { recordAutoBackupResult } from '@/server/utils/auto-backup-status';
 import { resolveAutoBackupDir } from '@/server/utils/auto-backup-dir';
 import { runAutoBackup } from '@/server/services/auto-backup';
+import { initializeCustomerClub } from '@/server/services/sms-host';
 import { startShopSync } from '@/server/services/shop-sync';
 import { getDbPaths } from '@/server/utils/platform-dir';
 import { getLogFilePath, logError, logInfo, readLogTail } from '@/server/utils/logger';
@@ -285,6 +286,7 @@ async function bootstrap() {
       await ensureWindowsFirewallRule(network.port);
       // Read-only copy for the online dashboard; does nothing until an admin links it in Settings
       startShopSync();
+      await initializeCustomerClub();
       // The host stays on for weeks; it does nothing until the newest copy is a day old
       setInterval(() => void autoBackup(), AUTO_BACKUP_CHECK_MS);
       // Keep the host reachable for Wi‑Fi clients

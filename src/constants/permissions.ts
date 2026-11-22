@@ -2,6 +2,8 @@ export const ROLES = ['sudo', 'admin', 'accountant', 'technician'] as const;
 export type Role = (typeof ROLES)[number];
 
 export const PERMISSIONS = {
+  'page:customer-club': ['sudo', 'admin', 'accountant'],
+  'api:customer-club:admin': ['sudo', 'admin'],
   'page:home': ['sudo', 'admin', 'accountant', 'technician'],
   'page:customers': ['sudo', 'admin', 'accountant'],
   /** Reading customers — technicians pick the customer on their repair requests */
@@ -83,6 +85,7 @@ export const PATH_PERMISSIONS: ReadonlyArray<{
   { path: '/dashboard/staff', permission: 'page:staff' },
   { path: '/dashboard/payroll', permission: 'page:payroll' },
   { path: '/dashboard/settings', permission: 'page:settings' },
+  { path: '/dashboard/customer-club', permission: 'page:customer-club' },
   { path: '/dashboard/customers', permission: 'page:customers' },
   { path: '/dashboard/invoices', permission: 'page:invoices' },
   { path: '/dashboard/purchases', permission: 'page:purchases' },

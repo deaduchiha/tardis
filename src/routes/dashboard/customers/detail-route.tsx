@@ -75,6 +75,11 @@ function CustomerDetailPage() {
         </Button>
       </div>
 
+      <Button asChild size="sm" variant="outline">
+        <Link to={`/dashboard/customer-club?customerId=${customerId}`}>
+          باشگاه مشتریان، رضایت و تاریخچه پیامک
+        </Link>
+      </Button>
       <Card className="text-right">
         <CardHeader>
           <CardTitle>اطلاعات مشتری</CardTitle>

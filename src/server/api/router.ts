@@ -1,3 +1,4 @@
+import customerClub from './handlers/customer-club';
 import analytics from './handlers/analytics';
 import backup from './handlers/backup';
 import banks from './handlers/banks';
@@ -19,6 +20,7 @@ import workshopUsages from './handlers/workshop-usages';
 
 /** Business API served over LAN HTTP (host only). */
 export const router = {
+  customerClub,
   user,
   customers,
   currencies,

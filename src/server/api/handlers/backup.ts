@@ -1,3 +1,4 @@
+import { prepareSmsRestore } from '@/server/services/sms-host';
 import fs from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { createClient } from '@libsql/client';
@@ -171,6 +172,7 @@ const restoreDatabase = requirePermission('api:backup:restore').handler(async ()
     // Copy aside first, then swap: a failed copy never touches the live database
     const staged = `${dbPath}.restore`;
     await fs.copyFile(sourcePath, staged);
+    await prepareSmsRestore();
     // Close the live connection and drop its WAL files, or they would replay over the restored data
     db.$client.close();
     try {

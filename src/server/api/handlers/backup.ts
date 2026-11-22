@@ -35,8 +35,29 @@ export async function vacuumInto(destFile: string) {
     // VACUUM INTO requires an absolute path string literal
     const escaped = destFile.replaceAll("'", "''");
     await client.execute(`VACUUM INTO '${escaped}'`);
+    try {
+      await clearShopSyncFromCopy(destFile);
+    } catch (error) {
+      await fs.rm(destFile, { force: true });
+      throw error;
+    }
   } finally {
     client.close();
+  }
+}
+
+/** A copied database must not restore legacy credentials or replay a pending upload. */
+async function clearShopSyncFromCopy(path: string) {
+  const copy = createClient({ url: `file:${path}` });
+  try {
+    const tables = await copy.execute(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'app_settings'",
+    );
+    if (!tables.rows.length) return;
+    await copy.execute('PRAGMA secure_delete = ON');
+    await copy.execute("DELETE FROM app_settings WHERE key IN ('shopSync', 'shopSyncDelivery')");
+  } finally {
+    copy.close();
   }
 }
 
@@ -159,11 +180,7 @@ const restoreDatabase = requirePermission('api:backup:restore').handler(async ()
     const rollbackDir = join(dirname(dbPath), 'rollback');
     await fs.mkdir(rollbackDir, { recursive: true });
     const rollbackFile = join(rollbackDir, `pre-restore-${formatTimestamp()}.db`);
-    try {
-      await vacuumInto(rollbackFile);
-    } catch {
-      await fs.copyFile(dbPath, rollbackFile);
-    }
+    await vacuumInto(rollbackFile);
 
     if (!(await isSqliteFile(sourcePath))) {
       throw new ORPCError('BAD_REQUEST', { message: 'فایل انتخاب‌شده یک دیتابیس معتبر نیست.' });
@@ -172,7 +189,13 @@ const restoreDatabase = requirePermission('api:backup:restore').handler(async ()
     // Copy aside first, then swap: a failed copy never touches the live database
     const staged = `${dbPath}.restore`;
     await fs.copyFile(sourcePath, staged);
-    await prepareSmsRestore();
+    try {
+      await clearShopSyncFromCopy(staged);
+      await prepareSmsRestore();
+    } catch (error) {
+      await fs.rm(staged, { force: true });
+      throw error;
+    }
     // Close the live connection and drop its WAL files, or they would replay over the restored data
     db.$client.close();
     try {

@@ -1,238 +1,117 @@
-import { afterEach, describe, expect, it, jest } from 'bun:test';
+import fixture from '../../../docs/shop-report-v2.example.json';
+import { beforeEach, describe, expect, it } from 'bun:test';
 import { createRouterClient } from '@orpc/server';
-import { appSettings, invoices, products, users } from '@/server/db/schema';
+import { appSettings, invoices, products } from '@/server/db/schema';
 import { getApiHarness, TOKENS } from '@/server/test-utils/api-harness';
 
 const h = await getApiHarness();
-// Imported after the harness so it sees the test database
-const { buildSnapshot, isSafeSyncUrl, pushSnapshot, readShopSyncConfig, startShopSync } =
+const { buildSnapshot } = await import('./shop-report');
+const { linkShop, runShopSync, setShopSyncSecrets, shopSyncStatus, unlinkShop } =
   await import('./shop-sync');
 const shopSync = (await import('@/server/api/handlers/shop-sync')).default;
-const as = (role: keyof typeof TOKENS) =>
-  createRouterClient(
-    { shopSync },
-    { context: { reqHeaders: new Headers({ Authorization: `Bearer ${TOKENS[role]}` }) } },
-  ).shopSync;
 
-const NOW = Date.parse('2026-11-09T12:00:00Z');
-const config = { url: 'https://games.example.com/api/ingest/shop', token: 't'.repeat(40) };
+const { generation } = fixture;
+const token = 'a'.repeat(64);
+const now = fixture.generatedAt;
 
-async function seed() {
-  await h.db.insert(users).values({
-    name: 'علی',
-    username: 'ali-sync',
-    password: 'SECRET-HASH',
-    phoneNumber: '09120000000',
-    role: 'accountant',
+beforeEach(() => {
+  setShopSyncSecrets({
+    check() {},
+    async write() {},
+    async read() {
+      return token;
+    },
+    async clear() {},
   });
-  await h.db.insert(products).values({
-    name: 'کابل-sync',
-    category: 'accessory',
-    qty: 7,
-    boughtPrice: 111_111,
-    price: 5000,
-  });
-  await h.db.insert(invoices).values({
-    type: 'sell',
-    status: 'paid',
-    totalPrice: 90_000,
-    paidAmount: 90_000,
-    costAmount: 50_000,
-    createdDate: new Date(NOW - 2 * 24 * 60 * 60 * 1000),
-  });
-}
+});
 
-describe('buildSnapshot', () => {
-  it('has users, product quantities and analytics, and leaks no secrets', async () => {
-    await seed();
-    const snap = await buildSnapshot(NOW);
-    const json = JSON.stringify(snap);
-
-    expect(snap.version).toBe(1);
-    expect(snap.generatedAt).toBe(NOW);
-    expect(snap.users.find((u) => u.username === 'ali-sync')).toEqual({
+describe('shop reports', () => {
+  it('groups completed sales across the Tehran Saturday boundary and shares minimal inventory', async () => {
+    await h.db.insert(invoices).values([
+      { type: 'sell', status: 'paid', totalPrice: 90000, createdDate: new Date(now - 3600000) },
+      { type: 'sell', status: 'posted', totalPrice: 40000, createdDate: new Date(now) },
+      { type: 'sell', status: 'draft', totalPrice: 100000, createdDate: new Date(now) },
+      { type: 'buy', status: 'posted', totalPrice: 500000, createdDate: new Date(now) },
+    ]);
+    await h.db
+      .insert(products)
+      .values({ name: 'Test cable', category: 'accessory', qty: 2, price: 800000 });
+    const report = await buildSnapshot(now);
+    expect(fixture.sales).toEqual(report.sales);
+    expect(report.inventory.lowStock).toContainEqual({
       id: expect.any(Number),
-      name: 'علی',
-      username: 'ali-sync',
-      role: 'accountant',
+      name: 'Test cable',
+      qty: 2,
     });
-    expect(snap.products.find((p) => p.name === 'کابل-sync')).toMatchObject({
-      qty: 7,
-      price: 5000,
-    });
-
-    // Secrets, contact data and purchase costs are not part of the payload
-    expect(json).not.toContain('SECRET-HASH');
-    expect(json).not.toContain('09120000000');
-    expect(json).not.toContain('111111');
-
-    expect(Object.keys(snap.analytics.ranges)).toEqual(['7', '30', '90']);
-    const week = snap.analytics.ranges['7'] as { summary: Record<string, number> };
-    expect(week.summary.totalRevenue).toBeGreaterThanOrEqual(90_000);
-    expect(snap.analytics.inventory.total).toBeGreaterThan(0);
+    expect(JSON.stringify(report)).not.toContain('800000');
   });
 
-  it('keeps old invoices out of the 7 day window', async () => {
-    await h.db.insert(invoices).values({
-      type: 'sell',
-      status: 'paid',
-      totalPrice: 7_000_000,
-      paidAmount: 7_000_000,
-      costAmount: 1,
-      createdDate: new Date(NOW - 60 * 24 * 60 * 60 * 1000),
-    });
-    const snap = await buildSnapshot(NOW);
-    const ranges = snap.analytics.ranges as Record<string, { summary: Record<string, number> }>;
-    expect(ranges['7']!.summary.totalRevenue).toBeLessThan(7_000_000);
-    expect(ranges['90']!.summary.totalRevenue).toBeGreaterThanOrEqual(7_000_000);
-  });
-});
-
-describe('pushSnapshot', () => {
-  it('posts the snapshot with the bearer token', async () => {
-    let seen: { url: string; init: RequestInit } | undefined;
-    const fake = (async (url: string, init: RequestInit) => {
-      seen = { url, init };
-      return new Response('{}', { status: 200 });
-    }) as unknown as typeof fetch;
-    await pushSnapshot(config, fake, NOW);
-    expect(seen!.url).toBe(config.url);
-    expect(seen!.init.method).toBe('POST');
-    expect((seen!.init.headers as Record<string, string>).authorization).toBe(
-      `Bearer ${config.token}`,
+  it('prevents LAN clients from forwarding website passwords', async () => {
+    const remote = createRouterClient(
+      { shopSync },
+      {
+        context: {
+          reqHeaders: new Headers({
+            Authorization: `Bearer ${TOKENS.admin}`,
+            'x-tardis-remote': '192.168.1.8',
+          }),
+        },
+      },
     );
-    expect(JSON.parse(seen!.init.body as string).generatedAt).toBe(NOW);
-  });
-
-  it('throws on a rejected push, and never sends the token over plain http', async () => {
-    const reject = (async () => new Response('no', { status: 401 })) as unknown as typeof fetch;
-    await expect(pushSnapshot(config, reject)).rejects.toThrow('HTTP 401');
-
-    let called = false;
-    const spy = (async () => ((called = true), new Response('{}'))) as unknown as typeof fetch;
     await expect(
-      pushSnapshot({ ...config, url: 'http://games.example.com/x' }, spy),
-    ).rejects.toThrow('https');
-    expect(called).toBe(false);
+      remote.shopSync.link({ phone: '09120000001', password: 'fake' }),
+    ).rejects.toThrow();
   });
 
-  it('accepts https and localhost only', () => {
-    expect(isSafeSyncUrl('https://a.com/x')).toBe(true);
-    expect(isSafeSyncUrl('http://localhost:3005/x')).toBe(true);
-    expect(isSafeSyncUrl('http://a.com/x')).toBe(false);
-    expect(isSafeSyncUrl('not a url')).toBe(false);
-  });
-});
-
-describe('startShopSync', () => {
-  it('stays quiet when unconfigured, survives failures and stops on request', async () => {
-    jest.useFakeTimers();
-    try {
-      let pushes = 0;
-      const failing = async () => {
-        pushes++;
-        throw new Error('offline');
-      };
-
-      const idle = startShopSync(() => null, failing);
-      jest.advanceTimersByTime(60_000);
-      expect(pushes).toBe(0);
-      idle();
-
-      const stop = startShopSync(() => config, failing);
-      jest.advanceTimersByTime(31_000);
-      await Promise.resolve();
-      await Promise.resolve();
-      expect(pushes).toBe(1);
-      jest.advanceTimersByTime(15 * 60 * 1000);
-      await Promise.resolve();
-      await Promise.resolve();
-      expect(pushes).toBe(2);
-      stop();
-      jest.advanceTimersByTime(60 * 60 * 1000);
-      expect(pushes).toBe(2);
-    } finally {
-      jest.useRealTimers();
-    }
-  });
-});
-
-describe('link with the online dashboard', () => {
-  const realFetch = globalThis.fetch;
-  const calls: { url: string; init: RequestInit }[] = [];
-  /** Fake tardis-games: answers /api/shop/link like the real endpoint. */
-  const site = (linkStatus: number) => {
-    calls.length = 0;
-    globalThis.fetch = (async (url: URL | string, init: RequestInit) => {
-      calls.push({ url: String(url), init });
-      if (String(url).endsWith('/api/shop/link')) {
-        return linkStatus === 200
-          ? Response.json({ token: 'k'.repeat(64), linkedAs: 'Owner' })
-          : Response.json({ error: 'no' }, { status: linkStatus });
-      }
-      return Response.json({ ok: true });
+  it('persists pending bytes after an interrupted upload and clears them after duplicate acknowledgement', async () => {
+    const uploads: string[] = [];
+    const fake = (async (url: URL, init: RequestInit) => {
+      if (url.pathname.endsWith('/link')) return Response.json({ token, linkedAs: 'Owner' });
+      if (url.pathname.endsWith('/unlink')) return Response.json({});
+      if (init.method === 'GET') return Response.json({ generation, revision: 0 });
+      uploads.push(String(init.body));
+      if (uploads.length === 1) throw new Error('Connection dropped after commit');
+      return Response.json({ stored: false, reason: 'duplicate', revision: 1 });
     }) as typeof fetch;
-  };
-  afterEach(() => {
-    globalThis.fetch = realFetch;
-  });
-
-  it('is for admins only', async () => {
-    site(200);
-    await expect(as('accountant').status()).rejects.toThrow();
-    await expect(as('accountant').link({ phone: '0912', password: 'x' })).rejects.toThrow();
-    expect(calls).toHaveLength(0);
-  });
-
-  it('refuses a non-admin or wrong login and stores nothing', async () => {
-    site(403);
-    await expect(as('admin').link({ phone: '09120000000', password: 'p' })).rejects.toThrow(
-      'ادمین نیست',
-    );
-    site(401);
-    await expect(as('admin').link({ phone: '09120000000', password: 'p' })).rejects.toThrow(
-      'اشتباه',
-    );
-    expect(await readShopSyncConfig()).toBeNull();
-    expect((await as('admin').status()).linked).toBe(false);
-  });
-
-  it('links with the issued token, pushes with it, and unlinks', async () => {
-    site(200);
-    await as('admin').link({ phone: '09120000000', password: 'secret-pass' });
-    const linkCall = calls.find((c) => c.url.endsWith('/api/shop/link'))!;
-    expect(linkCall.url).toBe('https://games.tardistech.ir/api/shop/link');
-    expect(JSON.parse(linkCall.init.body as string)).toEqual({
-      phone: '09120000000',
-      password: 'secret-pass',
+    await linkShop('09120000001', 'test-password', fake);
+    for (let i = 0; i < 100 && (await shopSyncStatus()).issue !== 'retry'; i++) {
+      await Bun.sleep(5);
+    }
+    expect((await shopSyncStatus()).pending).toBe(true);
+    expect(JSON.stringify(await h.db.select().from(appSettings))).not.toContain(token);
+    await runShopSync(fake, Date.now() + 60_000);
+    expect(uploads).toHaveLength(2);
+    expect(uploads[0]).toBe(uploads[1]);
+    expect(await shopSyncStatus()).toMatchObject({
+      pending: false,
+      issue: null,
+      successAt: expect.any(Number),
     });
-
-    const status = await as('admin').status();
-    expect(status).toMatchObject({ linked: true, linkedAs: 'Owner' });
-    expect(JSON.stringify(status)).not.toContain('k'.repeat(64));
-    // The password is never kept; only the issued token
-    const config = await readShopSyncConfig();
-    expect(config).toEqual({
-      url: 'https://games.tardistech.ir/api/ingest/shop',
-      token: 'k'.repeat(64),
-    });
-    expect(JSON.stringify(await h.db.select().from(appSettings))).not.toContain('secret-pass');
-
-    await as('admin').unlink({});
-    const unlinkCall = calls.find((c) => c.url.endsWith('/api/shop/unlink'))!;
-    expect((unlinkCall.init.headers as Record<string, string>).authorization).toBe(
-      `Bearer ${'k'.repeat(64)}`,
-    );
-    expect(await readShopSyncConfig()).toBeNull();
+    expect(await unlinkShop(fake)).toBe(true);
   });
-
-  it('still unlinks locally when the site is offline', async () => {
-    site(200);
-    await as('admin').link({ phone: '09120000000', password: 'p' });
-    globalThis.fetch = (async () => {
-      throw new Error('offline');
-    }) as unknown as typeof fetch;
-    expect(await as('admin').unlink({})).toEqual({ revokedOnline: false });
-    expect(await readShopSyncConfig()).toBeNull();
+  it('suppresses repeated uploads of rejected content until the report changes', async () => {
+    const uploads: string[] = [];
+    const fake = (async (url: URL, init: RequestInit) => {
+      if (url.pathname.endsWith('/link')) return Response.json({ token, linkedAs: 'Owner' });
+      if (url.pathname.endsWith('/unlink')) return Response.json({});
+      if (init.method === 'GET') return Response.json({ generation, revision: 0 });
+      uploads.push(String(init.body));
+      if (uploads.length === 1) return new Response(null, { status: 422 });
+      return Response.json({ stored: true, revision: JSON.parse(uploads.at(-1)!).revision });
+    }) as typeof fetch;
+    await linkShop('09120000001', 'test-password', fake);
+    for (let i = 0; i < 100 && (await shopSyncStatus()).issue !== 'rejected'; i++) {
+      await Bun.sleep(5);
+    }
+    const future = Date.now() + 16 * 60_000;
+    await runShopSync(fake, future);
+    expect(uploads).toHaveLength(1);
+    await h.db
+      .insert(products)
+      .values({ name: 'New stock', category: 'new', qty: 10, price: 10000 });
+    await runShopSync(fake, future + 16 * 60_000);
+    expect(uploads).toHaveLength(2);
+    expect(await shopSyncStatus()).toMatchObject({ issue: null, pending: false });
+    expect(await unlinkShop(fake)).toBe(true);
   });
 });

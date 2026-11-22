@@ -8,12 +8,14 @@ import { Field, FieldContent, FieldGroup, FieldLabel } from '@/components/ui/fie
 import { Input } from '@/components/ui/input';
 import { apiClient } from '@/server/api/client';
 
-const when = (ms: number) => new Date(ms).toLocaleString('fa-IR');
+const when = (ms: number) => new Date(ms).toLocaleString('fa-IR', { timeZone: 'Asia/Tehran' });
 
 /** Link the host to the online dashboard by signing in with a tardis-games admin account. */
 function OnlineDashboard() {
   const queryClient = useQueryClient();
-  const { data } = useQuery(apiClient.shopSync.status.queryOptions());
+  const { data, isError } = useQuery(
+    apiClient.shopSync.status.queryOptions({ refetchInterval: 10_000, retry: false }),
+  );
   const form = useForm({ defaultValues: { phone: '', password: '' } });
   const refresh = () =>
     queryClient.invalidateQueries({ queryKey: apiClient.shopSync.status.key() });
@@ -35,7 +37,10 @@ function OnlineDashboard() {
     apiClient.shopSync.unlink.mutationOptions({
       onSuccess(res) {
         if (res.revokedOnline) toast.success('اتصال قطع شد');
-        else toast.warning('اتصال در این سیستم قطع شد، ولی سایت در دسترس نبود.');
+        else
+          toast.warning(
+            'اتصال در این سیستم قطع شد. برای لغو دسترسی، از گزارش فروشگاه در سایت استفاده کنید.',
+          );
         void refresh();
       },
       onError(err: { message?: string }) {
@@ -49,22 +54,31 @@ function OnlineDashboard() {
       <CardHeader>
         <CardTitle>داشبورد آنلاین</CardTitle>
         <p className="mt-1 text-xs text-muted-foreground">
-          هر ۱۵ دقیقه یک نسخهٔ فقط‌خواندنی (کاربران، موجودی کالا، گزارش فروش) به {data?.site} فرستاده
-          می‌شود. رمزها، شماره‌ها و نام مشتری‌ها فرستاده نمی‌شوند.
+          هر ۱۵ دقیقه خلاصهٔ فروش، تعداد موجودی و کالاهای کم‌موجودی به {data?.site} ارسال می‌شود.
         </p>
       </CardHeader>
       <CardContent>
-        {data?.linked ? (
+        {data?.linked && (
+          <p className="mb-3 text-sm text-muted-foreground">
+            {data.successAt
+              ? `آخرین ارسال موفق: ${when(data.successAt)}`
+              : 'هنوز گزارشی ارسال نشده است.'}
+          </p>
+        )}
+        {isError ? (
+          <p role="alert">برای مدیریت اتصال از سیستم میزبان استفاده کنید.</p>
+        ) : data?.linked && data.issue !== 'relink' && data.issue !== 'rejected' ? (
           <div className="space-y-3 text-sm">
             <p>
               وصل است{data.linkedAs ? ` با حساب «${data.linkedAs}»` : ''}
               {data.linkedAt ? ` از ${when(data.linkedAt)}` : ''}.
             </p>
-            <p className="text-muted-foreground">
-              {data.lastSync
-                ? `آخرین ارسال: ${when(data.lastSync.at)} — ${data.lastSync.ok ? 'موفق' : 'ناموفق (دوباره تلاش می‌شود)'}`
-                : 'هنوز ارسالی از زمان روشن شدن برنامه انجام نشده.'}
-            </p>
+            {data.issue === 'storage' && (
+              <p role="alert">کلید امن در دسترس نیست. تنظیمات امنیت سیستم را بررسی کنید.</p>
+            )}
+            {(data.pending || data.issue === 'retry') && (
+              <p role="status">گزارش در انتظار ارسال است.</p>
+            )}
             <div className="flex justify-end">
               <Button
                 type="button"
@@ -81,7 +95,11 @@ function OnlineDashboard() {
         ) : (
           <form className="space-y-4" onSubmit={form.handleSubmit((values) => link.mutate(values))}>
             <p className="text-sm text-muted-foreground">
-              با حساب ادمین سایت وارد شوید تا این فروشگاه وصل شود. رمز عبور ذخیره نمی‌شود.
+              {data?.issue === 'relink'
+                ? 'دسترسی ارسال گزارش پایان یافته است. دوباره متصل شوید.'
+                : data?.issue === 'rejected'
+                  ? 'سایت گزارش را نپذیرفت. نسخهٔ برنامه و سایت را بررسی کنید و دوباره متصل شوید.'
+                  : 'با حساب مجاز سایت وارد شوید تا این فروشگاه وصل شود.'}
             </p>
             <FieldGroup className="grid gap-4 sm:grid-cols-2">
               <Field>
@@ -108,8 +126,19 @@ function OnlineDashboard() {
                 </FieldContent>
               </Field>
             </FieldGroup>
-            <div className="flex justify-end">
-              <Button type="submit" size="sm" disabled={link.isPending}>
+            <div className="flex flex-wrap justify-end gap-2">
+              {data?.linked && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={unlink.isPending || link.isPending}
+                  onClick={() => unlink.mutate()}
+                >
+                  قطع اتصال
+                </Button>
+              )}
+              <Button type="submit" size="sm" disabled={link.isPending || unlink.isPending}>
                 <RiLink className="size-4" />
                 <span className="mr-1">{link.isPending ? 'در حال اتصال…' : 'اتصال'}</span>
               </Button>

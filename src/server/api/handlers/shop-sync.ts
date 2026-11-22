@@ -1,28 +1,21 @@
 import { ORPCError } from '@orpc/server';
+import { REMOTE_ADDRESS_HEADER } from '@/server/utils/remote-address';
 import z from 'zod';
 import { requirePermission } from '@/server/api/middleware';
-import {
-  lastShopSync,
-  linkShop,
-  readShopLink,
-  ShopLinkError,
-  syncSite,
-  unlinkShop,
-} from '@/server/services/shop-sync';
+import { linkShop, ShopLinkError, shopSyncStatus, unlinkShop } from '@/server/services/shop-sync';
 
 /** Link state for the settings screen. The token itself never reaches the browser. */
-const status = requirePermission('api:shop-sync').handler(async () => {
-  const link = await readShopLink();
-  return {
-    site: link?.site ?? syncSite(),
-    linked: !!link,
-    linkedAs: link?.linkedAs ?? null,
-    linkedAt: link?.linkedAt ?? null,
-    lastSync: link ? lastShopSync() : null,
-  };
+const hostOnly = requirePermission('api:shop-sync').use(({ context, next }) => {
+  const address = context.reqHeaders?.get(REMOTE_ADDRESS_HEADER);
+  if (address !== '127.0.0.1' && address !== '::1' && address !== '::ffff:127.0.0.1') {
+    throw new ORPCError('FORBIDDEN', { message: 'این تنظیمات فقط در سیستم میزبان در دسترس است.' });
+  }
+  return next();
 });
 
-const link = requirePermission('api:shop-sync')
+const status = hostOnly.handler(() => shopSyncStatus());
+
+const link = hostOnly
   .input(
     z.object({ phone: z.string().trim().min(1).max(30), password: z.string().min(1).max(200) }),
   )
@@ -37,7 +30,7 @@ const link = requirePermission('api:shop-sync')
     }
   });
 
-const unlink = requirePermission('api:shop-sync').handler(async () => ({
+const unlink = hostOnly.handler(async () => ({
   revokedOnline: await unlinkShop(),
 }));
 

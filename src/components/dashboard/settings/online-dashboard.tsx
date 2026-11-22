@@ -27,9 +27,6 @@ function OnlineDashboard() {
         form.reset();
         void refresh();
       },
-      onError(err: { message?: string }) {
-        toast.error(err.message ?? 'اتصال ناموفق بود');
-      },
     }),
   );
 
@@ -126,6 +123,11 @@ function OnlineDashboard() {
                 </FieldContent>
               </Field>
             </FieldGroup>
+            {link.isError && (
+              <p role="alert" className="text-xs text-destructive">
+                {link.error.message || 'اتصال ناموفق بود.'}
+              </p>
+            )}
             <div className="flex flex-wrap justify-end gap-2">
               {data?.linked && (
                 <Button

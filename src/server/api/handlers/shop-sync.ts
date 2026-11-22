@@ -24,8 +24,7 @@ const link = hostOnly
       const l = await linkShop(input.phone, input.password);
       return { linkedAs: l.linkedAs };
     } catch (err) {
-      if (err instanceof ShopLinkError)
-        throw new ORPCError('BAD_REQUEST', { message: err.message });
+      if (err instanceof ShopLinkError) throw new ORPCError(err.code, { message: err.message });
       throw err;
     }
   });

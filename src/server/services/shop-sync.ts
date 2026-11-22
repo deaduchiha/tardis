@@ -96,7 +96,14 @@ export function isSafeSyncUrl(raw: string) {
   }
 }
 
-export class ShopLinkError extends Error {}
+export class ShopLinkError extends Error {
+  constructor(
+    message: string,
+    readonly code: 'BAD_REQUEST' | 'FORBIDDEN' = 'BAD_REQUEST',
+  ) {
+    super(message);
+  }
+}
 
 function secretStore() {
   if (!secrets) throw new ShopLinkError('ذخیرهٔ امن اتصال در این سیستم در دسترس نیست.');
@@ -235,7 +242,12 @@ export async function linkShop(
       if (error instanceof ShopLinkError) throw error;
       throw new ShopLinkError('اتصال به سایت برقرار نشد. اینترنت را بررسی کنید.');
     }
-    if (response.status === 403) throw new ShopLinkError('این حساب اجازهٔ اتصال فروشگاه را ندارد.');
+    if (response.status === 403) {
+      throw new ShopLinkError(
+        'برای اتصال، از حساب مدیر وب‌سایت تاردیس گیمز استفاده کنید که شمارهٔ آن مجوز اتصال فروشگاه دارد. اگر حساب شما مدیر است، از مدیر سایت بخواهید مجوز اتصال این شماره را بررسی کند.',
+        'FORBIDDEN',
+      );
+    }
     if (response.status === 429)
       throw new ShopLinkError('تلاش زیاد بود؛ چند دقیقه بعد دوباره امتحان کنید.');
     if (response.status === 400 || response.status === 401)

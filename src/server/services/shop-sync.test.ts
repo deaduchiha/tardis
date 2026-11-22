@@ -37,7 +37,16 @@ describe('shop reports', () => {
       .insert(products)
       .values({ name: 'Test cable', category: 'accessory', qty: 2, price: 800000 });
     const report = await buildSnapshot(now);
-    expect(fixture.sales).toEqual(report.sales);
+    expect(report.sales.daily).toHaveLength(100);
+    expect(
+      report.sales.daily
+        .slice(-fixture.sales.daily.length)
+        .map(({ date, total }) => ({ date, total })),
+    ).toEqual(fixture.sales.daily);
+    expect(report.sales.weekly.map(({ date, total }) => ({ date, total }))).toEqual(
+      fixture.sales.weekly,
+    );
+    expect(report.sales.daily.slice(-2).map(({ invoiceCount }) => invoiceCount)).toEqual([1, 1]);
     expect(report.inventory.lowStock).toContainEqual({
       id: expect.any(Number),
       name: 'Test cable',
@@ -61,6 +70,18 @@ describe('shop reports', () => {
     await expect(
       remote.shopSync.link({ phone: '09120000001', password: 'fake' }),
     ).rejects.toThrow();
+  });
+
+  it('preserves the website permission denial and leaves shop settings unchanged', async () => {
+    const before = await h.db.select().from(appSettings);
+    const denied = Object.assign(async () => new Response(null, { status: 403 }), {
+      preconnect: fetch.preconnect,
+    });
+    await expect(linkShop('09120000001', 'test-password', denied)).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+      message: expect.stringContaining('حساب مدیر وب‌سایت'),
+    });
+    expect(await h.db.select().from(appSettings)).toEqual(before);
   });
 
   it('persists pending bytes after an interrupted upload and clears them after duplicate acknowledgement', async () => {

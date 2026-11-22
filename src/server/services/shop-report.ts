@@ -18,7 +18,8 @@ export async function buildSnapshot(now = Date.now()) {
   const today = Date.parse(localDate.format(now) + 'T00:00:00Z');
   // The weeks start on Saturday. Start four full weeks before the current one.
   const weekStart = today - ((new Date(today).getUTCDay() + 1) % 7) * dayMs;
-  const start = weekStart - 28 * dayMs;
+  const weeklyStart = weekStart - 28 * dayMs;
+  const start = today - 99 * dayMs;
   const [salesRows, stockRows, alerts] = await db.batch([
     db
       .select({ date: invoices.createdDate, total: invoices.totalPrice })
@@ -45,16 +46,25 @@ export async function buildSnapshot(now = Date.now()) {
   const daily = Array.from({ length: (today - start) / dayMs + 1 }, (_, index) => ({
     date: isoDay(start + index * dayMs),
     total: 0,
+    invoiceCount: 0,
   }));
   const dayTotals = new Map(daily.map((row) => [row.date, row]));
   for (const invoice of salesRows) {
     const day = dayTotals.get(localDate.format(invoice.date));
-    if (day) day.total += invoice.total;
+    if (day) {
+      day.total += invoice.total;
+      day.invoiceCount++;
+    }
   }
-  const weekly = Array.from({ length: 5 }, (_, index) => ({
-    date: daily[index * 7]!.date,
-    total: daily.slice(index * 7, index * 7 + 7).reduce((sum, day) => sum + day.total, 0),
-  }));
+  const weekly = Array.from({ length: 5 }, (_, index) => {
+    const from = (weeklyStart - start) / dayMs + index * 7;
+    const days = daily.slice(from, from + 7);
+    return {
+      date: days[0]!.date,
+      total: days.reduce((sum, day) => sum + day.total, 0),
+      invoiceCount: days.reduce((sum, day) => sum + day.invoiceCount, 0),
+    };
+  });
 
   const counts = { new: 0, secondHand: 0, accessory: 0, other: 0 };
   for (const { category, qty } of stockRows) {

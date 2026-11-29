@@ -8,6 +8,16 @@ export interface PayslipPrintLine {
   amount: number;
 }
 
+export interface PayslipPrintPayment {
+  stage: number | null;
+  kind: 'salary' | 'bonus';
+  date: string;
+  amount: number;
+  methodLabel: string;
+  note: string;
+  reference: string;
+}
+
 export interface PayslipPrintProps {
   formNumber: number;
   periodLabel: string;
@@ -24,6 +34,10 @@ export interface PayslipPrintProps {
   deductions: number;
   deductionNote: string;
   netAmount: number;
+  payments?: PayslipPrintPayment[];
+  paidSalaryTotal?: number;
+  paidBonusTotal?: number;
+  remainingAmount?: number;
   /** «نسخه کارمند» or «نسخه فروشگاه» */
   copyLabel: string;
   storeName?: string;
@@ -73,7 +87,16 @@ function SignatureBox({ title, nameLabel }: { title: string; nameLabel: string }
 /** Payslip body shared by the thermal print document and any live preview. */
 export function PayslipReceiptBody(props: PayslipPrintProps): ReactNode {
   const storeName = props.storeName?.trim() || 'فروشگاه تاردیس';
-  const words = `${numberToPersianWords(props.netAmount)} تومان`;
+  const payments = props.payments ?? [];
+  const paidBonusTotal = props.paidBonusTotal ?? 0;
+  const paidSalaryTotal = props.paidSalaryTotal ?? 0;
+  const remainingAmount = props.remainingAmount ?? 0;
+  const grandTotal = props.netAmount + paidBonusTotal;
+  const words = `${numberToPersianWords(grandTotal)} تومان`;
+  const showPaymentsBreakdown =
+    payments.length > 1 ||
+    payments.some((p) => p.kind === 'bonus' || Boolean(p.note)) ||
+    (payments.length > 0 && remainingAmount > 0);
 
   return (
     <div data-receipt className="flex flex-col gap-3 text-neutral-900 text-[24px] leading-snug">
@@ -134,8 +157,60 @@ export function PayslipReceiptBody(props: PayslipPrintProps): ReactNode {
       </div>
 
       <div className="border-2 border-neutral-900 p-2">
-        <Row label="مجموع کل دریافتی" value={`${formatMoney(props.netAmount)} ت`} bold />
+        <Row label="خالص فیش حقوق" value={`${formatMoney(props.netAmount)} ت`} bold />
+        {paidBonusTotal > 0 ? (
+          <Row
+            label="جمع کل دریافتی (با پاداش اضافه)"
+            value={`${formatMoney(grandTotal)} ت`}
+            bold
+          />
+        ) : null}
       </div>
+
+      {showPaymentsBreakdown ? (
+        <>
+          <Divider />
+          <div className="space-y-1.5">
+            <div className="text-right text-[23px] font-bold text-neutral-900">
+              مراحل واریز و پرداخت
+            </div>
+            {payments.map((payment, index) => {
+              const title =
+                payment.kind === 'bonus'
+                  ? 'پاداش اضافه'
+                  : `مرحله ${new Intl.NumberFormat('fa-IR').format(payment.stage ?? index + 1)}`;
+              const meta = [
+                payment.date,
+                payment.methodLabel,
+                payment.reference ? `پیگیری: ${payment.reference}` : '',
+              ]
+                .filter(Boolean)
+                .join(' · ');
+              return (
+                <div
+                  key={`${title}-${index}`}
+                  className="border-b border-dashed border-neutral-300 pb-1"
+                >
+                  <Row label={title} value={`${formatMoney(payment.amount)} ت`} />
+                  <p className="m-0 text-right text-[19px] text-neutral-600">{meta}</p>
+                  {payment.note ? (
+                    <p className="m-0 text-right text-[19px] text-neutral-800">
+                      بابت: {payment.note}
+                    </p>
+                  ) : null}
+                </div>
+              );
+            })}
+            <Row label="مجموع واریز حقوق" value={`${formatMoney(paidSalaryTotal)} ت`} />
+            {paidBonusTotal > 0 ? (
+              <Row label="مجموع پاداش اضافه" value={`${formatMoney(paidBonusTotal)} ت`} />
+            ) : null}
+            {remainingAmount > 0 ? (
+              <Row label="مانده قابل پرداخت" value={`${formatMoney(remainingAmount)} ت`} bold />
+            ) : null}
+          </div>
+        </>
+      ) : null}
 
       <div className="text-right text-[23px]">
         <span className="font-bold">مبلغ به حروف: </span>

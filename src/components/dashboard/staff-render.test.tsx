@@ -5,8 +5,11 @@ import { MemoryRouter } from 'react-router';
 import { JalaliMonthField } from '@/components/jalali-month-field';
 import { InvoiceStaffCell } from '@/components/dashboard/invoices/parts/staff-cell';
 import PayrollPage from '@/components/dashboard/payroll/payroll';
+import { splitAmountEqually } from '@/components/dashboard/payroll/payroll-format';
+import { PayslipPaymentsSection } from '@/components/dashboard/payroll/payslip-payments-section';
 import StaffList from '@/components/dashboard/staff/staff';
 import { StaffSharesEditor } from '@/components/dashboard/staff/staff-shares-editor';
+import { PayslipReceiptBody } from '@/server/api/handlers/invoice-templates/payslip-print';
 import { apiClient } from '@/server/api/client';
 
 /**
@@ -118,5 +121,118 @@ describe('month picker and pages', () => {
     const payroll = withData(<PayrollPage />);
     expect(payroll).toContain('فیش حقوق');
     expect(payroll).toContain('ساخت پیش‌نویس');
+  });
+});
+
+describe('multi-stage payroll payments UI & print', () => {
+  it('splitAmountEqually distributes amounts evenly and preserves exact total', () => {
+    expect(splitAmountEqually(10_000_000, 2)).toEqual([5_000_000, 5_000_000]);
+    expect(splitAmountEqually(10_000_000, 3)).toEqual([3_333_333, 3_333_333, 3_333_334]);
+    expect(splitAmountEqually(500_000, 1)).toEqual([500_000]);
+    expect(splitAmountEqually(0, 2)).toEqual([0, 0]);
+  });
+
+  it('renders PayslipReceiptBody with multi-stage payments, notes, bonus, and remaining balance', () => {
+    const html = renderToStaticMarkup(
+      <PayslipReceiptBody
+        formNumber={12}
+        periodLabel="آبان ۱۴۰۵"
+        paymentDate="۱۴۰۵/۰۸/۳۰"
+        paymentMethodLabel="چندمرحله‌ای"
+        employeeName="الهام رضایی"
+        fatherName="محمد"
+        nationalId="0011223344"
+        department="فروش"
+        baseSalary={15_000_000}
+        commissionLines={[]}
+        bonus={0}
+        bonusNote=""
+        deductions={0}
+        deductionNote=""
+        netAmount={15_000_000}
+        paidSalaryTotal={10_000_000}
+        paidBonusTotal={1_500_000}
+        remainingAmount={5_000_000}
+        payments={[
+          {
+            stage: 1,
+            kind: 'salary',
+            date: '۱۴۰۵/۰۸/۱۰',
+            amount: 4_000_000,
+            methodLabel: 'نقدی',
+            note: 'علی‌الحساب',
+            reference: '',
+          },
+          {
+            stage: 2,
+            kind: 'salary',
+            date: '۱۴۰۵/۰۸/۲۰',
+            amount: 6_000_000,
+            methodLabel: 'واریز بانکی',
+            note: 'مرحله دوم',
+            reference: '9988',
+          },
+          {
+            stage: null,
+            kind: 'bonus',
+            date: '۱۴۰۵/۰۸/۲۵',
+            amount: 1_500_000,
+            methodLabel: 'واریز بانکی',
+            note: 'پاداش عملکرد',
+            reference: '',
+          },
+        ]}
+        copyLabel="نسخه کارمند"
+      />,
+    );
+    expect(html).toContain('مراحل واریز و پرداخت');
+    expect(html).toContain('مرحله ۱');
+    expect(html).toContain('مرحله ۲');
+    expect(html).toContain('علی‌الحساب');
+    expect(html).toContain('پاداش عملکرد');
+    expect(html).toContain('مانده قابل پرداخت');
+  });
+
+  it('renders PayslipPaymentsSection with chronological stages, bonus badge, and multi-stage toggle', () => {
+    const html = withData(
+      <PayslipPaymentsSection
+        slip={{ id: 1, netAmount: 15_000_000, status: 'finalized' }}
+        banks={[{ id: 1, name: 'بانک ملی', balance: 50_000_000 }]}
+        payments={[
+          {
+            id: 10,
+            amount: 5_000_000,
+            kind: 'salary',
+            method: 'bank_transfer',
+            bankId: 1,
+            bankName: 'بانک ملی',
+            paidAt: new Date('2026-11-10T10:00:00Z'),
+            reference: 'REF-100',
+            notes: 'مرحله اول',
+            status: 'active',
+          },
+          {
+            id: 11,
+            amount: 1_000_000,
+            kind: 'bonus',
+            method: 'cash',
+            bankId: 1,
+            bankName: 'بانک ملی',
+            paidAt: new Date('2026-11-15T10:00:00Z'),
+            reference: null,
+            notes: 'پاداش تشویقی',
+            status: 'active',
+          },
+        ]}
+        onRefresh={() => {}}
+        onRequestVoidPayment={() => {}}
+      />,
+    );
+    expect(html).toContain('مراحل واریز ثبت‌شده');
+    expect(html).toContain('مرحله اول');
+    expect(html).toContain('پاداش تشویقی');
+    expect(html).toContain('پاداش اضافه');
+    expect(html).toContain('ثبت چند مرحله هم‌زمان');
+    expect(html).toContain('ثبت پاداش یا واریز اضافه (اختیاری)');
   });
 });

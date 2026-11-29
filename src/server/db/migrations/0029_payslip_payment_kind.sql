@@ -1,0 +1,1 @@
+ALTER TABLE `payslip_payments` ADD `kind` text DEFAULT 'salary' NOT NULL;

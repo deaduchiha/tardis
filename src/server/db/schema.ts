@@ -601,6 +601,9 @@ export const payslipPayments = sqliteTable(
       .notNull()
       .references(() => payslips.id),
     amount: integer().notNull(),
+    kind: text({ enum: ['salary', 'bonus'] })
+      .notNull()
+      .default('salary'),
     method: text({ enum: ['bank_transfer', 'cash', 'other'] }).notNull(),
     bankId: integer().references(() => banks.id),
     paidAt: integer({ mode: 'timestamp' }).notNull(),

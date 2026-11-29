@@ -424,3 +424,116 @@ it('reopen endpoints require payroll void permission and support single and mont
   expect((await admin.payroll.reopenAll({ day })).count).toBe(1);
   expect((await admin.payroll.get({ id })).payslip.status).toBe('draft');
 });
+
+it('supports payBatch, chronological payment stages with notes/dates, bonus payouts, and print payload', async () => {
+  const { admin, accountant } = await clients();
+  const day = new Date('2031-05-10T12:00:00Z');
+  const emp = await admin.employees.create({ firstName: 'مراحل', lastName: 'چندگانه' });
+  await admin.employees.savePlan({
+    employeeId: emp.employee.id,
+    baseSalary: 12_000_000,
+    effectiveFrom: '1400-01',
+    rules: [],
+  });
+
+  const gen = await admin.payroll.generateDrafts({ day, employeeIds: [emp.employee.id] });
+  const payslipId = gen.results[0]!.payslipId!;
+  await admin.payroll.finalize({ id: payslipId });
+
+  const bankBefore = (await testDb.db.select().from(banks).get())!;
+  const d1 = new Date('2031-05-05T10:00:00Z');
+  const d2 = new Date('2031-05-12T10:00:00Z');
+  const d3 = new Date('2031-05-15T10:00:00Z');
+
+  // Record 2 salary stages + 1 optional bonus atomically as accountant
+  const batchRes = await accountant.payroll.payBatch({
+    payslipId,
+    payments: [
+      {
+        amount: 5_000_000,
+        kind: 'salary',
+        bankId: bankBefore.id,
+        method: 'bank_transfer',
+        paidAt: d2,
+        notes: 'قسط دوم',
+        reference: 'TR-2',
+        clientRequestId: 'api-batch-stage-2',
+      },
+      {
+        amount: 4_000_000,
+        kind: 'salary',
+        bankId: bankBefore.id,
+        method: 'cash',
+        paidAt: d1,
+        notes: 'علی‌الحساب اول',
+        clientRequestId: 'api-batch-stage-1',
+      },
+      {
+        amount: 1_000_000,
+        kind: 'bonus',
+        bankId: bankBefore.id,
+        method: 'bank_transfer',
+        paidAt: d3,
+        notes: 'پاداش فروش',
+        clientRequestId: 'api-batch-bonus-1',
+      },
+    ],
+  });
+  expect(batchRes.createdCount).toBe(3);
+  expect(batchRes.salaryPaidTotal).toBe(9_000_000);
+  expect(batchRes.remainingAmount).toBe(3_000_000);
+  expect(batchRes.status).toBe('finalized');
+
+  const bankAfterBatch = (await testDb.db
+    .select()
+    .from(banks)
+    .where(eq(banks.id, bankBefore.id))
+    .get())!;
+  expect(bankAfterBatch.balance).toBe(bankBefore.balance - 10_000_000);
+
+  // Check chronological ordering (d1 -> d2 -> d3) and notes/kind in payroll.get
+  const slip = await accountant.payroll.get({ id: payslipId });
+  expect(slip.payments).toHaveLength(3);
+  expect(slip.payments.map((p) => p.notes)).toEqual(['علی‌الحساب اول', 'قسط دوم', 'پاداش فروش']);
+  expect(slip.payments.map((p) => p.kind)).toEqual(['salary', 'salary', 'bonus']);
+
+  // Check monthOverview aggregates
+  const overview = await accountant.payroll.monthOverview({ day });
+  const row = overview.rows.find((r) => r.employee.id === emp.employee.id)!;
+  expect(row.paidAmount).toBe(9_000_000);
+  expect(row.bonusPaidAmount).toBe(1_000_000);
+  expect(row.totalPaidAmount).toBe(10_000_000);
+  expect(row.remainingAmount).toBe(3_000_000);
+  expect(row.paymentCount).toBe(3);
+  expect(row.salaryPaymentCount).toBe(2);
+  expect(row.bonusPaymentCount).toBe(1);
+  expect(new Date(row.lastPaidAt!).getTime()).toBe(d3.getTime());
+
+  // Check thermal print payload includes all stages, bonus, and remaining
+  const { buildPayslipPrintPayload } = await import('@/server/api/handlers/payroll');
+  const printPayload = await buildPayslipPrintPayload(payslipId);
+  expect(printPayload.paymentMethodLabel).toBe('چندمرحله‌ای');
+  expect(printPayload.paidSalaryTotal).toBe(9_000_000);
+  expect(printPayload.paidBonusTotal).toBe(1_000_000);
+  expect(printPayload.remainingAmount).toBe(3_000_000);
+  expect(printPayload.payments).toHaveLength(3);
+  expect(printPayload.payments[0]).toMatchObject({
+    stage: 1,
+    kind: 'salary',
+    amount: 4_000_000,
+    note: 'علی‌الحساب اول',
+  });
+  expect(printPayload.payments[1]).toMatchObject({
+    stage: 2,
+    kind: 'salary',
+    amount: 5_000_000,
+    note: 'قسط دوم',
+    reference: 'TR-2',
+  });
+  expect(printPayload.payments[2]).toMatchObject({
+    stage: null,
+    kind: 'bonus',
+    amount: 1_000_000,
+    note: 'پاداش فروش',
+  });
+});

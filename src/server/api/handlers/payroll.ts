@@ -1,6 +1,6 @@
 import { ORPCError } from '@orpc/server';
 import { jalaliMonthLabel } from '@/lib/purchases/jalali-months';
-import { and, desc, eq, inArray, ne, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, ne } from 'drizzle-orm';
 import z from 'zod';
 import { requirePermission } from '@/server/api/middleware';
 import { db } from '@/server/db';
@@ -20,6 +20,7 @@ import {
   generatePayslipDraft,
   listUnassignedPaidInvoices,
   payPayslip,
+  payPayslipBatch,
   payPeriodFor,
   previewPayslip,
   reopenPayslips,
@@ -62,7 +63,9 @@ const monthOverview = requirePermission('page:payroll')
       ? await db
           .select({
             payslipId: payslipPayments.payslipId,
-            paidTotal: sql<number>`coalesce(sum(${payslipPayments.amount}), 0)`,
+            amount: payslipPayments.amount,
+            kind: payslipPayments.kind,
+            paidAt: payslipPayments.paidAt,
           })
           .from(payslipPayments)
           .where(
@@ -74,16 +77,51 @@ const monthOverview = requirePermission('page:payroll')
               eq(payslipPayments.status, 'active'),
             ),
           )
-          .groupBy(payslipPayments.payslipId)
+          .orderBy(asc(payslipPayments.paidAt), asc(payslipPayments.id))
       : [];
-    const paidBySlip = new Map(activePayments.map((p) => [p.payslipId, Number(p.paidTotal) || 0]));
+
+    const statsBySlip = new Map<
+      number,
+      {
+        paidAmount: number;
+        bonusPaidAmount: number;
+        paymentCount: number;
+        salaryPaymentCount: number;
+        bonusPaymentCount: number;
+        lastPaidAt: Date | null;
+      }
+    >();
+    for (const p of activePayments) {
+      const current = statsBySlip.get(p.payslipId) ?? {
+        paidAmount: 0,
+        bonusPaidAmount: 0,
+        paymentCount: 0,
+        salaryPaymentCount: 0,
+        bonusPaymentCount: 0,
+        lastPaidAt: null,
+      };
+      if (p.kind === 'bonus') {
+        current.bonusPaidAmount += p.amount;
+        current.bonusPaymentCount += 1;
+      } else {
+        current.paidAmount += p.amount;
+        current.salaryPaymentCount += 1;
+      }
+      current.paymentCount += 1;
+      if (!current.lastPaidAt || p.paidAt.getTime() >= current.lastPaidAt.getTime()) {
+        current.lastPaidAt = p.paidAt;
+      }
+      statsBySlip.set(p.payslipId, current);
+    }
 
     const rows = await Promise.all(
       staff.map(async (person) => {
         const preview = await previewPayslip(db, person.id, input.day);
         const slip = savedByEmployee.get(person.id) ?? null;
         const netAmount = slip?.netAmount ?? preview.netAmount;
-        const paidAmount = slip ? (paidBySlip.get(slip.id) ?? 0) : 0;
+        const stats = slip ? statsBySlip.get(slip.id) : undefined;
+        const paidAmount = stats?.paidAmount ?? 0;
+        const bonusPaidAmount = stats?.bonusPaidAmount ?? 0;
         return {
           employee: person,
           payslipId: slip?.id ?? null,
@@ -94,7 +132,13 @@ const monthOverview = requirePermission('page:payroll')
           deductions: slip?.deductions ?? 0,
           netAmount,
           paidAmount,
+          bonusPaidAmount,
+          totalPaidAmount: paidAmount + bonusPaidAmount,
           remainingAmount: Math.max(0, netAmount - paidAmount),
+          paymentCount: stats?.paymentCount ?? 0,
+          salaryPaymentCount: stats?.salaryPaymentCount ?? 0,
+          bonusPaymentCount: stats?.bonusPaymentCount ?? 0,
+          lastPaidAt: stats?.lastPaidAt ?? null,
           unknownCostCount: preview.commission.unknownCostInvoiceIds.length,
           hasPlan: preview.planId != null,
         };
@@ -216,17 +260,21 @@ const getPayslip = requirePermission('page:payroll')
       .select({
         id: payslipPayments.id,
         amount: payslipPayments.amount,
+        kind: payslipPayments.kind,
         method: payslipPayments.method,
         bankId: payslipPayments.bankId,
         bankName: banks.name,
         paidAt: payslipPayments.paidAt,
         reference: payslipPayments.reference,
+        notes: payslipPayments.notes,
         status: payslipPayments.status,
+        createdAt: payslipPayments.createdAt,
+        voidedAt: payslipPayments.voidedAt,
       })
       .from(payslipPayments)
       .leftJoin(banks, eq(banks.id, payslipPayments.bankId))
       .where(eq(payslipPayments.payslipId, slip.id))
-      .orderBy(desc(payslipPayments.paidAt));
+      .orderBy(asc(payslipPayments.paidAt), asc(payslipPayments.id));
 
     // Drafts can still be fixed: list invoices whose cost is missing so they can be completed
     const unknownCostInvoiceIds =
@@ -314,17 +362,21 @@ const reopenAll = requirePermission('api:payroll:void')
   .input(z.object({ day: anyDay }))
   .handler(async ({ input }) => ({ success: true as const, ...(await reopenPayslips(db, input)) }));
 
+const paymentItemSchema = z.object({
+  amount: z.coerce.number().int().min(1, 'مبلغ باید بیشتر از صفر باشد').max(1_000_000_000_000),
+  bankId: id,
+  method: z.enum(['bank_transfer', 'cash', 'other']).default('bank_transfer'),
+  kind: z.enum(['salary', 'bonus']).default('salary'),
+  paidAt: z.coerce.date().default(() => new Date()),
+  reference: optionalText,
+  notes: optionalText,
+  clientRequestId: requestId,
+});
+
 const pay = requirePermission('api:payroll:pay')
   .input(
-    z.object({
+    paymentItemSchema.extend({
       payslipId: id,
-      amount: z.coerce.number().int().min(1, 'مبلغ باید بیشتر از صفر باشد').max(1_000_000_000_000),
-      bankId: id,
-      method: z.enum(['bank_transfer', 'cash', 'other']).default('bank_transfer'),
-      paidAt: z.coerce.date().default(() => new Date()),
-      reference: optionalText,
-      notes: optionalText,
-      clientRequestId: requestId,
     }),
   )
   .handler(async ({ input, context }) => {
@@ -332,6 +384,26 @@ const pay = requirePermission('api:payroll:pay')
       ...input,
       reference: input.reference ?? null,
       notes: input.notes ?? null,
+      userId: context.user!.id,
+    });
+    return { success: true as const, ...result };
+  });
+
+const payBatch = requirePermission('api:payroll:pay')
+  .input(
+    z.object({
+      payslipId: id,
+      payments: z.array(paymentItemSchema).min(1, 'حداقل یک مرحله پرداخت وارد کنید').max(30),
+    }),
+  )
+  .handler(async ({ input, context }) => {
+    const result = await payPayslipBatch(db, {
+      payslipId: input.payslipId,
+      payments: input.payments.map((item) => ({
+        ...item,
+        reference: item.reference ?? null,
+        notes: item.notes ?? null,
+      })),
       userId: context.user!.id,
     });
     return { success: true as const, ...result };
@@ -369,22 +441,59 @@ export async function buildPayslipPrintPayload(payslipId: number) {
     .from(payslipLines)
     .where(eq(payslipLines.payslipId, slip.id))
     .orderBy(payslipLines.id);
-  const lastPayment = await db
-    .select({ paidAt: payslipPayments.paidAt, method: payslipPayments.method })
+  const activePayments = await db
+    .select({
+      amount: payslipPayments.amount,
+      kind: payslipPayments.kind,
+      method: payslipPayments.method,
+      paidAt: payslipPayments.paidAt,
+      notes: payslipPayments.notes,
+      reference: payslipPayments.reference,
+    })
     .from(payslipPayments)
     .where(and(eq(payslipPayments.payslipId, slip.id), eq(payslipPayments.status, 'active')))
-    .orderBy(desc(payslipPayments.paidAt))
-    .limit(1)
-    .get();
+    .orderBy(asc(payslipPayments.paidAt), asc(payslipPayments.id));
 
   const dateFormat = (d: Date) => d.toLocaleDateString('fa-IR', { dateStyle: 'medium' });
   const money = (n: number) => new Intl.NumberFormat('fa-IR').format(n);
+
+  let stageNumber = 0;
+  let paidSalaryTotal = 0;
+  let paidBonusTotal = 0;
+  const formattedPayments = activePayments.map((p) => {
+    const isBonus = p.kind === 'bonus';
+    if (isBonus) {
+      paidBonusTotal += p.amount;
+    } else {
+      paidSalaryTotal += p.amount;
+      stageNumber += 1;
+    }
+    return {
+      stage: isBonus ? null : stageNumber,
+      kind: p.kind,
+      date: dateFormat(p.paidAt),
+      amount: p.amount,
+      methodLabel: METHOD_LABELS[p.method] ?? '—',
+      note: p.notes ?? '',
+      reference: p.reference ?? '',
+    };
+  });
+
+  const lastPayment = activePayments[activePayments.length - 1];
+  const uniqueMethods = [...new Set(activePayments.map((p) => p.method))];
+  const paymentMethodLabel =
+    uniqueMethods.length === 0
+      ? '—'
+      : uniqueMethods.length === 1
+        ? (METHOD_LABELS[uniqueMethods[0]!] ?? '—')
+        : 'چندمرحله‌ای';
+  const remainingAmount = Math.max(0, slip.netAmount - paidSalaryTotal);
 
   return {
     formNumber: slip.formNumber,
     periodLabel: jalaliMonthLabel(slip.periodStart),
     paymentDate: dateFormat(lastPayment?.paidAt ?? slip.finalizedAt ?? new Date()),
-    paymentMethodLabel: lastPayment ? (METHOD_LABELS[lastPayment.method] ?? '—') : '—',
+    paymentMethodLabel,
     employeeName: `${employee.firstName} ${employee.lastName}`.trim(),
     fatherName: employee.fatherName ?? '',
     nationalId: employee.nationalId ?? '',
@@ -400,6 +509,10 @@ export async function buildPayslipPrintPayload(payslipId: number) {
     deductions: slip.deductions,
     deductionNote: slip.deductionNote ?? '',
     netAmount: slip.netAmount,
+    payments: formattedPayments,
+    paidSalaryTotal,
+    paidBonusTotal,
+    remainingAmount,
   };
 }
 
@@ -415,6 +528,7 @@ export default {
   reopen,
   reopenAll,
   pay,
+  payBatch,
   voidPayment,
   void: voidSlip,
 };

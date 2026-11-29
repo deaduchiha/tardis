@@ -508,11 +508,15 @@ export async function assertNotOnFinalizedPayslip(db: Db, invoiceIds: number[]) 
   }
 }
 
+export const PAYSLIP_PAYMENT_KINDS = ['salary', 'bonus'] as const;
+export type PayslipPaymentKind = (typeof PAYSLIP_PAYMENT_KINDS)[number];
+
 export interface PayslipPaymentInput {
   payslipId: number;
   amount: number;
   bankId: number;
   method: 'bank_transfer' | 'cash' | 'other';
+  kind?: PayslipPaymentKind;
   paidAt: Date;
   reference?: string | null;
   notes?: string | null;
@@ -520,8 +524,25 @@ export interface PayslipPaymentInput {
   userId: number;
 }
 
+export interface PayslipBatchPaymentItem {
+  amount: number;
+  bankId: number;
+  method: 'bank_transfer' | 'cash' | 'other';
+  kind?: PayslipPaymentKind;
+  paidAt: Date;
+  reference?: string | null;
+  notes?: string | null;
+  clientRequestId: string;
+}
+
+export interface PayslipBatchPaymentInput {
+  payslipId: number;
+  payments: PayslipBatchPaymentItem[];
+  userId: number;
+}
+
 /**
- * Records a salary payment and deducts it from the chosen bank.
+ * Records a salary or optional bonus payment and deducts it from the chosen bank.
  * Idempotent on clientRequestId: a retried request returns the original payment.
  */
 export async function payPayslip(db: AppDb, input: PayslipPaymentInput) {
@@ -539,13 +560,21 @@ export async function payPayslip(db: AppDb, input: PayslipPaymentInput) {
       throw new ORPCError('BAD_REQUEST', { message: 'پرداخت فقط برای فیش نهایی‌شده ثبت می‌شود' });
     }
 
+    const kind: PayslipPaymentKind = input.kind ?? 'salary';
     const paidRow = await tx
       .select({ total: sql<number>`coalesce(sum(${payslipPayments.amount}), 0)` })
       .from(payslipPayments)
-      .where(and(eq(payslipPayments.payslipId, slip.id), eq(payslipPayments.status, 'active')))
+      .where(
+        and(
+          eq(payslipPayments.payslipId, slip.id),
+          eq(payslipPayments.status, 'active'),
+          eq(payslipPayments.kind, 'salary'),
+        ),
+      )
       .get();
-    const alreadyPaid = paidRow?.total ?? 0;
-    if (alreadyPaid + input.amount > slip.netAmount) {
+    const alreadyPaidSalary = paidRow?.total ?? 0;
+
+    if (kind === 'salary' && alreadyPaidSalary + input.amount > slip.netAmount) {
       throw new ORPCError('BAD_REQUEST', { message: 'مبلغ پرداخت از مانده فیش بیشتر است' });
     }
 
@@ -557,6 +586,7 @@ export async function payPayslip(db: AppDb, input: PayslipPaymentInput) {
       .values({
         payslipId: slip.id,
         amount: input.amount,
+        kind,
         method: input.method,
         bankId: input.bankId,
         paidAt: input.paidAt,
@@ -572,7 +602,7 @@ export async function payPayslip(db: AppDb, input: PayslipPaymentInput) {
       .set({ balance: sql`${banks.balance} - ${input.amount}`, updatedAt: new Date() })
       .where(eq(banks.id, input.bankId));
 
-    if (alreadyPaid + input.amount === slip.netAmount) {
+    if (kind === 'salary' && alreadyPaidSalary + input.amount === slip.netAmount) {
       await tx
         .update(payslips)
         .set({ status: 'paid', updatedAt: new Date() })
@@ -582,7 +612,165 @@ export async function payPayslip(db: AppDb, input: PayslipPaymentInput) {
   });
 }
 
-/** Reverses a salary payment: the amount returns to its bank and the payslip reopens if needed. */
+/**
+ * Atomically records multiple salary stages and/or optional bonus payouts for a payslip.
+ * Idempotent per item via clientRequestId; rolls back completely if any validation fails.
+ */
+export async function payPayslipBatch(db: AppDb, input: PayslipBatchPaymentInput) {
+  return db.transaction(async (tx) => {
+    if (!input.payments.length) {
+      throw new ORPCError('BAD_REQUEST', { message: 'حداقل یک مرحله پرداخت وارد کنید' });
+    }
+
+    const slip = await tx.select().from(payslips).where(eq(payslips.id, input.payslipId)).get();
+    if (!slip) throw new ORPCError('NOT_FOUND', { message: 'فیش حقوق یافت نشد' });
+    if (slip.status !== 'finalized' && slip.status !== 'paid') {
+      throw new ORPCError('BAD_REQUEST', { message: 'پرداخت فقط برای فیش نهایی‌شده ثبت می‌شود' });
+    }
+
+    const seenInPayload = new Set<string>();
+    const uniqueItems: PayslipBatchPaymentItem[] = [];
+    for (const item of input.payments) {
+      if (seenInPayload.has(item.clientRequestId)) continue;
+      seenInPayload.add(item.clientRequestId);
+      uniqueItems.push(item);
+    }
+
+    const existingRows = await tx
+      .select({
+        id: payslipPayments.id,
+        payslipId: payslipPayments.payslipId,
+        clientRequestId: payslipPayments.clientRequestId,
+      })
+      .from(payslipPayments)
+      .where(
+        inArray(
+          payslipPayments.clientRequestId,
+          uniqueItems.map((item) => item.clientRequestId),
+        ),
+      );
+    const existingByRequestId = new Map(existingRows.map((row) => [row.clientRequestId, row]));
+
+    const toInsert: PayslipBatchPaymentItem[] = [];
+    const paymentIds: number[] = [];
+    let duplicateCount = 0;
+
+    for (const item of uniqueItems) {
+      const existing = existingByRequestId.get(item.clientRequestId);
+      if (existing) {
+        if (existing.payslipId !== slip.id) {
+          throw new ORPCError('BAD_REQUEST', {
+            message: 'شناسه درخواست پرداخت متعلق به فیش دیگری است',
+          });
+        }
+        paymentIds.push(existing.id);
+        duplicateCount++;
+      } else {
+        toInsert.push(item);
+      }
+    }
+
+    const paidRow = await tx
+      .select({ total: sql<number>`coalesce(sum(${payslipPayments.amount}), 0)` })
+      .from(payslipPayments)
+      .where(
+        and(
+          eq(payslipPayments.payslipId, slip.id),
+          eq(payslipPayments.status, 'active'),
+          eq(payslipPayments.kind, 'salary'),
+        ),
+      )
+      .get();
+    const alreadyPaidSalary = paidRow?.total ?? 0;
+
+    if (!toInsert.length) {
+      return {
+        paymentIds,
+        createdCount: 0,
+        duplicateCount,
+        salaryPaidTotal: alreadyPaidSalary,
+        remainingAmount: Math.max(0, slip.netAmount - alreadyPaidSalary),
+        status: slip.status,
+      };
+    }
+
+    for (const item of toInsert) {
+      if (!Number.isInteger(item.amount) || item.amount <= 0) {
+        throw new ORPCError('BAD_REQUEST', { message: 'مبلغ پرداخت باید بیشتر از صفر باشد' });
+      }
+    }
+
+    const distinctBankIds = [...new Set(toInsert.map((item) => item.bankId))];
+    const bankRows = await tx
+      .select({ id: banks.id })
+      .from(banks)
+      .where(inArray(banks.id, distinctBankIds));
+    if (bankRows.length !== distinctBankIds.length) {
+      throw new ORPCError('NOT_FOUND', { message: 'بانک یافت نشد' });
+    }
+
+    const newSalaryTotal = toInsert.reduce(
+      (sum, item) => ((item.kind ?? 'salary') === 'salary' ? sum + item.amount : sum),
+      0,
+    );
+    if (alreadyPaidSalary + newSalaryTotal > slip.netAmount) {
+      throw new ORPCError('BAD_REQUEST', {
+        message: 'مجموع مبالغ مراحل از مانده فیش بیشتر است',
+      });
+    }
+
+    const deductionsByBank = new Map<number, number>();
+    for (const item of toInsert) {
+      const kind: PayslipPaymentKind = item.kind ?? 'salary';
+      const [created] = await tx
+        .insert(payslipPayments)
+        .values({
+          payslipId: slip.id,
+          amount: item.amount,
+          kind,
+          method: item.method,
+          bankId: item.bankId,
+          paidAt: item.paidAt,
+          reference: item.reference ?? null,
+          notes: item.notes ?? null,
+          createdByUserId: input.userId,
+          clientRequestId: item.clientRequestId,
+        })
+        .returning({ id: payslipPayments.id });
+      paymentIds.push(created.id);
+      deductionsByBank.set(item.bankId, (deductionsByBank.get(item.bankId) ?? 0) + item.amount);
+    }
+
+    const now = new Date();
+    for (const [bankId, totalDeduction] of deductionsByBank) {
+      await tx
+        .update(banks)
+        .set({ balance: sql`${banks.balance} - ${totalDeduction}`, updatedAt: now })
+        .where(eq(banks.id, bankId));
+    }
+
+    let nextStatus = slip.status;
+    if (newSalaryTotal > 0 && alreadyPaidSalary + newSalaryTotal === slip.netAmount) {
+      nextStatus = 'paid';
+      await tx
+        .update(payslips)
+        .set({ status: 'paid', updatedAt: now })
+        .where(eq(payslips.id, slip.id));
+    }
+
+    const salaryPaidTotal = alreadyPaidSalary + newSalaryTotal;
+    return {
+      paymentIds,
+      createdCount: toInsert.length,
+      duplicateCount,
+      salaryPaidTotal,
+      remainingAmount: Math.max(0, slip.netAmount - salaryPaidTotal),
+      status: nextStatus,
+    };
+  });
+}
+
+/** Reverses a salary or bonus payment: the amount returns to its bank and the payslip reopens if needed. */
 export async function voidPayslipPayment(db: AppDb, paymentId: number, userId: number) {
   return db.transaction(async (tx) => {
     const payment = await tx
@@ -604,10 +792,12 @@ export async function voidPayslipPayment(db: AppDb, paymentId: number, userId: n
         .set({ balance: sql`${banks.balance} + ${payment.amount}`, updatedAt: new Date() })
         .where(eq(banks.id, payment.bankId));
     }
-    await tx
-      .update(payslips)
-      .set({ status: 'finalized', updatedAt: new Date() })
-      .where(and(eq(payslips.id, payment.payslipId), eq(payslips.status, 'paid')));
+    if (payment.kind === 'salary') {
+      await tx
+        .update(payslips)
+        .set({ status: 'finalized', updatedAt: new Date() })
+        .where(and(eq(payslips.id, payment.payslipId), eq(payslips.status, 'paid')));
+    }
   });
 }
 

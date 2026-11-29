@@ -204,6 +204,13 @@
       "when": 1794849142627,
       "tag": "0028_customer_club",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "6",
+      "when": 1795955111553,
+      "tag": "0029_payslip_payment_kind",
+      "breakpoints": true
     }
   ]
 }

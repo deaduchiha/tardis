@@ -20,6 +20,7 @@ import {
   finalizePayslip,
   generatePayslipDraft,
   payPayslip,
+  payPayslipBatch,
   payPeriodFor,
   previewPayslip,
   reopenPayslips,
@@ -420,5 +421,189 @@ describe('reopen finalized payroll', () => {
     await voidPayslip(db, first.payslipId, adminId);
     await expect(reopenPayslips(db, { id: first.payslipId })).rejects.toThrow('فقط فیش');
     await expect(reopenPayslips(db, { id: 999999 })).rejects.toThrow('یافت نشد');
+  });
+});
+
+describe('multi-stage batch payments and optional bonus payouts', () => {
+  it('pays a payslip in multiple stages across banks, dates and notes atomically and rolls back on overflow', async () => {
+    const secondBankId = (
+      await db.insert(banks).values({ name: 'ملت', balance: 40_000_000 }).returning()
+    )[0]!.id;
+    const { payslipId } = await generatePayslipDraft(db, elhamId, now);
+    await finalizePayslip(db, payslipId, adminId);
+
+    // Rollback check: total salary exceeds netAmount (15_000_000)
+    await expect(
+      payPayslipBatch(db, {
+        payslipId,
+        userId: adminId,
+        payments: [
+          {
+            amount: 10_000_000,
+            bankId,
+            method: 'bank_transfer',
+            paidAt: now,
+            notes: 'مرحله اول',
+            clientRequestId: 'batch-overflow-1',
+          },
+          {
+            amount: 6_000_000,
+            bankId: secondBankId,
+            method: 'cash',
+            paidAt: now,
+            notes: 'مرحله دوم',
+            clientRequestId: 'batch-overflow-2',
+          },
+        ],
+      }),
+    ).rejects.toThrow('مانده فیش');
+    expect((await db.select().from(banks).where(eq(banks.id, bankId)).get())!.balance).toBe(
+      100_000_000,
+    );
+    expect((await db.select().from(banks).where(eq(banks.id, secondBankId)).get())!.balance).toBe(
+      40_000_000,
+    );
+    expect(await db.select().from(payslipPayments)).toHaveLength(0);
+
+    // Valid multi-stage batch: 2 salary stages + 1 optional bonus across two banks and three dates
+    const d1 = new Date(now.getTime() - 2 * 86_400_000);
+    const d2 = new Date(now.getTime() - 86_400_000);
+    const d3 = now;
+    const batch = await payPayslipBatch(db, {
+      payslipId,
+      userId: adminId,
+      payments: [
+        {
+          amount: 5_000_000,
+          kind: 'salary',
+          bankId,
+          method: 'bank_transfer',
+          paidAt: d1,
+          notes: 'مرحله اول',
+          reference: 'REF-1',
+          clientRequestId: 'batch-ok-1',
+        },
+        {
+          amount: 10_000_000,
+          kind: 'salary',
+          bankId: secondBankId,
+          method: 'cash',
+          paidAt: d2,
+          notes: 'تسویه نهایی',
+          clientRequestId: 'batch-ok-2',
+        },
+        {
+          amount: 1_500_000,
+          kind: 'bonus',
+          bankId,
+          method: 'bank_transfer',
+          paidAt: d3,
+          notes: 'پاداش عملکرد',
+          clientRequestId: 'batch-ok-3',
+        },
+      ],
+    });
+    expect(batch.createdCount).toBe(3);
+    expect(batch.duplicateCount).toBe(0);
+    expect(batch.salaryPaidTotal).toBe(15_000_000);
+    expect(batch.remainingAmount).toBe(0);
+    expect(batch.status).toBe('paid');
+
+    // Idempotent retry does not deduct again
+    const retry = await payPayslipBatch(db, {
+      payslipId,
+      userId: adminId,
+      payments: [
+        {
+          amount: 5_000_000,
+          kind: 'salary',
+          bankId,
+          method: 'bank_transfer',
+          paidAt: d1,
+          clientRequestId: 'batch-ok-1',
+        },
+      ],
+    });
+    expect(retry.createdCount).toBe(0);
+    expect(retry.duplicateCount).toBe(1);
+
+    expect((await db.select().from(banks).where(eq(banks.id, bankId)).get())!.balance).toBe(
+      100_000_000 - 6_500_000,
+    );
+    expect((await db.select().from(banks).where(eq(banks.id, secondBankId)).get())!.balance).toBe(
+      40_000_000 - 10_000_000,
+    );
+    expect((await db.select().from(payslips).where(eq(payslips.id, payslipId)).get())!.status).toBe(
+      'paid',
+    );
+  });
+
+  it('allows optional bonus payouts on finalized or paid slips and keeps salary settlement accurate on void', async () => {
+    const { payslipId } = await generatePayslipDraft(db, elhamId, now);
+    await finalizePayslip(db, payslipId, adminId);
+
+    // Bonus while finalized does NOT mark salary as paid
+    const bonusWhileFinalized = await payPayslip(db, {
+      payslipId,
+      amount: 1_000_000,
+      kind: 'bonus',
+      bankId,
+      method: 'cash',
+      paidAt: now,
+      notes: 'پاداش انگیزشی',
+      clientRequestId: 'bonus-flow-1',
+      userId: adminId,
+    });
+    expect((await db.select().from(payslips).where(eq(payslips.id, payslipId)).get())!.status).toBe(
+      'finalized',
+    );
+    expect((await db.select().from(banks).where(eq(banks.id, bankId)).get())!.balance).toBe(
+      99_000_000,
+    );
+
+    // Full salary still payable (bonus didn't eat into netAmount)
+    await payPayslip(db, {
+      payslipId,
+      amount: 15_000_000,
+      kind: 'salary',
+      bankId,
+      method: 'bank_transfer',
+      paidAt: now,
+      notes: 'تسویه کامل حقوق',
+      clientRequestId: 'bonus-flow-2',
+      userId: adminId,
+    });
+    expect((await db.select().from(payslips).where(eq(payslips.id, payslipId)).get())!.status).toBe(
+      'paid',
+    );
+
+    // Optional bonus after slip is already paid
+    const bonusAfterPaid = await payPayslip(db, {
+      payslipId,
+      amount: 2_000_000,
+      kind: 'bonus',
+      bankId,
+      method: 'bank_transfer',
+      paidAt: now,
+      notes: 'پاداش پایان ماه',
+      clientRequestId: 'bonus-flow-3',
+      userId: adminId,
+    });
+    expect((await db.select().from(banks).where(eq(banks.id, bankId)).get())!.balance).toBe(
+      82_000_000,
+    );
+
+    // Reopening is blocked while any active bonus payment exists
+    await expect(reopenPayslips(db, { id: payslipId })).rejects.toThrow('پرداخت فعال');
+
+    // Voiding a bonus payment restores bank balance and keeps paid salary slip 'paid'
+    await voidPayslipPayment(db, bonusAfterPaid.paymentId, adminId);
+    expect((await db.select().from(banks).where(eq(banks.id, bankId)).get())!.balance).toBe(
+      84_000_000,
+    );
+    expect((await db.select().from(payslips).where(eq(payslips.id, payslipId)).get())!.status).toBe(
+      'paid',
+    );
+    expect(bonusWhileFinalized.paymentId).toBeGreaterThan(0);
   });
 });

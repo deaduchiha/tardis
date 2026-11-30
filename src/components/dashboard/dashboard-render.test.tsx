@@ -3,6 +3,7 @@ import { describe, expect, it, mock } from 'bun:test';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router';
+import { apiClient } from '@/server/api/client';
 
 mock.module('@/hooks/use-permission', () => ({
   usePermission: () => true,
@@ -13,6 +14,7 @@ const ChecksPage = (await import('@/components/dashboard/checks/checks')).defaul
 const CustomersPage = (await import('@/components/dashboard/customers/customers')).default;
 const ProductsPage = (await import('@/components/dashboard/products/products')).default;
 const AnalyticsPage = (await import('@/components/dashboard/analytics/analytics')).default;
+const InvoicesPage = (await import('@/components/dashboard/invoices/invoices')).default;
 const { DashboardHomeView } = await import('@/components/dashboard/home/dashboard-home');
 
 /**
@@ -20,12 +22,12 @@ const { DashboardHomeView } = await import('@/components/dashboard/home/dashboar
  * Catch crashes in the render path (bad props, undefined access, wrong data shapes).
  * Interactive flows are covered by API integration tests.
  */
-function withData(node: React.ReactNode, seed?: (client: QueryClient) => void) {
+function withData(node: React.ReactNode, seed?: (client: QueryClient) => void, route = '/') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   seed?.(client);
   return renderToStaticMarkup(
     <QueryClientProvider client={client}>
-      <MemoryRouter>{node}</MemoryRouter>
+      <MemoryRouter initialEntries={[route]}>{node}</MemoryRouter>
     </QueryClientProvider>,
   );
 }
@@ -73,6 +75,31 @@ describe('dashboard page render smoke tests', () => {
     expect(html).toContain('فروش و خدمات بازه');
     expect(html).toContain('کل طلب از مشتریان');
     expect(html).toContain('فاکتورها بر اساس «تاریخ ایجاد» در بازه قرار می‌گیرند.');
+  });
+
+  it('restores invoice creation-date filters from the URL and includes them in the query', () => {
+    let client: QueryClient | undefined;
+    const html = withData(
+      <InvoicesPage />,
+      (queryClient) => {
+        client = queryClient;
+      },
+      '/dashboard/invoices?from=2026-10-22&to=2026-10-22',
+    );
+    expect(html).toContain('بازهٔ تاریخ ایجاد فاکتور');
+    expect(html).toContain('پاک کردن بازه');
+    const query = apiClient.invoices.getInvoices.queryOptions({
+      input: {
+        page: 1,
+        pageSize: 50,
+        sort: { field: 'id', direction: 'desc' },
+        excludeTypes: ['buy'],
+        filters: {
+          createdDate: { from: '2026-10-21T20:30:00.000Z', to: '2026-10-22T20:29:59.000Z' },
+        },
+      },
+    });
+    expect(client?.getQueryState(query.queryKey)).toBeDefined();
   });
 });
 

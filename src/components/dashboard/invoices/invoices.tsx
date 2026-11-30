@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import DeleteDialog from '@/components/delete-dialog';
+import { JalaliDateField } from '@/components/jalali-date-field';
 import TablePagination from '@/components/table-pagination';
 import { Badge } from '@/components/ui/badge';
 import { InvoiceStaffCell } from '@/components/dashboard/invoices/parts/staff-cell';
@@ -28,6 +29,8 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { tehranBoundary } from '@/lib/analytics-periods';
+import { parseLocalDate, toLocalDateString } from '@/lib/utils';
 import { api, apiClient } from '@/server/api/client';
 
 type IInvoice = ApiClientOutputs['invoices']['getInvoices']['data'][number];
@@ -44,13 +47,25 @@ interface InvoicesListQuery {
   bankId: number | 'all';
   /** 'none' → only invoices without a responsible staff member */
   staff: 'all' | 'none';
+  from: string;
+  to: string;
   page: number;
   pageSize: number;
 }
 
 const INVOICES_LIST_SESSION_KEY = 'tardis.invoices.listQuery';
 const DEFAULT_PAGE_SIZE = 50;
-const LIST_PARAM_KEYS = ['q', 'type', 'status', 'bankId', 'staff', 'page', 'pageSize'] as const;
+const LIST_PARAM_KEYS = [
+  'q',
+  'type',
+  'status',
+  'bankId',
+  'staff',
+  'from',
+  'to',
+  'page',
+  'pageSize',
+] as const;
 
 const TYPE_VALUES = new Set<InvoiceTypeFilter>(['all', 'sell', 'service', 'repair']);
 const STATUS_VALUES = new Set<InvoiceStatusFilter>(['all', 'draft', 'paid', 'canceled']);
@@ -60,6 +75,11 @@ function parsePositiveInt(raw: string | null, fallback: number) {
   const n = Number(raw);
   if (!Number.isFinite(n) || n < 1) return fallback;
   return Math.floor(n);
+}
+
+function parseDateParam(raw: string | null) {
+  if (!raw || !/^\d{4}-\d{2}-\d{2}$/.test(raw)) return '';
+  return toLocalDateString(parseLocalDate(raw)) === raw ? raw : '';
 }
 
 function parseListQuery(params: URLSearchParams): InvoicesListQuery {
@@ -79,6 +99,8 @@ function parseListQuery(params: URLSearchParams): InvoicesListQuery {
     status: statusRaw && STATUS_VALUES.has(statusRaw) ? statusRaw : 'all',
     bankId,
     staff: params.get('staff') === 'none' ? 'none' : 'all',
+    from: parseDateParam(params.get('from')),
+    to: parseDateParam(params.get('to')),
     page: parsePositiveInt(params.get('page'), 1),
     pageSize: parsePositiveInt(params.get('pageSize'), DEFAULT_PAGE_SIZE),
   };
@@ -91,6 +113,8 @@ function listQueryToSearchParams(query: InvoicesListQuery): URLSearchParams {
   if (query.status !== 'all') next.set('status', query.status);
   if (query.bankId !== 'all') next.set('bankId', String(query.bankId));
   if (query.staff === 'none') next.set('staff', 'none');
+  if (query.from) next.set('from', query.from);
+  if (query.to) next.set('to', query.to);
   if (query.page !== 1) next.set('page', String(query.page));
   if (query.pageSize !== DEFAULT_PAGE_SIZE) next.set('pageSize', String(query.pageSize));
   return next;
@@ -195,7 +219,7 @@ function getColumns(
       header: 'تاریخ ایجاد',
       cell: ({ row }) => (
         <div dir="ltr" className="text-right text-xs">
-          {row.original.createdDate.toLocaleDateString('fa-IR')}
+          {row.original.createdDate.toLocaleDateString('fa-IR', { timeZone: 'Asia/Tehran' })}
         </div>
       ),
     },
@@ -347,17 +371,25 @@ function Invoices() {
   );
 
   const banks = useMemo(() => banksData?.data ?? [], [banksData]);
+  const { from, to } = listQuery;
+  const invalidDateRange = Boolean(from && to && from > to);
 
   const filters = useMemo(() => {
     const f: Record<string, unknown> = {};
     if (listQuery.type !== 'all') f.type = { eq: listQuery.type };
     if (listQuery.status !== 'all') f.status = { eq: listQuery.status };
     if (listQuery.bankId !== 'all') f.bankId = { eq: listQuery.bankId };
+    if (from || to) {
+      f.createdDate = {
+        from: from ? tehranBoundary(from).toISOString() : undefined,
+        to: to ? tehranBoundary(to, true).toISOString() : undefined,
+      };
+    }
     return Object.keys(f).length ? f : undefined;
-  }, [listQuery.type, listQuery.status, listQuery.bankId]);
+  }, [listQuery.type, listQuery.status, listQuery.bankId, from, to]);
 
-  const { data: invoicesData, refetch } = useQuery(
-    apiClient.invoices.getInvoices.queryOptions({
+  const { data: invoicesData, refetch } = useQuery({
+    ...apiClient.invoices.getInvoices.queryOptions({
       input: {
         page: listQuery.page,
         pageSize: listQuery.pageSize,
@@ -368,7 +400,8 @@ function Invoices() {
         excludeTypes: ['buy'],
       },
     }),
-  );
+    enabled: !invalidDateRange,
+  });
 
   const { mutate: cancelInvoice, isPending: isCanceling } = useMutation(
     apiClient.invoices.cancelInvoice.mutationOptions({
@@ -529,6 +562,47 @@ function Invoices() {
           </Select>
         </div>
 
+        <fieldset className="flex flex-wrap items-end gap-2">
+          <legend className="mb-1.5 text-xs font-medium">بازهٔ تاریخ ایجاد فاکتور</legend>
+          <div className="w-40 space-y-1">
+            <label htmlFor="invoices-created-from" className="text-xs text-muted-foreground">
+              از تاریخ
+            </label>
+            <JalaliDateField
+              id="invoices-created-from"
+              value={from ? parseLocalDate(from) : null}
+              onChange={(date) =>
+                updateListQuery({ from: toLocalDateString(date) }, { resetPage: true })
+              }
+              aria-invalid={invalidDateRange}
+              aria-describedby={invalidDateRange ? 'invoices-date-range-error' : undefined}
+            />
+          </div>
+          <div className="w-40 space-y-1">
+            <label htmlFor="invoices-created-to" className="text-xs text-muted-foreground">
+              تا تاریخ
+            </label>
+            <JalaliDateField
+              id="invoices-created-to"
+              value={to ? parseLocalDate(to) : null}
+              onChange={(date) =>
+                updateListQuery({ to: toLocalDateString(date) }, { resetPage: true })
+              }
+              aria-invalid={invalidDateRange}
+              aria-describedby={invalidDateRange ? 'invoices-date-range-error' : undefined}
+            />
+          </div>
+          {(from || to) && (
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => updateListQuery({ from: '', to: '' }, { resetPage: true })}
+            >
+              پاک کردن بازه
+            </Button>
+          )}
+        </fieldset>
+
         <Table className="border" dir="rtl">
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (
@@ -613,13 +687,19 @@ function Invoices() {
                   className="h-24 text-center text-xs text-muted-foreground"
                   colSpan={columns.length}
                 >
-                  فاکتوری یافت نشد
+                  {invalidDateRange ? (
+                    <span id="invoices-date-range-error" role="alert" className="text-destructive">
+                      تاریخ پایان باید برابر یا بعد از تاریخ شروع باشد.
+                    </span>
+                  ) : (
+                    'فاکتوری یافت نشد'
+                  )}
                 </TableCell>
               </TableRow>
             )}
           </TableBody>
         </Table>
-        <TablePagination table={table} id="invoices-table" />
+        {!invalidDateRange && <TablePagination table={table} id="invoices-table" />}
       </CardContent>
     </Card>
   );

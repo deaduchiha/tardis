@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { asc, eq } from 'drizzle-orm';
+import { tehranBoundary } from '@/lib/analytics-periods';
 import { equalShares, type StaffShare } from '@/lib/invoice-staff';
 import {
   invoices,
@@ -212,6 +213,41 @@ describe('staff survives other invoice operations', () => {
 });
 
 describe('invoice list and detail', () => {
+  it('filters by inclusive Tehran creation dates before paginating', async () => {
+    const search = unique('invoice-created-range');
+    const from = tehranBoundary('2026-10-22');
+    const to = tehranBoundary('2026-10-22', true);
+    const nextDay = tehranBoundary('2026-10-23');
+    const first = await newInvoice({
+      description: search,
+      createdDate: from,
+      deliveryDate: nextDay,
+    });
+    const second = await newInvoice({ description: search, createdDate: to });
+    const later = await newInvoice({ description: search, createdDate: nextDay, deliveryDate: to });
+    await newInvoice({ description: search, createdDate: new Date(from.getTime() - 1000) });
+    await newInvoice({ description: search, createdDate: from, type: 'buy', status: 'posted' });
+
+    const input = { search, excludeTypes: ['buy'] as 'buy'[], pageSize: 1 };
+    const filters = { createdDate: { from: from.toISOString(), to: to.toISOString() } };
+    const page = await accountant.invoices.getInvoices({ ...input, filters });
+    expect(page.pagination.total).toBe(2);
+    expect(page.data.map((invoice) => invoice.id)).toEqual([second]);
+    const pageTwo = await accountant.invoices.getInvoices({ ...input, filters, page: 2 });
+    expect(pageTwo.data.map((invoice) => invoice.id)).toEqual([first]);
+
+    const fromOnly = await accountant.invoices.getInvoices({
+      ...input,
+      filters: { createdDate: { from: nextDay.toISOString() } },
+    });
+    expect(fromOnly.data.map((invoice) => invoice.id)).toEqual([later]);
+    const toOnly = await accountant.invoices.getInvoices({
+      ...input,
+      filters: { createdDate: { to: to.toISOString() } },
+    });
+    expect(toOnly.pagination.total).toBe(3);
+  });
+
   it('list and detail show every technician with names and shares; unassigned filter works', async () => {
     const [a, b] = [await newEmployee(unique('الف')), await newEmployee(unique('ب'))];
     const shared = await newInvoice({}, equalShares([a, b]));

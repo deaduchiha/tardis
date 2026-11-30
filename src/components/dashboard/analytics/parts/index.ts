@@ -1,6 +1,7 @@
 export * from './category-totals';
 export * from './filters';
 export * from './kpis';
+export * from './receivables-panel';
 export * from './shared';
 export * from './summary-charts';
 export * from './top-customers-products';

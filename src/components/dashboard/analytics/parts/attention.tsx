@@ -12,12 +12,14 @@ export function AnalyticsAttention({
   data,
   loading,
   onViewFinance,
+  onViewReceivables,
   actionLabel = 'جزئیات مالی',
 }: {
   data?: SummaryData;
   loading: boolean;
   actionLabel?: string;
   onViewFinance: () => void;
+  onViewReceivables?: () => void;
 }) {
   const missing = data?.summary.unknownCostInvoiceCount ?? 0;
   const eligible = (data?.summary.profitInvoiceCount ?? 0) + missing;
@@ -26,8 +28,8 @@ export function AnalyticsAttention({
     : null;
   return (
     <AnalyticsPanel
-      title="نیازمند توجه"
-      description="فاکتورهای همین بازه؛ مانده وجه یا هزینه ثبت‌نشده"
+      title="نیازمند توجه (در بازه)"
+      description="بزرگ‌ترین مانده‌های تسویه‌نشده و فاکتورهای بدون بهای خرید در همین بازه"
       className="h-full"
     >
       {loading ? (
@@ -36,13 +38,13 @@ export function AnalyticsAttention({
         <div className="space-y-4">
           <div className="rounded-lg border bg-muted/20 p-3">
             <div className="mb-2 flex items-center justify-between gap-2 text-xs">
-              <span className="text-muted-foreground">پوشش هزینه برای محاسبه سود</span>
+              <span className="text-muted-foreground">تکمیل بهای خرید برای محاسبه سود</span>
               <strong>{coverage == null ? '—' : `${formatRial(coverage)}٪`}</strong>
             </div>
             <div
               className="h-1.5 overflow-hidden rounded-full bg-muted"
               role="progressbar"
-              aria-label="پوشش ثبت هزینه"
+              aria-label="تکمیل بهای خرید برای محاسبه سود"
               aria-valuenow={coverage ?? undefined}
               aria-valuemin={0}
               aria-valuemax={100}
@@ -54,9 +56,9 @@ export function AnalyticsAttention({
             </div>
             <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
               {missing > 0
-                ? `${formatRial(missing)} فاکتور بدون هزینه؛ سود این فاکتورها محاسبه نشده است.`
+                ? `${formatRial(missing)} فاکتور بدون بهای خرید؛ سود این فاکتورها در سود ناخالص نیامده است.`
                 : eligible
-                  ? 'هزینه تمام فاکتورهای درآمدی ثبت شده است.'
+                  ? 'بهای خرید تمام فاکتورهای درآمدی ثبت شده است.'
                   : 'فاکتور درآمدی در این بازه وجود ندارد.'}
             </p>
           </div>
@@ -65,7 +67,7 @@ export function AnalyticsAttention({
               <CheckCircle2 className="size-8 text-emerald-600" />
               <p className="text-sm font-medium">موردی برای پیگیری وجود ندارد</p>
               <p className="text-xs text-muted-foreground">
-                فاکتورهای این بازه مانده یا هزینه نامشخص ندارند.
+                فاکتورهای این بازه مانده یا بهای خرید نامشخص ندارند.
               </p>
             </div>
           ) : (
@@ -80,16 +82,26 @@ export function AnalyticsAttention({
                       <FileWarning className="size-4" />
                     </span>
                     <div className="min-w-0 flex-1 space-y-1">
-                      <p className="text-xs font-medium">
-                        فاکتور
-                        {formatRial(row.id)}{' '}
+                      <p className="truncate text-xs font-medium">
+                        فاکتور {formatRial(row.id)}{' '}
                         <span className="font-normal text-muted-foreground">
-                          ·{getInvoiceTypeLabel(row.type)}
+                          · {getInvoiceTypeLabel(row.type)}
                         </span>
+                        {row.customerName && (
+                          <span className="font-normal text-muted-foreground">
+                            {' '}
+                            · {row.customerName}
+                          </span>
+                        )}
                       </p>
                       {row.outstanding > 0 && (
                         <p className="text-xs text-muted-foreground">
-                          {row.isExpense ? 'پرداختنی' : 'دریافتنی'}:{' '}
+                          {row.isExpense
+                            ? 'بدهی به تأمین‌کننده'
+                            : row.status === 'draft'
+                              ? 'طلب از مشتری (پیش‌نویس)'
+                              : 'طلب از مشتری (پرداخت ناقص)'}
+                          :{' '}
                           <span className="font-medium text-foreground">
                             {formatRial(row.outstanding)} تومان
                           </span>
@@ -97,7 +109,7 @@ export function AnalyticsAttention({
                       )}
                       {row.missingCost && (
                         <p className="text-xs text-amber-600 dark:text-amber-400">
-                          هزینه ثبت نشده · سود نامشخص
+                          بهای خرید ثبت نشده · سود محاسبه نشده
                         </p>
                       )}
                     </div>
@@ -107,8 +119,21 @@ export function AnalyticsAttention({
               ))}
             </ul>
           )}
-          <div className="flex items-center justify-between gap-2 border-t pt-3">
-            <span className="text-xs text-muted-foreground">حداکثر ۸ فاکتور اخیر</span>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
+            {onViewReceivables ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className="h-7 px-2 text-xs text-primary"
+                onClick={onViewReceivables}
+              >
+                همه طلب‌ها و بدهکاران
+                <ArrowLeft className="size-3.5" />
+              </Button>
+            ) : (
+              <span className="text-xs text-muted-foreground">حداکثر ۸ فاکتور اولویت‌دار</span>
+            )}
             <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={onViewFinance}>
               {actionLabel}
               <ArrowLeft className="size-3.5" />

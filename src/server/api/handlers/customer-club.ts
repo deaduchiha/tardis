@@ -273,15 +273,13 @@ const saveTemplate = requirePermission('api:customer-club:admin')
       if (missing.length) throw new Error(`متغیر نامعتبر: ${missing.join('، ')}`);
       await db.transaction(async (tx) => {
         await tx.update(smsTemplates).set({ active: false }).where(eq(smsTemplates.id, t.id));
-        await tx
-          .insert(smsTemplates)
-          .values({
-            key: t.key,
-            name: input.name,
-            body: input.body,
-            kind: t.kind,
-            version: t.version + 1,
-          });
+        await tx.insert(smsTemplates).values({
+          key: t.key,
+          name: input.name,
+          body: input.body,
+          kind: t.kind,
+          version: t.version + 1,
+        });
       });
       return { success: true };
     }),
@@ -429,16 +427,14 @@ const removeLocalBlock = requirePermission('api:customer-club:admin')
       const c = await db.select().from(customers);
       const match = c.find((row) => normalizeMobile(row.phone) === phone);
       if (!match) throw new Error('مشتری یافت نشد');
-      await db
-        .insert(smsConsentEvents)
-        .values({
-          customerId: match.id,
-          phone,
-          consent: 'رفع لغو با رضایت مجدد',
-          source: input.source,
-          actorId: context.user!.id,
-          at: Date.now(),
-        });
+      await db.insert(smsConsentEvents).values({
+        customerId: match.id,
+        phone,
+        consent: 'رفع لغو با رضایت مجدد',
+        source: input.source,
+        actorId: context.user!.id,
+        at: Date.now(),
+      });
       await db.delete(smsSuppressions).where(eq(smsSuppressions.phone, phone));
       return { success: true };
     }),

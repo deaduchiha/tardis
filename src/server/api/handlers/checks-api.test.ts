@@ -61,12 +61,14 @@ describe('checks API (real procedures, test DB)', () => {
 
     await admin.checks.delete({ id: first.id });
     await admin.checks.delete({ id: second.id });
-    await expect(admin.checks.update({
-      id: first.id,
-      checkDate: d1,
-      amount: 1,
-      status: 'pending',
-    })).rejects.toThrow(/چک/);
+    await expect(
+      admin.checks.update({
+        id: first.id,
+        checkDate: d1,
+        amount: 1,
+        status: 'pending',
+      }),
+    ).rejects.toThrow(/چک/);
   });
 
   it('filters by date range', async () => {

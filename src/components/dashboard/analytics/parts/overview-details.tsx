@@ -98,9 +98,14 @@ export function AnalyticsOverviewDetails({
                 {inventory ? formatRial(inventory.total) : '—'}
                 <span className="text-xs font-normal text-muted-foreground">تومان</span>
               </p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                بر اساس قیمت فروش؛ بدون کسر هزینه خرید
-              </p>
+              {inventory?.totalCost != null && (
+                <p className="mt-1.5 text-xs text-muted-foreground">
+                  بهای خرید: {formatRial(inventory.totalCost)} ت · سود بالقوه:{' '}
+                  <span className="font-medium text-emerald-700 dark:text-emerald-400">
+                    {formatRial(inventory.total - inventory.totalCost)} ت
+                  </span>
+                </p>
+              )}
             </div>
             <div className="border-t pt-3">
               <div className="mb-3 flex items-center gap-2 text-xs font-medium">

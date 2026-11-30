@@ -39,11 +39,14 @@ function DeleteDialog({
           <AlertDialogDescription>{description()}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogAction variant="destructive" onClick={() => {
+          <AlertDialogAction
+            variant="destructive"
+            onClick={() => {
               onConfirm();
               setOpen(false);
             }}
-            disabled={isPending}>
+            disabled={isPending}
+          >
             حذف
           </AlertDialogAction>
           <AlertDialogCancel>انصراف</AlertDialogCancel>

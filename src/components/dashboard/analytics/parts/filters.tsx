@@ -166,7 +166,7 @@ export function AnalyticsFilters(props: AnalyticsFiltersProps) {
           <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
             {typeFilter !== 'all' && (
               <span className="rounded-md bg-muted px-2 py-1">
-                نوع:
+                نوع:{' '}
                 {typeFilter === 'sell'
                   ? 'فروش'
                   : typeFilter === 'buy'
@@ -181,18 +181,17 @@ export function AnalyticsFilters(props: AnalyticsFiltersProps) {
             )}
             {bankFilter !== 'all' && (
               <span className="rounded-md bg-muted px-2 py-1">
-                بانک:
-                {banksOptions.find((bank) => bank.id === bankFilter)?.name ?? bankFilter}
+                بانک: {banksOptions.find((bank) => bank.id === bankFilter)?.name ?? bankFilter}
               </span>
             )}
             {statusFilter !== 'all' && (
               <span className="rounded-md bg-muted px-2 py-1">
-                {statusFilter === 'paid' ? 'پرداخت‌شده' : 'پیش‌نویس'}
+                {statusFilter === 'paid' ? 'تسویه‌شده' : 'پیش‌نویس (تسویه‌نشده)'}
               </span>
             )}
             {productCategoryFilter !== 'all' && (
               <span className="rounded-md bg-muted px-2 py-1">
-                دسته محصولات و موجودی:
+                دسته محصولات و موجودی:{' '}
                 {productCategoryFilter === 'new'
                   ? 'نو'
                   : productCategoryFilter === 'secondHand'
@@ -213,13 +212,13 @@ export function AnalyticsFilters(props: AnalyticsFiltersProps) {
                   value={typeFilter}
                   onValueChange={(v) => onTypeFilterChange(v as InvoiceTypeFilter)}
                 >
-                  <SelectTrigger aria-label="نوع فاکتور" className="w-40 text-right h-8">
+                  <SelectTrigger aria-label="نوع فاکتور" className="h-8 w-40 text-right">
                     <SelectValue placeholder="همه انواع" />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">همه</SelectItem>
                     <SelectItem value="sell">فروش</SelectItem>
-                    <SelectItem value="service">سرویس</SelectItem>
+                    <SelectItem value="service">خدمات</SelectItem>
                     <SelectItem value="repair">تعمیر</SelectItem>
                     <SelectItem value="buy">خرید</SelectItem>
                   </SelectContent>
@@ -308,7 +307,7 @@ export function AnalyticsFilters(props: AnalyticsFiltersProps) {
                     else onBankFilterChange(Number(v));
                   }}
                 >
-                  <SelectTrigger aria-label="بانک" className="w-40 text-right h-8">
+                  <SelectTrigger aria-label="بانک" className="h-8 w-40 text-right">
                     <SelectValue placeholder="همه بانک‌ها" />
                   </SelectTrigger>
                   <SelectContent>
@@ -329,7 +328,7 @@ export function AnalyticsFilters(props: AnalyticsFiltersProps) {
                 >
                   <SelectTrigger
                     aria-label="دسته محصول (فقط محصولات و موجودی)"
-                    className="w-40 text-right h-8"
+                    className="h-8 w-40 text-right"
                   >
                     <SelectValue placeholder="همه دسته‌ها" />
                   </SelectTrigger>
@@ -353,8 +352,8 @@ export function AnalyticsFilters(props: AnalyticsFiltersProps) {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">همه به‌جز لغوشده</SelectItem>
-                    <SelectItem value="paid">پرداخت‌شده</SelectItem>
-                    <SelectItem value="draft">پیش‌نویس</SelectItem>
+                    <SelectItem value="paid">تسویه‌شده</SelectItem>
+                    <SelectItem value="draft">پیش‌نویس (تسویه‌نشده)</SelectItem>
                   </SelectContent>
                 </Select>
               </div>

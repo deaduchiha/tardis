@@ -1,7 +1,9 @@
+import type { InvoiceAnalyticsResult } from '@/lib/invoice-analytics';
 import { useQuery } from '@tanstack/react-query';
 import {
   ChartNoAxesCombined,
   ChevronDown,
+  Clock3,
   Download,
   GitCompareArrows,
   Info,
@@ -13,17 +15,19 @@ import {
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import z from 'zod';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { csvCell, getDatePreset, previousPeriod, tehranBoundary } from '@/lib/analytics-periods';
-import { cn } from '@/lib/utils';
+import { cn, parseLocalDate } from '@/lib/utils';
 import { apiClient } from '@/server/api/client';
 import {
   AnalyticsCategoryTotals,
   AnalyticsFilters,
   AnalyticsKpiCards,
   AnalyticsPanel,
+  AnalyticsReceivablesPanel,
   AnalyticsSummaryCharts,
   AnalyticsTopCustomersAndProducts,
   formatRial,
@@ -82,8 +86,47 @@ function QueryError({ message, retry }: { message: string; retry: () => void }) 
   );
 }
 
+function buildSummaryCsvRows(s: InvoiceAnalyticsResult['summary']): [string, number][] {
+  return [
+    ['مجموع کل فاکتورها (شامل خرید)', s.totalAmount],
+    ['فروش و خدمات (پس از تخفیف)', s.totalRevenue],
+    ['درآمد فاکتورهای دارای بهای خرید', s.knownCostRevenue],
+    ['درآمد فاکتورهای بدون بهای خرید', s.unknownCostRevenue],
+    ['تخفیف فروش و خدمات', s.totalDiscount],
+    ['ورودی کل وجه', s.totalIncome],
+    ['دریافت از مشتریان (تسویه‌شده)', s.customerIncome],
+    ['استرداد از تأمین‌کنندگان', s.supplierRefundIncome],
+    ['خروجی کل وجه', s.totalExpense],
+    ['پرداخت به تأمین‌کنندگان', s.supplierExpense],
+    ['پرداخت حقوق پرسنل', s.salaryExpense],
+    ['خروجی نقد تعمیرات مصرفی قدیمی', s.legacyRepairCashExpense],
+    ['خالص جریان وجه', s.totalPaid],
+    ['پیش‌پرداخت ثبت‌شده روی پیش‌نویس‌ها', s.draftPaidAmount],
+    ['اضافه‌پرداخت مشتریان', s.overpaidAmount],
+    ['طلب مانده فاکتورهای بازه', s.totalReceivable],
+    ['تعداد فاکتورهای طلب‌دار بازه', s.receivableInvoiceCount],
+    ['طلب پیش‌نویس‌های بازه', s.draftReceivable],
+    ['طلب پرداخت ناقص بازه', s.partialPaidReceivable],
+    ['بدهی مانده خریدهای بازه', s.totalPayable],
+    ['تعداد فاکتورهای بدهی بازه', s.payableInvoiceCount],
+    ['خالص مانده بازه (طلب − بدهی)', s.totalOutstanding],
+    ['بهای تمام‌شده ثبت‌شده', s.totalCost],
+    ['سود ناخالص ثبت‌شده', s.totalProfit],
+    ['فاکتورهای دارای بهای خرید', s.profitInvoiceCount],
+    ['فاکتورهای بدون بهای خرید', s.unknownCostInvoiceCount],
+    ['جمع سربار و حقوق', s.overhead],
+    ['سربار: حقوق پرسنل', s.overheadBreakdown.salaries],
+    ['سربار: مصرف کارگاه', s.overheadBreakdown.workshopUsage],
+    ['سربار: خدمات تأمین‌کننده بدون کار', s.overheadBreakdown.unlinkedServices],
+    ['سربار: خدمات کارهای لغوشده', s.overheadBreakdown.canceledJobs],
+    ['سربار: تعمیرات مصرفی قدیمی', s.legacyRepairExpense],
+    ['سود خالص بازه', s.netProfit],
+  ];
+}
+
 export default function Analytics() {
   const [activeTab, setActiveTab] = useState('overview');
+  const [receivablesScope, setReceivablesScope] = useState<'all' | 'period'>('all');
   const [filters, setFilters] = useState(loadPreferences);
   const update = <K extends keyof Preferences>(key: K, value: Preferences[K]) =>
     setFilters((current) => ({ ...current, [key]: value }));
@@ -121,6 +164,37 @@ export default function Analytics() {
     }),
     enabled: validRange && filters.compare && !!period,
   });
+  const receivableType =
+    filters.type === 'sell' || filters.type === 'service' || filters.type === 'repair'
+      ? filters.type
+      : undefined;
+  const allTimeReceivables = useQuery(
+    apiClient.analytics.getReceivables.queryOptions({
+      input: {
+        scope: 'all',
+        customerId: input.customerId,
+        bankId: input.bankId,
+        type: receivableType,
+        status: filters.status === 'all' ? undefined : filters.status,
+      },
+    }),
+  );
+  const periodReceivables = useQuery({
+    ...apiClient.analytics.getReceivables.queryOptions({
+      input: {
+        scope: 'period',
+        fromDate: input.fromDate,
+        toDate: input.toDate,
+        customerId: input.customerId,
+        bankId: input.bankId,
+        type: receivableType,
+        status: filters.status === 'all' ? undefined : filters.status,
+      },
+    }),
+    enabled: validRange && activeTab === 'receivables' && receivablesScope === 'period',
+  });
+  const activeReceivables = receivablesScope === 'period' ? periodReceivables : allTimeReceivables;
+
   const partners = useQuery({
     ...apiClient.analytics.getCustomerAnalytics.queryOptions({
       input: { ...input, isPartner: true, limit: 5 },
@@ -165,6 +239,7 @@ export default function Analytics() {
   const comparisonSummary =
     filters.compare && period && !comparison.isError ? comparison.data?.summary : undefined;
   const rawInventory = inventory.data?.byCategory;
+  const rawInventoryCost = inventory.data?.costByCategory;
   const inventoryCategory = rawInventory
     ? {
         secondHand:
@@ -182,6 +257,13 @@ export default function Analytics() {
             : filters.category === 'other'
               ? 0
               : rawInventory[filters.category],
+        totalCost: rawInventoryCost
+          ? filters.category === 'all'
+            ? inventory.data!.totalCost
+            : filters.category === 'other'
+              ? 0
+              : rawInventoryCost[filters.category]
+          : inventory.data?.totalCost,
       }
     : null;
   const comparisonReady =
@@ -196,27 +278,8 @@ export default function Analytics() {
     );
   function exportCsv() {
     if (!summary.data || !exportReady) return;
-    const summaryLabels: Record<string, string> = {
-      totalAmount: 'مجموع مبلغ فاکتورها',
-      totalRevenue: 'مبلغ فروش و خدمات',
-      knownCostRevenue: 'درآمد فاکتورهای دارای هزینه',
-      totalDiscount: 'تخفیف',
-      totalPaid: 'خالص جریان وجه',
-      totalOutstanding: 'خالص مانده',
-      totalReceivable: 'مانده دریافتنی',
-      totalPayable: 'مانده پرداختنی',
-      totalIncome: 'دریافت وجه',
-      totalExpense: 'پرداخت وجه',
-      totalCost: 'هزینه ثبت‌شده',
-      totalProfit: 'سود ناخالص ثبت‌شده',
-      profitInvoiceCount: 'فاکتورهای دارای هزینه',
-      unknownCostInvoiceCount: 'فاکتورهای بدون هزینه',
-      overhead: 'هزینه‌های سربار (حقوق، کارگاه، خدمات)',
-      legacyRepairExpense: 'هزینه تعمیر مصرفی',
-      netProfit: 'سود خالص',
-    };
     const rows: unknown[][] = [
-      ['گزارش تحلیل', 'مقادیر پولی به تومان', 'منطقه زمانی: Asia/Tehran'],
+      ['گزارش تحلیل عملکرد', 'مقادیر پولی به تومان', 'منطقه زمانی: Asia/Tehran'],
       ['از تاریخ', filters.from || 'همه'],
       ['تا تاریخ', filters.to || 'همه'],
       ['نوع فاکتور', filters.type],
@@ -226,17 +289,32 @@ export default function Analytics() {
       ['دسته محصول (فقط محصولات و موجودی)', filters.category],
       [
         'تعریف',
-        'فاکتورها بر اساس تاریخ تحویل (یا ثبت)؛ پرداخت‌ها بر اساس تاریخ پرداخت؛ سود فقط فاکتورهای دارای هزینه؛ موجودی فعلی مستقل از بازه',
+        'مبالغ فاکتورها و تسویه‌های ثبت‌شده روی آن‌ها بر اساس تاریخ ایجاد فاکتور. پرداخت و استرداد تأمین‌کننده و پرداخت حقوق بر اساس تاریخ تراکنش. سود فقط برای فاکتورهای دارای بهای خرید. موجودی و طلب کل مستقل از بازه.',
       ],
       [],
-      ['معیار', 'مقدار'],
-      ...Object.entries(summary.data.summary).map(([key, value]) => [summaryLabels[key], value]),
+      ['معیار بازه', 'مقدار'],
+      ...buildSummaryCsvRows(summary.data.summary),
       ...(comparisonSummary && period
         ? [
             [],
             ['مقایسه با بازه قبل', period.from, period.to],
             ['معیار', 'مقدار بازه قبل'],
-            ...Object.entries(comparisonSummary).map(([key, value]) => [summaryLabels[key], value]),
+            ...buildSummaryCsvRows(comparisonSummary),
+          ]
+        : []),
+      ...(allTimeReceivables.data
+        ? [
+            [],
+            ['وضعیت طلب و بدهی کل تا امروز', 'مقدار'],
+            ['کل طلب فعلی از مشتریان', allTimeReceivables.data.totals.totalReceivable],
+            ['تعداد فاکتور طلب‌دار', allTimeReceivables.data.totals.invoiceCount],
+            ['تعداد مشتریان بدهکار', allTimeReceivables.data.totals.customerCount],
+            [
+              'پیش‌پرداخت ثبت‌شده روی پیش‌نویس‌ها',
+              allTimeReceivables.data.totals.unsettledDraftPaidTotal,
+            ],
+            ['کل بدهی فعلی به تأمین‌کنندگان', allTimeReceivables.data.totals.totalPayable],
+            ['تراز طلب و بدهی', allTimeReceivables.data.totals.netPosition],
           ]
         : []),
       [],
@@ -245,10 +323,10 @@ export default function Analytics() {
         'مجموع فاکتور',
         'فروش و خدمات',
         'تعداد',
-        'هزینه ثبت‌شده',
-        'سود ثبت‌شده',
-        'دریافت',
-        'پرداخت',
+        'بهای تمام‌شده',
+        'سود ناخالص ثبت‌شده',
+        'ورودی وجه',
+        'خروجی وجه',
       ],
       ...summary.data.byDay.map((d) => [
         d.date,
@@ -284,12 +362,16 @@ export default function Analytics() {
         c.totalAmount,
       ]),
       [],
-      ['بانک', 'خالص وجه فاکتورها', 'مانده فعلی بانک'],
-      ...(banks.data?.data ?? []).map((b) => [b.name, b.totalIn, b.balance]),
+      ['بانک', 'ورودی بازه', 'خروجی بازه', 'خالص وجه بازه', 'مانده فعلی بانک'],
+      ...(banks.data?.data ?? []).map((b) => [b.name, b.cashIn, b.cashOut, b.totalIn, b.balance]),
       [],
-      ['ارزش فروش موجودی فعلی', 'مقدار'],
+      ['ارزش موجودی فعلی', 'مقدار'],
       ...Object.entries(inventoryCategory ?? {}).map(([key, value]) => [
-        key === 'total' ? 'جمع کل' : getProductCategoryLabel(key),
+        key === 'total'
+          ? 'جمع ارزش فروش موجودی'
+          : key === 'totalCost'
+            ? 'بهای خرید موجودی'
+            : getProductCategoryLabel(key),
         value,
       ]),
     ];
@@ -330,13 +412,23 @@ export default function Analytics() {
         minute: '2-digit',
       }).format(summary.dataUpdatedAt)
     : null;
+  const periodLabel =
+    filters.from && filters.to
+      ? `${parseLocalDate(filters.from).toLocaleDateString('fa-IR')} تا ${parseLocalDate(filters.to).toLocaleDateString('fa-IR')}`
+      : filters.from
+        ? `از ${parseLocalDate(filters.from).toLocaleDateString('fa-IR')}`
+        : filters.to
+          ? `تا ${parseLocalDate(filters.to).toLocaleDateString('fa-IR')}`
+          : 'همه زمان‌ها';
+  const openReceivablesCount = allTimeReceivables.data?.totals.invoiceCount ?? 0;
+
   return (
     <div className="mx-auto w-full max-w-[1600px] space-y-5 pb-6 text-right" dir="rtl">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-1.5">
           <h1 className="text-2xl font-semibold tracking-tight">تحلیل عملکرد فروشگاه</h1>
           <p className="text-sm text-muted-foreground">
-            عملکرد بازه، موارد قابل پیگیری و وضعیت امروز فروشگاه.
+            فروش، سود، طلب از مشتریان، جریان پول و وضعیت موجودی انبار.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
@@ -412,25 +504,42 @@ export default function Analytics() {
       )}
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2 text-xs text-muted-foreground">
         <p>
-          مبالغ به تومان · تاریخ‌ها بر اساس تهران ·
+          مبالغ به تومان · تاریخ‌ها بر اساس تهران ·{' '}
           {filters.status === 'all'
-            ? 'شامل پیش‌نویس و پرداخت‌شده'
+            ? 'شامل پیش‌نویس و تسویه‌شده'
             : filters.status === 'draft'
-              ? 'فقط پیش‌نویس‌ها'
-              : 'فقط پرداخت‌شده‌ها'}
+              ? 'فقط پیش‌نویس‌ها (تسویه‌نشده)'
+              : 'فقط تسویه‌شده‌ها'}
         </p>
-        <details className="group max-w-xl">
+        <details className="group max-w-2xl">
           <summary className="flex cursor-pointer list-none items-center gap-1.5 text-primary">
             <Info className="size-3.5" />
-            مبنای محاسبات
+            مبنای محاسبات و شفافیت اعداد
             <ChevronDown className="size-3.5 transition-transform group-open:rotate-180" />
           </summary>
-          <p className="mt-2 rounded-lg bg-muted/40 p-3 leading-relaxed">
-            فاکتورهای لغوشده حذف شده‌اند. خرید و تعمیر مصرفی درآمد محسوب نمی‌شوند. سود فقط برای
-            فاکتورهای دارای هزینه ثبت‌شده است و هزینه‌های عملیاتی را شامل نمی‌شود. جریان وجه بر اساس
-            تاریخ فاکتور است. مانده‌ها فقط فاکتورهای بازه را شامل می‌شوند؛ موجودی و مانده بانک وضعیت
-            فعلی‌اند.
-          </p>
+          <ul className="mt-2 list-disc space-y-1.5 rounded-lg bg-muted/40 p-3 ps-6 leading-relaxed">
+            <li>
+              فاکتورهای لغوشده در گزارش نمی‌آیند. فاکتورهای خرید و تعمیرات مصرفی قدیمی جزو درآمد فروش
+              محسوب نمی‌شوند.
+            </li>
+            <li>
+              فاکتورها بر اساس «تاریخ ایجاد» در بازه قرار می‌گیرند. مبلغ تسویه‌شدهٔ ثبت‌شده روی
+              فاکتور هم به همین تاریخ نسبت داده می‌شود. پرداخت و استرداد تأمین‌کننده و پرداخت حقوق
+              بر اساس تاریخ تراکنش محاسبه می‌شوند.
+            </li>
+            <li>
+              سود ناخالص فقط برای فاکتورهایی حساب می‌شود که بهای خرید آن‌ها ثبت شده است. سود خالص (در
+              حالت بدون فیلتر) پس از کسر حقوق، مصرف کارگاه و خدمات سربار محاسبه می‌شود.
+            </li>
+            <li>
+              پیش‌پرداخت ثبت‌شده روی فاکتور پیش‌نویس تا زمانی که فاکتور «تسویه» نشود وارد بانک و دریافت
+              وجه نمی‌شود.
+            </li>
+            <li>
+              کارت و تب «کل طلب فعلی»، موجودی فعلی بانک‌ها و موجودی انبار وضعیت امروز کل فروشگاه
+              (مستقل از بازه تاریخ) را نشان می‌دهند.
+            </li>
+          </ul>
         </details>
       </div>
       {validRange &&
@@ -446,6 +555,10 @@ export default function Analytics() {
             loading={summary.isPending}
             summary={summary.data?.summary}
             previous={comparisonSummary}
+            isShopWide={summary.data?.isShopWide}
+            receivables={allTimeReceivables.data?.totals}
+            receivablesLoading={allTimeReceivables.isPending}
+            onViewReceivables={() => setActiveTab('receivables')}
           />
         ))}
       {validRange && filters.compare && period && comparison.isPending && (
@@ -468,13 +581,22 @@ export default function Analytics() {
               <LayoutDashboard className="size-4" />
               نمای کلی
             </TabsTrigger>
+            <TabsTrigger value="receivables">
+              <Clock3 className="size-4" />
+              طلب و بدهی
+              {openReceivablesCount > 0 && (
+                <Badge variant="secondary" className="ms-1 h-4 px-1.5 text-[10px]">
+                  {formatRial(openReceivablesCount)}
+                </Badge>
+              )}
+            </TabsTrigger>
             <TabsTrigger value="sales">
               <ChartNoAxesCombined className="size-4" />
               فروش و مشتریان
             </TabsTrigger>
             <TabsTrigger value="finance">
               <Wallet className="size-4" />
-              جریان وجه
+              جریان وجه و سود
             </TabsTrigger>
             <TabsTrigger value="inventory">
               <Package className="size-4" />
@@ -484,11 +606,13 @@ export default function Analytics() {
           <p className="text-xs text-muted-foreground">
             {activeTab === 'inventory'
               ? 'موجودی فعلی؛ مستقل از بازه فاکتورها'
-              : activeTab === 'finance'
-                ? 'دریافت، پرداخت و مانده حساب‌ها'
-                : activeTab === 'sales'
-                  ? 'جزئیات محصولات و مشتریان در بازه'
-                  : 'خلاصه عملکرد و موارد قابل پیگیری'}
+              : activeTab === 'receivables'
+                ? 'طلب از مشتریان و بدهی به تأمین‌کنندگان به تفکیک شخص و فاکتور'
+                : activeTab === 'finance'
+                  ? 'تطبیق فروش، سود خالص، جریان پول و حساب‌های بانکی'
+                  : activeTab === 'sales'
+                    ? 'جزئیات محصولات و مشتریان در بازه'
+                    : 'خلاصه عملکرد و موارد قابل پیگیری'}
           </p>
         </div>
         <TabsContent value="overview">
@@ -501,6 +625,7 @@ export default function Analytics() {
                   data={summary.data}
                   loading={summary.isPending}
                   onViewFinance={() => setActiveTab('finance')}
+                  onViewReceivables={() => setActiveTab('receivables')}
                 />
               }
             />
@@ -525,6 +650,24 @@ export default function Analytics() {
                 onInventory={() => setActiveTab('inventory')}
               />
             )
+          )}
+        </TabsContent>
+        <TabsContent value="receivables">
+          {activeReceivables.isError ? (
+            <QueryError
+              message="گزارش طلب و بدهی بارگذاری نشد."
+              retry={() => {
+                void activeReceivables.refetch();
+              }}
+            />
+          ) : (
+            <AnalyticsReceivablesPanel
+              data={activeReceivables.data}
+              loading={activeReceivables.isPending}
+              scope={receivablesScope}
+              onScopeChange={setReceivablesScope}
+              periodLabel={periodLabel}
+            />
           )}
         </TabsContent>
         <TabsContent value="sales">
@@ -632,7 +775,9 @@ export default function Analytics() {
                   </div>
                   <AnalyticsFinanceDetails
                     summary={summary.data?.summary}
+                    isShopWide={summary.data?.isShopWide}
                     loading={summary.isPending}
+                    onViewReceivables={() => setActiveTab('receivables')}
                   />
                 </div>
               )}
@@ -654,6 +799,7 @@ export default function Analytics() {
                     data={summary.data}
                     loading={summary.isPending}
                     onViewFinance={() => setActiveTab('overview')}
+                    onViewReceivables={() => setActiveTab('receivables')}
                     actionLabel="نمای کلی"
                   />
                 )}

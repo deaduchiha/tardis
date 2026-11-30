@@ -32,11 +32,7 @@ describe('JalaliDateField component', () => {
 
   it('renders placeholder when value is null or undefined', () => {
     const html = renderToStaticMarkup(
-      <JalaliDateField
-        value={null}
-        onChange={() => {}}
-        placeholder="انتخاب تاریخ فاکتور"
-      />,
+      <JalaliDateField value={null} onChange={() => {}} placeholder="انتخاب تاریخ فاکتور" />,
     );
     expect(html).toContain('انتخاب تاریخ فاکتور');
     expect(html).toContain('text-muted-foreground');
@@ -44,11 +40,7 @@ describe('JalaliDateField component', () => {
 
   it('renders with aria-invalid when invalid is set', () => {
     const html = renderToStaticMarkup(
-      <JalaliDateField
-        value={new Date()}
-        onChange={() => {}}
-        aria-invalid={true}
-      />,
+      <JalaliDateField value={new Date()} onChange={() => {}} aria-invalid={true} />,
     );
     expect(html).toContain('aria-invalid="true"');
   });

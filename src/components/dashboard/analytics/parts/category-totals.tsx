@@ -2,6 +2,7 @@ import type { ChartConfig } from '@/components/ui/chart';
 import { Bar, BarChart, Cell, XAxis, YAxis } from 'recharts';
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart';
 import { Skeleton } from '@/components/ui/skeleton';
+import { cn } from '@/lib/utils';
 import { AnalyticsEmptyState, AnalyticsPanel } from './shared';
 import { formatRial, getProductCategoryLabel } from './utils';
 
@@ -10,6 +11,7 @@ export interface CategoryTotalsData {
   new: number;
   accessory: number;
   total: number;
+  totalCost?: number;
 }
 
 interface AnalyticsCategoryTotalsProps {
@@ -40,10 +42,12 @@ export function AnalyticsCategoryTotals({
     .map((key) => ({ key, label: getProductCategoryLabel(key), value: data[key] }))
     .sort((a, b) => b.value - a.value);
   const hasValue = chartData.some((row) => row.value > 0);
+  const potentialProfit = data.totalCost != null ? data.total - data.totalCost : null;
+
   return (
     <AnalyticsPanel
-      title="ارزش فروش موجودی فعلی"
-      description="بر اساس قیمت فروش × موجودی؛ مستقل از بازه فاکتورها و بدون کسر هزینه خرید"
+      title="ارزش موجودی فعلی انبار"
+      description="مقایسه ارزش فروش موجودی فعلی با بهای خرید (تمام‌شده)؛ مستقل از بازه فاکتورها"
       className="h-full"
     >
       {loading ? (
@@ -55,21 +59,43 @@ export function AnalyticsCategoryTotals({
         />
       ) : (
         <div className="space-y-5">
-          <div className="flex flex-wrap items-end justify-between gap-3 rounded-lg bg-muted/30 p-4">
+          <div className="grid gap-3 rounded-lg bg-muted/30 p-4 sm:grid-cols-3">
             <div>
-              <p className="mb-1.5 text-xs text-muted-foreground">
+              <p className="mb-1 text-xs text-muted-foreground">
                 {activeCategory
-                  ? `جمع دسته ${getProductCategoryLabel(activeCategory)}`
-                  : 'جمع ارزش فروش موجودی'}
+                  ? `ارزش فروش دسته ${getProductCategoryLabel(activeCategory)}`
+                  : 'ارزش فروش کل موجودی'}
               </p>
-              <p className="flex flex-wrap items-baseline gap-2 text-3xl font-semibold">
+              <p className="flex flex-wrap items-baseline gap-1.5 text-2xl font-semibold">
                 {formatRial(data.total)}
                 <span className="text-xs font-normal text-muted-foreground">تومان</span>
               </p>
             </div>
-            <span className="rounded-md border bg-background px-2 py-1 text-xs text-muted-foreground">
-              وضعیت فعلی انبار
-            </span>
+            {data.totalCost != null && (
+              <>
+                <div>
+                  <p className="mb-1 text-xs text-muted-foreground">بهای خرید (تمام‌شده)</p>
+                  <p className="flex flex-wrap items-baseline gap-1.5 text-xl font-semibold">
+                    {formatRial(data.totalCost)}
+                    <span className="text-xs font-normal text-muted-foreground">تومان</span>
+                  </p>
+                </div>
+                <div>
+                  <p className="mb-1 text-xs text-muted-foreground">سود بالقوه فروش</p>
+                  <p
+                    className={cn(
+                      'flex flex-wrap items-baseline gap-1.5 text-xl font-semibold',
+                      potentialProfit != null && potentialProfit < 0
+                        ? 'text-destructive'
+                        : 'text-emerald-600 dark:text-emerald-400',
+                    )}
+                  >
+                    {potentialProfit != null ? formatRial(potentialProfit) : '—'}
+                    <span className="text-xs font-normal text-muted-foreground">تومان</span>
+                  </p>
+                </div>
+              </>
+            )}
           </div>
           {hasValue ? (
             <ChartContainer

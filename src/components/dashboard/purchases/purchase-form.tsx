@@ -412,9 +412,7 @@ export function PurchaseForm({ purchase, repeatFrom, onSaved }: PurchaseFormProp
           { id: `${formId}-line-${i}-part`, message: `ردیف ${rowNum}: قطعه را انتخاب کنید` },
         ]);
         toast.error(`ردیف ${rowNum}: قطعه را انتخاب کنید`);
-        requestAnimationFrame(() =>
-          document.getElementById(`${formId}-line-${i}-part`)?.focus(),
-        );
+        requestAnimationFrame(() => document.getElementById(`${formId}-line-${i}-part`)?.focus());
         return;
       }
       if (l.type === 'service' && !l.name?.trim()) {
@@ -422,9 +420,7 @@ export function PurchaseForm({ purchase, repeatFrom, onSaved }: PurchaseFormProp
           { id: `${formId}-line-${i}-name`, message: `ردیف ${rowNum}: نام خدمت را وارد کنید` },
         ]);
         toast.error(`ردیف ${rowNum}: نام خدمت را وارد کنید`);
-        requestAnimationFrame(() =>
-          document.getElementById(`${formId}-line-${i}-name`)?.focus(),
-        );
+        requestAnimationFrame(() => document.getElementById(`${formId}-line-${i}-name`)?.focus());
         return;
       }
       if (l.unitCost == null || l.unitCost < 0) {

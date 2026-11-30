@@ -31,9 +31,9 @@ const config = {
   profit: { label: 'سود ثبت‌شده', color: 'var(--chart-2)' },
   count: { label: 'تعداد فاکتور', color: 'var(--chart-3)' },
   previous: { label: 'بازه قبل', color: 'var(--muted-foreground)' },
-  income: { label: 'دریافت وجه', color: 'var(--chart-2)' },
-  expense: { label: 'پرداخت وجه', color: 'var(--chart-4)' },
-  total: { label: 'مبلغ فاکتور', color: 'var(--chart-1)' },
+  income: { label: 'ورودی وجه', color: 'var(--chart-2)' },
+  expense: { label: 'خروجی وجه', color: 'var(--chart-4)' },
+  total: { label: 'مبلغ فروش و خدمات', color: 'var(--chart-1)' },
 } satisfies ChartConfig;
 
 function compact(value: number) {
@@ -81,7 +81,9 @@ export function AnalyticsSummaryCharts({
     previous: previousDays ? (previous[index]?.[metric] ?? 0) : undefined,
     previousDate: previous[index]?.date,
   }));
-  const types = byType.map((row) => ({ ...row, label: getInvoiceTypeLabel(row.type) }));
+  const revenueTypes = byType
+    .filter((row) => row.revenue > 0)
+    .map((row) => ({ ...row, label: getInvoiceTypeLabel(row.type) }));
   const loading = <Skeleton className="h-[280px] w-full" />;
   const empty = (
     <AnalyticsEmptyState message="داده‌ای برای این بازه وجود ندارد." className="h-[280px]" />
@@ -228,8 +230,8 @@ export function AnalyticsSummaryCharts({
       {view === 'trend' && sidePanel}
       {(view === 'all' || view === 'cash') && (
         <AnalyticsPanel
-          title="دریافت و پرداخت وجه"
-          description="بر اساس تاریخ فاکتور، نه تاریخ تراکنش بانکی · فقط فاکتورهای پرداخت‌شده"
+          title="ورودی و خروجی وجه"
+          description="مبالغ تسویه‌شدهٔ فاکتورها بر اساس تاریخ ایجاد فاکتور · پرداخت و استرداد تأمین‌کننده و پرداخت حقوق بر اساس تاریخ تراکنش"
         >
           {summaryLoading ? (
             loading
@@ -240,8 +242,8 @@ export function AnalyticsSummaryCharts({
               <BarChart accessibilityLayer data={data}>
                 {axes}
                 <ChartTooltip content={moneyTooltip} />
-                <Bar dataKey="income" name="دریافت وجه" fill="var(--color-income)" radius={4} />
-                <Bar dataKey="expense" name="پرداخت وجه" fill="var(--color-expense)" radius={4} />
+                <Bar dataKey="income" name="ورودی وجه" fill="var(--color-income)" radius={4} />
+                <Bar dataKey="expense" name="خروجی وجه" fill="var(--color-expense)" radius={4} />
                 <ChartLegend content={<ChartLegendContent />} />
               </BarChart>
             </ChartContainer>
@@ -250,18 +252,18 @@ export function AnalyticsSummaryCharts({
       )}
       {(view === 'all' || view === 'types') && (
         <AnalyticsPanel
-          title="مبلغ فاکتورها بر اساس نوع"
-          description="خرید و تعمیر مصرفی، درآمد فروش محسوب نمی‌شوند"
+          title="فروش و خدمات بر اساس نوع فاکتور"
+          description="فقط فاکتورهای درآمدی پس از تخفیف (خرید و تعمیر مصرفی حذف شده‌اند)"
         >
           {summaryLoading ? (
             loading
-          ) : types.length === 0 ? (
+          ) : revenueTypes.length === 0 ? (
             empty
           ) : (
             <ChartContainer config={config} className="h-[280px] w-full" dir="ltr">
               <BarChart
                 accessibilityLayer
-                data={types}
+                data={revenueTypes}
                 layout="vertical"
                 margin={{ left: 20, right: 16 }}
               >
@@ -275,7 +277,12 @@ export function AnalyticsSummaryCharts({
                   width={65}
                 />
                 <ChartTooltip content={moneyTooltip} />
-                <Bar dataKey="total" name="مبلغ فاکتور" fill="var(--color-total)" radius={4} />
+                <Bar
+                  dataKey="revenue"
+                  name="مبلغ فروش و خدمات"
+                  fill="var(--color-revenue)"
+                  radius={4}
+                />
               </BarChart>
             </ChartContainer>
           )}

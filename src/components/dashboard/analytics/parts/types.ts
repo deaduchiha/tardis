@@ -7,3 +7,7 @@ export type ProductAnalyticsRow =
   ApiClientOutputs['analytics']['getProductAnalytics']['data'][number];
 
 export type BankAnalyticsRow = ApiClientOutputs['analytics']['getBankAnalytics']['data'][number];
+
+export type AnalyticsSummaryData = ApiClientOutputs['analytics']['getSummary'];
+
+export type ReceivablesAnalyticsData = ApiClientOutputs['analytics']['getReceivables'];

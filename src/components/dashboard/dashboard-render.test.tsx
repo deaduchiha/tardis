@@ -12,6 +12,7 @@ const BanksPage = (await import('@/components/dashboard/banks/banks')).default;
 const ChecksPage = (await import('@/components/dashboard/checks/checks')).default;
 const CustomersPage = (await import('@/components/dashboard/customers/customers')).default;
 const ProductsPage = (await import('@/components/dashboard/products/products')).default;
+const AnalyticsPage = (await import('@/components/dashboard/analytics/analytics')).default;
 const { DashboardHomeView } = await import('@/components/dashboard/home/dashboard-home');
 
 /**
@@ -63,6 +64,15 @@ describe('dashboard page render smoke tests', () => {
     const html = withData(<ProductsPage />);
     expect(html).toMatch(/محصولات/);
     expect(html).toContain('جستجو محصولات');
+  });
+
+  it('analytics page renders clarity sections and receivables tab without crashing', () => {
+    const html = withData(<AnalyticsPage />);
+    expect(html).toContain('تحلیل عملکرد فروشگاه');
+    expect(html).toContain('طلب و بدهی');
+    expect(html).toContain('فروش و خدمات بازه');
+    expect(html).toContain('کل طلب از مشتریان');
+    expect(html).toContain('فاکتورها بر اساس «تاریخ ایجاد» در بازه قرار می‌گیرند.');
   });
 });
 

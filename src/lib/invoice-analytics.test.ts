@@ -25,17 +25,39 @@ describe('summarizeInvoices', () => {
         totalAmount: 0,
         totalRevenue: 0,
         knownCostRevenue: 0,
+        unknownCostRevenue: 0,
         totalDiscount: 0,
         totalPaid: 0,
         totalOutstanding: 0,
         totalReceivable: 0,
         totalPayable: 0,
+        receivableInvoiceCount: 0,
+        payableInvoiceCount: 0,
+        draftReceivable: 0,
+        draftReceivableCount: 0,
+        partialPaidReceivable: 0,
+        partialPaidReceivableCount: 0,
         totalIncome: 0,
         totalExpense: 0,
+        customerIncome: 0,
+        supplierRefundIncome: 0,
+        supplierExpense: 0,
+        salaryExpense: 0,
+        legacyRepairCashExpense: 0,
+        draftPaidAmount: 0,
+        overpaidAmount: 0,
         totalCost: 0,
         totalProfit: 0,
         overhead: 0,
         legacyRepairExpense: 0,
+        overheadBreakdown: {
+          unlinkedServices: 0,
+          canceledJobs: 0,
+          workshopUsage: 0,
+          salaries: 0,
+          legacyRepairExpense: 0,
+          other: 0,
+        },
         netProfit: 0,
         profitInvoiceCount: 0,
         unknownCostInvoiceCount: 0,
@@ -59,18 +81,34 @@ describe('summarizeInvoices', () => {
     );
 
     expect(result.summary.totalIncome).toBe(240);
+    expect(result.summary.customerIncome).toBe(240);
+    expect(result.summary.supplierRefundIncome).toBe(0);
     expect(result.summary.totalExpense).toBe(100);
+    expect(result.summary.supplierExpense).toBe(50);
+    expect(result.summary.legacyRepairCashExpense).toBe(50);
     expect(result.summary.totalPaid).toBe(140);
   });
 
   it('excludes draft and canceled payments from cash movement', () => {
     const result = summarizeInvoices([
-      invoice({ status: 'draft', paidAmount: 70 }),
+      invoice({ status: 'draft', totalPrice: 100, paidAmount: 70 }),
       invoice({ status: 'canceled', paidAmount: 80 }),
       invoice({ status: 'paid', paidAmount: 90 }),
     ]);
 
     expect(result.summary.totalIncome).toBe(90);
+    expect(result.summary.customerIncome).toBe(90);
+    expect(result.summary.draftPaidAmount).toBe(70);
+    expect(result.summary.totalReceivable).toBe(40);
+    expect(result.summary.receivableInvoiceCount).toBe(2);
+    expect(result.summary.totalRevenue).toBe(100 + 100);
+    // Reconciliation: totalRevenue === customerIncome + draftPaidAmount + totalReceivable - overpaidAmount
+    expect(result.summary.totalRevenue).toBe(
+      result.summary.customerIncome +
+        result.summary.draftPaidAmount +
+        result.summary.totalReceivable -
+        result.summary.overpaidAmount,
+    );
     expect(result.summary.totalExpense).toBe(0);
     expect(result.summary.totalPaid).toBe(90);
   });
@@ -84,8 +122,17 @@ describe('summarizeInvoices', () => {
     ]);
 
     expect(result.summary.totalReceivable).toBe(75);
+    expect(result.summary.receivableInvoiceCount).toBe(1);
+    expect(result.summary.overpaidAmount).toBe(20);
     expect(result.summary.totalPayable).toBe(90);
+    expect(result.summary.payableInvoiceCount).toBe(2);
     expect(result.summary.totalOutstanding).toBe(-15);
+    expect(result.summary.totalRevenue).toBe(
+      result.summary.customerIncome +
+        result.summary.draftPaidAmount +
+        result.summary.totalReceivable -
+        result.summary.overpaidAmount,
+    );
   });
 
   it('sums only known income profit and reports unknown coverage', () => {
@@ -100,6 +147,7 @@ describe('summarizeInvoices', () => {
 
     expect(result.summary.totalRevenue).toBe(880);
     expect(result.summary.knownCostRevenue).toBe(380);
+    expect(result.summary.unknownCostRevenue).toBe(500);
     expect(result.summary.totalCost).toBe(150);
     expect(result.summary.totalProfit).toBe(230);
     expect(result.summary.profitInvoiceCount).toBe(3);
@@ -217,8 +265,13 @@ it('uses supplier payment dates for cash, excludes voided/external payments, and
     overhead: 150,
     legacyRepairExpense: 100,
     netProfit: 850,
+    totalIncome: 200,
+    customerIncome: 100,
+    supplierRefundIncome: 100,
     totalExpense: 300,
+    supplierExpense: 300,
     totalPayable: 500,
+    totalReceivable: 1900,
   });
   expect(result.byDay.find((d) => d.date === '2026-09-21')).toMatchObject({
     income: 100,
@@ -227,16 +280,36 @@ it('uses supplier payment dates for cash, excludes voided/external payments, and
   });
 });
 
-describe('summarizeInvoices: delivery date, salaries, discounts', () => {
-  it('counts a job on its delivery day, not its created day', () => {
-    const result = summarizeInvoices([invoice({ createdDate: dayOne, deliveryDate: dayTwo })]);
-    expect(result.byDay.map((d) => d.date)).toEqual(['2026-09-21']);
+describe('summarizeInvoices: creation date, salaries, discounts, structured overhead', () => {
+  it('groups invoice revenue and cash amounts on the creation day across months', () => {
+    const createdInvoice = {
+      ...invoice(),
+      deliveryDate: new Date('2026-10-05T10:00:00.000Z'),
+    };
+    const result = summarizeInvoices([createdInvoice]);
+    expect(result.byDay).toMatchObject([{ date: '2026-09-20', revenue: 100, income: 100 }]);
   });
 
-  it('counts salary payments as cash out on their payment day', () => {
-    const result = summarizeInvoices([invoice()], [], 500, [{ amount: 500, paidAt: dayTwo }]);
+  it('counts salary payments as cash out on their payment day and populates overheadBreakdown', () => {
+    const result = summarizeInvoices(
+      [invoice({ totalPrice: 1500, costAmount: 500, paidAmount: 1500 })],
+      [],
+      { salaries: 500, workshopUsage: 120, unlinkedServices: 80, canceledJobs: 30 },
+      [{ amount: 500, paidAt: dayTwo }],
+    );
     expect(result.summary.totalExpense).toBe(500);
-    expect(result.summary.totalPaid).toBe(100 - 500);
+    expect(result.summary.salaryExpense).toBe(500);
+    expect(result.summary.totalPaid).toBe(1500 - 500);
+    expect(result.summary.overhead).toBe(730);
+    expect(result.summary.overheadBreakdown).toEqual({
+      unlinkedServices: 80,
+      canceledJobs: 30,
+      workshopUsage: 120,
+      salaries: 500,
+      legacyRepairExpense: 0,
+      other: 0,
+    });
+    expect(result.summary.netProfit).toBe(1000 - 730);
     expect(result.byDay.find((d) => d.date === '2026-09-21')?.expense).toBe(500);
   });
 
@@ -246,5 +319,73 @@ describe('summarizeInvoices: delivery date, salaries, discounts', () => {
       invoice({ type: 'buy', status: 'posted', discount: 50 }),
     ]);
     expect(result.summary.totalDiscount).toBe(10);
+  });
+
+  it('reconciles revenue, cash breakdown, draft prepayments, receivables, and unknown-cost revenue', () => {
+    const result = summarizeInvoices(
+      [
+        // Fully paid sale with known cost
+        invoice({
+          type: 'sell',
+          status: 'paid',
+          totalPrice: 1000,
+          paidAmount: 1000,
+          costAmount: 600,
+        }),
+        // Partially settled sale without known cost
+        invoice({
+          type: 'sell',
+          status: 'paid',
+          totalPrice: 500,
+          paidAmount: 200,
+          costAmount: null,
+        }),
+        // Draft service with advance payment entered (not yet credited to bank)
+        invoice({
+          type: 'service',
+          status: 'draft',
+          totalPrice: 400,
+          paidAmount: 150,
+          costAmount: 0,
+        }),
+        // Legacy paid consumable repair
+        invoice({
+          type: 'repair',
+          repairIsConsumable: true,
+          status: 'paid',
+          totalPrice: 80,
+          paidAmount: 80,
+        }),
+      ],
+      [
+        { kind: 'payment', amount: 300, paidAt: dayOne, status: 'active', bankId: 1 },
+        { kind: 'refund', amount: 50, paidAt: dayOne, status: 'active', bankId: 1 },
+      ],
+      400,
+      [{ amount: 250, paidAt: dayTwo }],
+    );
+
+    const { summary } = result;
+    expect(summary.totalRevenue).toBe(1900);
+    expect(summary.knownCostRevenue).toBe(1400);
+    expect(summary.unknownCostRevenue).toBe(500);
+    expect(summary.customerIncome).toBe(1200);
+    expect(summary.supplierRefundIncome).toBe(50);
+    expect(summary.totalIncome).toBe(summary.customerIncome + summary.supplierRefundIncome);
+    expect(summary.supplierExpense).toBe(300);
+    expect(summary.salaryExpense).toBe(250);
+    expect(summary.legacyRepairCashExpense).toBe(80);
+    expect(summary.totalExpense).toBe(
+      summary.supplierExpense + summary.salaryExpense + summary.legacyRepairCashExpense,
+    );
+    expect(summary.draftReceivable).toBe(250);
+    expect(summary.draftReceivableCount).toBe(1);
+    expect(summary.partialPaidReceivable).toBe(300);
+    expect(summary.partialPaidReceivableCount).toBe(1);
+    expect(summary.totalReceivable).toBe(summary.draftReceivable + summary.partialPaidReceivable);
+    expect(summary.draftPaidAmount).toBe(150);
+    expect(summary.totalRevenue).toBe(
+      summary.customerIncome + summary.totalReceivable + summary.draftPaidAmount,
+    );
   });
 });

@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
+import { Info } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
 
 interface AnalyticsPanelProps {
@@ -32,6 +34,37 @@ export function AnalyticsPanel({
       </CardHeader>
       <CardContent className="px-5">{children}</CardContent>
     </Card>
+  );
+}
+
+export function MetricHelp({
+  title,
+  children,
+  className,
+}: {
+  title: string;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          aria-label={`توضیح محاسبه ${title}`}
+          className={cn(
+            'inline-flex size-5 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            className,
+          )}
+        >
+          <Info className="size-3.5" aria-hidden="true" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-80 space-y-1.5 text-right text-xs" dir="rtl">
+        <p className="font-semibold text-foreground">{title}</p>
+        <div className="space-y-1 leading-relaxed text-muted-foreground">{children}</div>
+      </PopoverContent>
+    </Popover>
   );
 }
 

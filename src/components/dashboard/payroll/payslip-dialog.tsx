@@ -218,6 +218,18 @@ export function PayslipDialog({
     }),
   );
 
+  const recalculate = useMutation(
+    apiClient.payroll.recalculate.mutationOptions({
+      onSuccess() {
+        toast.success('محاسبه فیش با آخرین فاکتورهای ماه بروزرسانی شد');
+        refreshAll();
+      },
+      onError(err: { message?: string }) {
+        toast.error(err.message ?? 'خطا در بروزرسانی محاسبه فیش');
+      },
+    }),
+  );
+
   const voidPayment = useMutation(
     apiClient.payroll.voidPayment.mutationOptions({
       onSuccess() {
@@ -352,6 +364,65 @@ export function PayslipDialog({
                   <p className="mt-1 text-base font-bold text-primary">{fmt(slip.netAmount)} ت</p>
                 </div>
               </div>
+
+              {/* Outdated Payslip Sync Banner */}
+              {data?.sync?.isOutdated && slip.status !== 'voided' && (
+                <div className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+                  <div className="flex items-start gap-2">
+                    <RiAlertLine className="mt-0.5 size-5 shrink-0 text-amber-600 dark:text-amber-400" />
+                    <div className="space-y-1">
+                      <p className="font-medium text-amber-900 dark:text-amber-200">
+                        محاسبه این فیش با آخرین فاکتورهای پرداخت‌شده ماه هماهنگ نیست.
+                      </p>
+                      {data.sync.addedInvoiceIds.length > 0 && (
+                        <p className="text-xs text-muted-foreground">
+                          فاکتورهای جدید پس از آخرین محاسبه:{' '}
+                          {data.sync.addedInvoiceIds
+                            .slice(0, 8)
+                            .map((id) => `#${id}`)
+                            .join('، ')}
+                          {data.sync.addedInvoiceIds.length > 8
+                            ? ` و ${fmt(data.sync.addedInvoiceIds.length - 8)} مورد دیگر`
+                            : ''}
+                        </p>
+                      )}
+                      <p className="text-xs text-muted-foreground">
+                        {data.sync.commissionDelta !== 0 && (
+                          <>
+                            تفاوت پورسانت:{' '}
+                            <span className="font-semibold text-foreground">
+                              {data.sync.commissionDelta > 0 ? '+' : ''}
+                              {fmt(data.sync.commissionDelta)} ت
+                            </span>
+                            {' · '}
+                          </>
+                        )}
+                        خالص جدید:{' '}
+                        <span className="font-semibold text-foreground">
+                          {fmt(data.sync.liveNetAmount)} ت
+                        </span>
+                        . واریزهای قبلی بدون تغییر حفظ می‌شوند
+                        {slip.status === 'paid' && data.sync.liveNetAmount > salaryPaid
+                          ? ' و وضعیت فیش برای پرداخت مانده به «نهایی‌شده» برمی‌گردد'
+                          : ''}
+                        .
+                      </p>
+                    </div>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={recalculate.isPending}
+                    onClick={() => recalculate.mutate({ id: slip.id })}
+                  >
+                    <RiRefreshLine
+                      className={cn('size-4', recalculate.isPending && 'animate-spin')}
+                    />
+                    بروزرسانی محاسبه این فیش
+                  </Button>
+                </div>
+              )}
 
               {/* Commission Lines Table */}
               <div className="space-y-2">
@@ -566,7 +637,7 @@ export function PayslipDialog({
               {/* Multi-stage Payment & Optional Bonus Section */}
               {(slip.status === 'finalized' || slip.status === 'paid') && (
                 <PayslipPaymentsSection
-                  key={slip.id}
+                  key={`${slip.id}-${slip.netAmount}`}
                   slip={slip}
                   payments={data?.payments ?? []}
                   banks={banks}

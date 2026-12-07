@@ -15,6 +15,7 @@ import {
 } from '@/server/db/schema';
 import {
   assertKnownCosts,
+  comparePayslipWithPreview,
   employeesInPeriod,
   finalizePayslip,
   generatePayslipDraft,
@@ -23,11 +24,33 @@ import {
   payPayslipBatch,
   payPeriodFor,
   previewPayslip,
+  recalculatePayslip,
   reopenPayslips,
   updatePayslipAdjustments,
   voidPayslip,
   voidPayslipPayment,
 } from '@/server/services/payroll';
+
+async function loadSavedLineInvoicesBySlip(payslipIds: number[]) {
+  const bySlip = new Map<number, { invoiceId: number; profit: number; shareBp: number }[]>();
+  if (!payslipIds.length) return bySlip;
+  const rows = await db
+    .select({
+      payslipId: payslipLines.payslipId,
+      invoiceId: payslipLineInvoices.invoiceId,
+      profit: payslipLineInvoices.profit,
+      shareBp: payslipLineInvoices.shareBp,
+    })
+    .from(payslipLineInvoices)
+    .innerJoin(payslipLines, eq(payslipLines.id, payslipLineInvoices.payslipLineId))
+    .where(inArray(payslipLines.payslipId, payslipIds));
+  for (const row of rows) {
+    const list = bySlip.get(row.payslipId) ?? [];
+    list.push({ invoiceId: row.invoiceId, profit: row.profit, shareBp: row.shareBp });
+    bySlip.set(row.payslipId, list);
+  }
+  return bySlip;
+}
 
 const id = z.coerce.number().int().min(1);
 const money = z.coerce.number().int().min(0).max(1_000_000_000_000);
@@ -114,10 +137,15 @@ const monthOverview = requirePermission('page:payroll')
       statsBySlip.set(p.payslipId, current);
     }
 
+    const savedLineInvoicesBySlip = await loadSavedLineInvoicesBySlip(saved.map((s) => s.id));
+
     const rows = await Promise.all(
       staff.map(async (person) => {
         const preview = await previewPayslip(db, person.id, input.day);
         const slip = savedByEmployee.get(person.id) ?? null;
+        const sync = slip
+          ? comparePayslipWithPreview(slip, savedLineInvoicesBySlip.get(slip.id) ?? [], preview)
+          : null;
         const netAmount = slip?.netAmount ?? preview.netAmount;
         const stats = slip ? statsBySlip.get(slip.id) : undefined;
         const paidAmount = stats?.paidAmount ?? 0;
@@ -141,16 +169,30 @@ const monthOverview = requirePermission('page:payroll')
           lastPaidAt: stats?.lastPaidAt ?? null,
           unknownCostCount: preview.commission.unknownCostInvoiceIds.length,
           hasPlan: preview.planId != null,
+          isOutdated: sync?.isOutdated ?? false,
+          addedInvoiceCount: sync?.addedInvoiceIds.length ?? 0,
+          removedInvoiceCount: sync?.removedInvoiceIds.length ?? 0,
+          commissionDelta: sync?.commissionDelta ?? 0,
+          liveCommissionTotal: preview.commission.commissionTotal,
+          liveNetAmount: sync?.liveNetAmount ?? preview.netAmount,
         };
       }),
     );
     const unassigned = await listUnassignedPaidInvoices(db, start, end);
+    const outdatedCount = rows.filter((r) => r.isOutdated).length;
+    const outdatedFinalizedCount = rows.filter(
+      (r) => r.isOutdated && (r.status === 'finalized' || r.status === 'paid'),
+    ).length;
+    const outdatedPaidCount = rows.filter((r) => r.isOutdated && r.status === 'paid').length;
     return {
       success: true as const,
       periodKey,
       periodStart: start,
       periodEnd: end,
       unassignedCount: unassigned.length,
+      outdatedCount,
+      outdatedFinalizedCount,
+      outdatedPaidCount,
       rows,
     };
   });
@@ -185,7 +227,7 @@ const generateDrafts = requirePermission('api:payroll:pay')
 
     const existingSlips = targets.length
       ? await db
-          .select({ id: payslips.id, employeeId: payslips.employeeId, status: payslips.status })
+          .select()
           .from(payslips)
           .where(
             and(
@@ -196,12 +238,25 @@ const generateDrafts = requirePermission('api:payroll:pay')
           )
       : [];
     const slipByEmployee = new Map(existingSlips.map((s) => [s.employeeId, s]));
+    const skippedFinalized = existingSlips.filter((s) => s.status !== 'draft');
+    const savedLineInvoicesBySlip = await loadSavedLineInvoicesBySlip(
+      skippedFinalized.map((s) => s.id),
+    );
 
     const results: { employeeId: number; ok: boolean; payslipId?: number; message?: string }[] = [];
+    let skippedOutdatedCount = 0;
     for (const employeeId of targets) {
       const existing = slipByEmployee.get(employeeId);
       if (existing && existing.status !== 'draft') {
-        // Finalized or paid payslips are preserved and safely kept during draft generation
+        // Finalized or paid payslips are preserved and safely kept during draft generation,
+        // but we report how many of them are behind live paid invoices in the period.
+        const preview = await previewPayslip(db, employeeId, existing.periodStart);
+        const sync = comparePayslipWithPreview(
+          existing,
+          savedLineInvoicesBySlip.get(existing.id) ?? [],
+          preview,
+        );
+        if (sync.isOutdated) skippedOutdatedCount++;
         results.push({ employeeId, ok: true, payslipId: existing.id });
         continue;
       }
@@ -217,7 +272,7 @@ const generateDrafts = requirePermission('api:payroll:pay')
         });
       }
     }
-    return { success: true as const, results };
+    return { success: true as const, results, skippedOutdatedCount };
   });
 
 const getPayslip = requirePermission('page:payroll')
@@ -255,6 +310,7 @@ const getPayslip = requirePermission('page:payroll')
               lines.map((line) => line.id),
             ),
           )
+          .orderBy(asc(payslipLineInvoices.invoiceId))
       : [];
     const payments = await db
       .select({
@@ -276,18 +332,17 @@ const getPayslip = requirePermission('page:payroll')
       .where(eq(payslipPayments.payslipId, slip.id))
       .orderBy(asc(payslipPayments.paidAt), asc(payslipPayments.id));
 
-    // Drafts can still be fixed: list invoices whose cost is missing so they can be completed
-    const unknownCostInvoiceIds =
-      slip.status === 'draft'
-        ? (await previewPayslip(db, slip.employeeId, slip.periodStart)).commission
-            .unknownCostInvoiceIds
-        : [];
+    const preview =
+      slip.status !== 'voided' ? await previewPayslip(db, slip.employeeId, slip.periodStart) : null;
+    const sync = preview ? comparePayslipWithPreview(slip, lineInvoices, preview) : null;
+    const unknownCostInvoiceIds = preview?.commission.unknownCostInvoiceIds ?? [];
 
     return {
       success: true as const,
       payslip: slip,
       employee,
       unknownCostInvoiceIds,
+      sync,
       lines: lines.map((line) => ({
         ...line,
         invoiceTypes: JSON.parse(line.invoiceTypes) as string[],
@@ -361,6 +416,72 @@ const reopen = requirePermission('api:payroll:void')
 const reopenAll = requirePermission('api:payroll:void')
   .input(z.object({ day: anyDay }))
   .handler(async ({ input }) => ({ success: true as const, ...(await reopenPayslips(db, input)) }));
+
+const recalculate = requirePermission('api:payroll:pay')
+  .input(z.object({ id }))
+  .handler(async ({ input }) => {
+    const result = await recalculatePayslip(db, input.id);
+    return { success: true as const, ...result };
+  });
+
+const recalculateOutdated = requirePermission('api:payroll:pay')
+  .input(z.object({ day: anyDay, includePaid: z.boolean().default(false) }))
+  .handler(async ({ input }) => {
+    const { periodKey } = payPeriodFor(input.day);
+    const candidates = await db
+      .select()
+      .from(payslips)
+      .where(
+        and(
+          eq(payslips.periodKey, periodKey),
+          inArray(
+            payslips.status,
+            input.includePaid ? ['draft', 'finalized', 'paid'] : ['draft', 'finalized'],
+          ),
+        ),
+      )
+      .orderBy(asc(payslips.id));
+
+    const savedLineInvoicesBySlip = await loadSavedLineInvoicesBySlip(candidates.map((s) => s.id));
+    const results: {
+      payslipId: number;
+      employeeId: number;
+      ok: boolean;
+      status?: 'draft' | 'finalized' | 'paid';
+      commissionDelta?: number;
+      message?: string;
+    }[] = [];
+
+    for (const slip of candidates) {
+      const preview = await previewPayslip(db, slip.employeeId, slip.periodStart);
+      const sync = comparePayslipWithPreview(
+        slip,
+        savedLineInvoicesBySlip.get(slip.id) ?? [],
+        preview,
+      );
+      if (!sync.isOutdated) continue;
+      try {
+        const updated = await recalculatePayslip(db, slip.id);
+        results.push({
+          payslipId: slip.id,
+          employeeId: slip.employeeId,
+          ok: true,
+          status: updated.status,
+          commissionDelta: updated.commissionDelta,
+        });
+      } catch (err) {
+        results.push({
+          payslipId: slip.id,
+          employeeId: slip.employeeId,
+          ok: false,
+          message: err instanceof Error ? err.message : 'خطای ناشناخته',
+        });
+      }
+    }
+
+    const updatedCount = results.filter((r) => r.ok).length;
+    return { success: true as const, updatedCount, results };
+  });
 
 const paymentItemSchema = z.object({
   amount: z.coerce.number().int().min(1, 'مبلغ باید بیشتر از صفر باشد').max(1_000_000_000_000),
@@ -527,6 +648,8 @@ export default {
   finalizeAll,
   reopen,
   reopenAll,
+  recalculate,
+  recalculateOutdated,
   pay,
   payBatch,
   voidPayment,

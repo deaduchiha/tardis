@@ -17,12 +17,15 @@ import {
 } from '@/server/db/schema';
 import { createTestDb } from '@/server/test-utils/test-db';
 import {
+  assertNotOnFinalizedPayslip,
+  comparePayslipWithPreview,
   finalizePayslip,
   generatePayslipDraft,
   payPayslip,
   payPayslipBatch,
   payPeriodFor,
   previewPayslip,
+  recalculatePayslip,
   reopenPayslips,
   voidPayslip,
   updatePayslipAdjustments,
@@ -605,5 +608,206 @@ describe('multi-stage batch payments and optional bonus payouts', () => {
       'paid',
     );
     expect(bonusWhileFinalized.paymentId).toBeGreaterThan(0);
+  });
+});
+
+describe('recalculating finalized/paid payslips when new invoices arrive', () => {
+  it('recalculates a finalized payslip with an active partial payment without voiding the payment and locks new invoices', async () => {
+    const firstInvId = await insertPaidInvoice({
+      type: 'service',
+      staff: [{ employeeId: amirId, shareBp: 10000 }],
+      totalPrice: 4_000_000,
+      costAmount: 0,
+    });
+    const { payslipId } = await generatePayslipDraft(db, amirId, now);
+    await updatePayslipAdjustments(db, payslipId, {
+      bonus: 500_000,
+      bonusNote: 'پاداش',
+      deductions: 100_000,
+      deductionNote: 'کسورات',
+    });
+    await finalizePayslip(db, payslipId, adminId);
+
+    const { paymentId } = await payPayslip(db, {
+      payslipId,
+      amount: 10_000_000,
+      bankId,
+      method: 'bank_transfer',
+      paidAt: now,
+      clientRequestId: 'recalc-partial-1',
+      userId: adminId,
+    });
+
+    const newInv1 = await insertPaidInvoice({
+      type: 'service',
+      staff: [{ employeeId: amirId, shareBp: 10000 }],
+      totalPrice: 2_000_000,
+      costAmount: 0,
+    });
+    const newInv2 = await insertPaidInvoice({
+      type: 'repair',
+      staff: [{ employeeId: amirId, shareBp: 10000 }],
+      totalPrice: 1_500_000,
+      costAmount: 500_000,
+    });
+
+    const result = await recalculatePayslip(db, payslipId);
+    expect(result.status).toBe('finalized');
+    expect(result.commissionDelta).toBe(300_000);
+    expect(result.netAmount).toBe(15_000_000 + 700_000 + 500_000 - 100_000);
+
+    const updatedSlip = (await db.select().from(payslips).where(eq(payslips.id, payslipId)).get())!;
+    expect(updatedSlip.status).toBe('finalized');
+    expect(updatedSlip.commissionTotal).toBe(700_000);
+    expect(updatedSlip.netAmount).toBe(16_100_000);
+    expect(updatedSlip.bonus).toBe(500_000);
+    expect(updatedSlip.deductions).toBe(100_000);
+
+    const activePayments = (await db.select().from(payslipPayments)).filter(
+      (p) => p.payslipId === payslipId && p.status === 'active',
+    );
+    expect(activePayments).toHaveLength(1);
+    expect(activePayments[0]!.id).toBe(paymentId);
+    expect(activePayments[0]!.amount).toBe(10_000_000);
+
+    const lineInvIds = (await db.select().from(payslipLineInvoices)).map((r) => r.invoiceId);
+    expect(lineInvIds.sort((a, b) => a - b)).toEqual(
+      [firstInvId, newInv1, newInv2].sort((a, b) => a - b),
+    );
+    await expect(assertNotOnFinalizedPayslip(db, [newInv1])).rejects.toThrow();
+    await expect(assertNotOnFinalizedPayslip(db, [newInv2])).rejects.toThrow();
+  });
+
+  it('reopens a paid payslip to finalized when new commission increases its netAmount', async () => {
+    await insertPaidInvoice({
+      type: 'service',
+      staff: [{ employeeId: amirId, shareBp: 10000 }],
+      totalPrice: 1_000_000,
+      costAmount: 0,
+    });
+    const { payslipId } = await generatePayslipDraft(db, amirId, now);
+    await finalizePayslip(db, payslipId, adminId);
+
+    await payPayslip(db, {
+      payslipId,
+      amount: 15_100_000,
+      bankId,
+      method: 'bank_transfer',
+      paidAt: now,
+      clientRequestId: 'recalc-paid-1',
+      userId: adminId,
+    });
+    expect((await db.select().from(payslips).where(eq(payslips.id, payslipId)).get())!.status).toBe(
+      'paid',
+    );
+
+    await insertPaidInvoice({
+      type: 'service',
+      staff: [{ employeeId: amirId, shareBp: 10000 }],
+      totalPrice: 5_000_000,
+      costAmount: 0,
+    });
+
+    const result = await recalculatePayslip(db, payslipId);
+    expect(result.status).toBe('finalized');
+    expect(result.netAmount).toBe(15_600_000);
+    const slip = (await db.select().from(payslips).where(eq(payslips.id, payslipId)).get())!;
+    expect(slip.status).toBe('finalized');
+    expect(slip.commissionTotal).toBe(600_000);
+  });
+
+  it('refuses recalculation when new netAmount drops below already paid salary and rolls back', async () => {
+    const invId = await insertPaidInvoice({
+      type: 'service',
+      staff: [{ employeeId: amirId, shareBp: 10000 }],
+      totalPrice: 10_000_000,
+      costAmount: 0,
+    });
+    const { payslipId } = await generatePayslipDraft(db, amirId, now);
+    await finalizePayslip(db, payslipId, adminId);
+
+    await payPayslip(db, {
+      payslipId,
+      amount: 16_000_000,
+      bankId,
+      method: 'bank_transfer',
+      paidAt: now,
+      clientRequestId: 'recalc-under-paid-1',
+      userId: adminId,
+    });
+
+    // Simulate invoice no longer counting (e.g. status changed in DB directly or plan lowered)
+    await db.update(invoices).set({ status: 'draft' }).where(eq(invoices.id, invId));
+
+    await expect(recalculatePayslip(db, payslipId)).rejects.toThrow('کمتر از مبلغ حقوق پرداخت‌شده');
+
+    const slipAfter = (await db.select().from(payslips).where(eq(payslips.id, payslipId)).get())!;
+    expect(slipAfter.netAmount).toBe(16_000_000);
+    expect(slipAfter.commissionTotal).toBe(1_000_000);
+    expect(await db.select().from(payslipLineInvoices)).toHaveLength(1);
+  });
+
+  it('refuses recalculating a finalized payslip when a new sell invoice has unknown cost', async () => {
+    const { payslipId } = await generatePayslipDraft(db, bahmanId, now);
+    await finalizePayslip(db, payslipId, adminId);
+
+    await insertPaidInvoice({
+      type: 'sell',
+      staff: [{ employeeId: bahmanId, shareBp: 10000 }],
+      totalPrice: 5_000_000,
+      costAmount: null,
+      costSource: 'manual',
+    });
+
+    await expect(recalculatePayslip(db, payslipId)).rejects.toThrow('ثبت نشده');
+  });
+
+  it('comparePayslipWithPreview detects added (even zero-profit) and removed invoices and clears when synced', async () => {
+    const inv1 = await insertPaidInvoice({
+      type: 'service',
+      staff: [{ employeeId: amirId, shareBp: 10000 }],
+      totalPrice: 2_000_000,
+      costAmount: 0,
+    });
+    const { payslipId } = await generatePayslipDraft(db, amirId, now);
+    const slip = (await db.select().from(payslips).where(eq(payslips.id, payslipId)).get())!;
+    const savedRows = await db.select().from(payslipLineInvoices);
+
+    // In sync initially
+    const synced = comparePayslipWithPreview(
+      slip,
+      savedRows,
+      await previewPayslip(db, amirId, now),
+    );
+    expect(synced.isOutdated).toBe(false);
+    expect(synced.addedInvoiceIds).toEqual([]);
+    expect(synced.removedInvoiceIds).toEqual([]);
+
+    // Zero-profit invoice still marks the slip outdated
+    const zeroInv = await insertPaidInvoice({
+      type: 'service',
+      staff: [{ employeeId: amirId, shareBp: 10000 }],
+      totalPrice: 1_000_000,
+      costAmount: 1_000_000,
+    });
+    const addedSync = comparePayslipWithPreview(
+      slip,
+      savedRows,
+      await previewPayslip(db, amirId, now),
+    );
+    expect(addedSync.isOutdated).toBe(true);
+    expect(addedSync.addedInvoiceIds).toEqual([zeroInv]);
+    expect(addedSync.commissionDelta).toBe(0);
+
+    // Removed invoice detection
+    await db.update(invoices).set({ status: 'canceled' }).where(eq(invoices.id, inv1));
+    const removedSync = comparePayslipWithPreview(
+      slip,
+      savedRows,
+      await previewPayslip(db, amirId, now),
+    );
+    expect(removedSync.isOutdated).toBe(true);
+    expect(removedSync.removedInvoiceIds).toEqual([inv1]);
+    expect(removedSync.addedInvoiceIds).toEqual([zeroInv]);
   });
 });

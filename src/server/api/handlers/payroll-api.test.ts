@@ -537,3 +537,117 @@ it('supports payBatch, chronological payment stages with notes/dates, bonus payo
     note: 'پاداش فروش',
   });
 });
+
+it('surfaces outdated finalized/paid payslips, reports skippedOutdatedCount, and recalculates single or batch', async () => {
+  const { admin, accountant } = await clients();
+  const { payPeriodFor } = await import('@/server/services/payroll');
+  const day = new Date('2032-05-10T12:00:00Z');
+  const period = payPeriodFor(day);
+
+  const emp1 = await admin.employees.create({ firstName: 'تاردیس', lastName: 'تکنولوژی تست' });
+  const emp2 = await admin.employees.create({ firstName: 'بهمن', lastName: 'تست تسویه' });
+  for (const emp of [emp1, emp2]) {
+    await admin.employees.savePlan({
+      employeeId: emp.employee.id,
+      baseSalary: 10_000_000,
+      effectiveFrom: '1400-01',
+      rules: [{ label: 'سرویس', invoiceTypes: ['service'], percent: 10 }],
+    });
+  }
+
+  const insertJob = async (employeeId: number, totalPrice: number) => {
+    const [inv] = await testDb.db
+      .insert(invoices)
+      .values({
+        type: 'service',
+        status: 'paid',
+        totalPrice,
+        costAmount: 0,
+        deliveryDate: period.start,
+      })
+      .returning();
+    await testDb.db.insert(invoiceStaff).values({ invoiceId: inv!.id, employeeId, shareBp: 10000 });
+    return inv!.id;
+  };
+
+  await insertJob(emp1.employee.id, 4_000_000);
+  await insertJob(emp2.employee.id, 2_000_000);
+
+  await admin.payroll.generateDrafts({ day, employeeIds: [emp1.employee.id, emp2.employee.id] });
+  const initOverview = await accountant.payroll.monthOverview({ day });
+  const slip1Id = initOverview.rows.find((r) => r.employee.id === emp1.employee.id)!.payslipId!;
+  const slip2Id = initOverview.rows.find((r) => r.employee.id === emp2.employee.id)!.payslipId!;
+
+  await admin.payroll.finalize({ id: slip1Id });
+  await admin.payroll.finalize({ id: slip2Id });
+
+  const bank = (await testDb.db.select().from(banks).get())!;
+  // Partial payment on slip1 (stays finalized), full payment on slip2 (becomes paid)
+  await accountant.payroll.pay({
+    payslipId: slip1Id,
+    amount: 5_000_000,
+    bankId: bank.id,
+    method: 'bank_transfer',
+    paidAt: day,
+    clientRequestId: 'outdated-api-pay-1',
+  });
+  await accountant.payroll.pay({
+    payslipId: slip2Id,
+    amount: 10_200_000,
+    bankId: bank.id,
+    method: 'bank_transfer',
+    paidAt: day,
+    clientRequestId: 'outdated-api-pay-2',
+  });
+
+  // New paid invoices arrive after finalization
+  const newInv1a = await insertJob(emp1.employee.id, 3_000_000);
+  const newInv1b = await insertJob(emp1.employee.id, 2_000_000);
+  const newInv2 = await insertJob(emp2.employee.id, 5_000_000);
+
+  const overview = await accountant.payroll.monthOverview({ day });
+  expect(overview.outdatedCount).toBeGreaterThanOrEqual(2);
+  expect(overview.outdatedFinalizedCount).toBeGreaterThanOrEqual(2);
+  expect(overview.outdatedPaidCount).toBeGreaterThanOrEqual(1);
+
+  const row1 = overview.rows.find((r) => r.employee.id === emp1.employee.id)!;
+  expect(row1.isOutdated).toBe(true);
+  expect(row1.addedInvoiceCount).toBe(2);
+  expect(row1.commissionDelta).toBe(500_000);
+  expect(row1.liveNetAmount).toBe(10_900_000);
+
+  const detail1 = await accountant.payroll.get({ id: slip1Id });
+  expect(detail1.sync?.isOutdated).toBe(true);
+  expect(detail1.sync?.addedInvoiceIds).toEqual([newInv1a, newInv1b]);
+  expect(detail1.sync?.commissionDelta).toBe(500_000);
+
+  // generateDrafts keeps finalized slips intact and surfaces skippedOutdatedCount
+  const genAgain = await admin.payroll.generateDrafts({
+    day,
+    employeeIds: [emp1.employee.id, emp2.employee.id],
+  });
+  expect(genAgain.skippedOutdatedCount).toBe(2);
+
+  // Recalculate single finalized slip (slip1)
+  const recalcSingle = await accountant.payroll.recalculate({ id: slip1Id });
+  expect(recalcSingle.status).toBe('finalized');
+  expect(recalcSingle.netAmount).toBe(10_900_000);
+  const detail1After = await accountant.payroll.get({ id: slip1Id });
+  expect(detail1After.sync?.isOutdated).toBe(false);
+  expect(detail1After.payslip.commissionTotal).toBe(900_000);
+  expect(detail1After.payments).toHaveLength(1);
+
+  // Batch recalculate with includePaid: false skips paid slip2
+  const batchSkipPaid = await accountant.payroll.recalculateOutdated({ day, includePaid: false });
+  expect(batchSkipPaid.results.some((r) => r.payslipId === slip2Id)).toBe(false);
+  expect((await accountant.payroll.get({ id: slip2Id })).sync?.isOutdated).toBe(true);
+
+  // Batch recalculate with includePaid: true updates paid slip2 and reopens it to finalized
+  const batchWithPaid = await accountant.payroll.recalculateOutdated({ day, includePaid: true });
+  expect(batchWithPaid.updatedCount).toBeGreaterThanOrEqual(1);
+  const detail2After = await accountant.payroll.get({ id: slip2Id });
+  expect(detail2After.sync?.isOutdated).toBe(false);
+  expect(detail2After.payslip.status).toBe('finalized');
+  expect(detail2After.payslip.netAmount).toBe(10_700_000);
+  expect(detail2After.lines[0]!.invoices.map((i) => i.invoiceId)).toContain(newInv2);
+});

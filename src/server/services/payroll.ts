@@ -286,6 +286,119 @@ async function nextFormNumber(db: Db): Promise<number> {
   return (row?.max ?? 0) + 1;
 }
 
+async function replacePayslipLines(tx: Db, payslipId: number, lines: CommissionLine[]) {
+  const existingLines = await tx
+    .select({ id: payslipLines.id })
+    .from(payslipLines)
+    .where(eq(payslipLines.payslipId, payslipId));
+  if (existingLines.length) {
+    await tx.delete(payslipLineInvoices).where(
+      inArray(
+        payslipLineInvoices.payslipLineId,
+        existingLines.map((line) => line.id),
+      ),
+    );
+    await tx.delete(payslipLines).where(eq(payslipLines.payslipId, payslipId));
+  }
+
+  for (const line of lines) {
+    const [saved] = await tx
+      .insert(payslipLines)
+      .values({
+        payslipId,
+        ruleId: line.ruleId,
+        label: line.label,
+        invoiceTypes: JSON.stringify(line.invoiceTypes),
+        rateBp: line.rateBp,
+        basisAmount: line.basisAmount,
+        amount: line.amount,
+        invoiceCount: line.invoiceCount,
+      })
+      .returning({ id: payslipLines.id });
+    if (line.invoices.length) {
+      await tx.insert(payslipLineInvoices).values(
+        line.invoices.map((row) => ({
+          payslipLineId: saved.id,
+          invoiceId: row.invoiceId,
+          profit: row.profit,
+          shareBp: row.shareBp,
+        })),
+      );
+    }
+  }
+}
+
+export interface PayslipSyncStatus {
+  isOutdated: boolean;
+  addedInvoiceIds: number[];
+  removedInvoiceIds: number[];
+  liveBaseSalary: number;
+  liveCommissionTotal: number;
+  liveNetAmount: number;
+  commissionDelta: number;
+  netDelta: number;
+}
+
+/**
+ * Compares a saved payslip snapshot and its line invoices with a live preview of the same month
+ * so finalized/paid slips can surface new or changed paid invoices in the period.
+ */
+export function comparePayslipWithPreview(
+  slip: {
+    baseSalary: number;
+    commissionTotal: number;
+    bonus: number;
+    deductions: number;
+    netAmount: number;
+  },
+  savedLineInvoices: { invoiceId: number; profit: number; shareBp: number }[],
+  preview: PayslipPreview,
+): PayslipSyncStatus {
+  const liveBaseSalary = preview.baseSalary;
+  const liveCommissionTotal = preview.commission.commissionTotal;
+  const liveNetAmount = liveBaseSalary + liveCommissionTotal + slip.bonus - slip.deductions;
+
+  const liveInvoices = preview.commission.lines.flatMap((line) => line.invoices);
+  const savedInvoiceIds = new Set(savedLineInvoices.map((row) => row.invoiceId));
+  const liveInvoiceIds = new Set(liveInvoices.map((row) => row.invoiceId));
+
+  const addedInvoiceIds = [...liveInvoiceIds]
+    .filter((id) => !savedInvoiceIds.has(id))
+    .sort((a, b) => a - b);
+  const removedInvoiceIds = [...savedInvoiceIds]
+    .filter((id) => !liveInvoiceIds.has(id))
+    .sort((a, b) => a - b);
+
+  const savedSnapshot = savedLineInvoices
+    .map((row) => `${row.invoiceId}:${row.profit}:${row.shareBp}`)
+    .sort();
+  const liveSnapshot = liveInvoices
+    .map((row) => `${row.invoiceId}:${row.profit}:${row.shareBp}`)
+    .sort();
+  const snapshotDiffers =
+    savedSnapshot.length !== liveSnapshot.length ||
+    savedSnapshot.some((entry, idx) => entry !== liveSnapshot[idx]);
+
+  const isOutdated =
+    slip.baseSalary !== liveBaseSalary ||
+    slip.commissionTotal !== liveCommissionTotal ||
+    slip.netAmount !== liveNetAmount ||
+    addedInvoiceIds.length > 0 ||
+    removedInvoiceIds.length > 0 ||
+    snapshotDiffers;
+
+  return {
+    isOutdated,
+    addedInvoiceIds,
+    removedInvoiceIds,
+    liveBaseSalary,
+    liveCommissionTotal,
+    liveNetAmount,
+    commissionDelta: liveCommissionTotal - slip.commissionTotal,
+    netDelta: liveNetAmount - slip.netAmount,
+  };
+}
+
 /**
  * Creates or refreshes the draft payslip for an employee and month.
  * Finalized, paid or voided payslips are frozen and are never rebuilt.
@@ -324,7 +437,6 @@ export async function generatePayslipDraft(db: AppDb, employeeId: number, anyDay
     if (existing) {
       payslipId = existing.id;
       await tx.update(payslips).set(values).where(eq(payslips.id, payslipId));
-      await tx.delete(payslipLines).where(eq(payslipLines.payslipId, payslipId));
     } else {
       const [created] = await tx
         .insert(payslips)
@@ -338,32 +450,99 @@ export async function generatePayslipDraft(db: AppDb, employeeId: number, anyDay
       payslipId = created.id;
     }
 
-    for (const line of preview.commission.lines) {
-      const [saved] = await tx
-        .insert(payslipLines)
-        .values({
-          payslipId,
-          ruleId: line.ruleId,
-          label: line.label,
-          invoiceTypes: JSON.stringify(line.invoiceTypes),
-          rateBp: line.rateBp,
-          basisAmount: line.basisAmount,
-          amount: line.amount,
-          invoiceCount: line.invoiceCount,
-        })
-        .returning({ id: payslipLines.id });
-      if (line.invoices.length) {
-        await tx.insert(payslipLineInvoices).values(
-          line.invoices.map((row) => ({
-            payslipLineId: saved.id,
-            invoiceId: row.invoiceId,
-            profit: row.profit,
-            shareBp: row.shareBp,
-          })),
-        );
-      }
-    }
+    await replacePayslipLines(tx, payslipId, preview.commission.lines);
     return { payslipId, preview };
+  });
+}
+
+/**
+ * Recalculates a draft, finalized, or paid payslip from current paid invoices in the period
+ * while preserving adjustments, form number, finalization metadata, and existing active payments.
+ */
+export async function recalculatePayslip(db: AppDb, payslipId: number) {
+  return db.transaction(async (tx) => {
+    const slip = await tx.select().from(payslips).where(eq(payslips.id, payslipId)).get();
+    if (!slip) throw new ORPCError('NOT_FOUND', { message: 'فیش حقوق یافت نشد' });
+    if (slip.status === 'voided') {
+      throw new ORPCError('BAD_REQUEST', { message: 'فیش باطل‌شده قابل بازمحاسبه نیست' });
+    }
+
+    const preview = await previewPayslip(tx, slip.employeeId, slip.periodStart);
+    const newNetAmount =
+      preview.baseSalary + preview.commission.commissionTotal + slip.bonus - slip.deductions;
+    if (newNetAmount < 0) {
+      throw new ORPCError('BAD_REQUEST', { message: 'مجموع کسورات بیشتر از مبلغ قابل پرداخت است' });
+    }
+
+    const now = new Date();
+    if (slip.status === 'draft') {
+      await tx
+        .update(payslips)
+        .set({
+          periodStart: preview.periodStart,
+          periodEnd: preview.periodEnd,
+          baseSalary: preview.baseSalary,
+          commissionTotal: preview.commission.commissionTotal,
+          netAmount: newNetAmount,
+          updatedAt: now,
+        })
+        .where(eq(payslips.id, slip.id));
+      await replacePayslipLines(tx, slip.id, preview.commission.lines);
+      return {
+        payslipId: slip.id,
+        status: 'draft' as const,
+        previousNetAmount: slip.netAmount,
+        netAmount: newNetAmount,
+        commissionDelta: preview.commission.commissionTotal - slip.commissionTotal,
+        preview,
+      };
+    }
+
+    assertKnownCosts(preview);
+
+    const paidRow = await tx
+      .select({ total: sql<number>`coalesce(sum(${payslipPayments.amount}), 0)` })
+      .from(payslipPayments)
+      .where(
+        and(
+          eq(payslipPayments.payslipId, slip.id),
+          eq(payslipPayments.status, 'active'),
+          eq(payslipPayments.kind, 'salary'),
+        ),
+      )
+      .get();
+    const alreadyPaidSalary = paidRow?.total ?? 0;
+
+    if (newNetAmount < alreadyPaidSalary) {
+      throw new ORPCError('BAD_REQUEST', {
+        message: 'مبلغ خالص جدید کمتر از مبلغ حقوق پرداخت‌شده است؛ ابتدا پرداخت اضافه را باطل کنید',
+      });
+    }
+
+    const nextStatus: 'finalized' | 'paid' =
+      alreadyPaidSalary === newNetAmount ? 'paid' : 'finalized';
+    await tx
+      .update(payslips)
+      .set({
+        periodStart: preview.periodStart,
+        periodEnd: preview.periodEnd,
+        baseSalary: preview.baseSalary,
+        commissionTotal: preview.commission.commissionTotal,
+        netAmount: newNetAmount,
+        status: nextStatus,
+        updatedAt: now,
+      })
+      .where(eq(payslips.id, slip.id));
+    await replacePayslipLines(tx, slip.id, preview.commission.lines);
+
+    return {
+      payslipId: slip.id,
+      status: nextStatus,
+      previousNetAmount: slip.netAmount,
+      netAmount: newNetAmount,
+      commissionDelta: preview.commission.commissionTotal - slip.commissionTotal,
+      preview,
+    };
   });
 }
 

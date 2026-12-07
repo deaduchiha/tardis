@@ -53,6 +53,7 @@ export default function PayrollPage() {
   const [unassignedOpen, setUnassignedOpen] = useState(false);
   const [confirmFinalizeAll, setConfirmFinalizeAll] = useState(false);
   const [confirmReopenAll, setConfirmReopenAll] = useState(false);
+  const [confirmRecalculatePaid, setConfirmRecalculatePaid] = useState(false);
   const [reopenSkipped, setReopenSkipped] = useState<
     { id: number; formNumber: number; reason: string }[]
   >([]);
@@ -72,6 +73,10 @@ export default function PayrollPage() {
             .filter(Boolean)
             .join(' · ');
           toast.error(reason || `${failed.length} فیش ساخته نشد؛ جزئیات را بررسی کنید`);
+        } else if ((result.skippedOutdatedCount ?? 0) > 0) {
+          toast.warning(
+            `پیش‌نویس‌ها به‌روزرسانی شد، اما ${fmt(result.skippedOutdatedCount)} فیش نهایی‌شده دارای فاکتورهای جدید است — برای اعمال آن‌ها دکمه «بروزرسانی محاسبه فیش‌ها» را بزنید`,
+          );
         } else {
           toast.success('پیش‌نویس فیش‌ها به‌روزرسانی شد');
         }
@@ -79,6 +84,38 @@ export default function PayrollPage() {
       },
       onError(err: { message?: string }) {
         toast.error(err.message ?? 'خطا در ساخت فیش‌ها');
+      },
+    }),
+  );
+
+  const recalculateOutdated = useMutation(
+    apiClient.payroll.recalculateOutdated.mutationOptions({
+      onSuccess(result) {
+        setConfirmRecalculatePaid(false);
+        const failed = result.results.filter((r) => !r.ok);
+        if (failed.length > 0) {
+          const reason = failed
+            .map((f) => f.message)
+            .filter(Boolean)
+            .join(' · ');
+          if (result.updatedCount > 0) {
+            toast.warning(
+              `${fmt(result.updatedCount)} فیش بروزرسانی شد، اما ${fmt(failed.length)} فیش خطا داشت: ${reason}`,
+            );
+          } else {
+            toast.error(reason || 'خطا در بروزرسانی محاسبه فیش‌ها');
+          }
+        } else if (result.updatedCount > 0) {
+          toast.success(
+            `محاسبه ${fmt(result.updatedCount)} فیش با آخرین فاکتورهای ماه بروزرسانی شد`,
+          );
+        } else {
+          toast.success('تمامی فیش‌ها با فاکتورهای ماه هماهنگ هستند');
+        }
+        void refetch();
+      },
+      onError(err: { message?: string }) {
+        toast.error(err.message ?? 'خطا در بروزرسانی محاسبه فیش‌ها');
       },
     }),
   );
@@ -133,6 +170,10 @@ export default function PayrollPage() {
   const finalizedCount = rows.filter((r) => r.status === 'finalized').length;
   const paidCount = rows.filter((r) => r.status === 'paid').length;
   const noneCount = rows.filter((r) => r.status === 'none').length;
+
+  const outdatedRows = rows.filter((r) => r.isOutdated);
+  const outdatedPaidRows = outdatedRows.filter((r) => r.status === 'paid');
+  const outdatedCommissionDelta = outdatedRows.reduce((s, r) => s + r.commissionDelta, 0);
 
   /** Instant 1-Click Opener: if no draft exists, creates it seamlessly and opens modal immediately */
   const handleOpenSlip = async (row: OverviewRow) => {
@@ -316,6 +357,48 @@ export default function PayrollPage() {
         </Card>
       </div>
 
+      {/* Outdated Payslips Banner */}
+      {outdatedRows.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+          <div className="flex items-start gap-2">
+            <RiAlertLine className="mt-0.5 size-5 shrink-0 text-amber-600 dark:text-amber-400" />
+            <div>
+              <p className="font-medium">
+                {fmt(outdatedRows.length)} فیش این ماه با آخرین فاکتورهای پرداخت‌شده هماهنگ نیست
+                {outdatedCommissionDelta !== 0 && (
+                  <span className="ms-1.5 font-semibold text-amber-700 dark:text-amber-300">
+                    ({outdatedCommissionDelta > 0 ? '+' : ''}
+                    {fmt(outdatedCommissionDelta)} ت تفاوت پورسانت)
+                  </span>
+                )}
+                .
+              </p>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                با بروزرسانی محاسبه، فاکتورهای جدید ماه بدون تغییر در واریزهای قبلی به فیش اضافه
+                می‌شوند.
+              </p>
+            </div>
+          </div>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={recalculateOutdated.isPending}
+            onClick={() => {
+              if (outdatedPaidRows.length > 0) {
+                setConfirmRecalculatePaid(true);
+              } else {
+                recalculateOutdated.mutate({ day, includePaid: false });
+              }
+            }}
+          >
+            <RiRefreshLine
+              className={cn('size-4', recalculateOutdated.isPending && 'animate-spin')}
+            />
+            بروزرسانی محاسبه فیش‌ها ({fmt(outdatedRows.length)})
+          </Button>
+        </div>
+      )}
+
       {/* Unassigned Invoices Banner */}
       {data && data.unassignedCount > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
@@ -387,6 +470,20 @@ export default function PayrollPage() {
                       {!row.hasPlan && (
                         <Badge variant="outline" className="text-[10px]">
                           بدون طرح
+                        </Badge>
+                      )}
+                      {row.isOutdated && (
+                        <Badge
+                          variant="secondary"
+                          className="border-amber-500/40 bg-amber-500/15 text-[10px] text-amber-800 dark:text-amber-300"
+                        >
+                          {row.addedInvoiceCount > 0
+                            ? `${fmt(row.addedInvoiceCount)} فاکتور جدید${
+                                row.commissionDelta !== 0
+                                  ? ` (${row.commissionDelta > 0 ? '+' : ''}${fmt(row.commissionDelta)} ت)`
+                                  : ''
+                              }`
+                            : 'نیاز به بروزرسانی'}
                         </Badge>
                       )}
                       {row.unknownCostCount > 0 && (
@@ -546,6 +643,32 @@ export default function PayrollPage() {
               }}
             >
               {reopenAll.isPending ? 'در حال بازگشت…' : 'بازگشت به پیش‌نویس'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Recalculate Outdated Paid Confirmation */}
+      <AlertDialog open={confirmRecalculatePaid} onOpenChange={setConfirmRecalculatePaid}>
+        <AlertDialogContent dir="rtl">
+          <AlertDialogHeader>
+            <AlertDialogTitle>بروزرسانی محاسبه فیش‌های تسویه‌شده</AlertDialogTitle>
+            <AlertDialogDescription>
+              در میان فیش‌های نیازمند بروزرسانی، {fmt(outdatedPaidRows.length)} فیش با وضعیت
+              «پرداخت‌شده» وجود دارد. با بروزرسانی محاسبه، پرداخت‌های قبلی حفظ می‌شوند و در صورت افزایش
+              مبلغ خالص، وضعیت این فیش‌ها برای پرداخت مانده به «نهایی‌شده» برمی‌گردد.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>انصراف</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={recalculateOutdated.isPending}
+              onClick={(e) => {
+                e.preventDefault();
+                recalculateOutdated.mutate({ day, includePaid: true });
+              }}
+            >
+              {recalculateOutdated.isPending ? 'در حال بروزرسانی…' : 'بروزرسانی همه فیش‌ها'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
